@@ -35,6 +35,7 @@ export function LayoutToolbar({
   announcement,
   onModeChange,
   onDownload,
+  canExport,
   open,
   onToggle,
 }: {
@@ -45,6 +46,8 @@ export function LayoutToolbar({
   announcement: string;
   onModeChange: (mode: LayoutMode) => void;
   onDownload: () => void;
+  /** The PDF can be exported only from a current finalised version. */
+  canExport: boolean;
   /** The layout controls can be collapsed to a single line (the toggle stays). */
   open: boolean;
   onToggle: () => void;
@@ -105,14 +108,17 @@ export function LayoutToolbar({
 
       <div className="ms-auto flex items-center gap-3">
         <span id={HINT_ID} className="text-xs text-muted-foreground">
-          {messages.print.hint}
+          {canExport ? messages.print.hint : messages.print.needsFinal}
         </span>
         <Button
           type="button"
           size="sm"
-          className={FOCUS}
+          aria-disabled={!canExport}
+          className={`${FOCUS} ${canExport ? "" : "opacity-60"}`}
           aria-describedby={HINT_ID}
-          onClick={onDownload}
+          onClick={() => {
+            if (canExport) onDownload();
+          }}
         >
           <Download aria-hidden="true" />
           {messages.print.download}
