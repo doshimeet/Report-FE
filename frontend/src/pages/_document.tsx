@@ -1,0 +1,24 @@
+import { Head, Html, Main, NextScript } from "next/document";
+
+// Sets the page language (WCAG 3.1.1, found by axe-core). "en" matches the message catalogue
+// (R-23). When the i18n library is chosen, this is where the locale will be set.
+export default function Document() {
+  return (
+    <Html lang="en">
+      <Head>
+        {/* Open Sans and Roboto Mono (design.md section 3, SIL OFL). Loaded from Google Fonts for
+            now; the owner decides whether to self-host with @fontsource. */}
+        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
+        <link
+          rel="stylesheet"
+          href="https://fonts.googleapis.com/css2?family=Open+Sans:ital,wght@0,300;0,400;0,600;0,700;1,400&family=Roboto+Mono:wght@400;500&display=swap"
+        />
+      </Head>
+      <body>
+        <Main />
+        <NextScript />
+      </body>
+    </Html>
+  );
+}

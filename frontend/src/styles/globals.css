@@ -1,0 +1,291 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+    --font-sans: "Open Sans", "Helvetica Neue", Arial, sans-serif;
+    --font-heading: var(--font-sans);
+    --font-mono: "Roboto Mono", Menlo, Consolas, monospace;
+    --color-page: var(--page);
+    --color-surface: var(--surface);
+    --color-surface-2: var(--surface-2);
+    --color-tint: var(--tint);
+    --color-tint-hover: var(--tint-hover);
+    --color-line: var(--line);
+    --color-line-strong: var(--line-strong);
+    --color-ink: var(--ink);
+    --color-ink-heading: var(--ink-heading);
+    --color-ink-muted: var(--ink-muted);
+    --color-primary-hover: var(--primary-hover);
+    --color-focus: var(--focus);
+    --color-focus-on-dark: var(--focus-on-dark);
+    --color-navy: var(--navy);
+    --color-scrim: var(--scrim);
+    --color-info-bg: var(--info-bg);
+    --color-info: var(--info);
+    --color-info-icon: var(--info-icon);
+    --color-success-bg: var(--success-bg);
+    --color-warning-bg: var(--warning-bg);
+    --color-warning: var(--warning);
+    --color-warning-icon: var(--warning-icon);
+    --color-error-bg: var(--error-bg);
+    --color-error: var(--error);
+    --color-error-icon: var(--error-icon);
+    --color-neutral-bg: var(--neutral-bg);
+    --color-neutral: var(--neutral);
+    --spacing-bar: var(--bar-height);
+    --color-sidebar-ring: var(--sidebar-ring);
+    --color-sidebar-border: var(--sidebar-border);
+    --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+    --color-sidebar-accent: var(--sidebar-accent);
+    --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+    --color-sidebar-primary: var(--sidebar-primary);
+    --color-sidebar-foreground: var(--sidebar-foreground);
+    --color-sidebar: var(--sidebar);
+    --color-chart-7: var(--chart-7);
+    --color-chart-6: var(--chart-6);
+    --color-chart-5: var(--chart-5);
+    --color-chart-4: var(--chart-4);
+    --color-chart-3: var(--chart-3);
+    --color-chart-2: var(--chart-2);
+    --color-chart-1: var(--chart-1);
+    --color-success: var(--success);
+    --color-ring: var(--ring);
+    --color-input: var(--input);
+    --color-border: var(--border);
+    --color-destructive: var(--destructive);
+    --color-accent-foreground: var(--accent-foreground);
+    --color-accent: var(--accent);
+    --color-muted-foreground: var(--muted-foreground);
+    --color-muted: var(--muted);
+    --color-secondary-foreground: var(--secondary-foreground);
+    --color-secondary: var(--secondary);
+    --color-primary-foreground: var(--primary-foreground);
+    --color-primary: var(--primary);
+    --color-popover-foreground: var(--popover-foreground);
+    --color-popover: var(--popover);
+    --color-card-foreground: var(--card-foreground);
+    --color-card: var(--card);
+    --color-foreground: var(--foreground);
+    --color-background: var(--background);
+    /* PROPOSED radii by role (design.md section 4): 4px controls, 8px containers, 16px sheets. */
+    --radius-sm: 4px;
+    --radius-md: 4px;
+    --radius-lg: 8px;
+    --radius-xl: 8px;
+    --radius-2xl: 16px;
+    --radius-3xl: 16px;
+    --radius-4xl: 16px;
+}
+
+/* Owner decision 2026-11-19: the palette follows frontend/docs/design.md section 2 (approved
+   deviation from FOUNDATIONS.md, which is not edited). shadcn variables are mapped onto the
+   design.md tokens below so nothing is hardcoded in components (R-34). Radii, fonts and
+   dimensions are PROPOSED (R-35). Chart series colours stay on FOUNDATIONS data/1-7 until the
+   owner chooses between them and the World Bank chart palette. */
+:root {
+    /* design.md tokens, under their own names */
+    --page: #f5f7f9;
+    --surface: #ffffff;
+    --surface-2: #e7edf3;
+    --tint: #e9f7fd;
+    --tint-hover: #f6fcff;
+    --line: #dae3eb;
+    --line-strong: #586e84;
+    --ink: #181f25;
+    --ink-heading: #012740;
+    --ink-muted: #4b5e71;
+    --primary-hover: #00538a;
+    --link-hover: #066db1;
+    --focus: #b6490c;
+    --focus-on-dark: #f5926c;
+    --highlight: #fff1b8;
+    --navy: #002244;
+    --scrim: rgba(0, 13, 26, 0.57);
+    --info-bg: #f6fcff;
+    --info: #00538a;
+    --info-icon: #0071bc;
+    --success-bg: #f6fef0;
+    --warning-bg: #fef3d7;
+    --warning: #473201;
+    --warning-icon: #896001;
+    --error-bg: #fdf2f2;
+    --error: #9d161d;
+    --error-icon: #c91c25;
+    --neutral-bg: #e7edf3;
+    --neutral: #3d4c5c;
+    --bar-height: 3.5rem; /* PROPOSED, 56px (design.md section 4) */
+    --rail-width: 4rem; /* 64px */
+    --side-width: 14rem; /* 224px */
+
+    /* shadcn variables */
+    --background: var(--page);
+    --foreground: var(--ink);
+    --card: var(--surface);
+    --card-foreground: var(--ink);
+    --popover: var(--surface);
+    --popover-foreground: var(--ink);
+    --primary: #004370;
+    --primary-foreground: #ffffff;
+    --secondary: var(--surface-2);
+    --secondary-foreground: var(--ink);
+    --muted: var(--surface-2);
+    --muted-foreground: var(--ink-muted);
+    --accent: var(--tint);
+    --accent-foreground: var(--ink-heading);
+    --destructive: var(--error);
+    --border: var(--line);
+    --input: var(--line-strong);
+    --ring: var(--focus);
+    --chart-1: #0071BC; /* data/1-blue (FOUNDATIONS) */
+    --chart-2: #009FDA; /* data/2-cyan */
+    --chart-3: #00AB51; /* data/3-green */
+    --chart-4: #F78D28; /* data/4-orange */
+    --chart-5: #E4002B; /* data/5-red */
+    --chart-6: #7B4FA3; /* data/6-purple */
+    --chart-7: #F2C500; /* data/7-yellow */
+    --success: #388004;
+    --radius: 0.5rem;
+    --sidebar: var(--page);
+    --sidebar-foreground: var(--ink);
+    --sidebar-primary: var(--primary);
+    --sidebar-primary-foreground: #ffffff;
+    --sidebar-accent: var(--surface-2);
+    --sidebar-accent-foreground: var(--ink);
+    --sidebar-border: var(--line);
+    --sidebar-ring: var(--focus);
+}
+
+.dark {
+    --background: oklch(0.145 0 0);
+    --foreground: oklch(0.985 0 0);
+    --card: oklch(0.205 0 0);
+    --card-foreground: oklch(0.985 0 0);
+    --popover: oklch(0.205 0 0);
+    --popover-foreground: oklch(0.985 0 0);
+    --primary: oklch(0.922 0 0);
+    --primary-foreground: oklch(0.205 0 0);
+    --secondary: oklch(0.269 0 0);
+    --secondary-foreground: oklch(0.985 0 0);
+    --muted: oklch(0.269 0 0);
+    --muted-foreground: oklch(0.708 0 0);
+    --accent: oklch(0.269 0 0);
+    --accent-foreground: oklch(0.985 0 0);
+    --destructive: oklch(0.704 0.191 22.216);
+    --border: oklch(1 0 0 / 10%);
+    --input: oklch(1 0 0 / 15%);
+    --ring: oklch(0.556 0 0);
+    --chart-1: oklch(0.87 0 0);
+    --chart-2: oklch(0.556 0 0);
+    --chart-3: oklch(0.439 0 0);
+    --chart-4: oklch(0.371 0 0);
+    --chart-5: oklch(0.269 0 0);
+    --sidebar: oklch(0.205 0 0);
+    --sidebar-foreground: oklch(0.985 0 0);
+    --sidebar-primary: oklch(0.488 0.243 264.376);
+    --sidebar-primary-foreground: oklch(0.985 0 0);
+    --sidebar-accent: oklch(0.269 0 0);
+    --sidebar-accent-foreground: oklch(0.985 0 0);
+    --sidebar-border: oklch(1 0 0 / 10%);
+    --sidebar-ring: oklch(0.556 0 0);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring;
+    }
+  body {
+    @apply bg-background text-foreground;
+    }
+  html {
+    @apply font-sans;
+    scroll-padding-top: calc(var(--bar-height) + 1rem);
+    }
+  /* design.md: tabular numerals for data. Applied where components opt in with tabular-nums. */
+}
+
+/* R-21: React Flow removes the outline on a focused node, so a keyboard user saw no focus until
+   they selected it. Show the same ring as the selected state on the widget while the node wrapper
+   has keyboard focus. Lives here, not in a Tailwind variant, because the class name contains a
+   double underscore that Tailwind arbitrary variants turn into a space. */
+.react-flow__node:focus-visible > article {
+  outline: 3px solid var(--ring);
+  outline-offset: 2px;
+}
+
+/* Contrast: React Flow's attribution link is #999 at 10px (about 2.7:1). Keep the attribution
+   (the library asks for it) but use the muted-foreground token and the 12px caption size from
+   FOUNDATIONS. Selector is `.react-flow .react-flow__attribution a` so it wins over the library CSS
+   regardless of import order. */
+.react-flow .react-flow__attribution {
+  font-size: 12px;
+}
+.react-flow .react-flow__attribution a {
+  color: var(--muted-foreground);
+}
+
+/* PDF export, a CLIENT-SIDE STOPGAP (the real export is a server job, R-39; export is PDF only,
+   R-36). `PrintReport` always holds the report as multi-page sheets. On screen it sits off-screen
+   at its real size (a `display: none` container would give every chart a zero width). Its
+   `@page` size rule is generated in the component from the layout constants. */
+[data-print-report] {
+  position: fixed;
+  inset-block-start: 0;
+  inset-inline-start: -100000px;
+  pointer-events: none;
+}
+
+@media print {
+  html,
+  body {
+    background: #fff;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+
+  /* Hide the editor UI: palette, toolbar, canvas and properties. */
+  [data-print-hide] {
+    display: none !important;
+  }
+
+  /* Show only the report, in normal flow. */
+  [data-print-report] {
+    position: static;
+    inset: auto;
+  }
+
+  [data-print-report],
+  [data-print-report] * {
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+    box-shadow: none !important;
+  }
+
+  [data-print-page] {
+    border: 0;
+    border-radius: 0;
+    break-after: page;
+    break-inside: avoid;
+  }
+
+  [data-print-page]:last-child {
+    break-after: auto;
+  }
+}
+
+/* The app has a light theme only (FOUNDATIONS defines no dark theme). React Flow 13 colours its
+   canvas with light-dark() and `color-scheme: light dark`, so on a dark OS the canvas turned black.
+   Pin it to light. `html .react-flow` is more specific than the library's `.react-flow`, so it
+   wins whatever the CSS import order. */
+html .react-flow {
+  color-scheme: light;
+}
+
+/* design.md section 10: a visible 2px focus outline, never removed. On the navy bar it uses the
+   lighter focus-on-dark token (the focus colour is 3.01:1 on navy). */
+[data-on-dark] :focus-visible {
+  outline: 2px solid var(--focus-on-dark);
+  outline-offset: 2px;
+}
