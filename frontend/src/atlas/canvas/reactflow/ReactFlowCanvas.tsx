@@ -1,0 +1,367 @@
+// The only file that imports React Flow (R-28).
+
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type DragEvent,
+  type ReactNode,
+} from "react";
+import {
+  Background,
+  Controls,
+  ReactFlow,
+  ReactFlowProvider,
+  useReactFlow,
+  type Node,
+  type NodeChangeset,
+  type NodeProps,
+} from "@xyflow/react";
+import "@xyflow/react/dist/style.css";
+
+import type { PageFrame, PlaceholderFrame } from "@/atlas/domain/layout";
+import {
+  WIDGET_HEIGHT,
+  WIDGET_WIDTH,
+  isWidgetKind,
+  type WidgetSize,
+} from "@/atlas/domain/widget";
+import { WIDGET_DRAG_MIME, type CanvasProps } from "@/atlas/canvas/types";
+
+import styles from "./canvas.module.css";
+import { ResizeHandle, type ResizePreview } from "./ResizeHandle";
+
+// `resize` is absent when the widget has no handle (no `onResize`, or it is being edited).
+interface WidgetNodeData extends Record<string, unknown> {
+  content: ReactNode;
+  resize?: {
+    widgetId: string;
+    size: WidgetSize;
+    active: boolean;
+    labels: Record<WidgetSize, string>;
+    onPreview: (preview: ResizePreview | null) => void;
+    onCommit: (id: string, size: WidgetSize) => void;
+  };
+  /** The live resize preview, only on the widget being dragged. */
+  preview: ResizePreview | null;
+}
+type WidgetFlowNode = Node<WidgetNodeData, "widget">;
+type PageFlowNode = Node<{ content: ReactNode; leaving: boolean }, "page">;
+type SlotFlowNode = Node<{ content: ReactNode }, "slot">;
+type FlowNode = WidgetFlowNode | PageFlowNode | SlotFlowNode;
+
+// The handle is added here, around the output of `renderWidget`, so the shell and the registry
+// stay unaware of it (R-29).
+function WidgetNode({ data }: NodeProps<WidgetFlowNode>) {
+  const { resize, preview } = data;
+  return (
+    <>
+      {data.content}
+      {resize ? <ResizeHandle {...resize} preview={preview} /> : null}
+    </>
+  );
+}
+
+// A report page: a decorative frame behind the widgets. The wrapper is aria-hidden, not
+// focusable, not selectable and not draggable (see the node below). The outline panel (R-17) is
+// the accessible path to the page structure.
+function PageNode({ data }: NodeProps<PageFlowNode>) {
+  return (
+    <div className={styles.sheet} data-leaving={data.leaving}>
+      {data.content}
+    </div>
+  );
+}
+
+// An empty slot of the active page layout: decorative, like a page frame (the node below is
+// aria-hidden, not focusable, selectable or draggable).
+function SlotNode({ data }: NodeProps<SlotFlowNode>) {
+  return <div className={styles.slot}>{data.content}</div>;
+}
+
+// Defined once, outside the component, so React Flow does not see a new object on every render.
+const nodeTypes = { widget: WidgetNode, page: PageNode, slot: SlotNode };
+
+// PROPOSED values (R-35). The glide is 0.7s in CSS; this window is slightly longer so the
+// transition attribute stays on until the last widget has arrived.
+const TRANSITION_WINDOW_MS = 900;
+const FIT_DELAY_MS = 60;
+const FIT_DURATION_MS = 500;
+const FIT_PADDING = 0.12;
+const REVEAL_DURATION_MS = 300;
+const REVEAL_DELAY_MS = 120; // PROPOSED (R-35)
+const REVEAL_PADDING = 0.2;
+const REDUCED_MOTION_QUERY = "(prefers-reduced-motion: reduce)";
+const NO_PAGES: PageFrame[] = [];
+const NO_SLOTS: PlaceholderFrame[] = [];
+
+function Canvas({
+  widgets,
+  selectedId,
+  ariaLabel,
+  renderWidget,
+  onSelect,
+  onMove,
+  onDropWidget,
+  onResize,
+  canResize,
+  sizeLabels,
+  mode = "freeform",
+  positions,
+  pages,
+  renderPage,
+  placeholders = NO_SLOTS,
+  renderPlaceholder,
+  reveal,
+}: CanvasProps) {
+  const { screenToFlowPosition, fitView, getZoom } = useReactFlow();
+  const freeform = mode === "freeform";
+
+  // The live width while a resize handle is dragged. Only this changes per pointer move; the widget
+  // content is not rebuilt for it (see `baseNodes` and `nodes`).
+  const [preview, setPreview] = useState<ResizePreview | null>(null);
+
+  // The controlled flow needs the measured size of each node, or React Flow keeps it hidden.
+  const [measured, setMeasured] = useState<
+    Record<string, { width: number; height: number }>
+  >({});
+
+  // A mode change opens a short transition window and asks for a fit to the content. Detected
+  // while rendering (the documented "adjust state on prop change" pattern), not in an effect.
+  const [previousMode, setPreviousMode] = useState(mode);
+  const [transitioning, setTransitioning] = useState(false);
+  const [fitTick, setFitTick] = useState(0);
+  if (mode !== previousMode) {
+    setPreviousMode(mode);
+    setTransitioning(true);
+    setFitTick((tick) => tick + 1);
+  }
+
+  // The last pages that were drawn, so the sheets can fade out when going back to freeform.
+  const [lastPages, setLastPages] = useState<PageFrame[]>([]);
+  const currentPages = pages ?? NO_PAGES;
+  if (currentPages.length > 0 && currentPages !== lastPages) {
+    setLastPages(currentPages);
+  }
+  const leaving = currentPages.length === 0;
+  const shownPages = leaving ? (transitioning ? lastPages : NO_PAGES) : currentPages;
+
+  useEffect(() => {
+    if (fitTick === 0) return;
+    // Reduced motion: no animated viewport, no glide (the CSS also makes both near-instant).
+    const reduced = window.matchMedia(REDUCED_MOTION_QUERY).matches;
+    const fitTimer = window.setTimeout(() => {
+      void fitView({
+        duration: reduced ? 0 : FIT_DURATION_MS,
+        padding: FIT_PADDING,
+      });
+    }, FIT_DELAY_MS);
+    const endTimer = window.setTimeout(
+      () => setTransitioning(false),
+      TRANSITION_WINDOW_MS
+    );
+    return () => {
+      window.clearTimeout(fitTimer);
+      window.clearTimeout(endTimer);
+    };
+  }, [fitTick, fitView]);
+
+  // Reveal request from the outline: centre on that widget, never zoom in (the current zoom is the
+  // ceiling; a widget larger than the view zooms out just enough). Instant under reduced motion.
+  // The request present at mount is treated as already handled.
+  const handledReveal = useRef(reveal?.tick ?? 0);
+  const revealId = reveal?.id;
+  const revealTick = reveal?.tick ?? 0;
+  useEffect(() => {
+    if (!revealId || revealTick === handledReveal.current) return;
+    // A short delay: fitView skips nodes that are not measured yet, and a widget added in the same
+    // action (a page template) is not measured on the first frame. The request is marked handled
+    // inside the timer, so a re-run reschedules it instead of losing it.
+    const timer = window.setTimeout(() => {
+      handledReveal.current = revealTick;
+      const reduced = window.matchMedia(REDUCED_MOTION_QUERY).matches;
+      void fitView({
+        nodes: [{ id: revealId }],
+        duration: reduced ? 0 : REVEAL_DURATION_MS,
+        padding: REVEAL_PADDING,
+        maxZoom: getZoom(),
+      });
+    }, REVEAL_DELAY_MS);
+    return () => window.clearTimeout(timer);
+  }, [revealId, revealTick, fitView, getZoom]);
+
+  const baseNodes = useMemo<FlowNode[]>(() => {
+    const pageNodes: PageFlowNode[] = shownPages.map((page) => ({
+      id: page.id,
+      type: "page",
+      position: page.origin,
+      data: { content: renderPage?.(page) ?? null, leaving },
+      style: { width: page.size.width, height: page.size.height },
+      measured: { width: page.size.width, height: page.size.height },
+      draggable: false,
+      selectable: false,
+      focusable: false,
+      deletable: false,
+      connectable: false,
+      zIndex: 0,
+      className: styles.pageNode,
+      ariaRole: "presentation",
+      domAttributes: { "aria-hidden": true },
+    }));
+    // Empty slots sit above the page frames and below the widgets, and never take the pointer.
+    const slotNodes: SlotFlowNode[] = placeholders.map((slot) => {
+      const width = WIDGET_WIDTH[slot.size];
+      return {
+        id: slot.id,
+        type: "slot",
+        position: slot.position,
+        data: { content: renderPlaceholder?.(slot) ?? null },
+        style: { width, height: WIDGET_HEIGHT },
+        measured: { width, height: WIDGET_HEIGHT },
+        draggable: false,
+        selectable: false,
+        focusable: false,
+        deletable: false,
+        connectable: false,
+        zIndex: 0,
+        className: styles.slotNode,
+        ariaRole: "presentation",
+        domAttributes: { "aria-hidden": true },
+      };
+    });
+    const widgetNodes: WidgetFlowNode[] = widgets.map((widget) => ({
+      id: widget.id,
+      type: "widget",
+      position: positions?.[widget.id] ?? widget.position,
+      data: {
+        content: renderWidget(widget, widget.id === selectedId),
+        preview: null,
+        resize:
+          onResize && sizeLabels && (canResize?.(widget) ?? true)
+            ? {
+                widgetId: widget.id,
+                size: widget.size,
+                active: widget.id === selectedId,
+                labels: sizeLabels,
+                onPreview: setPreview,
+                onCommit: onResize,
+              }
+            : undefined,
+      },
+      selected: widget.id === selectedId,
+      style: { width: WIDGET_WIDTH[widget.size] },
+      measured: measured[widget.id],
+      zIndex: 1,
+    }));
+    return [...pageNodes, ...slotNodes, ...widgetNodes];
+  }, [
+    shownPages,
+    leaving,
+    renderPage,
+    placeholders,
+    renderPlaceholder,
+    widgets,
+    positions,
+    selectedId,
+    renderWidget,
+    measured,
+    onResize,
+    canResize,
+    sizeLabels,
+  ]);
+
+  // While dragging, only the dragged node changes: its width follows the pointer.
+  const nodes = useMemo<FlowNode[]>(() => {
+    if (!preview) return baseNodes;
+    return baseNodes.map((node) =>
+      node.type === "widget" && node.id === preview.id
+        ? ({
+            ...node,
+            style: { width: preview.width },
+            data: { ...node.data, preview },
+          } as FlowNode)
+        : node
+    );
+  }, [baseNodes, preview]);
+
+  const handleNodesChange = useCallback(
+    (changes: NodeChangeset<FlowNode>) => {
+      for (const change of changes) {
+        if (change.type === "dimensions" && change.dimensions) {
+          const { width, height } = change.dimensions;
+          setMeasured((current) => {
+            const previous = current[change.id];
+            if (previous?.width === width && previous?.height === height) {
+              return current;
+            }
+            return { ...current, [change.id]: { width, height } };
+          });
+        } else if (change.type === "position" && change.position) {
+          // Layout is derived in the report modes, so a position change there is never stored.
+          if (freeform) onMove(change.id, change.position);
+        } else if (change.type === "select" && change.selected) {
+          onSelect(change.id);
+        }
+      }
+    },
+    [freeform, onMove, onSelect]
+  );
+
+  const handleDragOver = useCallback((event: DragEvent) => {
+    if (event.dataTransfer.types.includes(WIDGET_DRAG_MIME)) {
+      event.preventDefault();
+      event.dataTransfer.dropEffect = "copy";
+    }
+  }, []);
+
+  const handleDrop = useCallback(
+    (event: DragEvent) => {
+      const kind = event.dataTransfer.getData(WIDGET_DRAG_MIME);
+      if (!isWidgetKind(kind)) return;
+      event.preventDefault();
+      onDropWidget(
+        kind,
+        screenToFlowPosition({ x: event.clientX, y: event.clientY })
+      );
+    },
+    [onDropWidget, screenToFlowPosition]
+  );
+
+  return (
+    <ReactFlow
+      aria-label={ariaLabel}
+      className={styles.flow}
+      data-transition={!freeform || transitioning}
+      data-resizing={preview !== null}
+      nodes={nodes}
+      edges={[]}
+      nodeTypes={nodeTypes}
+      onNodesChange={handleNodesChange}
+      onPaneClick={() => onSelect(null)}
+      // A transition on the dragged node would lag behind the pointer.
+      onNodeDragStart={() => setTransitioning(false)}
+      onDragOver={handleDragOver}
+      onDrop={handleDrop}
+      // Dragging is off in the report modes. Pan, zoom and selection stay on.
+      nodesDraggable={freeform}
+      defaultViewport={{ x: 40, y: 40, zoom: 0.75 }}
+      minZoom={0.2}
+      maxZoom={2}
+      // The Delete key stays off: delete is a button on the widget and in the outline, with Undo (R-10).
+      deleteKeyCode={null}
+    >
+      <Background gap={24} />
+      <Controls showInteractive={false} />
+    </ReactFlow>
+  );
+}
+
+export function ReactFlowCanvas(props: CanvasProps) {
+  return (
+    <ReactFlowProvider>
+      <Canvas {...props} />
+    </ReactFlowProvider>
+  );
+}

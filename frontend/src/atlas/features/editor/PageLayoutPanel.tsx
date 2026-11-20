@@ -1,0 +1,155 @@
+import { useId } from "react";
+import { Check, SquareDashed } from "lucide-react";
+
+import {
+  isPageLayoutId,
+  slotCount,
+  type PageLayoutId,
+  type PageLayoutPreset,
+} from "@/atlas/domain/page-layout";
+import type { WidgetSize } from "@/atlas/domain/widget";
+import { messages } from "@/atlas/platform/messages";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+
+import { PaneSection } from "./PaneSection";
+
+// Visible focus (R-21). shadcn's own ring is a 50% tint, so add a solid outline. `outline-none` in
+// the shadcn base also clears the width, so the solid style is restated (Tailwind 4).
+const FOCUS =
+  "focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-ring";
+
+// The value of the "No layout" item: a ToggleGroup value cannot be null.
+const NONE = "none";
+
+// Thumbnail columns: a page row is six columns, so a third is 2, a half is 3 and a full is 6.
+const SPAN: Record<WidgetSize, string> = {
+  third: "col-span-2",
+  half: "col-span-3",
+  full: "col-span-6",
+};
+
+// A mini diagram of one page's grid, built from CSS. Decorative: the option's name carries the
+// meaning (R-20), so the whole diagram is aria-hidden. Tokens only (R-34).
+function Diagram({ preset }: { preset: PageLayoutPreset }) {
+  return (
+    <span
+      aria-hidden="true"
+      className="flex aspect-[8/7] w-full flex-col gap-1 rounded-sm border border-border bg-card p-1.5"
+    >
+      {preset.rows.map((row, rowIndex) => (
+        <span key={rowIndex} className="grid min-h-0 flex-1 grid-cols-6 gap-1">
+          {row.map((size, slotIndex) => (
+            <span
+              key={slotIndex}
+              className={`${SPAN[size]} rounded-xs border border-input bg-muted`}
+            />
+          ))}
+        </span>
+      ))}
+    </span>
+  );
+}
+
+// The active option shows by more than colour (R-20): a thicker border plus a check mark. The padding
+// shrinks as the border grows, so the thumbnail does not shift.
+const OPTION =
+  `relative h-auto min-w-0 w-full whitespace-normal border border-input p-2 text-start ` +
+  `data-[state=on]:border-2 data-[state=on]:border-ring data-[state=on]:bg-accent data-[state=on]:p-1.75 ${FOCUS}`;
+
+function CheckMark() {
+  return (
+    <span
+      aria-hidden="true"
+      className="absolute end-1 top-1 flex size-4 items-center justify-center rounded-full bg-primary text-primary-foreground"
+    >
+      <Check className="size-3" />
+    </span>
+  );
+}
+
+// Presentational (R-27). The "Page layouts" section of the left pane: a labelled single-choice group
+// of thumbnail buttons. The group is a radio group, so Tab enters it once and the arrow keys move
+// between options. Choosing the active option again does nothing (an empty value must not deselect).
+export function PageLayoutPanel({
+  layouts,
+  activeId,
+  announcement,
+  onChange,
+  open,
+  onToggle,
+}: {
+  layouts: readonly PageLayoutPreset[];
+  /** Null means "No layout". */
+  activeId: PageLayoutId | null;
+  /** Text for the polite live region. One new text per choice (R-19). */
+  announcement: string;
+  onChange: (id: PageLayoutId | null) => void;
+  open: boolean;
+  onToggle: () => void;
+}) {
+  const baseId = useId();
+  const helpId = `${baseId}-help`;
+
+  const activeName =
+    activeId === null ? messages.pageLayout.none : messages.pageLayout.presets[activeId];
+
+  return (
+    <PaneSection
+      title={messages.pageLayout.title}
+      // The current state stays visible while folded (and is part of the button's name).
+      summary={activeName}
+      open={open}
+      onToggle={onToggle}
+      announcement={announcement}
+    >
+      <p id={helpId} className="text-xs text-muted-foreground">
+        {messages.pageLayout.description}
+      </p>
+
+      <ToggleGroup
+        type="single"
+        variant="outline"
+        value={activeId ?? NONE}
+        aria-label={messages.pageLayout.groupLabel}
+        aria-describedby={helpId}
+        // `grid-cols-1`-style discipline: a grid with minmax(0, 1fr) columns never grows to its
+        // widest child, so the pane does not overflow sideways.
+        className="grid w-full grid-cols-[repeat(2,minmax(0,1fr))] items-stretch gap-2"
+        // An empty value (choosing the active item again) must not deselect: ignore it.
+        onValueChange={(value) => {
+          if (value === NONE) onChange(null);
+          else if (isPageLayoutId(value)) onChange(value);
+        }}
+      >
+        <ToggleGroupItem
+          value={NONE}
+          className={`${OPTION} col-span-2 justify-start gap-2`}
+        >
+          <SquareDashed aria-hidden="true" className="size-5 text-muted-foreground" />
+          <span className="text-xs font-medium">{messages.pageLayout.none}</span>
+          {activeId === null ? <CheckMark /> : null}
+        </ToggleGroupItem>
+
+        {layouts.map((preset) => {
+          const name = messages.pageLayout.presets[preset.id];
+          const slots = messages.pageLayout.slots(slotCount(preset));
+          return (
+            <ToggleGroupItem
+              key={preset.id}
+              value={preset.id}
+              className={`${OPTION} flex-col items-stretch gap-1.5`}
+            >
+              <Diagram preset={preset} />
+              {/* The accessible name comes from the visible text (WCAG 2.5.3, Label in Name); the
+                  sr-only comma keeps it reading "Three across, 3 slots". */}
+              <span className="block text-xs leading-tight font-medium">{name}</span>
+              <span className="sr-only">, </span>
+              <span className="block text-xs leading-tight text-muted-foreground">{slots}</span>
+              {activeId === preset.id ? <CheckMark /> : null}
+            </ToggleGroupItem>
+          );
+        })}
+      </ToggleGroup>
+    </PaneSection>
+  );
+}

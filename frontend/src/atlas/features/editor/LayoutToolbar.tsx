@@ -1,0 +1,96 @@
+import { Check, Download, FileText, Files, LayoutGrid, type LucideIcon } from "lucide-react";
+
+import { LAYOUT_MODES, isLayoutMode, type LayoutMode } from "@/atlas/domain/layout";
+import { messages } from "@/atlas/platform/messages";
+import { Button } from "@/components/ui/button";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+
+const MODE_ICONS: Record<LayoutMode, LucideIcon> = {
+  freeform: LayoutGrid,
+  single: FileText,
+  multi: Files,
+};
+
+// Visible focus (R-21). shadcn's own ring is a 50% tint, so add a solid outline. The `outline-none`
+// in the shadcn base also clears the width, so the solid style is restated.
+const FOCUS =
+  "focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-ring";
+
+const HINT_ID = "layout-toolbar-pdf-hint";
+
+// Presentational (R-27). A slim bar above the canvas: the layout mode toggle, a status line for the
+// report modes, and the PDF button. The live region announces a mode change once (R-19).
+export function LayoutToolbar({
+  mode,
+  status,
+  announcement,
+  onModeChange,
+  onDownload,
+}: {
+  mode: LayoutMode;
+  /** "3 pages, 7 widgets" in the report modes, empty in freeform. */
+  status: string;
+  /** Text for the polite live region. Empty until the first change. */
+  announcement: string;
+  onModeChange: (mode: LayoutMode) => void;
+  onDownload: () => void;
+}) {
+  return (
+    <div
+      role="group"
+      aria-label={messages.layout.toolbarLabel}
+      className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-border bg-card px-4 py-2"
+    >
+      <ToggleGroup
+        type="single"
+        variant="outline"
+        spacing={1}
+        value={mode}
+        aria-label={messages.layout.groupLabel}
+        // An empty value (clicking the active item) must not deselect: ignore it.
+        onValueChange={(value) => {
+          if (isLayoutMode(value)) onModeChange(value);
+        }}
+      >
+        {LAYOUT_MODES.map((item) => {
+          const Icon = MODE_ICONS[item];
+          const active = item === mode;
+          return (
+            <ToggleGroupItem
+              key={item}
+              value={item}
+              className={`${FOCUS} data-[state=on]:bg-accent data-[state=on]:font-semibold data-[state=on]:text-accent-foreground`}
+            >
+              <Icon aria-hidden="true" />
+              {messages.layout.modes[item]}
+              {/* The selected item also carries a check mark, so selection is not colour alone (R-20). */}
+              {active ? <Check aria-hidden="true" /> : null}
+            </ToggleGroupItem>
+          );
+        })}
+      </ToggleGroup>
+
+      <span className="text-xs text-muted-foreground">{status}</span>
+
+      <div className="ms-auto flex items-center gap-3">
+        <span id={HINT_ID} className="text-xs text-muted-foreground">
+          {messages.print.hint}
+        </span>
+        <Button
+          type="button"
+          size="sm"
+          className={FOCUS}
+          aria-describedby={HINT_ID}
+          onClick={onDownload}
+        >
+          <Download aria-hidden="true" />
+          {messages.print.download}
+        </Button>
+      </div>
+
+      <div role="status" aria-live="polite" className="sr-only">
+        {announcement}
+      </div>
+    </div>
+  );
+}

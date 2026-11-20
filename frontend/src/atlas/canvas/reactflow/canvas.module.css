@@ -1,0 +1,197 @@
+/* Canvas-scoped styles for the layout modes. Lives next to the only file that imports React Flow
+   (R-28). A CSS module, because Next.js allows global CSS only from _app, and React Flow's node
+   class names need `:global()` here.
+
+   PROPOSED values (R-35), copied from the landing hero so the canvas and the hero feel alike:
+   the easing, the 16px sheet radius, the navy-tinted shadow (built from `--accent-foreground`,
+   which is brand/navy, so no new colour) and the 0.7s glide. None is in FOUNDATIONS.md. */
+.flow {
+  --canvas-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --canvas-glide: 0.7s;
+  --canvas-sheet-in: 0.55s;
+  --canvas-radius-sheet: 16px;
+  --canvas-shade: color-mix(in srgb, var(--accent-foreground) 14%, transparent);
+  --canvas-shade-soft: color-mix(in srgb, var(--accent-foreground) 6%, transparent);
+  --canvas-shadow-sheet:
+    0 14px 36px -10px var(--canvas-shade), 0 2px 6px var(--canvas-shade-soft);
+}
+
+/* Widgets glide to their derived positions. The attribute is on only in the report modes and for a
+   short window after a mode change, never while the user drags in freeform: a transition on the
+   dragged node would make it lag behind the pointer. Only transform, width and height animate. */
+.flow[data-transition="true"] :global(.react-flow__node) {
+  transition:
+    transform var(--canvas-glide) var(--canvas-ease),
+    width var(--canvas-glide) var(--canvas-ease),
+    height var(--canvas-glide) var(--canvas-ease);
+}
+
+/* Page frames are decorative: they never take pointer events, so a click on a sheet falls through
+   to the pane and clears the selection. */
+.pageNode {
+  pointer-events: none;
+}
+
+/* Empty slots of the active page layout: decorative too. The fade-in is the sheet's, shortened. */
+.slotNode {
+  pointer-events: none;
+}
+
+.slot {
+  inline-size: 100%;
+  block-size: 100%;
+  animation: slot-in var(--canvas-sheet-in) var(--canvas-ease) both;
+}
+
+@keyframes slot-in {
+  from {
+    opacity: 0;
+    transform: scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.sheet {
+  inline-size: 100%;
+  block-size: 100%;
+  position: relative;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--canvas-radius-sheet);
+  box-shadow: var(--canvas-shadow-sheet);
+  animation: sheet-in var(--canvas-sheet-in) var(--canvas-ease) both;
+}
+
+.sheet[data-leaving="true"] {
+  animation-name: sheet-out;
+  animation-fill-mode: forwards;
+}
+
+@keyframes sheet-in {
+  from {
+    opacity: 0;
+    transform: scale(0.96) translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes sheet-out {
+  from {
+    opacity: 1;
+    transform: none;
+  }
+  to {
+    opacity: 0;
+    transform: scale(0.96) translateY(14px);
+  }
+}
+
+/* While a resize drag runs, no glide: the dragged width must follow the pointer. Placed after the
+   rule above so it wins at equal specificity. On release the attribute goes off in the same render
+   as the new size, so the report modes glide from the pointer width to the snapped width. */
+.flow[data-resizing="true"] :global(.react-flow__node) {
+  transition: none;
+}
+
+/* Resize handle (PROPOSED values, R-35): a 20px wide, 64px tall hit area straddling the right edge,
+   a 4px by 28px grip, a dashed ring-coloured ghost of the size it will snap to, and a caption-size
+   pill with the size name. Colours are tokens only. Physical right edge on purpose: nodes grow
+   rightward from their left edge whatever the text direction. */
+.handle {
+  position: absolute;
+  inset-block-start: 50%;
+  right: -10px;
+  inline-size: 20px;
+  block-size: 64px;
+  transform: translateY(-50%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: col-resize;
+  touch-action: none;
+  opacity: 0;
+  z-index: 2;
+}
+
+/* Shown on hover and on the selected widget (hover is only a convenience: the Size control is the
+   keyboard path), and for the whole drag. */
+:global(.react-flow__node):hover .handle,
+.handle[data-active="true"] {
+  opacity: 1;
+}
+
+.grip {
+  inline-size: 8px;
+  block-size: 36px;
+  border-radius: 4px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  box-shadow: var(--canvas-shadow-sheet);
+  position: relative;
+}
+
+.grip::after {
+  content: "";
+  position: absolute;
+  inset-block: 8px;
+  inset-inline-start: 2px;
+  inline-size: 2px;
+  border-radius: 1px;
+  background: var(--muted-foreground);
+}
+
+.handle:hover .grip,
+.handle[data-dragging="true"] .grip {
+  border-color: var(--ring);
+}
+
+.handle:hover .grip::after,
+.handle[data-dragging="true"] .grip::after {
+  background: var(--ring);
+}
+
+.ghost {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  border: 2px dashed var(--ring);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--ring) 6%, transparent);
+  pointer-events: none;
+  z-index: 1;
+}
+
+.pill {
+  position: absolute;
+  inset-block-start: 50%;
+  right: 22px;
+  transform: translateY(-50%);
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--primary);
+  color: var(--primary-foreground);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 16px;
+  pointer-events: none;
+  white-space: nowrap;
+  z-index: 3;
+}
+
+/* Reduced motion: effectively instant. */
+@media (prefers-reduced-motion: reduce) {
+  .flow[data-transition="true"] :global(.react-flow__node) {
+    transition-duration: 0.01ms;
+  }
+
+  .sheet,
+  .slot {
+    animation-duration: 0.01ms;
+  }
+}
