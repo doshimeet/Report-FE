@@ -1,0 +1,1454 @@
+/* Landing hero: layout, per-scene coordinates and transitions for the six-scene storyboard.
+   Everything here is PROPOSED (R-35). Colours come from the global tokens (--card, --border,
+   --primary, --accent-foreground, --chart-N, --success, ...). The only colour not in FOUNDATIONS
+   is --hero-stage-warm, scoped to .root below.
+   One markup, two compositions, one storyboard:
+   - 961px and wider: a landscape stage. Scenes 1, 2, 5, 6 are compositions on a 1000 by 560 box;
+     scenes 3 and 4 place tiles from per-mode --x, --y, --w and --h in percent and px.
+   - 960px and narrower (phones and tablets): a portrait 3:4 stage that is a size container
+     (container-type: inline-size). Every coordinate is in cqw, so the whole stage is a 100 by 133
+     unit space that scales with the stage width and needs no JS measurement. Scenes are re-laid out
+     vertically (see each section). Tiles use a six-column grid (third = 2 columns, half = 3,
+     full = 6) in single and multi layouts and a scatter in freeform.
+   Positions of the tiles are logical (inset-inline-start, inline-size) so they mirror in
+   right-to-left. The scene compositions line up with physical SVG overlays and the cursor is placed
+   from pixel measurements, so those use physical left/top (marked). The stage carries data-scene
+   (sources, engine, widgets, pages, download, result), data-mode (freeform, single, multi) and
+   data-playing. Scene layers cross-fade; their animations restart because React remounts the layer
+   content on every entry (see HeroScenes.tsx). Timings are absolute (animation-delay plus duration)
+   and each fits inside its scene length in hero-player.ts; only the sources scene scales with
+   --scene-ms. */
+
+.root {
+  --hero-stage-warm: var(--background);
+  --hero-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --hero-shade: color-mix(in srgb, var(--accent-foreground) 14%, transparent);
+  --hero-shade-soft: color-mix(in srgb, var(--accent-foreground) 6%, transparent);
+  --hero-shadow-window: 0 24px 54px -14px var(--hero-shade), 0 4px 14px -2px var(--hero-shade-soft);
+  --hero-shadow-widget: 0 12px 28px -8px var(--hero-shade), 0 2px 6px var(--hero-shade-soft);
+  --hero-shadow-widget-lift: 0 18px 36px -10px var(--hero-shade), 0 4px 10px var(--hero-shade-soft);
+  --hero-shadow-sheet: 0 14px 36px -10px var(--hero-shade), 0 2px 6px var(--hero-shade-soft);
+  --hero-shadow-dock: 0 12px 30px -6px var(--hero-shade);
+  --hero-radius-window: 20px;
+  --hero-radius-sheet: 16px;
+  --hero-radius-widget: 14px;
+  --hero-radius-inset: 10px;
+  --hero-radius-node: 24px;
+  /* World map (decoration): retune colour, dot size and strength here. PROPOSED (R-35). */
+  --hero-map-size: 6.2; /* dot diameter in map units; the lattice step is 10 */
+  /* Gradient across the dots, top left to bottom right (stop offsets are in HeroMap.tsx). Colours
+     are existing tokens; each stop has its own opacity. Contrast budget (R-18): body text (#4D4D4D)
+     needs 4.5:1 on the darkest dot, so the darker the stop the lower its opacity. g0 is a light
+     cyan (brand/blue mixed with the card white), g1 brand/blue, g2 brand/blue-dark, g3 navy. */
+  --hero-map-g0: color-mix(in srgb, var(--chart-2) 60%, var(--card));
+  --hero-map-g0-o: 0.55;
+  --hero-map-g1: var(--chart-2);
+  --hero-map-g1-o: 0.44;
+  --hero-map-g2: var(--chart-1);
+  --hero-map-g2-o: 0.36;
+  --hero-map-g3: var(--accent-foreground);
+  --hero-map-g3-o: 0.22;
+  /* Per-continent modulation: a 0 to 1 multiplier on the gradient (it only lightens, so it never
+     lowers contrast). */
+  --hero-map-na-o: 1;
+  --hero-map-eu-o: 1;
+  --hero-map-as-o: 0.94;
+  --hero-map-af-o: 0.9;
+  --hero-map-sa-o: 0.88;
+  --hero-map-oc-o: 0.88;
+  /* Workspace window: surface share of --card (the rest lets the map through) and backdrop blur. */
+  --hero-window-surface: 46%;
+  --hero-window-blur: 1px;
+  --hero-grid-dot: var(--border); /* the stage dot grid at its original, full strength */
+
+  position: relative;
+  overflow: hidden; /* clips the oversized map: no sideways page overflow */
+  background: var(--hero-stage-warm);
+  border-block-end: 1px solid var(--border);
+  padding-block: 16px 28px;
+}
+
+/* Everything readable sits above the map layer. */
+.content {
+  position: relative;
+  z-index: 1;
+}
+
+/* Hero background: the decorative world map, behind the headline and the window. It is a child of
+   .windowWrap (same box as the window), takes no space (absolute), no pointer events, and is
+   wider than the page: the section (.root) clips it. */
+.bg {
+  position: absolute;
+  inset: 0;
+  z-index: -1; /* inside .content's stacking context: behind the window and the headline */
+  pointer-events: none;
+}
+
+/* The window's box. The map layer lives in it, centred on it (top 50%), so the map's vertical
+   centre is the window's vertical centre at every width with no measurement. */
+.windowWrap {
+  position: relative;
+}
+
+/* Phones and tablets: tighter radii, because the tiles are small. */
+@media (max-width: 960px) {
+  .root {
+    --hero-radius-window: 16px;
+    --hero-radius-sheet: 12px;
+    --hero-radius-widget: 9px;
+    --hero-radius-inset: 6px;
+    --hero-radius-node: 18px;
+    /* The map dots are smaller here: a lighter surface and less blur keep them readable. */
+    --hero-window-surface: 44%;
+    --hero-window-blur: 1px;
+  }
+}
+
+.window {
+  background: var(--card); /* fallback: opaque where backdrop-filter is unsupported */
+  border: 1px solid var(--border);
+  border-radius: var(--hero-radius-window);
+  box-shadow: var(--hero-shadow-window);
+  overflow: hidden;
+}
+
+/* Slightly see-through window (chrome, stage and controller share this one surface; their own
+   backgrounds are transparent, so the translucency is not stacked). Scene content keeps solid
+   card backgrounds. */
+@supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
+  .window {
+    background: color-mix(in srgb, var(--card) var(--hero-window-surface), transparent);
+    -webkit-backdrop-filter: blur(var(--hero-window-blur));
+    backdrop-filter: blur(var(--hero-window-blur));
+  }
+}
+
+/* Below 961px the window is a centred card no wider than 34rem, so a tablet does not get a stage
+   taller than the screen. On a phone it fills the page gutter. */
+@media (max-width: 960px) {
+  .window {
+    max-inline-size: 34rem;
+    margin-inline: auto;
+  }
+}
+
+/* ---- Headline block above the window ---- */
+.focal {
+  margin: 0 auto 20px;
+  max-inline-size: 46rem;
+  text-align: center;
+}
+
+.eyebrow {
+  margin-block-end: 10px;
+}
+
+.title {
+  font-size: clamp(1.75rem, 2.5vw, 2.35rem);
+  line-height: 1.12;
+  letter-spacing: -0.03em;
+}
+
+.sub {
+  margin: 12px auto 0;
+  max-inline-size: 40ch;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  margin-block-start: 18px;
+}
+
+/* ---- Stage: shared look ---- */
+.stage {
+  position: relative;
+  background-color: transparent; /* the window surface shows through; the dot grid stays */
+  background-image: radial-gradient(var(--hero-grid-dot) 1.25px, transparent 1.25px);
+  background-size: 22px 22px;
+  overflow: hidden;
+}
+
+/* The map: the whole map fits across the section and is centred on the window's height, so the
+   continents are recognisable. The radial mask fades it into the page band (bright in the middle,
+   gone at the edges). It fades in once (1.6s), never loops. PROPOSED values (R-35). */
+.map {
+  position: absolute;
+  inset-block-start: 50%;
+  inset-inline-start: 50%;
+  inline-size: min(112vw, 1700px); /* whole map visible, centred on the window's height */
+  block-size: auto;
+  transform: translate(-50%, -50%);
+  animation: mapIn 1.6s ease both;
+  -webkit-mask-image: radial-gradient(ellipse 60% 70% at 50% 50%, black 58%, transparent 100%);
+  mask-image: radial-gradient(ellipse 60% 70% at 50% 50%, black 58%, transparent 100%);
+}
+
+.map path {
+  stroke-width: var(--hero-map-size);
+}
+.map path[data-region="na"] { opacity: var(--hero-map-na-o); }
+.map path[data-region="eu"] { opacity: var(--hero-map-eu-o); }
+.map path[data-region="as"] { opacity: var(--hero-map-as-o); }
+.map path[data-region="af"] { opacity: var(--hero-map-af-o); }
+.map path[data-region="sa"] { opacity: var(--hero-map-sa-o); }
+.map path[data-region="oc"] { opacity: var(--hero-map-oc-o); }
+
+/* The two compositions of an SVG overlay: the unused one is not rendered. */
+@media (max-width: 960px) {
+  .onWide {
+    display: none;
+  }
+}
+@media (min-width: 961px) {
+  .onTall {
+    display: none;
+  }
+}
+
+/* Scene layers (sources, engine, download, result) and the tile layer cross-fade. */
+.layer,
+.tilesLayer {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition:
+    opacity 0.55s ease,
+    visibility 0s linear 0.55s;
+}
+
+.layer {
+  display: grid;
+  place-items: center;
+  z-index: 4;
+}
+
+.tilesLayer {
+  display: block;
+  z-index: 5;
+}
+
+.layer[data-active="true"],
+.tilesLayer[data-active="true"] {
+  opacity: 1;
+  visibility: visible;
+  transition:
+    opacity 0.55s ease 0.2s,
+    visibility 0s;
+}
+
+.node {
+  position: absolute;
+  aspect-ratio: 1;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--hero-radius-node);
+  box-shadow: var(--hero-shadow-sheet);
+  overflow: hidden;
+}
+
+/* The logo sits directly on the stage: same box as a node, no card. */
+.bare {
+  position: absolute;
+  aspect-ratio: 1;
+}
+
+.s1Left,
+.s1Right,
+.s1Engine {
+  animation: var(--scene-ms) var(--hero-ease) both;
+}
+
+/* The two marks stay apart for the whole scene: they appear, send pulses to the engine mark, then
+   dim and shrink back. They never move toward each other. */
+.s1Left,
+.s1Right {
+  animation-name: s1Mark;
+}
+
+/* Pulses from each mark into the engine mark: a faint line and a flow of round dots. */
+.s1Pulse {
+  animation: s1Pulse var(--scene-ms) ease both;
+}
+
+.s1Line,
+.s1Flow {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.s1Flow {
+  stroke-dasharray: 0.1 26;
+  animation: s2Flow 1.1s linear infinite;
+}
+
+.tall .s1Flow {
+  --dash: -12.1;
+  stroke-dasharray: 0.1 12;
+}
+
+.s1Engine {
+  z-index: 3;
+  animation-name: s1Engine;
+}
+
+.s1Burst {
+  position: absolute;
+  z-index: 1;
+  aspect-ratio: 1;
+  border: 3px solid var(--chart-2);
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  opacity: 0;
+  animation: s1Burst var(--scene-ms) ease-out both;
+}
+
+.s2Lines {
+  position: absolute;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+  overflow: visible;
+}
+
+.s2Dot,
+.s2Line,
+.s2Flow,
+.s2OutLine,
+.s2OutFlow {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.s2Dot {
+  animation: s2Pop 0.5s var(--hero-ease) calc(var(--i) * 110ms) backwards;
+}
+
+.s2Line {
+  animation: fadeIn 0.6s ease calc(0.3s + var(--i) * 110ms) backwards;
+}
+
+.s2Flow,
+.s2OutFlow {
+  stroke-dasharray: 0.1 26;
+}
+
+/* Portrait overlays use a 400 unit wide viewBox, so their dash pattern is shorter. */
+.tall .s2Flow,
+.tall .s2OutFlow,
+.tall .s6Flow {
+  --dash: -12.1;
+  stroke-dasharray: 0.1 12;
+}
+
+.s2Flow {
+  animation:
+    fadeIn 0.4s ease calc(0.9s + var(--i) * 90ms) backwards,
+    s2Flow 1.1s linear calc(0.9s + var(--i) * 90ms) infinite;
+}
+
+.s2OutLine {
+  animation: fadeIn 0.6s ease calc(1.6s + var(--i) * 500ms) backwards;
+}
+
+.s2OutFlow {
+  animation:
+    fadeIn 0.4s ease calc(1.9s + var(--i) * 500ms) backwards,
+    s2Flow 1.1s linear calc(1.9s + var(--i) * 500ms) infinite;
+}
+
+.s2Glow {
+  position: absolute;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle,
+    color-mix(in srgb, var(--chart-2) 38%, transparent),
+    transparent 68%
+  );
+  transform: translate(-50%, -50%);
+  animation:
+    fadeIn 0.8s ease 0.2s backwards,
+    s2Glow 2.4s ease-in-out 1s infinite alternate;
+}
+
+.s2Hub {
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  animation: s2HubIn 0.7s var(--hero-ease) 0.2s backwards;
+}
+
+.s2Chart {
+  position: absolute;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--hero-radius-widget);
+  box-shadow: var(--hero-shadow-widget);
+}
+
+.s2Reveal {
+  block-size: 100%;
+}
+
+.s2ChartA .s2Reveal {
+  animation: s2Wipe 0.9s var(--hero-ease) 2.1s backwards;
+}
+
+.s2ChartB .s2Reveal {
+  animation: s2Wipe 0.9s var(--hero-ease) 2.6s backwards;
+}
+
+.s2ChartC .s2Reveal {
+  animation: s2Wipe 0.9s var(--hero-ease) 3.1s backwards;
+}
+
+/* ---- Scenes 3 and 4: the tile layer (sheets, page bar, hub, tiles), shared look ---- */
+.sheet {
+  display: block;
+  position: absolute;
+  z-index: 2;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--hero-radius-sheet);
+  box-shadow: var(--hero-shadow-sheet);
+  opacity: 0;
+  pointer-events: none;
+  transform: scale(0.96) translateY(14px);
+  transition:
+    opacity 0.55s var(--hero-ease),
+    transform 0.65s var(--hero-ease),
+    inset-inline-start 0.78s var(--hero-ease),
+    inset-block-start 0.78s var(--hero-ease),
+    inline-size 0.78s var(--hero-ease),
+    block-size 0.78s var(--hero-ease);
+}
+
+.stage[data-mode="single"] .sheetSingle,
+.stage[data-mode="multi"] .sheetOne,
+.stage[data-mode="multi"] .sheetTwo {
+  opacity: 1;
+  transform: scale(1) translateY(0);
+}
+
+/* Decorative app bar: replaces the headline card that used to dock at the top. */
+.pageBar {
+  display: flex;
+  position: absolute;
+  z-index: 12;
+  align-items: center;
+  justify-content: space-between;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--hero-radius-widget);
+  box-shadow: 0 4px 14px -4px var(--hero-shade-soft);
+  opacity: 0;
+  transform: translateY(-8px);
+  transition:
+    opacity 0.5s ease 0.3s,
+    transform 0.5s var(--hero-ease) 0.3s;
+}
+
+.stage[data-mode="single"] .pageBar,
+.stage[data-mode="multi"] .pageBar {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+/* Knowledge Engine mark in the middle of the freeform canvas: the tiles are its output. */
+.hub {
+  display: block;
+  position: absolute;
+  z-index: 7;
+  aspect-ratio: 1;
+  opacity: 0;
+  transform: translate(-50%, -50%) scale(0.6);
+  transition:
+    opacity 0.5s ease,
+    transform 0.6s var(--hero-ease);
+}
+
+.stage[data-mode="freeform"] .hub {
+  opacity: 1;
+  transform: translate(-50%, -50%) scale(1);
+}
+
+.hubGlow {
+  position: absolute;
+  inset: -60%;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle,
+    color-mix(in srgb, var(--chart-2) 30%, transparent),
+    transparent 66%
+  );
+  animation: hubGlow 2.6s ease-in-out infinite alternate;
+}
+
+.hubMark {
+  position: relative;
+  inline-size: 100%;
+  block-size: 100%;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  box-shadow: var(--hero-shadow-widget);
+}
+
+/* Fourteen textless tiles. Each tile reads its box from --x, --y, --w and --h, set per mode below,
+   so the same element glides between layouts. */
+.widget {
+  position: absolute;
+  z-index: 6;
+  display: block;
+  inset-inline-start: var(--x);
+  inset-block-start: var(--y);
+  inline-size: var(--w);
+  block-size: var(--h);
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--hero-radius-widget);
+  box-shadow: var(--hero-shadow-widget);
+  overflow: hidden;
+  animation: tileIn 0.6s var(--hero-ease) calc(0.25s + var(--i) * 70ms) backwards;
+  transition:
+    inset-inline-start 0.78s var(--hero-ease),
+    inset-block-start 0.78s var(--hero-ease),
+    inline-size 0.78s var(--hero-ease),
+    block-size 0.78s var(--hero-ease),
+    opacity 0.4s ease 0.45s,
+    box-shadow 0.35s ease,
+    border-color 0.35s ease,
+    transform 0.35s var(--hero-ease);
+}
+
+.stage[data-mode="single"] .widget,
+.stage[data-mode="multi"] .widget {
+  box-shadow: none;
+  border-radius: var(--hero-radius-inset);
+}
+
+/* Selection box and eight handles on the bar tile in freeform mode. */
+.stage[data-mode="freeform"] .wBar {
+  border: 1.5px solid var(--primary);
+  box-shadow: 0 14px 32px -8px color-mix(in srgb, var(--primary) 22%, transparent);
+  overflow: visible;
+}
+
+.handles {
+  display: block;
+  position: absolute;
+  inset: -4px;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.3s ease;
+}
+
+.stage[data-mode="freeform"] .wBar .handles {
+  opacity: 1;
+}
+
+/* Download: tiles and sheets collapse (the inset and size transitions do the work); the page bar
+   fades. The collapse point is set per composition below. */
+.stage[data-scene="download"] .widget {
+  opacity: 0;
+  overflow: hidden;
+}
+
+.stage[data-scene="download"] .sheetSingle,
+.stage[data-scene="download"] .sheetOne,
+.stage[data-scene="download"] .sheetTwo {
+  opacity: 0;
+}
+
+.stage[data-scene="download"] .pageBar {
+  opacity: 0;
+}
+
+.s5Tray {
+  position: absolute;
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+  animation:
+    s5TrayIn 0.5s var(--hero-ease) 1.2s backwards,
+    s5Receive 0.5s ease 3.2s;
+}
+
+.s5Base {
+  position: absolute;
+  background: var(--card);
+  border: 2px solid var(--border);
+  border-radius: 999px;
+  transform: translateX(-50%);
+  animation: fadeIn 0.5s ease 1.2s backwards;
+}
+
+.s5Ring {
+  stroke-dasharray: 277;
+  stroke-dashoffset: 277;
+  animation:
+    s5Ring 1.5s ease-in-out 3.2s both,
+    s5RingDone 0.3s ease 4.7s forwards;
+}
+
+.s5Arrow {
+  animation:
+    s5Bob 0.8s ease-in-out 1.8s 3,
+    fadeOut 0.3s ease 4.5s forwards;
+}
+
+.s5Check {
+  stroke-dasharray: 60;
+  stroke-dashoffset: 60;
+  animation: s5Check 0.5s ease 4.7s forwards;
+}
+
+.s5Pdf {
+  position: absolute;
+  aspect-ratio: 4 / 5;
+  transform: translate(-50%, -50%);
+}
+
+.s6Engine {
+  transform: translate(-50%, -50%);
+  animation: s6In 0.6s var(--hero-ease) backwards;
+}
+
+.s6Line {
+  stroke-dasharray: 214;
+  stroke-dashoffset: 214;
+  animation: s6Draw 1s ease 0.6s forwards;
+}
+
+.tall .s6Line {
+  stroke-dasharray: 88;
+  stroke-dashoffset: 88;
+}
+
+.s6Flow {
+  stroke-dasharray: 0.1 26;
+  animation:
+    fadeIn 0.4s ease 1.8s backwards,
+    s2Flow 1.1s linear 1.8s infinite;
+}
+
+.s6End {
+  animation: fadeIn 0.4s ease 0.5s backwards;
+}
+
+.s6Pages {
+  position: absolute;
+  aspect-ratio: 340 / 345;
+}
+
+.s6Page {
+  position: absolute;
+  inset-inline-start: calc(var(--k) * 15%);
+  inset-block-start: calc((2 - var(--k)) * 3%);
+  inline-size: 70%;
+  aspect-ratio: 3 / 4;
+  z-index: calc(3 - var(--k));
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--hero-radius-sheet);
+  box-shadow: var(--hero-shadow-sheet);
+  overflow: hidden;
+  animation: s6PageIn 0.7s var(--hero-ease) calc(1.4s + (2 - var(--k)) * 220ms) backwards;
+}
+
+.s6Done {
+  position: absolute;
+  z-index: 10;
+  inset-inline-end: -3%;
+  inset-block-start: -4%;
+  inline-size: 14%;
+  aspect-ratio: 1;
+  animation: s6Pop 0.5s cubic-bezier(0.34, 1.56, 0.64, 1) 2.6s backwards;
+}
+
+/* Floating dock, centred without a physical offset. Shown in the widgets and pages scenes. */
+.dock {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  position: absolute;
+  inset-inline: 0;
+  z-index: 20;
+  margin: 0 auto;
+  inline-size: fit-content;
+  max-inline-size: calc(100% - 16px);
+  transition:
+    opacity 0.4s ease,
+    visibility 0s linear 0.4s;
+}
+
+.stage:not([data-scene="widgets"]):not([data-scene="pages"]) .dock {
+  opacity: 0;
+  visibility: hidden;
+}
+
+.dockShort {
+  display: none;
+}
+
+/* Simulated cursor: placed by the hook with a translate from stage measurements (physical). */
+.cursor {
+  display: block;
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 30;
+  pointer-events: none;
+  opacity: 0;
+  transition:
+    transform 0.85s var(--hero-ease),
+    opacity 0.3s ease;
+  will-change: transform, opacity;
+}
+
+.cursorVisible {
+  opacity: 1;
+}
+
+.cursorArrow {
+  display: block;
+  inline-size: 24px;
+  block-size: 24px;
+  filter: drop-shadow(0 4px 8px var(--hero-shade));
+  transition: transform 0.14s ease;
+}
+
+.cursorClicking .cursorArrow {
+  transform: scale(0.84);
+}
+
+.ripple {
+  position: absolute;
+  left: -14px;
+  top: -14px;
+  inline-size: 32px;
+  block-size: 32px;
+  border-radius: 50%;
+  border: 2px solid var(--primary);
+  opacity: 0;
+  transform: scale(0.3);
+  pointer-events: none;
+}
+
+.cursorClicking .ripple {
+  animation: heroRipple 0.55s ease-out forwards;
+}
+
+@keyframes heroRipple {
+  0% {
+    opacity: 0.9;
+    transform: scale(0.35);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.95);
+  }
+}
+
+/* =====================================================================================
+   Landscape stage: 961px and wider
+   ===================================================================================== */
+@media (min-width: 961px) {
+  .root {
+    padding-block: 28px 44px;
+  }
+
+  .focal {
+    margin-block-end: 36px;
+  }
+
+  .stage {
+    min-block-size: 716px;
+  }
+
+  /* Fixed-ratio composition box: percentages inside it line up with the 1000 by 560 SVG overlays. */
+  .comp {
+    position: relative;
+    inline-size: min(94%, 1000px);
+    aspect-ratio: 1000 / 560;
+  }
+
+  .node,
+  .bare {
+    inline-size: 20%;
+  }
+
+  /* ---- Scene 1, sources: the logo (left) and the dataset mark (right) stay apart; pulses flow
+     into the engine mark that fades in between them, then the marks dim and the engine mark
+     grows. One timeline per element, percentages of --scene-ms (5200ms). Marks 20% wide centred at
+     20% and 80%, engine 22% wide centred at 50%: 90px free on each side of the engine. ---- */
+  .s1Left,
+  .s1Right,
+  .s1Engine {
+    top: 50%;
+  }
+
+  .s1Left {
+    left: 20%;
+  }
+
+  .s1Right {
+    left: 80%;
+  }
+
+  .s1Engine {
+    left: 50%;
+    inline-size: 22%;
+  }
+
+  .s1Burst {
+    left: 50%;
+    top: 50%;
+    inline-size: 22%;
+  }
+
+  /* ---- Scene 2, Knowledge Engine ---- */
+  .s2Glow {
+    left: 50%;
+    top: 50%;
+    inline-size: 42%;
+  }
+
+  .s2Hub {
+    left: 50%;
+    top: 50%;
+    inline-size: 16%;
+  }
+
+  .s2Chart {
+    left: 68%;
+    inline-size: 27%;
+    padding: 2.4%;
+  }
+
+  .s2ChartA {
+    top: 8%;
+    block-size: 28%;
+    animation: s2ChartIn 0.6s var(--hero-ease) 1.8s backwards;
+  }
+
+  .s2ChartB {
+    top: 38%;
+    block-size: 24%;
+    animation: s2ChartIn 0.6s var(--hero-ease) 2.3s backwards;
+  }
+
+  .s2ChartC {
+    top: 66%;
+    block-size: 26%;
+    animation: s2ChartIn 0.6s var(--hero-ease) 2.8s backwards;
+  }
+
+  /* ---- Scenes 3 and 4 ---- */
+  .sheetSingle {
+    inset-inline-start: 11%;
+    inset-block-start: 94px;
+    inline-size: 78%;
+    block-size: 534px;
+  }
+
+  .sheetOne {
+    inset-inline-start: 3.5%;
+    inset-block-start: 94px;
+    inline-size: 45%;
+    block-size: 534px;
+  }
+
+  .sheetTwo {
+    inset-inline-start: 51.5%;
+    inset-block-start: 94px;
+    inline-size: 45%;
+    block-size: 534px;
+  }
+
+  .pageBar {
+    inset-inline-start: 3.5%;
+    inset-block-start: 16px;
+    inline-size: 93%;
+    block-size: 58px;
+    padding-inline: 20px;
+  }
+
+  .hub {
+    left: 50%;
+    top: 350px;
+    inline-size: 132px;
+  }
+
+  .hubMark {
+    padding: 12px;
+  }
+
+  .widget {
+    --x: 0%;
+    --y: 0px;
+    --w: 10%;
+    --h: 80px;
+    padding: 10px 12px;
+  }
+
+  .stage[data-mode="freeform"] .widget:hover {
+    transform: translateY(-3px);
+    box-shadow: var(--hero-shadow-widget-lift);
+    z-index: 8;
+  }
+
+  .stage[data-mode="single"] .widget,
+  .stage[data-mode="multi"] .widget {
+    padding: 8px 10px;
+  }
+
+  /* Mode 1: freeform canvas. Two columns of four around the focal card, three tiles above it and
+     three below, in different sizes. */
+  .stage[data-mode="freeform"] .wBar     { --x: 2.5%;  --y: 24px;  --w: 22%;   --h: 150px; }
+  .stage[data-mode="freeform"] .wPie     { --x: 2.5%;  --y: 190px; --w: 22%;   --h: 150px; }
+  .stage[data-mode="freeform"] .wHbar    { --x: 2.5%;  --y: 356px; --w: 22%;   --h: 120px; }
+  .stage[data-mode="freeform"] .wRadar   { --x: 2.5%;  --y: 492px; --w: 22%;   --h: 130px; }
+  .stage[data-mode="freeform"] .wArea    { --x: 75.5%; --y: 24px;  --w: 22%;   --h: 130px; }
+  .stage[data-mode="freeform"] .wDonut   { --x: 75.5%; --y: 170px; --w: 22%;   --h: 150px; }
+  .stage[data-mode="freeform"] .wScatter { --x: 75.5%; --y: 336px; --w: 22%;   --h: 150px; }
+  .stage[data-mode="freeform"] .wStack   { --x: 75.5%; --y: 502px; --w: 22%;   --h: 120px; }
+  .stage[data-mode="freeform"] .wText    { --x: 29%;   --y: 24px;  --w: 13%;   --h: 116px; }
+  .stage[data-mode="freeform"] .wGauge   { --x: 43.5%; --y: 24px;  --w: 13%;   --h: 116px; }
+  .stage[data-mode="freeform"] .wLine    { --x: 58%;   --y: 24px;  --w: 13%;   --h: 116px; }
+  .stage[data-mode="freeform"] .wTextB   { --x: 29%;   --y: 560px; --w: 13%;   --h: 80px; }
+  .stage[data-mode="freeform"] .wHeat    { --x: 43.5%; --y: 560px; --w: 13%;   --h: 80px; }
+  .stage[data-mode="freeform"] .wTree    { --x: 58%;   --y: 560px; --w: 13%;   --h: 80px; }
+
+  /* Mode 2: single-page report. Rows: full, 3 thirds, 2 halves, 3 thirds, 2 halves, 3 thirds. */
+  .stage[data-mode="single"] .wText    { --x: 13.5%; --y: 156px; --w: 73%;   --h: 44px; }
+  .stage[data-mode="single"] .wBar     { --x: 13.5%; --y: 210px; --w: 23%;   --h: 72px; }
+  .stage[data-mode="single"] .wPie     { --x: 38.5%; --y: 210px; --w: 23%;   --h: 72px; }
+  .stage[data-mode="single"] .wGauge   { --x: 63.5%; --y: 210px; --w: 23%;   --h: 72px; }
+  .stage[data-mode="single"] .wLine    { --x: 13.5%; --y: 292px; --w: 35.5%; --h: 72px; }
+  .stage[data-mode="single"] .wStack   { --x: 51%;   --y: 292px; --w: 35.5%; --h: 72px; }
+  .stage[data-mode="single"] .wDonut   { --x: 13.5%; --y: 374px; --w: 23%;   --h: 72px; }
+  .stage[data-mode="single"] .wScatter { --x: 38.5%; --y: 374px; --w: 23%;   --h: 72px; }
+  .stage[data-mode="single"] .wHbar    { --x: 63.5%; --y: 374px; --w: 23%;   --h: 72px; }
+  .stage[data-mode="single"] .wArea    { --x: 13.5%; --y: 456px; --w: 35.5%; --h: 72px; }
+  .stage[data-mode="single"] .wTextB   { --x: 51%;   --y: 456px; --w: 35.5%; --h: 72px; }
+  .stage[data-mode="single"] .wRadar   { --x: 13.5%; --y: 538px; --w: 23%;   --h: 72px; }
+  .stage[data-mode="single"] .wHeat    { --x: 38.5%; --y: 538px; --w: 23%;   --h: 72px; }
+  .stage[data-mode="single"] .wTree    { --x: 63.5%; --y: 538px; --w: 23%;   --h: 72px; }
+
+  /* Mode 3: multi-page report. Page one holds the first nine tiles, page two the other five. */
+  .stage[data-mode="multi"] .wText    { --x: 5.5%;   --y: 156px; --w: 41%;   --h: 44px; }
+  .stage[data-mode="multi"] .wBar     { --x: 5.5%;   --y: 212px; --w: 12.8%; --h: 118px; }
+  .stage[data-mode="multi"] .wPie     { --x: 19.65%; --y: 212px; --w: 12.8%; --h: 118px; }
+  .stage[data-mode="multi"] .wGauge   { --x: 33.8%;  --y: 212px; --w: 12.7%; --h: 118px; }
+  .stage[data-mode="multi"] .wLine    { --x: 5.5%;   --y: 342px; --w: 19.7%; --h: 118px; }
+  .stage[data-mode="multi"] .wStack   { --x: 26.8%;  --y: 342px; --w: 19.7%; --h: 118px; }
+  .stage[data-mode="multi"] .wDonut   { --x: 5.5%;   --y: 472px; --w: 12.8%; --h: 118px; }
+  .stage[data-mode="multi"] .wScatter { --x: 19.65%; --y: 472px; --w: 12.8%; --h: 118px; }
+  .stage[data-mode="multi"] .wHbar    { --x: 33.8%;  --y: 472px; --w: 12.7%; --h: 118px; }
+  .stage[data-mode="multi"] .wArea    { --x: 53.5%;  --y: 156px; --w: 19.7%; --h: 200px; }
+  .stage[data-mode="multi"] .wTextB   { --x: 74.8%;  --y: 156px; --w: 19.7%; --h: 200px; }
+  .stage[data-mode="multi"] .wRadar   { --x: 53.5%;  --y: 368px; --w: 12.8%; --h: 200px; }
+  .stage[data-mode="multi"] .wHeat    { --x: 67.65%; --y: 368px; --w: 12.8%; --h: 200px; }
+  .stage[data-mode="multi"] .wTree    { --x: 81.8%;  --y: 368px; --w: 12.7%; --h: 200px; }
+
+  /* ---- Scene 5, download ---- */
+  .stage[data-scene="download"] .widget {
+    --x: 50%;
+    --y: 300px;
+    --w: 0%;
+    --h: 0px;
+  }
+
+  .stage[data-scene="download"] .sheetSingle,
+  .stage[data-scene="download"] .sheetOne,
+  .stage[data-scene="download"] .sheetTwo {
+    inset-inline-start: 46%;
+    inset-block-start: 250px;
+    inline-size: 8%;
+    block-size: 100px;
+  }
+
+  .s5Pdf {
+    left: 50%;
+    top: 38%;
+    inline-size: 12%;
+    animation:
+      s5PdfIn 0.6s var(--hero-ease) 0.8s backwards,
+      s5PdfDrop 0.9s cubic-bezier(0.5, 0, 0.75, 0) 2.4s forwards;
+  }
+
+  .s5Tray {
+    left: 50%;
+    top: 76%;
+    inline-size: 14%;
+  }
+
+  .s5Base {
+    left: 50%;
+    top: 91%;
+    inline-size: 22%;
+    block-size: 2%;
+  }
+
+  /* ---- Scene 6, result: engine mark, a line, and the finished multi-page report. ---- */
+  .s6Engine {
+    left: 22%;
+    top: 50%;
+    inline-size: 18%;
+  }
+
+  .s6Pages {
+    left: 56%;
+    top: 50%;
+    inline-size: 34%;
+    transform: translateY(-50%);
+  }
+
+  .dock {
+    inset-block-end: 18px;
+  }
+}
+
+/* Narrow desktop (961px to 1200px), freeform only: the hub sits in the middle, so the side columns
+   narrow and the top and bottom tiles shift right. PROPOSED values (R-35). */
+@media (min-width: 961px) and (max-width: 1200px) {
+  .stage[data-mode="freeform"] .wBar,
+  .stage[data-mode="freeform"] .wPie,
+  .stage[data-mode="freeform"] .wHbar,
+  .stage[data-mode="freeform"] .wRadar  { --x: 2%;  --w: 21%; }
+  .stage[data-mode="freeform"] .wArea,
+  .stage[data-mode="freeform"] .wDonut,
+  .stage[data-mode="freeform"] .wScatter,
+  .stage[data-mode="freeform"] .wStack  { --x: 77%; --w: 21%; }
+  .stage[data-mode="freeform"] .wText,
+  .stage[data-mode="freeform"] .wTextB  { --x: 25%;   --w: 15%; }
+  .stage[data-mode="freeform"] .wGauge,
+  .stage[data-mode="freeform"] .wHeat   { --x: 42.5%; --w: 15%; }
+  .stage[data-mode="freeform"] .wLine,
+  .stage[data-mode="freeform"] .wTree   { --x: 60%;   --w: 15%; }
+}
+
+/* =====================================================================================
+   Portrait stage: 960px and narrower. A size container, 3:4, in a 100 by 133 cqw space.
+   ===================================================================================== */
+@media (max-width: 960px) {
+  .stage {
+    container-type: inline-size;
+    aspect-ratio: 3 / 4;
+  }
+
+  /* The composition box is the whole stage. */
+  .comp {
+    position: absolute;
+    inset: 0;
+  }
+
+  /* Phones: a large crop of the map (three screen widths wide) centred on Africa and Europe, so
+     the continents stay readable; the section clips the rest. */
+  .map {
+    inline-size: 300vw;
+    transform: translate(-54%, -50%);
+  }
+
+  .node,
+  .bare {
+    inline-size: 34cqw;
+  }
+
+  /* ---- Scene 1, sources: logo above, dataset mark below, apart for the whole scene; pulses
+     flow into the engine mark in the middle. Centres (cqw): logo y 22, engine y 66.5, dataset
+     y 111; marks 28 wide (14 tall half-extent), engine 34 wide. ---- */
+  .s1Left,
+  .s1Right {
+    inline-size: 28cqw;
+  }
+
+  .s1Left {
+    left: 50%;
+    top: 22cqw;
+  }
+
+  .s1Right {
+    left: 50%;
+    top: 111cqw;
+  }
+
+  .s1Engine {
+    left: 50%;
+    top: 66.5cqw;
+    inline-size: 34cqw;
+  }
+
+  .s1Burst {
+    left: 50%;
+    top: 66.5cqw;
+    inline-size: 34cqw;
+  }
+
+  /* ---- Scene 2, Knowledge Engine: six sources on an arc across the top fan into the hub in the
+     middle (SVG, 400 by 533), three charts in a row below it. ---- */
+  .s2Glow {
+    left: 50%;
+    top: 60cqw;
+    inline-size: 60cqw;
+  }
+
+  .s2Hub {
+    left: 50%;
+    top: 60cqw;
+    inline-size: 26cqw;
+  }
+
+  .s2Chart {
+    top: 90cqw;
+    inline-size: 29cqw;
+    block-size: 30cqw;
+    padding: 2cqw;
+  }
+
+  .s2ChartA {
+    left: 3cqw;
+    animation: s2ChartInT 0.6s var(--hero-ease) 1.8s backwards;
+  }
+
+  .s2ChartB {
+    left: 35.5cqw;
+    animation: s2ChartInT 0.6s var(--hero-ease) 2.3s backwards;
+  }
+
+  .s2ChartC {
+    left: 68cqw;
+    animation: s2ChartInT 0.6s var(--hero-ease) 2.8s backwards;
+  }
+
+  /* ---- Scenes 3 and 4 ---- */
+  .dock {
+    inset-block-end: 3cqw;
+  }
+
+  .dockLong {
+    display: none;
+  }
+
+  .dockShort {
+    display: inline;
+  }
+
+  /* The pill text would run off the narrow stage: the arrow and the ripple still click the dock. */
+  .cursorPill {
+    display: none;
+  }
+
+  .pageBar {
+    inset-inline-start: 4cqw;
+    inset-block-start: 3cqw;
+    inline-size: 92cqw;
+    block-size: 9cqw;
+    padding-inline: 3cqw;
+  }
+
+  .pageBarMore {
+    display: none;
+  }
+
+  .sheet .sheetHead {
+    block-size: 9cqw;
+    padding: 0 4cqw;
+  }
+
+  /* Single: one sheet. Multi: the same sheet split in two, stacked. */
+  .sheetSingle {
+    inset-inline-start: 6cqw;
+    inset-block-start: 15cqw;
+    inline-size: 88cqw;
+    block-size: 99cqw;
+  }
+
+  .sheetOne {
+    inset-inline-start: 6cqw;
+    inset-block-start: 15cqw;
+    inline-size: 88cqw;
+    block-size: 57cqw;
+  }
+
+  .sheetTwo {
+    inset-inline-start: 6cqw;
+    inset-block-start: 76cqw;
+    inline-size: 88cqw;
+    block-size: 38cqw;
+  }
+
+  .hub {
+    left: 50%;
+    top: 59cqw;
+    inline-size: 22cqw;
+  }
+
+  .hubMark {
+    padding: 1.6cqw;
+  }
+
+  /* Tile boxes are unitless cqw numbers in --x, --y, --w, --h. */
+  .widget {
+    --x: 0;
+    --y: 0;
+    --w: 20;
+    --h: 12;
+    inset-inline-start: calc(var(--x) * 1cqw);
+    inset-block-start: calc(var(--y) * 1cqw);
+    inline-size: calc(var(--w) * 1cqw);
+    block-size: calc(var(--h) * 1cqw);
+    padding: 2cqw;
+  }
+
+  .stage[data-mode="single"] .widget,
+  .stage[data-mode="multi"] .widget {
+    padding: 1.2cqw 1.4cqw;
+  }
+
+  /* Mode 1, freeform: a scatter that fits the stage. Left and right columns of four tiles, a
+     narrow middle column of three tiles above the hub and three below it. */
+  .stage[data-mode="freeform"] .wBar     { --x: 4;  --y: 4;   --w: 30; --h: 26; }
+  .stage[data-mode="freeform"] .wPie     { --x: 4;  --y: 34;  --w: 30; --h: 22; }
+  .stage[data-mode="freeform"] .wHbar    { --x: 4;  --y: 60;  --w: 30; --h: 24; }
+  .stage[data-mode="freeform"] .wRadar   { --x: 4;  --y: 88;  --w: 30; --h: 26; }
+  .stage[data-mode="freeform"] .wArea    { --x: 66; --y: 4;   --w: 30; --h: 20; }
+  .stage[data-mode="freeform"] .wDonut   { --x: 66; --y: 28;  --w: 30; --h: 26; }
+  .stage[data-mode="freeform"] .wScatter { --x: 66; --y: 58;  --w: 30; --h: 26; }
+  .stage[data-mode="freeform"] .wStack   { --x: 66; --y: 88;  --w: 30; --h: 26; }
+  .stage[data-mode="freeform"] .wText    { --x: 38; --y: 4;   --w: 24; --h: 11; }
+  .stage[data-mode="freeform"] .wGauge   { --x: 38; --y: 18;  --w: 24; --h: 14; }
+  .stage[data-mode="freeform"] .wLine    { --x: 38; --y: 35;  --w: 24; --h: 11; }
+  .stage[data-mode="freeform"] .wTextB   { --x: 38; --y: 74;  --w: 24; --h: 10; }
+  .stage[data-mode="freeform"] .wHeat    { --x: 38; --y: 87;  --w: 24; --h: 14; }
+  .stage[data-mode="freeform"] .wTree    { --x: 38; --y: 104; --w: 24; --h: 10; }
+
+  /* Mode 2, single page: a six-column grid inside the sheet (content x 10 to 90, gap 2): third
+     = 25.3 wide at x 10, 37.3 and 64.7; half = 39 wide at x 10 and 51; full = 80.
+     Rows: full, 3 thirds, 2 halves, 3 thirds, 2 halves, 3 thirds. */
+  .stage[data-mode="single"] .wText    { --x: 10;   --y: 28.5; --w: 80;   --h: 7; }
+  .stage[data-mode="single"] .wBar     { --x: 10;   --y: 37.5; --w: 25.3; --h: 13; }
+  .stage[data-mode="single"] .wPie     { --x: 37.3; --y: 37.5; --w: 25.3; --h: 13; }
+  .stage[data-mode="single"] .wGauge   { --x: 64.7; --y: 37.5; --w: 25.3; --h: 13; }
+  .stage[data-mode="single"] .wLine    { --x: 10;   --y: 52.5; --w: 39;   --h: 13; }
+  .stage[data-mode="single"] .wStack   { --x: 51;   --y: 52.5; --w: 39;   --h: 13; }
+  .stage[data-mode="single"] .wDonut   { --x: 10;   --y: 67.5; --w: 25.3; --h: 13; }
+  .stage[data-mode="single"] .wScatter { --x: 37.3; --y: 67.5; --w: 25.3; --h: 13; }
+  .stage[data-mode="single"] .wHbar    { --x: 64.7; --y: 67.5; --w: 25.3; --h: 13; }
+  .stage[data-mode="single"] .wArea    { --x: 10;   --y: 82.5; --w: 39;   --h: 13; }
+  .stage[data-mode="single"] .wTextB   { --x: 51;   --y: 82.5; --w: 39;   --h: 13; }
+  .stage[data-mode="single"] .wRadar   { --x: 10;   --y: 97.5; --w: 25.3; --h: 13; }
+  .stage[data-mode="single"] .wHeat    { --x: 37.3; --y: 97.5; --w: 25.3; --h: 13; }
+  .stage[data-mode="single"] .wTree    { --x: 64.7; --y: 97.5; --w: 25.3; --h: 13; }
+
+  /* Mode 3, multi-page: the same columns and rows, shorter, split over two stacked sheets. Page
+     one (sheet y 15) holds the first four rows, page two (sheet y 76) the last two. */
+  .stage[data-mode="multi"] .wText    { --x: 10;   --y: 28;  --w: 80;   --h: 6; }
+  .stage[data-mode="multi"] .wBar     { --x: 10;   --y: 36;  --w: 25.3; --h: 10; }
+  .stage[data-mode="multi"] .wPie     { --x: 37.3; --y: 36;  --w: 25.3; --h: 10; }
+  .stage[data-mode="multi"] .wGauge   { --x: 64.7; --y: 36;  --w: 25.3; --h: 10; }
+  .stage[data-mode="multi"] .wLine    { --x: 10;   --y: 48;  --w: 39;   --h: 10; }
+  .stage[data-mode="multi"] .wStack   { --x: 51;   --y: 48;  --w: 39;   --h: 10; }
+  .stage[data-mode="multi"] .wDonut   { --x: 10;   --y: 60;  --w: 25.3; --h: 10; }
+  .stage[data-mode="multi"] .wScatter { --x: 37.3; --y: 60;  --w: 25.3; --h: 10; }
+  .stage[data-mode="multi"] .wHbar    { --x: 64.7; --y: 60;  --w: 25.3; --h: 10; }
+  .stage[data-mode="multi"] .wArea    { --x: 10;   --y: 89;  --w: 39;   --h: 10; }
+  .stage[data-mode="multi"] .wTextB   { --x: 51;   --y: 89;  --w: 39;   --h: 10; }
+  .stage[data-mode="multi"] .wRadar   { --x: 10;   --y: 101; --w: 25.3; --h: 10; }
+  .stage[data-mode="multi"] .wHeat    { --x: 37.3; --y: 101; --w: 25.3; --h: 10; }
+  .stage[data-mode="multi"] .wTree    { --x: 64.7; --y: 101; --w: 25.3; --h: 10; }
+
+  /* ---- Scene 5, download: everything collapses to a point at the top-middle, where the PDF icon
+     appears, then the icon drops into the tray below. ---- */
+  .stage[data-scene="download"] .widget {
+    --x: 50;
+    --y: 38;
+    --w: 0;
+    --h: 0;
+  }
+
+  .stage[data-scene="download"] .sheetSingle,
+  .stage[data-scene="download"] .sheetOne,
+  .stage[data-scene="download"] .sheetTwo {
+    inset-inline-start: 46cqw;
+    inset-block-start: 28cqw;
+    inline-size: 8cqw;
+    block-size: 20cqw;
+  }
+
+  .s5Pdf {
+    left: 50%;
+    top: 38cqw;
+    inline-size: 26cqw;
+    animation:
+      s5PdfIn 0.6s var(--hero-ease) 0.8s backwards,
+      s5PdfDropT 0.9s cubic-bezier(0.5, 0, 0.75, 0) 2.4s forwards;
+  }
+
+  .s5Tray {
+    left: 50%;
+    top: 92cqw;
+    inline-size: 30cqw;
+  }
+
+  .s5Base {
+    left: 50%;
+    top: 109cqw;
+    inline-size: 36cqw;
+    block-size: 2.4cqw;
+  }
+
+  /* ---- Scene 6, result: engine mark on top, a vertical line, the report stack below. ---- */
+  .s6Engine {
+    left: 50%;
+    top: 26cqw;
+    inline-size: 30cqw;
+  }
+
+  .s6Pages {
+    left: 50%;
+    top: 64cqw;
+    inline-size: 56cqw;
+    transform: translateX(-50%);
+  }
+}
+
+/* ---- Keyframes. Entrance animations use "backwards" fill where the rest state is the base style. */
+@keyframes fadeIn {
+  from { opacity: 0; }
+}
+@keyframes fadeOut {
+  to { opacity: 0; }
+}
+@keyframes tileIn {
+  from { opacity: 0; transform: translateY(18px) scale(0.88); }
+}
+
+/* Scene 1. Both marks fade in where they stand, hold while the pulses run, then dim and shrink
+   back. The engine mark fades in between them, then grows to take the centre. */
+@keyframes s1Mark {
+  0% { opacity: 0; transform: translate(-50%, -50%) scale(0.92); }
+  12%, 56% { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+  78%, 100% { opacity: 0.35; transform: translate(-50%, -50%) scale(0.86); }
+}
+@keyframes s1Pulse {
+  0%, 22% { opacity: 0; }
+  32%, 62% { opacity: 1; }
+  76%, 100% { opacity: 0; }
+}
+@keyframes mapIn {
+  from { opacity: 0; }
+}
+@keyframes s1Engine {
+  0%, 24% { opacity: 0; transform: translate(-50%, -50%) scale(0.6); }
+  42% { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+  62% { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+  76% { opacity: 1; transform: translate(-50%, -50%) scale(1.17); }
+  86%, 100% { opacity: 1; transform: translate(-50%, -50%) scale(1.12); }
+}
+@keyframes s1Burst {
+  0%, 36% { opacity: 0; transform: translate(-50%, -50%) scale(0.8); }
+  42% { opacity: 0.7; transform: translate(-50%, -50%) scale(1); }
+  64%, 100% { opacity: 0; transform: translate(-50%, -50%) scale(1.5); }
+}
+
+/* Scene 2. */
+@keyframes s2Pop {
+  from { opacity: 0; transform: scale(0.2); }
+}
+@keyframes s2Flow {
+  to { stroke-dashoffset: var(--dash, -26.1); }
+}
+@keyframes s2Glow {
+  from { opacity: 0.55; transform: translate(-50%, -50%) scale(0.9); }
+  to { opacity: 1; transform: translate(-50%, -50%) scale(1.1); }
+}
+@keyframes hubGlow {
+  from { opacity: 0.55; transform: scale(0.9); }
+  to { opacity: 1; transform: scale(1.1); }
+}
+@keyframes s2HubIn {
+  from { opacity: 0; transform: translate(-50%, -50%) scale(0.4); }
+}
+@keyframes s2ChartIn {
+  from { opacity: 0; transform: translateX(-24px) scale(0.92); }
+}
+@keyframes s2ChartInT {
+  from { opacity: 0; transform: translateY(5cqw) scale(0.92); }
+}
+@keyframes s2Wipe {
+  from { clip-path: inset(100% 0 0 0); }
+}
+
+/* Scene 5. The portrait drop falls 54cqw, from the icon (y 38) to the tray (y 92). */
+@keyframes s5PdfIn {
+  from { opacity: 0; transform: translate(-50%, -50%) scale(0.3); }
+}
+@keyframes s5PdfDrop {
+  to { opacity: 0; transform: translate(-50%, calc(-50% + 142%)) scale(0.55); }
+}
+@keyframes s5PdfDropT {
+  to { opacity: 0; transform: translate(-50%, calc(-50% + 54cqw)) scale(0.55); }
+}
+@keyframes s5TrayIn {
+  from { opacity: 0; transform: translate(-50%, calc(-50% + 24px)) scale(0.85); }
+}
+@keyframes s5Receive {
+  50% { transform: translate(-50%, -50%) scale(1.07); }
+}
+@keyframes s5Ring {
+  to { stroke-dashoffset: 0; }
+}
+@keyframes s5RingDone {
+  to { stroke: var(--success); }
+}
+@keyframes s5Bob {
+  50% { transform: translateY(5px); }
+}
+@keyframes s5Check {
+  to { stroke-dashoffset: 0; }
+}
+
+/* Scene 6. */
+@keyframes s6In {
+  from { opacity: 0; transform: translate(-50%, -50%) scale(0.8); }
+}
+@keyframes s6Draw {
+  to { stroke-dashoffset: 0; }
+}
+@keyframes s6PageIn {
+  from { opacity: 0; transform: translateX(-24px) scale(0.94); }
+}
+@keyframes s6Pop {
+  from { opacity: 0; transform: scale(0.2); }
+}
+
+/* Pause: a paused player freezes every CSS animation of the stage, at every width. Transitions
+   already under way (under a second) still finish; they cannot be paused. Not applied under reduced
+   motion, where animations are near-instant and must be allowed to reach their end state. */
+@media (prefers-reduced-motion: no-preference) {
+  .stage[data-playing="false"],
+  .stage[data-playing="false"] *,
+  .stage[data-playing="false"] *::before,
+  .stage[data-playing="false"] *::after {
+    animation-play-state: paused !important;
+  }
+}
+
+/* Reduced motion: transitions and animations become near-instant and lose their delays, so every
+   scene shows its end state at once. */
+@media (prefers-reduced-motion: reduce) {
+  .root *,
+  .root *::before,
+  .root *::after {
+    transition-duration: 0.01ms !important;
+    transition-delay: 0s !important;
+    animation-duration: 0.01ms !important;
+    animation-delay: 0s !important;
+    animation-iteration-count: 1 !important;
+  }
+}
