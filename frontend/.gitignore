@@ -1,0 +1,31 @@
+# dependencies
+/node_modules
+
+# next.js
+/.next/
+/out/
+
+# testing
+/coverage
+
+# misc
+.DS_Store
+*.pem
+npm-debug.log*
+
+# env files
+.env*
+
+# typescript
+*.tsbuildinfo
+next-env.d.ts
+
+# The repo root .gitignore ignores "lib/" (Python). Re-include the shadcn utils folder.
+!/src/atlas/ui/lib/
+
+# playwright
+/test-results/
+/playwright-report/
+
+#docs
+docs/
