@@ -26,7 +26,7 @@ export function PropertiesPanel({
 
   if (!widget) {
     return (
-      <aside className="flex flex-col gap-2 border-s border-border bg-card p-4">
+      <aside className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto p-4">
         <h2 className="text-xl font-semibold">{messages.properties.title}</h2>
         <p className="text-base font-medium">{messages.properties.emptyTitle}</p>
         <p className="text-sm text-muted-foreground">
@@ -40,7 +40,7 @@ export function PropertiesPanel({
   const Editor = definition.Editor;
 
   return (
-    <aside className="flex flex-col gap-5 overflow-y-auto border-s border-border bg-card p-4">
+    <aside className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto p-4">
       <div>
         <h2 className="text-xl font-semibold">{messages.properties.title}</h2>
         <p className="mt-1 text-xs text-muted-foreground">

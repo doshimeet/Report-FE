@@ -35,6 +35,8 @@ import {
   type WidgetSize,
 } from "@/atlas/domain/widget";
 import { EmptySlot } from "./EmptySlot";
+import { useFlow } from "./use-flow";
+import { usePanes } from "./use-panes";
 import { PageSheet } from "./PageSheet";
 import { WidgetEditForm } from "@/atlas/features/widget-shell/WidgetEditForm";
 import { WidgetShell } from "@/atlas/features/widget-shell/WidgetShell";
@@ -82,6 +84,9 @@ export function useEditorScreen() {
   const setLayoutMode = useViewStore((state) => state.setLayoutMode);
   const revealRequest = useViewStore((state) => state.revealRequest);
   const requestReveal = useViewStore((state) => state.requestReveal);
+  const flow = useFlow(widgets);
+  const { clearRun } = flow;
+  const panes = usePanes();
   const [announcement, setAnnouncement] = useState("");
   const [pageLayoutAnnouncement, setPageLayoutAnnouncement] = useState("");
   // Page template announcement: one text per action (R-19). The tick flips a trailing zero-width
@@ -336,6 +341,19 @@ export function useEditorScreen() {
     [removeWidgets, afterDelete, announceOutline]
   );
 
+  // CLEAR CANVAS (owner: one click, no confirmation). R-10 says delete must be undoable, so the
+  // widgets go through the same one-level undo as the outline's delete, and a status message with
+  // an Undo stays until it is used or dismissed. The report context (request, summary) is kept.
+  const [clearNoteOpen, setClearNoteOpen] = useState(false);
+  const clearCanvas = useCallback(() => {
+    const ids = useDraftStore.getState().widgets.map((w) => w.id);
+    if (ids.length === 0) return;
+    removeWidgets(ids);
+    clearRun();
+    afterDelete(ids);
+    setClearNoteOpen(true);
+  }, [removeWidgets, clearRun, afterDelete]);
+
   const undoDelete = useCallback(() => {
     const restored = restoreRemoved();
     if (restored.length === 0) return;
@@ -445,6 +463,9 @@ export function useEditorScreen() {
           onStartEdit={startEdit}
           onFocusEditor={focusEditor}
           onRemove={deleteWidget}
+          runStage={flow.stages[widget.id]}
+          claimCount={flow.claimCount}
+          onRetry={flow.retry}
           editor={
             editing ? (
               <WidgetEditForm
@@ -462,7 +483,7 @@ export function useEditorScreen() {
         </WidgetShell>
       );
     },
-    [editingId, startEdit, focusEditor, deleteWidget, saveEdit, cancelEdit]
+    [editingId, startEdit, focusEditor, deleteWidget, saveEdit, cancelEdit, flow.stages, flow.claimCount, flow.retry]
   );
 
   // The print copy has no controls.
@@ -475,7 +496,27 @@ export function useEditorScreen() {
     );
   }, []);
 
+  // The message shows only while the canvas is still empty and the cleared widgets can come back.
+  const clearNote =
+    clearNoteOpen && widgets.length === 0 && removed
+      ? messages.clearCanvas.cleared(messages.layout.widgets(removed.length))
+      : null;
+  const undoClear = useCallback(() => {
+    undoDelete();
+    setClearNoteOpen(false);
+    // The Undo button disappears, so focus goes to the control that started the clear.
+    window.setTimeout(() => {
+      document.querySelector<HTMLElement>("[data-clear-canvas]")?.focus();
+    }, 0);
+  }, [undoDelete]);
+
   return {
+    clearCanvas,
+    clearNote,
+    undoClear,
+    dismissClearNote: () => setClearNoteOpen(false),
+    flow,
+    panes,
     widgets,
     selectedId,
     selectedWidget,

@@ -237,7 +237,9 @@ export function OutlinePanel({
         </div>
       ) : null}
 
-      <div className="-mx-1 min-h-0 flex-1 overflow-y-auto px-1">
+      {/* With no rows there is nothing to scroll, so the region does not scroll: a scroll region with
+          no focusable content fails axe (scrollable-region-focusable) when the pane is short. */}
+      <div className={`-mx-1 min-h-0 flex-1 px-1 ${count === 0 ? "" : "overflow-y-auto"}`}>
         {count === 0 ? (
           <p className="text-sm text-muted-foreground">{messages.outline.empty}</p>
         ) : (

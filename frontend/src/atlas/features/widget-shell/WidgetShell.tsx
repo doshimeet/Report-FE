@@ -1,10 +1,13 @@
 import type { ReactNode } from "react";
-import { EyeOff, Pencil, X } from "lucide-react";
+import { Check, EyeOff, Pencil, X } from "lucide-react";
 import { cn } from "cn";
 
+import { isBusy, type RunStage } from "@/atlas/domain/generation";
 import { WIDGET_HEIGHT, type WidgetModel } from "@/atlas/domain/widget";
 import { messages } from "@/atlas/platform/messages";
 import { Button } from "@/components/ui/button";
+
+import { WidgetStateBody } from "./WidgetStateBody";
 
 // Visible focus (R-21): `outline-none` in the shadcn base clears the width, so restate it.
 const FOCUS =
@@ -32,6 +35,9 @@ export function WidgetShell({
   onStartEdit,
   onFocusEditor,
   onRemove,
+  runStage,
+  claimCount = 0,
+  onRetry,
   children,
 }: {
   widget: WidgetModel;
@@ -47,8 +53,16 @@ export function WidgetShell({
   onFocusEditor?: (id: string) => void;
   /** The cross: delete the widget (undoable, R-10). Absent in the print copy. */
   onRemove?: (id: string) => void;
+  /** The generation stage of this widget, absent when no run covers it. Until it is "done" the
+   *  content is replaced by the state body, and the widget cannot be edited (R-31). */
+  runStage?: RunStage;
+  /** Mock claim count for "Writing from N claims". */
+  claimCount?: number;
+  /** The Retry control of a failed widget (a single-widget retry, R-09). */
+  onRetry?: (id: string) => void;
   children: ReactNode;
 }) {
+  const busy = isBusy(runStage);
   const title = widget.title || messages.widget.untitled;
   const dim = widget.hidden ? "grayscale" : undefined;
   const showEditor = editing && editor !== undefined;
@@ -93,7 +107,7 @@ export function WidgetShell({
               data-edit-toggle={widget.id}
               aria-label={messages.widget.edit(title)}
               aria-pressed={editing}
-              disabled={editLocked && !editing}
+              disabled={(editLocked && !editing) || busy}
               onClick={() => (editing ? onFocusEditor?.(widget.id) : onStartEdit(widget.id))}
               className={cn(
                 "nodrag inline-flex size-8 shrink-0 items-center justify-center rounded-full border transition-colors disabled:pointer-events-none disabled:opacity-50",
@@ -130,10 +144,20 @@ export function WidgetShell({
           <div
             role="region"
             aria-label={messages.widget.contentLabel}
+            aria-busy={busy}
             tabIndex={0}
             className={cn("nodrag nowheel min-h-0 flex-1 overflow-auto", dim)}
           >
-            {children}
+            {runStage !== undefined && runStage !== "done" ? (
+              <WidgetStateBody
+                stage={runStage}
+                title={title}
+                claimCount={claimCount}
+                onRetry={onRetry ? () => onRetry(widget.id) : undefined}
+              />
+            ) : (
+              children
+            )}
           </div>
 
           <footer
@@ -143,6 +167,12 @@ export function WidgetShell({
             )}
           >
             <span>{widget.citation}</span>
+            {runStage === "done" ? (
+              <span className="inline-flex shrink-0 items-center gap-1 rounded-sm border border-border px-1.5 py-0.5 text-foreground">
+                <Check aria-hidden className="size-3" />
+                {messages.generation.stage.done}
+              </span>
+            ) : null}
             {widget.isSample ? (
               <span className="shrink-0 rounded-sm border border-border px-1.5 py-0.5">
                 {messages.widget.sampleData}

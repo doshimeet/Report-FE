@@ -4,7 +4,6 @@
 import { create } from "zustand";
 
 import { applyPresetSizes, getPageLayout, type PageLayoutId } from "@/atlas/domain/page-layout";
-import { initialWidgets } from "@/atlas/domain/sample-data";
 import type { Point, WidgetModel, WidgetPatch } from "@/atlas/domain/widget";
 
 interface DraftState {
@@ -16,6 +15,9 @@ interface DraftState {
    *  array order (hidden widgets included). Positions are never touched. Null clears the preset and
    *  leaves every size as it is. */
   applyPageLayout: (id: PageLayoutId | null) => void;
+  /** Puts the report content in place once the report is ready (the sample report, until a
+   *  generator exists). */
+  loadWidgets: (widgets: WidgetModel[]) => void;
   addWidget: (widget: WidgetModel) => void;
   /** A layout change (R-14). Appends a template's widgets in order and switches the page layout off,
    *  because the template carries its own arrangement. */
@@ -38,7 +40,7 @@ interface DraftState {
 }
 
 export const useDraftStore = create<DraftState>()((set, get) => ({
-  widgets: initialWidgets,
+  widgets: [],
   pageLayoutId: null,
   applyPageLayout: (id) =>
     set((state) => {
@@ -47,6 +49,7 @@ export const useDraftStore = create<DraftState>()((set, get) => ({
         ? { pageLayoutId: preset.id, widgets: applyPresetSizes(state.widgets, preset) }
         : { pageLayoutId: null };
     }),
+  loadWidgets: (widgets) => set({ widgets, pageLayoutId: null }),
   addWidget: (widget) => set((state) => ({ widgets: [...state.widgets, widget] })),
   addPageWidgets: (added) =>
     set((state) => ({ widgets: [...state.widgets, ...added], pageLayoutId: null })),

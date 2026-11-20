@@ -28,11 +28,20 @@ function SheetTitle({ className, ...props }: React.ComponentProps<typeof DialogP
   )
 }
 
+// PATCH: `side` ("start" by default, or "end") so a form can open from the end edge. PROPOSED widths
+// (R-35): 20rem for the menu, 32rem for the new-report form.
+const SIDES = {
+  start:
+    "start-0 w-[min(20rem,calc(100vw-3rem))] data-[state=closed]:slide-out-to-left data-[state=open]:slide-in-from-left",
+  end: "end-0 w-[min(32rem,calc(100vw-1rem))] overflow-y-auto data-[state=closed]:slide-out-to-right data-[state=open]:slide-in-from-right",
+} as const
+
 function SheetContent({
   className,
   children,
+  side = "start",
   ...props
-}: React.ComponentProps<typeof DialogPrimitive.Content>) {
+}: React.ComponentProps<typeof DialogPrimitive.Content> & { side?: keyof typeof SIDES }) {
   return (
     <DialogPrimitive.Portal>
       <DialogPrimitive.Overlay
@@ -43,7 +52,8 @@ function SheetContent({
         data-slot="sheet-content"
         aria-modal="true"
         className={cn(
-          "fixed inset-y-0 start-0 z-50 flex w-[min(20rem,calc(100vw-3rem))] flex-col gap-1 bg-background p-4 outline-none data-[state=closed]:animate-out data-[state=closed]:slide-out-to-left data-[state=open]:animate-in data-[state=open]:slide-in-from-left motion-reduce:animate-none",
+          "fixed inset-y-0 z-50 flex flex-col gap-1 bg-background p-4 outline-none data-[state=closed]:animate-out data-[state=open]:animate-in motion-reduce:animate-none",
+          SIDES[side],
           className
         )}
         {...props}
