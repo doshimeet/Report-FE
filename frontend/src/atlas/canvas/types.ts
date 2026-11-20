@@ -44,6 +44,9 @@ export interface CanvasProps {
   placeholders?: PlaceholderFrame[];
   /** Renders the inside of one empty slot. Frames are decorative. */
   renderPlaceholder?: (placeholder: PlaceholderFrame) => ReactNode;
+  /** Changes whenever the space around the canvas changes (a pane opened or closed). The canvas fits
+   *  its content again after the change. Not applied at mount. */
+  refitKey?: string;
   /** Ask the canvas to bring one widget into view. A new `tick` is a new request, even for the same
    *  id. The canvas centres on the widget and never zooms in. A request present at mount is not
    *  replayed. */

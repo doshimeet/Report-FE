@@ -47,6 +47,7 @@ export function SideNav() {
 
   return (
     <nav
+      id="main-nav"
       aria-label={messages.shell.mainNavLabel}
       className={cn(
         "hidden shrink-0 flex-col gap-1 overflow-visible border-e border-line bg-page p-2 lg:flex",
@@ -58,6 +59,7 @@ export function SideNav() {
         <button
           type="button"
           aria-expanded={open}
+          aria-controls="main-nav"
           onClick={toggle}
           className={cn(
             "group/nav relative flex min-h-11 w-full items-center gap-3 rounded-sm px-3 text-sm text-ink outline-none hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus",

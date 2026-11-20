@@ -90,6 +90,8 @@ const TRANSITION_WINDOW_MS = 900;
 const FIT_DELAY_MS = 60;
 const FIT_DURATION_MS = 500;
 const FIT_PADDING = 0.12;
+// PROPOSED (R-35): wait for the pane width transition (about 200ms) before fitting.
+const REFIT_DELAY_MS = 250;
 const REVEAL_DURATION_MS = 300;
 const REVEAL_DELAY_MS = 120; // PROPOSED (R-35)
 const REVEAL_PADDING = 0.2;
@@ -115,6 +117,7 @@ function Canvas({
   placeholders = NO_SLOTS,
   renderPlaceholder,
   reveal,
+  refitKey,
 }: CanvasProps) {
   const { screenToFlowPosition, fitView, getZoom } = useReactFlow();
   const freeform = mode === "freeform";
@@ -167,6 +170,19 @@ function Canvas({
       window.clearTimeout(endTimer);
     };
   }, [fitTick, fitView]);
+
+  // The space around the canvas changed (a pane opened or closed): fit the content again once the
+  // width has settled. Skipped at mount.
+  const lastRefit = useRef(refitKey);
+  useEffect(() => {
+    if (refitKey === lastRefit.current) return;
+    lastRefit.current = refitKey;
+    const reduced = window.matchMedia(REDUCED_MOTION_QUERY).matches;
+    const timer = window.setTimeout(() => {
+      void fitView({ duration: reduced ? 0 : FIT_DURATION_MS, padding: FIT_PADDING });
+    }, REFIT_DELAY_MS);
+    return () => window.clearTimeout(timer);
+  }, [refitKey, fitView]);
 
   // Reveal request from the outline: centre on that widget, never zoom in (the current zoom is the
   // ceiling; a widget larger than the view zooms out just enough). Instant under reduced motion.
