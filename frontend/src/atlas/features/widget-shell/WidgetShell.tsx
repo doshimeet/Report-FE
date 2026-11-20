@@ -38,6 +38,7 @@ export function WidgetShell({
   runStage,
   claimCount = 0,
   onRetry,
+  onOpenEvidence,
   children,
 }: {
   widget: WidgetModel;
@@ -60,6 +61,8 @@ export function WidgetShell({
   claimCount?: number;
   /** The Retry control of a failed widget (a single-widget retry, R-09). */
   onRetry?: (id: string) => void;
+  /** The evidence badge on a finished widget. Absent in the print copy. */
+  onOpenEvidence?: (id: string) => void;
   children: ReactNode;
 }) {
   const busy = isBusy(runStage);
@@ -167,6 +170,20 @@ export function WidgetShell({
             )}
           >
             <span>{widget.citation}</span>
+            {runStage === "done" && onOpenEvidence ? (
+              <button
+                type="button"
+                aria-label={messages.evidence.openBadge(title)}
+                onClick={() => onOpenEvidence(widget.id)}
+                className={cn(
+                  "nodrag inline-flex shrink-0 items-center gap-1 rounded-full border border-success/40 bg-card px-2 py-0.5 font-semibold text-foreground hover:bg-accent",
+                  FOCUS
+                )}
+              >
+                <Check aria-hidden className="size-3 text-success" strokeWidth={3} />
+                {messages.evidence.verified}
+              </button>
+            ) : null}
             {runStage === "done" ? (
               <span className="inline-flex shrink-0 items-center gap-1 rounded-sm border border-border px-1.5 py-0.5 text-foreground">
                 <Check aria-hidden className="size-3" />
