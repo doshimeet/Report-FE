@@ -2,6 +2,8 @@ import { messages } from "@/atlas/platform/messages";
 
 import Link from "next/link";
 
+import { useIsSignedIn } from "@/atlas/state/session-store";
+import { SignInButton } from "@/atlas/features/auth/SignInButton";
 import { AppBar } from "@/atlas/features/shell/AppBar";
 import { AppFooter } from "@/atlas/features/shell/AppFooter";
 
@@ -11,6 +13,7 @@ import { ValueStatements } from "./ValueStatements";
 // Presentational (R-27): static content only, so no screen hook is needed yet.
 // PROPOSED (R-35): skip link at an 8px offset with 16px/8px padding. Other sizes are noted in each part.
 export function LandingScreen() {
+  const signedIn = useIsSignedIn();
   return (
     <div className="flex min-h-screen flex-col">
       <a
@@ -20,6 +23,7 @@ export function LandingScreen() {
         {messages.landing.skipToMain}
       </a>
       <AppBar withNav={false}>
+        {signedIn ? (
         <nav aria-label={messages.landing.navLabel}>
           <Link
             href="/canvas"
@@ -28,6 +32,8 @@ export function LandingScreen() {
             {messages.landing.navCanvas}
           </Link>
         </nav>
+        ) : null}
+        <SignInButton />
       </AppBar>
       <main id="main" className="flex-1">
         <LandingHero />

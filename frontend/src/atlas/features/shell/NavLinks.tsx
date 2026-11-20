@@ -2,6 +2,8 @@ import Link from "next/link";
 
 import { cn } from "@/lib/utils";
 
+import { useIsSignedIn } from "@/atlas/state/session-store";
+
 import { navItems } from "./shell-nav";
 
 // Shared by the sidebar and the menu sheet. `rail` hides the label from sight (it stays in the link as
@@ -15,9 +17,11 @@ export function NavLinks({
   rail: boolean;
   onNavigate?: () => void;
 }) {
+  const signedIn = useIsSignedIn();
+  const items = navItems.filter((item) => signedIn || !item.requiresSignIn);
   return (
     <ul className="flex flex-col gap-1">
-      {navItems.map(({ id, href, label, icon: Icon }) => {
+      {items.map(({ id, href, label, icon: Icon }) => {
         const current = currentPath === href;
         return (
           <li key={id}>

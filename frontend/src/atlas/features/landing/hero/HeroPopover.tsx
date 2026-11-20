@@ -4,6 +4,7 @@ import type { RefObject } from "react";
 
 import { messages } from "@/atlas/platform/messages";
 import { Button } from "@/components/ui/button";
+import { useIsSignedIn } from "@/atlas/state/session-store";
 import { ClaimValue } from "@/components/ui/claim-value";
 
 import { formatDate, formatYear } from "./hero-format";
@@ -30,6 +31,7 @@ export function HeroPopover({
   closeRef: RefObject<HTMLButtonElement | null>;
   onClose: () => void;
 }) {
+  const signedIn = useIsSignedIn();
   return (
     <div
       role="dialog"
@@ -62,6 +64,7 @@ export function HeroPopover({
         <dd className="font-medium">{formatDate(retrievedAt)}</dd>
       </dl>
       <p className="text-xs text-muted-foreground">{m.evidenceMeaning}</p>
+      {signedIn ? (
       <Link
         href="/canvas"
         onClick={onClose}
@@ -69,6 +72,7 @@ export function HeroPopover({
       >
         {m.inspectWorkspace}
       </Link>
+      ) : null}
     </div>
   );
 }

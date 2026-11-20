@@ -2,6 +2,7 @@ import { ArrowRight, Plus, Sparkles } from "lucide-react";
 import Link from "next/link";
 
 import { messages } from "@/atlas/platform/messages";
+import { useIsSignedIn } from "@/atlas/state/session-store";
 import { Button } from "@/components/ui/button";
 
 import styles from "./hero.module.css";
@@ -20,6 +21,8 @@ export function HeroFocalCard({
 }: {
   onShowEngine: () => void;
 }) {
+  // The canvas links show only once the person is signed in.
+  const signedIn = useIsSignedIn();
   return (
     <div className={styles.focal}>
       <div className={styles.copy}>
@@ -48,6 +51,8 @@ export function HeroFocalCard({
           <Sparkles aria-hidden />
           {m.hero.knowledgeEngine}
         </Button>
+        {signedIn ? (
+          <>
         <Button asChild size="lg" className="max-[960px]:min-h-11">
           <Link href="/canvas">
             <Plus aria-hidden />
@@ -60,6 +65,8 @@ export function HeroFocalCard({
             <ArrowRight aria-hidden className="rtl:rotate-180" />
           </Link>
         </Button>
+          </>
+        ) : null}
       </div>
     </div>
   );
