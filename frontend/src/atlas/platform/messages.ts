@@ -22,6 +22,7 @@ export const messages = {
     collapseSidebar: "Collapse the sidebar",
     navHome: "Home",
     navEditor: "Report editor",
+    navReports: "Reports",
     disclaimer:
       "Atlas Studio is an independent demo built on World Bank open data. It is not a World Bank product, and the World Bank has not reviewed or endorsed it.",
   },
@@ -140,6 +141,52 @@ export const messages = {
     generateAgain: "Generate again",
     generateBusy: "Generation is running. It can start again when it ends.",
   },
+  finalise: {
+    action: "Finalise report",
+    needsRun: "Generate the report first. Finalising needs a finished run.",
+    heading: (version: number) => `Version ${version} finalised`,
+    count: (verified: number, total: number) => `${verified} of ${total} values verified`,
+    checksLabel: "Checks in this version",
+    passed: "Verified",
+    notPassed: "Not verified",
+    stale: (version: number) =>
+      `The report changed after version ${version}. Finalise again to export it.`,
+    sampleNote: "Simulated: the checks are a demonstration, not verifier output.",
+    download: "Download PDF",
+    downloadLabel: (version: number) => `Download PDF of version ${version}`,
+    cost: (amount: string) => `Cost of this report: ${amount}`,
+    costNote: "Sample rates, not metered spend.",
+    killOn: "Stop all generation",
+    killOff: "Switch generation back on",
+    killedNote: "Generation is switched off. Nothing new can start until it is switched back on.",
+    killedAnnounce: "Generation switched off",
+  },
+  reports: {
+    pageTitle: "Reports: Atlas Studio",
+    heading: "Reports",
+    intro: "Your reports in this session: the current draft and every finalised version.",
+    draftHeading: "Current draft",
+    draftBadge: "Not finalised",
+    draftState: (widgets: string, done: number, generated: boolean, running: boolean) =>
+      running
+        ? `${widgets}, generating`
+        : generated
+          ? `${widgets}, ${done} generated`
+          : `${widgets}, not generated yet`,
+    noDraft: "No draft in progress.",
+    finalHeading: "Finalised reports",
+    none: "No finalised reports yet. Generate and finalise the draft to add one.",
+    version: (n: number) => `Version ${n}`,
+    current: "Current",
+    count: (verified: number, total: number) => `${verified} of ${total} verified`,
+    open: "Open",
+    openLabel: (name: string) => `Open ${name} in the editor`,
+    openDraft: "Continue editing",
+    replaceConfirm:
+      "Opening this version replaces the draft on the canvas, which has not been finalised. Open it anyway?",
+    replaceNote: "Opening a version puts it on the canvas as a new draft. Finalise it again to export it.",
+    sample: "Held in this browser tab only. The server will keep reports later.",
+  },
   summary: {
     label: "Request summary",
     request: "Request",
@@ -191,6 +238,26 @@ export const messages = {
     period: "Period",
     nothingFetched: "Nothing is fetched yet",
     continue: "Continue",
+  },
+  // Clarify step of the new-report modal (demo step 3). FIXTURE questions, no backend.
+  clarify: {
+    heading: "Check the details",
+    intro: "A few quick questions so the report uses the right data. Names are matched to source codes as you answer.",
+    resolvedHeading: "Matched to source codes",
+    unresolved: "No match found",
+    answerLabel: (prompt: string) => `Answer: ${prompt}`,
+    inputLabel: "Your message",
+    inputPlaceholder: "Ask or add something",
+    send: "Send message",
+    reply: "Noted. I'll add that to the report brief.",
+    allDone: "That is everything I needed. Ready to build the canvas.",
+    back: "Back",
+    skip: "Skip questions",
+    confirm: "Show canvas",
+    economy: "Economy",
+    indicator: "Indicator",
+    you: "You",
+    assistant: "Assistant",
   },
   // The chat shell stays (owner decision) but clarification is not available yet: no questions, no
   // badge, no auto-open, and the input is disabled because there is nothing to send to.
@@ -323,6 +390,7 @@ export const messages = {
   print: {
     download: "Download PDF",
     hint: "Opens your browser's print dialog. Choose Save as PDF.",
+    needsFinal: "Finalise the report to export the PDF.",
     // Hidden widgets are excluded from the PDF (R-11).
     allHidden:
       "Every widget is hidden, so there is nothing to print. Show a widget in the outline to include it.",
@@ -419,6 +487,30 @@ export const messages = {
     announceCancelled: (title: string) => `Cancelled editing ${title}`,
     announceEditing: (title: string) => `Editing ${title}. Save or cancel when done.`,
     remove: (title: string) => `Delete: ${title}`,
+  },
+  auth: {
+    signIn: "Sign in",
+    signOut: "Sign out",
+    signedInAs: (name: string) => `Signed in as ${name}`,
+  },
+  evidence: {
+    title: "Evidence",
+    close: "Close evidence",
+    verified: "Verified",
+    openBadge: (title: string) => `Open evidence for ${title}, verified`,
+    fieldIndicator: "Indicator",
+    fieldEconomy: "Economy",
+    fieldPeriod: "Period",
+    fieldSource: "Source",
+    fieldRetrieved: "Retrieved",
+    fieldMethodology: "Methodology",
+    fieldValue: "Value",
+    fieldUnit: "Unit",
+    fieldLink: "Link",
+    linkLabel: (title: string) => `Open the source page for ${title} (opens in a new tab)`,
+    fixtureNote: "Sample evidence. These values are a fixture, not verifier output.",
+    meaning:
+      "A badge means the displayed number matches the value of its claim under the stated policy. It does not mean the indicator is the right one, or that the sentence interprets the number correctly.",
   },
   charts: {
     valueLabel: "Value",

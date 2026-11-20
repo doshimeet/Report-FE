@@ -3,11 +3,14 @@
 // SIMULATION: no backend exists, so the generation run is played by
 // timers.
 //
-// The draft starts empty. Submitting the new-report form creates the report context, closes the
-// form and loads the sample report at once. There is no gating.
+// The draft starts empty. The new-report modal opens first: step 1 is the request and persona
+// preset, step 2 the clarifying questions. Confirming step 2 creates the report context and loads
+// the sample report onto the canvas.
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
+import { reportSignature } from "@/atlas/domain/report-signature";
+import { widgetCostUsd } from "@/atlas/domain/cost";
 import {
   MOCK_CLAIM_COUNT,
   countRun,
@@ -27,12 +30,15 @@ import { useGenerationStore } from "@/atlas/state/generation-store";
 import { useRequestStore } from "@/atlas/state/request-store";
 import { initialWidgets } from "@/atlas/domain/sample-data";
 import { useDraftStore } from "@/atlas/state/draft-store";
+import { useSpendStore } from "@/atlas/state/spend-store";
+import { useFinaliseStore } from "@/atlas/state/finalise-store";
 
 export function useFlow(widgets: WidgetModel[]) {
   const created = useRequestStore((state) => state.created);
   const create = useRequestStore((state) => state.create);
   const loadWidgets = useDraftStore((state) => state.loadWidgets);
-  const [formOpen, setFormOpen] = useState(false);
+  const [formOpen, setFormOpenState] = useState(false);
+  const [step, setStep] = useState<"request" | "clarify">("request");
   const loaded = useRef(false);
 
   // Puts the sample report on the canvas once.
@@ -45,11 +51,27 @@ export function useFlow(widgets: WidgetModel[]) {
   const fields = useRequestStore((state) => state.fields);
   const setField = useRequestStore((state) => state.setField);
 
-  // Submit: create the report context, close the form, and put the sample report on the canvas at
-  // once. Clarification is not part of the flow for now, so nothing is asked and nothing gates it.
-  const onContinue = useCallback(() => {
+  // Opening always starts at the request step.
+  const setFormOpen = useCallback((open: boolean) => {
+    if (open) setStep("request");
+    setFormOpenState(open);
+  }, []);
+
+  // The modal opens by itself the first time, so the request comes before the canvas.
+  const autoOpened = useRef(false);
+  useEffect(() => {
+    if (autoOpened.current || created) return;
+    autoOpened.current = true;
+    setFormOpen(true);
+  }, [created, setFormOpen]);
+
+  // Step 1 (request and persona preset) leads to step 2 (clarifying questions). The report exists,
+  // and the canvas gets its widgets, only once step 2 is confirmed.
+  const onContinue = useCallback(() => setStep("clarify"), []);
+  const onBack = useCallback(() => setStep("request"), []);
+  const onConfirm = useCallback(() => {
     create();
-    setFormOpen(false);
+    setFormOpenState(false);
     loadReport();
   }, [create, loadReport]);
 
@@ -104,7 +126,16 @@ export function useFlow(widgets: WidgetModel[]) {
     clearStages();
   }, [clearTimers, clearStages]);
 
+  // Kill switch: while on, nothing new starts, and a run in flight is ended.
+  const killed = useSpendStore((state) => state.killed);
+  const setKilled = useSpendStore((state) => state.setKilled);
+  const toggleKill = useCallback(() => {
+    if (!killed) clearRun();
+    setKilled(!killed);
+  }, [killed, clearRun, setKilled]);
+
   const startRun = useCallback(() => {
+    if (killed) return;
     clearTimers();
     const covered = widgets.filter((w) => !w.hidden);
     if (covered.length === 0) return;
@@ -113,7 +144,7 @@ export function useFlow(widgets: WidgetModel[]) {
     covered.forEach((w, index) => {
       play(w.id, widgetSchedule(index, w.content.kind === "text", index === failAt));
     });
-  }, [widgets, begin, clearTimers, play]);
+  }, [killed, widgets, begin, clearTimers, play]);
 
   const retry = useCallback(
     (id: string) => {
@@ -123,6 +154,46 @@ export function useFlow(widgets: WidgetModel[]) {
     },
     [widgets, play]
   );
+
+  // Finalise: freezes the checks of the finished run as a version. Hidden widgets are not part of
+  // the output (R-11), so they are not counted. The version goes stale as soon as the report or its
+  // checks differ from the snapshot, and the PDF export needs a current version.
+  const version = useFinaliseStore((state) => state.version);
+  const versions = useFinaliseStore((state) => state.versions);
+  const finaliseStore = useFinaliseStore((state) => state.finalise);
+  const visible = useMemo(() => widgets.filter((w) => !w.hidden), [widgets]);
+  const signature = useMemo(() => reportSignature(widgets, stages), [widgets, stages]);
+  const canFinalise = counts.finished && counts.done > 0 && !killed;
+  const finalise = useCallback(() => {
+    if (!canFinalise) return;
+    finaliseStore({
+      title: summary.line,
+      widgets,
+      request: fields,
+      verified: counts.done,
+      total: visible.length,
+      costUsd: visible.reduce((sum, w) => sum + widgetCostUsd(w.content.kind), 0),
+      checks: visible.map((w) => ({
+        id: w.id,
+        title: w.title || messages.widget.untitled,
+        verified: stages[w.id] === "done",
+      })),
+      signature,
+    });
+  }, [canFinalise, finaliseStore, summary.line, widgets, fields, counts.done, visible, stages, signature]);
+  const stale = version !== null && version.signature !== signature;
+  const exportReady = version !== null && !stale;
+  // The current draft: a report on the canvas that has no current finalised version yet.
+  const draft =
+    created && visible.length > 0 && !exportReady
+      ? {
+          title: summary.line,
+          widgets: visible.length,
+          done: counts.done,
+          generated: counts.total > 0,
+          running,
+        }
+      : null;
 
   // Visible progress line, the failure note and the live region. The live region changes only at
   // the start and the end of a run (and again at a retry), once per stage, never per widget (R-19).
@@ -140,7 +211,7 @@ export function useFlow(widgets: WidgetModel[]) {
 
   return {
     created,
-    form: { open: formOpen, setOpen: setFormOpen, fields, setField, onContinue },
+    form: { open: formOpen, setOpen: setFormOpen, step, fields, setField, onContinue, onBack, onConfirm },
     summary,
     generate: {
       run: counts,
@@ -149,6 +220,8 @@ export function useFlow(widgets: WidgetModel[]) {
       liveText,
       running,
     },
+    finalise: { version, versions, stale, canFinalise: canFinalise && !running, exportReady, onFinalise: finalise, killed, onToggleKill: toggleKill },
+    draft,
     stages,
     startRun,
     clearRun,

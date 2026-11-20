@@ -47,6 +47,7 @@ import {
 } from "@/atlas/registries/widget-registry";
 import { messages } from "@/atlas/platform/messages";
 import { useDraftStore } from "@/atlas/state/draft-store";
+import { useEvidenceStore } from "@/atlas/state/evidence-store";
 import { useViewStore } from "@/atlas/state/view-store";
 
 // PROPOSED (R-35): a widget added with the button instead of dropped lands in the left column,
@@ -62,6 +63,7 @@ function lowestFreeY(widgets: WidgetModel[]): number {
 }
 
 export function useEditorScreen() {
+  const openEvidence = useEvidenceStore((state) => state.open);
   const widgets = useDraftStore((state) => state.widgets);
   const addWidget = useDraftStore((state) => state.addWidget);
   const updateWidget = useDraftStore((state) => state.updateWidget);
@@ -466,6 +468,7 @@ export function useEditorScreen() {
           runStage={flow.stages[widget.id]}
           claimCount={flow.claimCount}
           onRetry={flow.retry}
+          onOpenEvidence={openEvidence}
           editor={
             editing ? (
               <WidgetEditForm
@@ -483,7 +486,7 @@ export function useEditorScreen() {
         </WidgetShell>
       );
     },
-    [editingId, startEdit, focusEditor, deleteWidget, saveEdit, cancelEdit, flow.stages, flow.claimCount, flow.retry]
+    [editingId, startEdit, focusEditor, deleteWidget, saveEdit, cancelEdit, flow.stages, flow.claimCount, flow.retry, openEvidence]
   );
 
   // The print copy has no controls.

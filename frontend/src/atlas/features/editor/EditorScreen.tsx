@@ -1,6 +1,8 @@
 import { Eraser, Maximize2, Minimize2, Plus, X } from "lucide-react";
 
 import { ReactFlowCanvas } from "@/atlas/canvas/reactflow/ReactFlowCanvas";
+import { SignInButton } from "@/atlas/features/auth/SignInButton";
+import { EvidencePanel } from "@/atlas/features/evidence/EvidencePanel";
 import { AppBar } from "@/atlas/features/shell/AppBar";
 import { AppFooter } from "@/atlas/features/shell/AppFooter";
 import { SideNav } from "@/atlas/features/shell/SideNav";
@@ -39,7 +41,9 @@ export function EditorScreen() {
       >
         {messages.shell.skipToMain}
       </a>
-      <AppBar withNav />
+      <AppBar withNav>
+        <SignInButton />
+      </AppBar>
       <div className="flex min-h-0 flex-1">
       <SideNav />
       {/* Once a report exists, its request sits in one line under the app bar, across the whole
@@ -117,6 +121,7 @@ export function EditorScreen() {
             announcement={screen.announcement}
             onModeChange={screen.changeLayoutMode}
             onDownload={screen.downloadPdf}
+            canExport={flow.finalise.exportReady}
             open={panes.layout}
             onToggle={panes.toggleLayout}
           />
@@ -238,7 +243,11 @@ export function EditorScreen() {
               // Generate is shown only while the canvas has widgets: with nothing to generate it is
               // absent, not disabled.
               screen.widgets.length > 0 ? (
-                <GeneratePanel {...flow.generate} onGenerate={flow.startRun} />
+                <GeneratePanel
+                  {...flow.generate}
+                  onGenerate={flow.startRun}
+                  finalise={{ ...flow.finalise, onDownload: screen.downloadPdf }}
+                />
               ) : null
             }
           />
@@ -264,8 +273,12 @@ export function EditorScreen() {
         onOpenChange={flow.form.setOpen}
         values={flow.form.fields}
         onChange={flow.form.setField}
+        step={flow.form.step}
         onContinue={flow.form.onContinue}
+        onBack={flow.form.onBack}
+        onConfirm={flow.form.onConfirm}
       />
+      <EvidencePanel />
       <PrintReport
         widgets={screen.printWidgets}
         layout={screen.printLayout}
