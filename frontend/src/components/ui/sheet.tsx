@@ -34,6 +34,9 @@ const SIDES = {
   start:
     "start-0 w-[min(20rem,calc(100vw-3rem))] data-[state=closed]:slide-out-to-left data-[state=open]:slide-in-from-left",
   end: "end-0 w-[min(32rem,calc(100vw-1rem))] overflow-y-auto data-[state=closed]:slide-out-to-right data-[state=open]:slide-in-from-right",
+  // A centred modal: fades in, grows no taller than the window.
+  center:
+    "start-1/2 top-1/2 max-h-[calc(100dvh-2rem)] w-[min(40rem,calc(100vw-2rem))] -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-lg border border-line shadow-lg data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0",
 } as const
 
 function SheetContent({
@@ -52,7 +55,8 @@ function SheetContent({
         data-slot="sheet-content"
         aria-modal="true"
         className={cn(
-          "fixed inset-y-0 z-50 flex flex-col gap-1 bg-background p-4 outline-none data-[state=closed]:animate-out data-[state=open]:animate-in motion-reduce:animate-none",
+          "fixed z-50 flex flex-col gap-1 bg-background p-4 outline-none data-[state=closed]:animate-out data-[state=open]:animate-in motion-reduce:animate-none",
+          side !== "center" && "inset-y-0",
           SIDES[side],
           className
         )}
