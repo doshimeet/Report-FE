@@ -1,0 +1,44 @@
+"use client";
+
+import { messages } from "@/atlas/platform/messages";
+import { useSessionStore } from "@/atlas/state/session-store";
+import { AppBar } from "@/atlas/features/shell/AppBar";
+import { AppFooter } from "@/atlas/features/shell/AppFooter";
+
+import { SignInButton } from "./SignInButton";
+
+const m = messages.auth;
+
+// A clear access error instead of a blank page. "denied" is a person who signed in with Entra ID
+// but is not on the allow-list (GET /me answered 403). "error" is any other failure of the check.
+// The app bar keeps Sign out, so they can leave or switch account.
+export function AccessScreen({ kind }: { kind: "denied" | "error" }) {
+  const correlationId = useSessionStore((state) => state.accessCorrelationId);
+  const retryAccess = useSessionStore((state) => state.retryAccess);
+  const denied = kind === "denied";
+
+  return (
+    <div className="flex min-h-screen flex-col">
+      <AppBar withNav={false}>
+        <SignInButton />
+      </AppBar>
+      <main id="main" className="flex flex-1 items-center justify-center px-4 py-16">
+        <div role="alert" className="max-w-lg text-center">
+          <h1 className="text-2xl font-bold text-ink">{denied ? m.deniedTitle : m.errorTitle}</h1>
+          <p className="mt-3 text-base text-ink-muted">{denied ? m.deniedBody : m.errorBody}</p>
+          {correlationId ? <p className="mt-3 text-sm text-ink-muted">{m.reference(correlationId)}</p> : null}
+          {denied ? null : (
+            <button
+              type="button"
+              onClick={retryAccess}
+              className="mt-6 inline-flex min-h-11 items-center rounded-sm bg-navy px-4 text-sm font-semibold text-white outline-none hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            >
+              {m.retry}
+            </button>
+          )}
+        </div>
+      </main>
+      <AppFooter />
+    </div>
+  );
+}

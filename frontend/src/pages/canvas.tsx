@@ -4,18 +4,18 @@ import { useEffect } from "react";
 
 import { EditorScreen } from "@/atlas/features/editor/EditorScreen";
 import { messages } from "@/atlas/platform/messages";
-import { useIsSignedIn, useSessionStore } from "@/atlas/state/session-store";
+import { useIsSignedIn, useSessionResolved } from "@/atlas/state/session-store";
 
 // Pages Router entries stay thin and import from `atlas`.
 export default function CanvasPage() {
   const router = useRouter();
-  const ready = useSessionStore((state) => state.ready);
+  const resolved = useSessionResolved();
   const signedIn = useIsSignedIn();
   // UI-only guard: a signed-out visitor goes back to the home page. The server-side check comes
   // with the real sign-in.
   useEffect(() => {
-    if (ready && !signedIn) void router.replace("/");
-  }, [ready, signedIn, router]);
+    if (resolved && !signedIn) void router.replace("/");
+  }, [resolved, signedIn, router]);
 
   return (
     <>

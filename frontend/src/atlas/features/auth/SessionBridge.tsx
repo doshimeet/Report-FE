@@ -1,0 +1,55 @@
+"use client";
+
+import { useEffect } from "react";
+import { useMsal } from "@azure/msal-react";
+
+import { ApiError, getMe } from "@/atlas/services";
+import { useSessionStore } from "@/atlas/state/session-store";
+import { isAuthBypassed } from "./auth-config";
+
+// Two jobs, both keeping session-store in step with sign-in:
+// 1. Mirror the MSAL account into the store (skipped with the dev bypass, which keeps the mock user).
+// 2. Whenever there is a signed-in user, ask GET /me whether they are allowed in. 403 means not on
+//    the allow-list ("denied"); anything else that fails is "error" with a retry.
+export function SessionBridge() {
+  const { accounts } = useMsal();
+  const account = accounts[0] ?? null;
+  const userId = useSessionStore((state) => state.user?.id ?? null);
+  const attempt = useSessionStore((state) => state.accessAttempt);
+
+  useEffect(() => {
+    if (isAuthBypassed) return; // keep the mock user
+    useSessionStore.setState({
+      user: account
+        ? { id: account.localAccountId, name: account.name ?? account.username, email: account.username }
+        : null,
+    });
+  }, [account]);
+
+  useEffect(() => {
+    if (!userId) {
+      useSessionStore.setState({ me: null, access: "idle", accessCorrelationId: null });
+      return;
+    }
+    let cancelled = false;
+    useSessionStore.setState({ access: "checking", accessCorrelationId: null });
+    getMe()
+      .then((me) => {
+        if (!cancelled) useSessionStore.setState({ me, access: "granted" });
+      })
+      .catch((error: unknown) => {
+        if (cancelled) return;
+        const denied = error instanceof ApiError && error.status === 403;
+        useSessionStore.setState({
+          me: null,
+          access: denied ? "denied" : "error",
+          accessCorrelationId: error instanceof ApiError ? error.correlationId : null,
+        });
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [userId, attempt]);
+
+  return null;
+}

@@ -492,6 +492,15 @@ export const messages = {
     signIn: "Sign in",
     signOut: "Sign out",
     signedInAs: (name: string) => `Signed in as ${name}`,
+    hello: (name: string) => `Hello, ${name}`,
+    checking: "Checking your access",
+    deniedTitle: "You do not have access to Atlas Studio",
+    deniedBody:
+      "You signed in, but your account is not on the list of people who can use this tool. Ask your administrator to add you, then sign in again.",
+    errorTitle: "We could not check your access",
+    errorBody: "Something went wrong while checking your account. Try again, or sign out and sign in later.",
+    retry: "Try again",
+    reference: (id: string) => `Reference: ${id}`,
   },
   evidence: {
     title: "Evidence",

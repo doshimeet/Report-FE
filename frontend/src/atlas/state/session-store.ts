@@ -1,24 +1,38 @@
-// Session store (R-30): UI-only mock of the Entra ID sign-in. No token, no network, no allow-list.
-// The real sign-in (Entra ID, allow-listed users only) replaces `signIn` and `signOut` when the
-// backend lands; the shape of `user` is a placeholder for the claims the backend will return.
+// Session store (R-30): holds the signed-in user. It mirrors the MSAL account (see
+// features/auth/SessionBridge). `signIn` and the mock user are unused by the app now.
 // The mock session is kept in sessionStorage so a refresh does not sign the person out.
 
 import { useEffect } from "react";
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 
+import type { Me } from "@/atlas/services/types";
+
 export interface SessionUser {
+  /** Entra user ID (account localAccountId). */
+  id: string;
   name: string;
   email: string;
 }
 
 // Placeholder identity shown after the mock sign-in. A fixture, not a real account.
-const MOCK_USER: SessionUser = { name: "Demo user", email: "demo.user@example.org" };
+const MOCK_USER: SessionUser = { id: "demo-user", name: "Demo user", email: "demo.user@example.org" };
+
+/** Result of GET /me for the signed-in user. "denied" is a user who signed in but is not allowed. */
+export type AccessStatus = "idle" | "checking" | "granted" | "denied" | "error";
 
 interface SessionState {
   user: SessionUser | null;
   /** True once the stored session has been read (client only). Guards wait for it. */
   ready: boolean;
+  /** Current user from GET /me (display name, role, kill switch). Not stored across reloads. */
+  me: Me | null;
+  access: AccessStatus;
+  /** Correlation ID of the failed /me call, shown on the access screens for support. */
+  accessCorrelationId: string | null;
+  /** Bumped by "Try again" so the /me check runs again. */
+  accessAttempt: number;
+  retryAccess: () => void;
   signIn: () => void;
   signOut: () => void;
 }
@@ -28,6 +42,11 @@ export const useSessionStore = create<SessionState>()(
     (set) => ({
       user: null,
       ready: false,
+      me: null,
+      access: "idle",
+      accessCorrelationId: null,
+      accessAttempt: 0,
+      retryAccess: () => set((state) => ({ accessAttempt: state.accessAttempt + 1 })),
       signIn: () => set({ user: MOCK_USER }),
       signOut: () => set({ user: null }),
     }),
@@ -49,7 +68,19 @@ export function useSessionHydration() {
   }, []);
 }
 
-/** Signed in, and the stored session has been read. False until then, so gated UI stays hidden. */
+/** Signed in and allowed in (GET /me succeeded). False until then, so gated UI stays hidden. */
 export function useIsSignedIn(): boolean {
-  return useSessionStore((state) => state.ready && state.user !== null);
+  return useSessionStore((state) => state.ready && state.user !== null && state.access === "granted");
+}
+
+/**
+ * True once it is known whether the visitor is signed in and allowed. Route guards wait for this
+ * before sending anyone home, so a reload does not bounce a signed-in user while /me is loading.
+ */
+export function useSessionResolved(): boolean {
+  return useSessionStore(
+    (state) =>
+      state.ready &&
+      (state.user === null || state.access === "granted" || state.access === "denied" || state.access === "error")
+  );
 }
