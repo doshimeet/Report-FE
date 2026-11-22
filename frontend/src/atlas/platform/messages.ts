@@ -301,6 +301,9 @@ export const messages = {
     // Drag-to-resize is a pointer shortcut (aria-hidden); the Size control stays the keyboard path.
     // One polite announcement per committed change (R-19).
     announceResized: (title: string, size: string) => `Resized ${title} to ${size}`,
+    announceMoved: (title: string) => `Moved ${title}`,
+    noRoomToResize: (title: string) => `There is no room to resize ${title} here. Move the widget next to it first.`,
+    dimensions: (width: number, height: number) => `${width} by ${height}`,
   },
   layout: {
     toolbarLabel: "Report layout",
@@ -445,6 +448,13 @@ export const messages = {
     pie: { label: "Pie chart", defaultTitle: "Pie chart" },
   } satisfies Record<WidgetKind, { label: string; defaultTitle: string }>,
   properties: {
+    placedHint: "This widget was placed by hand in the report, so it stays where you put it. Others arrange around it.",
+    resetPlacement: "Return to automatic placement",
+    fieldWidth: "Width",
+    fieldHeight: "Height",
+    fieldDimensionsHint: (min: number, max: number, minH: number, maxH: number) =>
+      `Width ${min} to ${max}, height ${minH} to ${maxH}. You can also drag the right edge, the bottom edge or the corner of a widget. Picking a size above resets both.`,
+    proposedHint: "No data yet, so the content and citation appear after Generate. You can change the title, description and size now.",
     title: "Properties",
     emptyTitle: "No widget selected",
     emptyBody: "Select a widget on the canvas to edit it.",
@@ -477,6 +487,9 @@ export const messages = {
     sampleData: "Sample data",
     contentLabel: "Widget content",
     hidden: "Hidden",
+    proposed: "Proposed",
+    proposedTitle: (kind: string) => `Proposed: ${kind}`,
+    proposedBody: "No data yet. Select Generate to fill it in. You can still move, resize or delete it.",
     edit: (title: string) => `Edit: ${title}`,
     editing: "Editing",
     editBusy: "Another widget is being edited. Save or cancel it first.",

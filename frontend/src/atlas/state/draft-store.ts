@@ -28,6 +28,12 @@ interface DraftState {
   /** A layout change (R-14). Moves one step in the report order and clamps at the ends. Returns
    *  whether anything moved. */
   reorderWidget: (id: string, direction: "up" | "down") => boolean;
+  /** A layout change (R-14). Moves one widget in the report order to just before `beforeId` (the
+   *  end when null), which is how a drag and drop in a report mode lands. Page breaks keep the page
+   *  structure: a widget that started a page hands the break to the widget after it, and a widget
+   *  dropped in front of a page's first widget becomes that page's first widget. Returns whether
+   *  anything moved. */
+  moveWidgetBefore: (id: string, beforeId: string | null) => boolean;
   /** A layout change (R-14): never creates a version, never touches content. */
   setWidgetHidden: (id: string, hidden: boolean) => void;
   /** The last delete (one widget, or every widget of a page) and where each sat, so it can be
@@ -55,7 +61,16 @@ export const useDraftStore = create<DraftState>()((set, get) => ({
     set((state) => ({ widgets: [...state.widgets, ...added], pageLayoutId: null })),
   updateWidget: (id, patch) =>
     set((state) => ({
-      widgets: state.widgets.map((w) => (w.id === id ? { ...w, ...patch } : w)),
+      widgets: state.widgets.map((w) => {
+        if (w.id !== id) return w;
+        const next = { ...w, ...patch };
+        // Picking a preset size clears a custom width and height (a patch that sets them keeps them).
+        if ("size" in patch && !("width" in patch) && !("height" in patch)) {
+          next.width = undefined;
+          next.height = undefined;
+        }
+        return next;
+      }),
     })),
   moveWidget: (id, position) =>
     set((state) => ({
@@ -68,6 +83,34 @@ export const useDraftStore = create<DraftState>()((set, get) => ({
     if (from === -1 || to < 0 || to >= widgets.length) return false;
     const next = [...widgets];
     [next[from], next[to]] = [next[to], next[from]];
+    set({ widgets: next });
+    return true;
+  },
+  moveWidgetBefore: (id, beforeId) => {
+    const { widgets } = get();
+    const from = widgets.findIndex((w) => w.id === id);
+    if (from === -1 || id === beforeId) return false;
+    const moved = widgets[from];
+    let rest = widgets.filter((w) => w.id !== id);
+    const insertAt = beforeId === null ? rest.length : rest.findIndex((w) => w.id === beforeId);
+    if (insertAt === -1) return false;
+    // Dropped where it already was: nothing to do.
+    if (insertAt === from) return false;
+    // A page-starting widget leaves: the widget after it starts the page now (not for the first
+    // widget of the report, whose flag has no effect).
+    const following = widgets[from + 1];
+    if (moved.pageBreakBefore && from > 0 && following) {
+      rest = rest.map((w) => (w.id === following.id ? { ...w, pageBreakBefore: true } : w));
+    }
+    let placed: WidgetModel = { ...moved, pageBreakBefore: undefined };
+    const target = rest[insertAt];
+    if (target?.pageBreakBefore) {
+      // In front of a page's first widget: the moved widget takes over the start of that page.
+      placed = { ...placed, pageBreakBefore: true };
+      rest = rest.map((w) => (w.id === target.id ? { ...w, pageBreakBefore: undefined } : w));
+    }
+    const next = [...rest];
+    next.splice(insertAt, 0, placed);
     set({ widgets: next });
     return true;
   },

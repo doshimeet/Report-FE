@@ -40,6 +40,8 @@ export function WidgetEditForm({
   const initial = useRef(widget);
   const [draft, setDraft] = useState(widget);
   const titleRef = useRef<HTMLInputElement>(null);
+  // A proposed widget has no data yet, so its content and citation are not edited here.
+  const proposed = widget.proposed === true;
   const update = (patch: WidgetPatch) => setDraft((current) => ({ ...current, ...patch }));
 
   useEffect(() => {
@@ -92,16 +94,22 @@ export function WidgetEditForm({
             onChange={(event) => update({ description: event.target.value })}
           />
         </div>
-        {renderContentEditor(draft, update)}
-        <div className="grid gap-1.5">
-          <Label htmlFor={`${id}-citation`}>{messages.properties.fieldCitation}</Label>
-          <Textarea
-            id={`${id}-citation`}
-            rows={2}
-            value={draft.citation}
-            onChange={(event) => update({ citation: event.target.value })}
-          />
-        </div>
+        {proposed ? (
+          <p className="text-sm text-muted-foreground">{messages.properties.proposedHint}</p>
+        ) : (
+          <>
+            {renderContentEditor(draft, update)}
+            <div className="grid gap-1.5">
+              <Label htmlFor={`${id}-citation`}>{messages.properties.fieldCitation}</Label>
+              <Textarea
+                id={`${id}-citation`}
+                rows={2}
+                value={draft.citation}
+                onChange={(event) => update({ citation: event.target.value })}
+              />
+            </div>
+          </>
+        )}
         <div className="grid gap-1.5">
           <Label id={`${id}-size`}>{messages.properties.fieldSize}</Label>
           <ToggleGroup

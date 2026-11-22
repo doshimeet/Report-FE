@@ -1,17 +1,84 @@
-import { useId } from "react";
+import { useId, useState } from "react";
 
 import {
+  MAX_WIDGET_HEIGHT,
+  MAX_WIDGET_WIDTH,
+  MIN_WIDGET_HEIGHT,
+  MIN_WIDGET_WIDTH,
   WIDGET_SIZES,
+  dimensionsPatch,
   isWidgetSize,
+  widgetHeight,
+  widgetWidth,
   type WidgetModel,
   type WidgetPatch,
 } from "@/atlas/domain/widget";
 import { messages } from "@/atlas/platform/messages";
 import { getWidgetDefinition } from "@/atlas/registries/widget-registry";
+import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+
+// One number field for the width or the height. It keeps its own text while typing and applies the
+// value on blur or Enter, clamped to the limits, so typing "5" on the way to "500" is not clamped.
+function DimensionField({
+  id,
+  label,
+  value,
+  min,
+  max,
+  describedBy,
+  onCommit,
+}: {
+  id: string;
+  label: string;
+  value: number;
+  min: number;
+  max: number;
+  describedBy: string;
+  onCommit: (value: number) => void;
+}) {
+  const [text, setText] = useState(String(value));
+  // Follow the widget when it is resized elsewhere (drag, preset): adjust state while rendering.
+  const [seen, setSeen] = useState(value);
+  if (value !== seen) {
+    setSeen(value);
+    setText(String(value));
+  }
+  const commit = () => {
+    const parsed = Number(text);
+    if (!Number.isFinite(parsed) || text.trim() === "") {
+      setText(String(value));
+      return;
+    }
+    onCommit(parsed);
+  };
+  return (
+    <div className="grid gap-2">
+      <Label htmlFor={id}>{label}</Label>
+      <Input
+        id={id}
+        type="number"
+        inputMode="numeric"
+        min={min}
+        max={max}
+        step={1}
+        aria-describedby={describedBy}
+        value={text}
+        onChange={(event) => setText(event.target.value)}
+        onBlur={commit}
+        onKeyDown={(event) => {
+          if (event.key === "Enter") {
+            event.preventDefault();
+            commit();
+          }
+        }}
+      />
+    </div>
+  );
+}
 
 // Presentational (R-27). Common properties first (title, description, citation, size), then
 // whatever the widget type adds through its registry entry (R-29).
@@ -38,6 +105,8 @@ export function PropertiesPanel({
 
   const definition = getWidgetDefinition(widget.content.kind);
   const Editor = definition.Editor;
+  // A proposed widget has no data yet: title, description and size only.
+  const proposed = widget.proposed === true;
 
   return (
     <aside className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto p-4">
@@ -69,21 +138,25 @@ export function PropertiesPanel({
         />
       </div>
 
-      <div className="grid gap-2">
-        <Label htmlFor={`${id}-citation`}>
-          {messages.properties.fieldCitation}
-        </Label>
-        <Textarea
-          id={`${id}-citation`}
-          rows={2}
-          aria-describedby={`${id}-citation-hint`}
-          value={widget.citation}
-          onChange={(event) => onChange({ citation: event.target.value })}
-        />
-        <p id={`${id}-citation-hint`} className="text-xs text-muted-foreground">
-          {messages.properties.fieldCitationHint}
-        </p>
-      </div>
+      {proposed ? (
+        <p className="text-sm text-muted-foreground">{messages.properties.proposedHint}</p>
+      ) : (
+        <div className="grid gap-2">
+          <Label htmlFor={`${id}-citation`}>
+            {messages.properties.fieldCitation}
+          </Label>
+          <Textarea
+            id={`${id}-citation`}
+            rows={2}
+            aria-describedby={`${id}-citation-hint`}
+            value={widget.citation}
+            onChange={(event) => onChange({ citation: event.target.value })}
+          />
+          <p id={`${id}-citation-hint`} className="text-xs text-muted-foreground">
+            {messages.properties.fieldCitationHint}
+          </p>
+        </div>
+      )}
 
       <div className="grid gap-2">
         <Label id={`${id}-size`}>{messages.properties.fieldSize}</Label>
@@ -108,7 +181,51 @@ export function PropertiesPanel({
         </p>
       </div>
 
-      {Editor ? <Editor widget={widget} onChange={onChange} /> : null}
+      {/* Free width and height, on top of the three sizes. Dragging the edges does the same. */}
+      <div className="grid grid-cols-2 gap-3">
+        <DimensionField
+          id={`${id}-width`}
+          label={messages.properties.fieldWidth}
+          value={widgetWidth(widget)}
+          min={MIN_WIDGET_WIDTH}
+          max={MAX_WIDGET_WIDTH}
+          describedBy={`${id}-dimensions-hint`}
+          onCommit={(value) => onChange(dimensionsPatch(value, widgetHeight(widget)))}
+        />
+        <DimensionField
+          id={`${id}-height`}
+          label={messages.properties.fieldHeight}
+          value={widgetHeight(widget)}
+          min={MIN_WIDGET_HEIGHT}
+          max={MAX_WIDGET_HEIGHT}
+          describedBy={`${id}-dimensions-hint`}
+          onCommit={(value) => onChange(dimensionsPatch(widgetWidth(widget), value))}
+        />
+        <p id={`${id}-dimensions-hint`} className="col-span-2 -mt-1 text-xs text-muted-foreground">
+          {messages.properties.fieldDimensionsHint(
+            MIN_WIDGET_WIDTH,
+            MAX_WIDGET_WIDTH,
+            MIN_WIDGET_HEIGHT,
+            MAX_WIDGET_HEIGHT
+          )}
+        </p>
+      </div>
+
+      {widget.placement ? (
+        <div className="grid gap-2">
+          <p className="text-xs text-muted-foreground">{messages.properties.placedHint}</p>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => onChange({ placement: undefined })}
+          >
+            {messages.properties.resetPlacement}
+          </Button>
+        </div>
+      ) : null}
+
+      {Editor && !proposed ? <Editor widget={widget} onChange={onChange} /> : null}
     </aside>
   );
 }

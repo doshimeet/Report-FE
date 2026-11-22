@@ -3,10 +3,11 @@ import { Check, EyeOff, Pencil, X } from "lucide-react";
 import { cn } from "cn";
 
 import { isBusy, type RunStage } from "@/atlas/domain/generation";
-import { WIDGET_HEIGHT, type WidgetModel } from "@/atlas/domain/widget";
+import { type WidgetModel } from "@/atlas/domain/widget";
 import { messages } from "@/atlas/platform/messages";
 import { Button } from "@/components/ui/button";
 
+import { WidgetProposedBody } from "./WidgetProposedBody";
 import { WidgetStateBody } from "./WidgetStateBody";
 
 // Visible focus (R-21): `outline-none` in the shadcn base clears the width, so restate it.
@@ -66,6 +67,8 @@ export function WidgetShell({
   children: ReactNode;
 }) {
   const busy = isBusy(runStage);
+  // A proposed widget has its place in the structure but no data yet (until a run finishes it).
+  const proposed = widget.proposed === true && runStage === undefined;
   const title = widget.title || messages.widget.untitled;
   const dim = widget.hidden ? "grayscale" : undefined;
   const showEditor = editing && editor !== undefined;
@@ -75,9 +78,8 @@ export function WidgetShell({
       data-selected={selected}
       data-hidden={widget.hidden}
       data-editing={editing}
-      style={{ height: WIDGET_HEIGHT }}
       className={cn(
-        "flex w-full flex-col gap-3 rounded-xl border border-border p-4 text-card-foreground shadow-sm",
+        "flex h-full w-full flex-col gap-3 rounded-xl border border-border p-4 text-card-foreground shadow-sm",
         widget.hidden ? "border-dashed bg-muted" : "bg-card",
         // Selection is a thick outline, not a colour change alone (R-20).
         // (The same ring shows while the React Flow node wrapper has keyboard focus: see the
@@ -158,6 +160,8 @@ export function WidgetShell({
                 claimCount={claimCount}
                 onRetry={onRetry ? () => onRetry(widget.id) : undefined}
               />
+            ) : proposed ? (
+              <WidgetProposedBody kind={widget.content.kind} />
             ) : (
               children
             )}
@@ -169,7 +173,12 @@ export function WidgetShell({
               dim
             )}
           >
-            <span>{widget.citation}</span>
+            <span>{proposed ? "" : widget.citation}</span>
+            {proposed ? (
+              <span className="shrink-0 rounded-sm border border-dashed border-border px-1.5 py-0.5">
+                {messages.widget.proposed}
+              </span>
+            ) : null}
             {runStage === "done" && onOpenEvidence ? (
               <button
                 type="button"
@@ -190,7 +199,7 @@ export function WidgetShell({
                 {messages.generation.stage.done}
               </span>
             ) : null}
-            {widget.isSample ? (
+            {widget.isSample && !proposed ? (
               <span className="shrink-0 rounded-sm border border-border px-1.5 py-0.5">
                 {messages.widget.sampleData}
               </span>

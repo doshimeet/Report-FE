@@ -18,6 +18,7 @@ import {
   slotCount,
   type PageLayoutId,
 } from "@/atlas/domain/page-layout";
+import { pinnedSizeFits, type DropPlan } from "@/atlas/domain/layout";
 import {
   PAGE_TEMPLATES,
   getPageTemplate,
@@ -27,12 +28,16 @@ import {
 import {
   WIDGET_GAP,
   WIDGET_HEIGHT,
+  WIDGET_SIZES,
+  WIDGET_WIDTH,
   createWidgetId,
+  dimensionsPatch,
+  widgetHeight,
+  widgetWidth,
   type Point,
   type WidgetKind,
   type WidgetModel,
   type WidgetPatch,
-  type WidgetSize,
 } from "@/atlas/domain/widget";
 import { EmptySlot } from "./EmptySlot";
 import { useFlow } from "./use-flow";
@@ -57,7 +62,7 @@ const ADD_ORIGIN: Point = { x: 40, y: 40 };
 // The first free y below every existing widget (same rule for the Add button and page templates).
 function lowestFreeY(widgets: WidgetModel[]): number {
   return widgets.reduce(
-    (edge, w) => Math.max(edge, w.position.y + WIDGET_HEIGHT + WIDGET_GAP),
+    (edge, w) => Math.max(edge, w.position.y + widgetHeight(w) + WIDGET_GAP),
     ADD_ORIGIN.y
   );
 }
@@ -69,6 +74,7 @@ export function useEditorScreen() {
   const updateWidget = useDraftStore((state) => state.updateWidget);
   const moveWidget = useDraftStore((state) => state.moveWidget);
   const reorderWidget = useDraftStore((state) => state.reorderWidget);
+  const moveWidgetBefore = useDraftStore((state) => state.moveWidgetBefore);
   const setWidgetHidden = useDraftStore((state) => state.setWidgetHidden);
   const pageLayoutId = useDraftStore((state) => state.pageLayoutId);
   const applyPageLayout = useDraftStore((state) => state.applyPageLayout);
@@ -133,6 +139,7 @@ export function useEditorScreen() {
         // With a preset, a new widget takes the next slot (widgets before it, mod slot count).
         size: preset ? sizeForSlot(preset, widgets.length) : "half",
         ...getWidgetDefinition(kind).create(),
+        proposed: true,
       };
       addWidget(widget);
       select(widget.id);
@@ -213,6 +220,7 @@ export function useEditorScreen() {
         position: positions[index],
         size: entry.size,
         ...entry.draft,
+        proposed: true,
         ...(index === 0 ? { pageBreakBefore: true } : {}),
       }));
       addPageWidgets(created);
@@ -274,6 +282,8 @@ export function useEditorScreen() {
       const from = widgets.findIndex((w) => w.id === id);
       const moved = reorderWidget(id, direction);
       if (moved) {
+        // Reordering by hand hands the widget back to the flow.
+        updateWidget(id, { placement: undefined });
         const position = from + (direction === "up" ? 0 : 2);
         announceOutline(messages.outline.announceMoved(title, position, widgets.length));
       } else {
@@ -284,7 +294,7 @@ export function useEditorScreen() {
         );
       }
     },
-    [widgets, titleOf, reorderWidget, announceOutline]
+    [widgets, titleOf, reorderWidget, updateWidget, announceOutline]
   );
 
   const outlineToggleHidden = useCallback(
@@ -301,11 +311,30 @@ export function useEditorScreen() {
     [widgets, titleOf, setWidgetHidden, announceOutline]
   );
 
+  // A pinned widget cannot grow into another pinned widget: nothing overlaps (report modes).
+  const sizeFits = useCallback(
+    (id: string, width: number, height: number) =>
+      layoutMode === "freeform" || pinnedSizeFits(widgets, layout.positions, id, width, height),
+    [layoutMode, widgets, layout.positions]
+  );
+
   const updateSelected = useCallback(
     (patch: WidgetPatch) => {
-      if (selectedId) updateWidget(selectedId, patch);
+      if (!selectedId) return;
+      const widget = widgets.find((w) => w.id === selectedId);
+      if (widget && (patch.size !== undefined || "width" in patch || "height" in patch)) {
+        const resized = patch.size !== undefined || "width" in patch || "height" in patch;
+        // A size patch carries the new width and height (absent means the preset width / default height).
+        const width = resized ? (patch.width ?? WIDGET_WIDTH[patch.size ?? widget.size]) : widgetWidth(widget);
+        const height = resized ? (patch.height ?? WIDGET_HEIGHT) : widgetHeight(widget);
+        if (!sizeFits(selectedId, width, height)) {
+          announceOutline(messages.canvas.noRoomToResize(widget.title || messages.widget.untitled));
+          return;
+        }
+      }
+      updateWidget(selectedId, patch);
     },
-    [selectedId, updateWidget]
+    [selectedId, widgets, sizeFits, updateWidget, announceOutline]
   );
 
   // Delete is undoable (R-10): the store keeps the last deleted widget. Used by the cross on a
@@ -430,21 +459,56 @@ export function useEditorScreen() {
     [setEditingId, announceOutline, focusToggle]
   );
 
-  // Drag-to-resize on the canvas is a pointer shortcut for the Size control. Same effect: a layout
-  // change through updateWidget, never a widget version (R-14). One polite announcement per commit.
+  // Drag-to-resize on the canvas (right edge, bottom edge or corner) is a pointer shortcut for the
+  // Size control and the Width and Height fields. Same effect: a layout change through updateWidget,
+  // never a widget version (R-14). One polite announcement per commit.
   const resizeWidget = useCallback(
-    (id: string, size: WidgetSize) => {
+    (id: string, dimensions: { width: number; height: number }) => {
       const widget = useDraftStore.getState().widgets.find((w) => w.id === id);
-      if (!widget || widget.size === size) return;
-      updateWidget(id, { size });
+      if (!widget) return;
+      if (!sizeFits(id, dimensions.width, dimensions.height)) {
+        announceOutline(messages.canvas.noRoomToResize(widget.title || messages.widget.untitled));
+        return;
+      }
+      const patch = dimensionsPatch(dimensions.width, dimensions.height);
+      updateWidget(id, patch);
+      const preset = WIDGET_SIZES.find((size) => WIDGET_WIDTH[size] === dimensions.width);
       announceOutline(
         messages.canvas.announceResized(
           widget.title || messages.widget.untitled,
-          messages.properties.sizes[size]
+          preset && dimensions.height === WIDGET_HEIGHT
+            ? messages.properties.sizes[preset]
+            : messages.canvas.dimensions(dimensions.width, dimensions.height)
         )
       );
     },
-    [updateWidget, announceOutline]
+    [updateWidget, sizeFits, announceOutline]
+  );
+
+  // A widget dropped in a report mode. With free room under the drop it is pinned there (no two
+  // widgets overlap); with none it joins the report order next to the nearest widget and the layout
+  // puts it in the next free place. A layout change, never a widget version (R-14). The outline
+  // keeps the keyboard path (Alt plus arrows).
+  const reorderDrop = useCallback(
+    (id: string, plan: DropPlan) => {
+      const widget = useDraftStore.getState().widgets.find((w) => w.id === id);
+      if (!widget) return;
+      let changed = false;
+      if (plan.kind === "place") {
+        const at = widget.placement;
+        changed = !at || at.x !== plan.placement.x || at.y !== plan.placement.y;
+        if (changed) updateWidget(id, { placement: plan.placement });
+      } else {
+        // No room there: the widget leaves its free place and flows in the order.
+        const wasPinned = widget.placement !== undefined;
+        if (wasPinned) updateWidget(id, { placement: undefined });
+        changed = moveWidgetBefore(id, plan.beforeId) || wasPinned;
+      }
+      if (changed) {
+        announceOutline(messages.canvas.announceMoved(widget.title || messages.widget.untitled));
+      }
+    },
+    [moveWidgetBefore, updateWidget, announceOutline]
   );
 
   // No handle while the widget is edited in place (the form has its own Size control).
@@ -527,6 +591,7 @@ export function useEditorScreen() {
     renderWidget,
     renderPrintWidget,
     resizeWidget,
+    reorderDrop,
     canResize,
     deleteWidget,
     undoDelete,

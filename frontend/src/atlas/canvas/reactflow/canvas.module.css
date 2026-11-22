@@ -146,7 +146,72 @@
   background: var(--muted-foreground);
 }
 
+/* Bottom edge (height) and bottom-right corner (both): same look, other places and cursors. */
+.handleS {
+  position: absolute;
+  inset-inline-start: 50%;
+  bottom: -10px;
+  inline-size: 64px;
+  block-size: 20px;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: row-resize;
+  touch-action: none;
+  opacity: 0;
+  z-index: 2;
+}
+
+.handleSE {
+  position: absolute;
+  right: -10px;
+  bottom: -10px;
+  inline-size: 24px;
+  block-size: 24px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: nwse-resize;
+  touch-action: none;
+  opacity: 0;
+  z-index: 3;
+}
+
+.handleS .grip {
+  inline-size: 36px;
+  block-size: 8px;
+}
+
+.handleS .grip::after {
+  inset-block: 2px;
+  inset-inline: 8px;
+  inline-size: auto;
+  block-size: 2px;
+}
+
+.handleSE .grip {
+  inline-size: 14px;
+  block-size: 14px;
+  border-radius: 50%;
+}
+
+.handleSE .grip::after {
+  display: none;
+}
+
+:global(.react-flow__node):hover .handleS,
+:global(.react-flow__node):hover .handleSE,
+.handleS[data-active="true"],
+.handleSE[data-active="true"] {
+  opacity: 1;
+}
+
 .handle:hover .grip,
+.handleS:hover .grip,
+.handleSE:hover .grip,
+.handleS[data-dragging="true"] .grip,
+.handleSE[data-dragging="true"] .grip,
 .handle[data-dragging="true"] .grip {
   border-color: var(--ring);
 }
@@ -194,4 +259,26 @@
   .slot {
     animation-duration: 0.01ms;
   }
+}
+
+/* Insertion line while a widget is dragged in a report mode (PROPOSED, R-35): a 4px ring-coloured
+   bar in the gap beside the widget it will sit next to. Decorative, never takes the pointer. */
+.dropBar {
+  position: absolute;
+  inline-size: 4px;
+  border-radius: 2px;
+  background: var(--ring);
+  pointer-events: none;
+  z-index: 4;
+}
+
+/* Where a dragged widget will be pinned (PROPOSED, R-35): a dashed ring-coloured outline with a faint
+   fill, like the resize ghost. Decorative, never takes the pointer. */
+.dropGhost {
+  position: absolute;
+  border: 2px dashed var(--ring);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--ring) 8%, transparent);
+  pointer-events: none;
+  z-index: 4;
 }

@@ -23,7 +23,8 @@ import {
   PAGE_WIDTH,
   WIDGET_GAP,
   WIDGET_HEIGHT,
-  WIDGET_WIDTH,
+  widgetHeight,
+  widgetWidth,
   type Point,
   type WidgetModel,
   type WidgetSize,
@@ -105,12 +106,17 @@ const FIT_EPSILON = 0.001;
 interface Packable {
   id: string;
   size: WidgetSize;
+  /** Custom dimensions, when the widget has them (see `widgetWidth`). Virtual slots never do. */
+  width?: number;
+  height?: number;
   /** Starts a new page (see PAGE BREAKS above). Virtual slots never set it. */
   pageBreakBefore?: boolean;
 }
 
 interface PackedRow<T> {
   items: T[];
+  /** The tallest item: the row is this high. */
+  height: number;
   /** The row must be the first on a page. */
   startsPage: boolean;
 }
@@ -123,12 +129,19 @@ function packRows<T extends Packable>(ordered: T[], honourBreaks: boolean): Pack
   let current: T[] = [];
   let currentStartsPage = false;
   let used = 0;
+  const close = () => {
+    rows.push({
+      items: current,
+      height: Math.max(...current.map((item) => widgetHeight(item))),
+      startsPage: currentStartsPage,
+    });
+  };
   ordered.forEach((widget, index) => {
     const breakHere = honourBreaks && index > 0 && widget.pageBreakBefore === true;
-    const width = WIDGET_WIDTH[widget.size];
+    const width = widgetWidth(widget);
     const needed = current.length === 0 ? width : used + WIDGET_GAP + width;
     if (current.length > 0 && (breakHere || needed > PAGE_WIDTH + FIT_EPSILON)) {
-      rows.push({ items: current, startsPage: currentStartsPage });
+      close();
       current = [];
       used = 0;
     }
@@ -136,38 +149,46 @@ function packRows<T extends Packable>(ordered: T[], honourBreaks: boolean): Pack
     used = current.length === 0 ? width : used + WIDGET_GAP + width;
     current.push(widget);
   });
-  if (current.length > 0) rows.push({ items: current, startsPage: currentStartsPage });
+  if (current.length > 0) close();
   return rows;
 }
 
-/** Which page and which row of that page each packed row lands on. Multi: a page holds `rowsPerPage`
- *  rows, and a row that starts a page begins a new one. Single: one page, rows run on. */
+/** Which page each packed row lands on, and how far down the page it starts (from the top of the
+ *  widget area). Multi: a page holds `rowsPerPage` rows and at most `capacity` height, and a row that
+ *  starts a page begins a new one. Single: one page, rows run on. */
 function assignPages(
   rows: PackedRow<unknown>[],
   mode: "single" | "multi",
-  rowsPerPage: number
-): { page: number[]; rowOnPage: number[]; pageCount: number } {
+  rowsPerPage: number,
+  capacity: number
+): { page: number[]; offset: number[]; pageCount: number; contentHeight: number } {
   const page: number[] = [];
-  const rowOnPage: number[] = [];
+  const offset: number[] = [];
   if (mode === "single") {
-    rows.forEach((_, index) => {
+    let y = 0;
+    for (const row of rows) {
       page.push(0);
-      rowOnPage.push(index);
-    });
-    return { page, rowOnPage, pageCount: 1 };
+      offset.push(y);
+      y += row.height + ROW_GAP;
+    }
+    return { page, offset, pageCount: 1, contentHeight: Math.max(0, y - ROW_GAP) };
   }
   let current = -1;
   let used = 0;
+  let usedHeight = 0;
   for (const row of rows) {
-    if (current < 0 || row.startsPage || used >= rowsPerPage) {
+    const nextHeight = used === 0 ? row.height : usedHeight + ROW_GAP + row.height;
+    if (current < 0 || row.startsPage || used >= rowsPerPage || nextHeight > capacity) {
       current += 1;
       used = 0;
+      usedHeight = 0;
     }
     page.push(current);
-    rowOnPage.push(used);
+    offset.push(used === 0 ? 0 : usedHeight + ROW_GAP);
+    usedHeight = used === 0 ? row.height : usedHeight + ROW_GAP + row.height;
     used += 1;
   }
-  return { page, rowOnPage, pageCount: Math.max(1, current + 1) };
+  return { page, offset, pageCount: Math.max(1, current + 1), contentHeight: capacity };
 }
 
 /** The widgets an output (the PDF) is made from: the visible ones. A hidden widget's page break is
@@ -215,6 +236,9 @@ export function computeLayout(
     };
   }
 
+  // Any pinned widget (dropped in a free place) switches to the free layout (see below).
+  if (widgets.some((widget) => widget.placement)) return computeFreeLayout(widgets, mode);
+
   const preset = options.preset ?? null;
   const rowsPerPage = preset ? Math.max(preset.rows.length, 1) : ROWS_PER_PAGE;
 
@@ -234,17 +258,20 @@ export function computeLayout(
     fillers.length > 0 ? packRows<Packable>([...widgets, ...fillers], honourBreaks) : realRows;
 
   const pageMode = mode === "single" ? "single" : "multi";
-  const realAssign = assignPages(realRows, pageMode, rowsPerPage);
-  const assign = fillers.length > 0 ? assignPages(rows, pageMode, rowsPerPage) : realAssign;
+  // A page's widget area holds at least two default rows, whatever the preset (the frame never shrinks).
+  const frameRows = Math.max(rowsPerPage, ROWS_PER_PAGE);
+  const capacity = frameRows * WIDGET_HEIGHT + (frameRows - 1) * ROW_GAP;
+  const realAssign = assignPages(realRows, pageMode, rowsPerPage, capacity);
+  const assign =
+    fillers.length > 0 ? assignPages(rows, pageMode, rowsPerPage, capacity) : realAssign;
   // The reported count covers real widgets only, so placeholders never change the status.
   const pageCount = realAssign.pageCount;
   const drawnPages = assign.pageCount;
   // The frame keeps its size whatever the preset: a one-row preset leaves room below (accepted).
-  const height = pageHeightForRows(
-    mode === "single"
-      ? Math.max(rows.length, rowsPerPage, ROWS_PER_PAGE)
-      : Math.max(rowsPerPage, ROWS_PER_PAGE)
-  );
+  const height =
+    PAGE_PADDING * 2 +
+    PAGE_HEADER_HEIGHT +
+    (mode === "single" ? Math.max(assign.contentHeight, capacity) : capacity);
 
   const pages: PageFrame[] = Array.from({ length: drawnPages }, (_, index) => ({
     id: `page-${index}`,
@@ -262,7 +289,7 @@ export function computeLayout(
       page.origin.y +
       PAGE_PADDING +
       PAGE_HEADER_HEIGHT +
-      assign.rowOnPage[rowIndex] * (WIDGET_HEIGHT + ROW_GAP);
+      assign.offset[rowIndex];
     let x = page.origin.x + PAGE_PADDING;
     for (const item of row.items) {
       if (fillerIds.has(item.id)) {
@@ -271,9 +298,294 @@ export function computeLayout(
         positions[item.id] = { x, y };
         page.widgetIds.push(item.id);
       }
-      x += WIDGET_WIDTH[item.size] + WIDGET_GAP;
+      x += widgetWidth(item) + WIDGET_GAP;
     }
   });
 
   return { mode, positions, pages, pageCount, widgetCount: widgets.length, placeholders };
+}
+
+/** Where a dragged widget would land in a report mode: in front of `beforeId`, or at the end when it
+ *  is null. `bar` is the insertion line to draw, in canvas units. */
+export interface ReorderTarget {
+  beforeId: string | null;
+  bar: { x: number; y: number; height: number };
+}
+
+/** Works out where a widget dropped at `point` (its centre, in canvas units) goes, from where the
+ *  other widgets are drawn. The report order is the draft array order, so a drop is an insertion
+ *  next to the nearest widget: before it on its left half, after it on its right half (or above or
+ *  below it in a stack). Where the widgets then land is the packer's job: if the size fits the row
+ *  they sit together, otherwise it takes the next free place, on this page or the next. Pure.
+ *  Null when there is no other widget to drop next to. */
+export function reorderTarget(
+  widgets: WidgetModel[],
+  positions: Record<string, Point>,
+  draggedId: string,
+  point: Point
+): ReorderTarget | null {
+  const others = widgets.filter((w) => w.id !== draggedId && positions[w.id]);
+  if (others.length === 0) return null;
+
+  let best = others[0];
+  let bestDistance = Infinity;
+  for (const widget of others) {
+    const { x, y } = positions[widget.id];
+    const dx = Math.max(x - point.x, 0, point.x - (x + widgetWidth(widget)));
+    const dy = Math.max(y - point.y, 0, point.y - (y + widgetHeight(widget)));
+    const distance = Math.hypot(dx, dy);
+    if (distance < bestDistance) {
+      best = widget;
+      bestDistance = distance;
+    }
+  }
+
+  const { x, y } = positions[best.id];
+  const width = widgetWidth(best);
+  const height = widgetHeight(best);
+  const sameRow = point.y >= y && point.y <= y + height;
+  const before = sameRow ? point.x < x + width / 2 : point.y < y;
+  if (before) {
+    return { beforeId: best.id, bar: { x: x - WIDGET_GAP / 2, y, height } };
+  }
+  const index = others.indexOf(best);
+  return {
+    beforeId: others[index + 1]?.id ?? null,
+    bar: { x: x + width + WIDGET_GAP / 2, y, height },
+  };
+}
+
+// ---------------------------------------------------------------------------------------------
+// FREE PLACEMENT. A widget dropped in a free place is PINNED: it keeps `placement` (x across the
+// page, y down the pages) and the other widgets, which still flow in the report order, arrange
+// around it. No two widgets overlap: flowing widgets only take free room, and a drop only lands
+// where there is room (see `dropPlan`). With no pinned widget the row layout above is used and
+// nothing here runs. PROPOSED values (R-35): the page content height is two default rows, pages
+// are stacked at that height plus the row gap, and a drop snaps to an 8-unit grid.
+// ---------------------------------------------------------------------------------------------
+
+/** Height of a page's widget area: two default rows and the gap between them. */
+export const PAGE_CONTENT_HEIGHT = ROWS_PER_PAGE * WIDGET_HEIGHT + (ROWS_PER_PAGE - 1) * ROW_GAP;
+/** Distance between the tops of two pages in report space. */
+const PAGE_STRIDE = PAGE_CONTENT_HEIGHT + ROW_GAP;
+const DROP_GRID = 8;
+/** Free room kept around a widget dropped by hand, so two never touch. */
+const DROP_MARGIN = 8;
+
+interface Rect {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+function overlaps(a: Rect, b: Rect, margin: number): boolean {
+  return (
+    a.x < b.x + b.w + margin &&
+    b.x < a.x + a.w + margin &&
+    a.y < b.y + b.h + margin &&
+    b.y < a.y + a.h + margin
+  );
+}
+
+const clamp = (value: number, min: number, max: number) => Math.min(Math.max(value, min), max);
+
+function computeFreeLayout(widgets: WidgetModel[], mode: "single" | "multi"): LayoutResult {
+  const multi = mode === "multi";
+  const placed: { page: number; rect: Rect }[] = [];
+  const where = new Map<string, { page: number; rect: Rect }>();
+  let lastPage = 0;
+
+  // 1. Pinned widgets keep their place, kept inside their page.
+  for (const widget of widgets) {
+    if (!widget.placement) continue;
+    const w = widgetWidth(widget);
+    const h = widgetHeight(widget);
+    const x = clamp(Math.round(widget.placement.x), 0, PAGE_WIDTH - w);
+    let page = 0;
+    let y = Math.max(0, Math.round(widget.placement.y));
+    if (multi) {
+      page = Math.floor(y / PAGE_STRIDE);
+      y = clamp(y - page * PAGE_STRIDE, 0, PAGE_CONTENT_HEIGHT - h);
+    }
+    const entry = { page, rect: { x, y, w, h } };
+    placed.push(entry);
+    where.set(widget.id, entry);
+    lastPage = Math.max(lastPage, page);
+  }
+
+  // 2. The others flow in the report order, into the first free room after the previous one.
+  let cursor = { page: 0, y: 0, x: 0 };
+  let flowCount = 0;
+  for (const widget of widgets) {
+    if (widget.placement) continue;
+    const w = widgetWidth(widget);
+    const h = widgetHeight(widget);
+    if (multi && widget.pageBreakBefore && flowCount > 0) {
+      cursor = { page: cursor.page + 1, y: 0, x: 0 };
+    }
+    let found: { page: number; x: number; y: number } | null = null;
+    for (let page = cursor.page; found === null; page += 1) {
+      const rects = placed.filter((p) => p.page === page).map((p) => p.rect);
+      const xs = new Set([0, ...rects.map((r) => r.x + r.w + WIDGET_GAP)]);
+      const ys = new Set([0, ...rects.map((r) => r.y + r.h + WIDGET_GAP)]);
+      const candidates: { x: number; y: number }[] = [];
+      for (const y of ys) for (const x of xs) candidates.push({ x, y });
+      candidates.sort((a, b) => a.y - b.y || a.x - b.x);
+      for (const { x, y } of candidates) {
+        if (page === cursor.page && (y < cursor.y || (y === cursor.y && x < cursor.x))) continue;
+        if (x + w > PAGE_WIDTH + FIT_EPSILON) continue;
+        if (multi && y + h > PAGE_CONTENT_HEIGHT + FIT_EPSILON) continue;
+        // Candidates already sit a gap away from the rects they follow; only keep clear of the rest.
+        if (rects.some((r) => overlaps({ x, y, w, h }, r, DROP_MARGIN - FIT_EPSILON))) continue;
+        found = { page, x, y };
+        break;
+      }
+      // Single page: it always fits below the last widget. Multi: an empty page always fits it.
+      if (!multi && found === null) break;
+    }
+    const spot = found ?? { page: 0, x: 0, y: 0 };
+    const entry = { page: spot.page, rect: { x: spot.x, y: spot.y, w, h } };
+    placed.push(entry);
+    where.set(widget.id, entry);
+    cursor = { page: spot.page, y: spot.y, x: spot.x };
+    lastPage = Math.max(lastPage, spot.page);
+    flowCount += 1;
+  }
+
+  const pageCount = Math.max(1, lastPage + 1);
+  const bottom = placed.reduce((edge, p) => Math.max(edge, p.rect.y + p.rect.h), 0);
+  const contentHeight = multi ? PAGE_CONTENT_HEIGHT : Math.max(PAGE_CONTENT_HEIGHT, bottom);
+  const height = PAGE_PADDING * 2 + PAGE_HEADER_HEIGHT + contentHeight;
+  const pages: PageFrame[] = Array.from({ length: pageCount }, (_, index) => ({
+    id: `page-${index}`,
+    index,
+    origin: { x: index * (PAGE_FRAME_WIDTH + PAGE_GAP), y: 0 },
+    size: { width: PAGE_FRAME_WIDTH, height },
+    widgetIds: [],
+  }));
+  const positions: Record<string, Point> = {};
+  for (const widget of widgets) {
+    const entry = where.get(widget.id);
+    if (!entry) continue;
+    const page = pages[entry.page];
+    positions[widget.id] = {
+      x: page.origin.x + PAGE_PADDING + entry.rect.x,
+      y: page.origin.y + PAGE_PADDING + PAGE_HEADER_HEIGHT + entry.rect.y,
+    };
+    page.widgetIds.push(widget.id);
+  }
+  return { mode, positions, pages, pageCount, widgetCount: widgets.length, placeholders: [] };
+}
+
+/** What a drop in a report mode does. `place`: the widget fits in free room where it was dropped,
+ *  so it is pinned there (`rect` is the place, in canvas units, for the preview). `insert`: there is
+ *  no free room there, so it joins the report order next to the nearest widget (see
+ *  `reorderTarget`) and the layout puts it in the next free place. */
+export type DropPlan =
+  | { kind: "place"; placement: Point; rect: { x: number; y: number; width: number; height: number } }
+  | { kind: "insert"; beforeId: string | null; bar: ReorderTarget["bar"] };
+
+/** Works out a drop of `widget` whose top-left corner is at `topLeft` (canvas units). On the page
+ *  under the widget's centre, it looks for the free spot nearest to where it was dropped, on an
+ *  8-unit grid, inside the page and clear of every other widget. Pure. */
+export function dropPlan(
+  widgets: WidgetModel[],
+  layout: Pick<LayoutResult, "mode" | "pages" | "positions">,
+  draggedId: string,
+  topLeft: Point
+): DropPlan | null {
+  const widget = widgets.find((w) => w.id === draggedId);
+  if (!widget) return null;
+  const w = widgetWidth(widget);
+  const h = widgetHeight(widget);
+  const centre = { x: topLeft.x + w / 2, y: topLeft.y + h / 2 };
+
+  const insert = (): DropPlan | null => {
+    const target = reorderTarget(widgets, layout.positions, draggedId, centre);
+    return target ? { kind: "insert", beforeId: target.beforeId, bar: target.bar } : null;
+  };
+
+  const frame = layout.pages.find(
+    (page) =>
+      centre.x >= page.origin.x &&
+      centre.x <= page.origin.x + page.size.width &&
+      centre.y >= page.origin.y &&
+      centre.y <= page.origin.y + page.size.height
+  );
+  if (!frame) return insert();
+
+  const originX = frame.origin.x + PAGE_PADDING;
+  const originY = frame.origin.y + PAGE_PADDING + PAGE_HEADER_HEIGHT;
+  const contentHeight = frame.size.height - 2 * PAGE_PADDING - PAGE_HEADER_HEIGHT;
+  const maxX = PAGE_WIDTH - w;
+  const maxY = contentHeight - h;
+  if (maxX < 0 || maxY < 0) return insert();
+
+  const obstacles: Rect[] = [];
+  for (const other of widgets) {
+    const at = layout.positions[other.id];
+    if (other.id === draggedId || !at) continue;
+    obstacles.push({
+      x: at.x - originX,
+      y: at.y - originY,
+      w: widgetWidth(other),
+      h: widgetHeight(other),
+    });
+  }
+
+  const wantX = topLeft.x - originX;
+  const wantY = topLeft.y - originY;
+  let best: { x: number; y: number } | null = null;
+  let bestDistance = Infinity;
+  const axis = (max: number) => {
+    const values: number[] = [];
+    for (let v = 0; v <= max; v += DROP_GRID) values.push(v);
+    if (values[values.length - 1] !== max) values.push(max);
+    return values;
+  };
+  const ys = axis(maxY);
+  for (const x of axis(maxX)) {
+    for (const y of ys) {
+      const distance = (x - wantX) ** 2 + (y - wantY) ** 2;
+      if (distance >= bestDistance) continue;
+      const rect = { x, y, w, h };
+      if (obstacles.some((o) => overlaps(rect, o, DROP_MARGIN))) continue;
+      best = { x, y };
+      bestDistance = distance;
+    }
+  }
+  if (!best) return insert();
+
+  const multi = layout.mode === "multi";
+  return {
+    kind: "place",
+    placement: { x: best.x, y: multi ? frame.index * PAGE_STRIDE + best.y : best.y },
+    rect: { x: originX + best.x, y: originY + best.y, width: w, height: h },
+  };
+}
+
+/** Whether a pinned widget can take this size where it is drawn without overlapping another pinned
+ *  widget. (Flowing widgets are never a problem: they arrange around it.) True for a widget that is
+ *  not pinned. Pure. */
+export function pinnedSizeFits(
+  widgets: WidgetModel[],
+  positions: Record<string, Point>,
+  id: string,
+  width: number,
+  height: number
+): boolean {
+  const widget = widgets.find((w) => w.id === id);
+  const at = positions[id];
+  if (!widget?.placement || !at) return true;
+  const rect = { x: at.x, y: at.y, w: width, h: height };
+  return !widgets.some((other) => {
+    const otherAt = positions[other.id];
+    if (other.id === id || !other.placement || !otherAt) return false;
+    return overlaps(
+      rect,
+      { x: otherAt.x, y: otherAt.y, w: widgetWidth(other), h: widgetHeight(other) },
+      0
+    );
+  });
 }

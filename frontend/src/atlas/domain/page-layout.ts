@@ -85,7 +85,11 @@ export function applyPresetSizes(
 ): WidgetModel[] {
   return widgets.map((widget, index) => {
     const size = sizeForSlot(preset, index);
-    return widget.size === size ? widget : { ...widget, size };
+    const custom =
+      widget.width !== undefined || widget.height !== undefined || widget.placement !== undefined;
+    return widget.size === size && !custom
+      ? widget
+      : { ...widget, size, width: undefined, height: undefined, placement: undefined };
   });
 }
 

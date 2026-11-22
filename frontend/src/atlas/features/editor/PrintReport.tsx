@@ -1,7 +1,7 @@
 import { memo, type ReactNode } from "react";
 
 import type { LayoutResult, PageFrame } from "@/atlas/domain/layout";
-import { WIDGET_WIDTH, type WidgetModel } from "@/atlas/domain/widget";
+import { widgetHeight, widgetWidth, type WidgetModel } from "@/atlas/domain/widget";
 
 import { PageSheet } from "./PageSheet";
 
@@ -42,7 +42,8 @@ const PrintWidget = memo(
           position: "absolute",
           insetInlineStart: left,
           insetBlockStart: top,
-          inlineSize: WIDGET_WIDTH[widget.size],
+          inlineSize: widgetWidth(widget),
+          blockSize: widgetHeight(widget),
         }}
       >
         {renderWidget(widget, false)}
@@ -54,6 +55,8 @@ const PrintWidget = memo(
     a.top === b.top &&
     a.renderWidget === b.renderWidget &&
     a.widget.size === b.widget.size &&
+    a.widget.width === b.widget.width &&
+    a.widget.height === b.widget.height &&
     a.widget.title === b.widget.title &&
     a.widget.description === b.widget.description &&
     a.widget.citation === b.widget.citation &&

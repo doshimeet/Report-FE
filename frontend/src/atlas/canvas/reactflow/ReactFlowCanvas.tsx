@@ -14,6 +14,7 @@ import {
   Controls,
   ReactFlow,
   ReactFlowProvider,
+  ViewportPortal,
   useReactFlow,
   type Node,
   type NodeChangeset,
@@ -21,28 +22,32 @@ import {
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
 
-import type { PageFrame, PlaceholderFrame } from "@/atlas/domain/layout";
+import { dropPlan, type PageFrame, type PlaceholderFrame } from "@/atlas/domain/layout";
 import {
   WIDGET_HEIGHT,
   WIDGET_WIDTH,
   isWidgetKind,
+  type Point,
+  widgetHeight,
+  widgetWidth,
   type WidgetSize,
 } from "@/atlas/domain/widget";
 import { WIDGET_DRAG_MIME, type CanvasProps } from "@/atlas/canvas/types";
 
 import styles from "./canvas.module.css";
-import { ResizeHandle, type ResizePreview } from "./ResizeHandle";
+import { ResizeHandle, type ResizeDimensions, type ResizePreview } from "./ResizeHandle";
 
 // `resize` is absent when the widget has no handle (no `onResize`, or it is being edited).
 interface WidgetNodeData extends Record<string, unknown> {
   content: ReactNode;
   resize?: {
     widgetId: string;
-    size: WidgetSize;
+    width: number;
+    height: number;
     active: boolean;
     labels: Record<WidgetSize, string>;
     onPreview: (preview: ResizePreview | null) => void;
-    onCommit: (id: string, size: WidgetSize) => void;
+    onCommit: (id: string, dimensions: ResizeDimensions) => void;
   };
   /** The live resize preview, only on the widget being dragged. */
   preview: ResizePreview | null;
@@ -107,6 +112,7 @@ function Canvas({
   onSelect,
   onMove,
   onDropWidget,
+  onReorder,
   onResize,
   canResize,
   sizeLabels,
@@ -125,6 +131,10 @@ function Canvas({
   // The live width while a resize handle is dragged. Only this changes per pointer move; the widget
   // content is not rebuilt for it (see `baseNodes` and `nodes`).
   const [preview, setPreview] = useState<ResizePreview | null>(null);
+
+  // Report modes: where the dragged widget is right now (it follows the pointer; the layout does not
+  // change until the drop).
+  const [drag, setDrag] = useState<{ id: string; position: Point } | null>(null);
 
   // The controlled flow needs the measured size of each node, or React Flow keeps it hidden.
   const [measured, setMeasured] = useState<
@@ -250,7 +260,8 @@ function Canvas({
     const widgetNodes: WidgetFlowNode[] = widgets.map((widget) => ({
       id: widget.id,
       type: "widget",
-      position: positions?.[widget.id] ?? widget.position,
+      position:
+        drag?.id === widget.id ? drag.position : (positions?.[widget.id] ?? widget.position),
       data: {
         content: renderWidget(widget, widget.id === selectedId),
         preview: null,
@@ -258,7 +269,8 @@ function Canvas({
           onResize && sizeLabels && (canResize?.(widget) ?? true)
             ? {
                 widgetId: widget.id,
-                size: widget.size,
+                width: widgetWidth(widget),
+                height: widgetHeight(widget),
                 active: widget.id === selectedId,
                 labels: sizeLabels,
                 onPreview: setPreview,
@@ -267,9 +279,9 @@ function Canvas({
             : undefined,
       },
       selected: widget.id === selectedId,
-      style: { width: WIDGET_WIDTH[widget.size] },
+      style: { width: widgetWidth(widget), height: widgetHeight(widget) },
       measured: measured[widget.id],
-      zIndex: 1,
+      zIndex: drag?.id === widget.id ? 3 : 1,
     }));
     return [...pageNodes, ...slotNodes, ...widgetNodes];
   }, [
@@ -286,16 +298,17 @@ function Canvas({
     onResize,
     canResize,
     sizeLabels,
+    drag,
   ]);
 
-  // While dragging, only the dragged node changes: its width follows the pointer.
+  // While dragging, only the dragged node changes: its width and height follow the pointer.
   const nodes = useMemo<FlowNode[]>(() => {
     if (!preview) return baseNodes;
     return baseNodes.map((node) =>
       node.type === "widget" && node.id === preview.id
         ? ({
             ...node,
-            style: { width: preview.width },
+            style: { width: preview.width, height: preview.height },
             data: { ...node.data, preview },
           } as FlowNode)
         : node
@@ -315,8 +328,10 @@ function Canvas({
             return { ...current, [change.id]: { width, height } };
           });
         } else if (change.type === "position" && change.position) {
-          // Layout is derived in the report modes, so a position change there is never stored.
+          // Layout is derived in the report modes, so a position change there is never stored: the
+          // widget only follows the pointer until the drop.
           if (freeform) onMove(change.id, change.position);
+          else if (change.dragging) setDrag({ id: change.id, position: change.position });
         } else if (change.type === "select" && change.selected) {
           onSelect(change.id);
         }
@@ -324,6 +339,20 @@ function Canvas({
     },
     [freeform, onMove, onSelect]
   );
+
+  // What a drop would do right now: a free place (shown as an outline of the widget there) or, when
+  // there is no room, a spot in the report order (shown as an insertion line).
+  const plan = useMemo(() => {
+    if (!drag || freeform || !positions) return null;
+    return dropPlan(widgets, { mode, pages: pages ?? NO_PAGES, positions }, drag.id, drag.position);
+  }, [drag, freeform, widgets, positions, mode, pages]);
+
+  const handleNodeDragStop = useCallback(() => {
+    // The plan was worked out from the last pointer move; the layout then moves every widget to its
+    // place, the dragged one included (back where it was when nothing changed).
+    if (drag && plan && onReorder) onReorder(drag.id, plan);
+    setDrag(null);
+  }, [drag, plan, onReorder]);
 
   const handleDragOver = useCallback((event: DragEvent) => {
     if (event.dataTransfer.types.includes(WIDGET_DRAG_MIME)) {
@@ -349,7 +378,8 @@ function Canvas({
     <ReactFlow
       aria-label={ariaLabel}
       className={styles.flow}
-      data-transition={!freeform || transitioning}
+      // No glide while a widget is dragged in a report mode: it would lag behind the pointer.
+      data-transition={(!freeform && !drag) || transitioning}
       data-resizing={preview !== null}
       nodes={nodes}
       edges={[]}
@@ -358,16 +388,42 @@ function Canvas({
       onPaneClick={() => onSelect(null)}
       // A transition on the dragged node would lag behind the pointer.
       onNodeDragStart={() => setTransitioning(false)}
+      onNodeDragStop={handleNodeDragStop}
       onDragOver={handleDragOver}
       onDrop={handleDrop}
-      // Dragging is off in the report modes. Pan, zoom and selection stay on.
-      nodesDraggable={freeform}
+      // In the report modes a drag reorders (see `onReorder`); without it dragging is off there.
+      nodesDraggable={freeform || onReorder !== undefined}
       defaultViewport={{ x: 40, y: 40, zoom: 0.75 }}
       minZoom={0.2}
       maxZoom={2}
       // The Delete key stays off: delete is a button on the widget and in the outline, with Undo (R-10).
       deleteKeyCode={null}
     >
+      {plan ? (
+        // The preview of the drop. Decorative.
+        <ViewportPortal>
+          {plan.kind === "place" ? (
+            <div
+              aria-hidden
+              className={styles.dropGhost}
+              style={{
+                transform: `translate(${plan.rect.x}px, ${plan.rect.y}px)`,
+                width: plan.rect.width,
+                height: plan.rect.height,
+              }}
+            />
+          ) : (
+            <div
+              aria-hidden
+              className={styles.dropBar}
+              style={{
+                transform: `translate(${plan.bar.x - 2}px, ${plan.bar.y}px)`,
+                height: plan.bar.height,
+              }}
+            />
+          )}
+        </ViewportPortal>
+      ) : null}
       <Background gap={24} />
       <Controls showInteractive={false} />
     </ReactFlow>

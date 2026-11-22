@@ -3,7 +3,7 @@
 
 import type { ReactNode } from "react";
 
-import type { LayoutMode, PageFrame, PlaceholderFrame } from "@/atlas/domain/layout";
+import type { DropPlan, LayoutMode, PageFrame, PlaceholderFrame } from "@/atlas/domain/layout";
 import type { Point, WidgetKind, WidgetModel, WidgetSize } from "@/atlas/domain/widget";
 
 /** The drag payload type used when a widget is dragged from the palette onto the canvas. */
@@ -18,16 +18,22 @@ export interface CanvasProps {
   onSelect: (id: string | null) => void;
   /** Only called in freeform: in the report modes the layout is derived and dragging is off. */
   onMove: (id: string, position: Point) => void;
+  /** A widget was dragged and dropped in a report mode. The plan is either a free place on the page
+   *  under it (the widget is pinned there; no two widgets overlap) or, when there is no room, a spot
+   *  in the report order (the layout then puts it in the next free place). Absent: dragging stays
+   *  off in the report modes. */
+  onReorder?: (id: string, plan: DropPlan) => void;
   /** A widget was dropped from the palette. `position` is in canvas coordinates. */
   onDropWidget: (kind: WidgetKind, position: Point) => void;
 
-  /** A drag on a widget's right-edge handle ended on this size (a pointer shortcut: the Size control is
-   *  the keyboard path). Called once on release, and only when the size differs from the current one.
-   *  A layout change, never a widget version (R-14). Absent: no handle is drawn. */
-  onResize?: (id: string, size: WidgetSize) => void;
+  /** A drag on a widget's right edge, bottom edge or corner ended on this width and height (a pointer
+   *  shortcut: the Size control and the Width and Height fields are the keyboard path). Called once
+   *  on release, and only when the size differs from the current one. A layout change, never a
+   *  widget version (R-14). Absent: no handles are drawn. */
+  onResize?: (id: string, dimensions: { width: number; height: number }) => void;
   /** Whether a widget shows the resize handle (false while it is edited in place). Default true. */
   canResize?: (widget: WidgetModel) => boolean;
-  /** Visible names of the sizes, for the pill shown while dragging. Required with `onResize`. */
+  /** Visible names of the preset sizes, for the pill shown while dragging. Required with `onResize`. */
   sizeLabels?: Record<WidgetSize, string>;
 
   // Layout modes. All optional, so a caller that only knows freeform keeps working.

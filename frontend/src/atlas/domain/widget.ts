@@ -47,11 +47,26 @@ export interface WidgetModel {
    *  template). No effect on the first widget or in the single-page mode. It belongs to the widget,
    *  so it moves with it when the outline reorders. Never creates a version (R-14). */
   pageBreakBefore?: boolean;
+  /** True while the widget is only a proposed place in the structure: its title, kind and size are
+   *  set, but no data has been fetched yet, so it shows a "no data yet" state. Cleared when a
+   *  generation run finishes the widget. Absent or false for a widget that has its content. */
+  proposed?: boolean;
+  /** Custom width and height in canvas units. They override the preset `size` (third, half, full)
+   *  and the default height, and are absent for a widget at its preset size. Picking a preset in
+   *  the Size control clears them. A layout change, never a widget version (R-14). */
+  width?: number;
+  height?: number;
+  /** A free place in the report modes: where the widget was dropped, in report space (x across the
+   *  page, y down the pages, pages stacked with a fixed stride). Absent for a widget that flows in
+   *  the report order. Pinned widgets keep their place and the flowing ones arrange around them, and
+   *  no two widgets overlap. Ignored in freeform, which has its own `position`. A layout change,
+   *  never a widget version (R-14). */
+  placement?: Point;
 }
 
 /** The fields a user can edit from the properties panel. */
 export type WidgetPatch = Partial<
-  Pick<WidgetModel, "title" | "description" | "citation" | "size" | "content">
+  Pick<WidgetModel, "title" | "description" | "citation" | "size" | "content" | "proposed" | "width" | "height" | "placement">
 >;
 
 /** What a registry entry supplies when a widget is created. */
@@ -70,6 +85,58 @@ export const WIDGET_WIDTH: Record<WidgetSize, number> = {
   full: PAGE_WIDTH,
 };
 export const WIDGET_HEIGHT = 380;
+
+// PROPOSED limits for a custom size (R-35). The widest is a full page row. The tallest is two
+// default rows and the gap between them, which is the content height of a page, so a widget always
+// fits on one page. The smallest is the third width and 240 high.
+export const MIN_WIDGET_WIDTH = WIDGET_WIDTH.third;
+export const MAX_WIDGET_WIDTH = PAGE_WIDTH;
+export const MIN_WIDGET_HEIGHT = 240;
+export const MAX_WIDGET_HEIGHT = 2 * WIDGET_HEIGHT + WIDGET_GAP;
+/** A dragged edge within this many units of a preset width (or the default height) snaps to it. */
+const SNAP_DISTANCE = 8;
+
+/** The width a widget is drawn at: its custom width, else its preset. */
+export function widgetWidth(widget: Pick<WidgetModel, "size" | "width">): number {
+  return widget.width ?? WIDGET_WIDTH[widget.size];
+}
+
+/** The height a widget is drawn at: its custom height, else the default. */
+export function widgetHeight(widget: Pick<WidgetModel, "height">): number {
+  return widget.height ?? WIDGET_HEIGHT;
+}
+
+function nearestSize(width: number): WidgetSize {
+  let best: WidgetSize = WIDGET_SIZES[0];
+  for (const size of WIDGET_SIZES) {
+    if (Math.abs(WIDGET_WIDTH[size] - width) < Math.abs(WIDGET_WIDTH[best] - width)) best = size;
+  }
+  return best;
+}
+
+/** Clamps to the limits and snaps near a preset. Used for the live preview while dragging. */
+export function snapDimensions(width: number, height: number): { width: number; height: number } {
+  let w = Math.min(MAX_WIDGET_WIDTH, Math.max(MIN_WIDGET_WIDTH, Math.round(width)));
+  let h = Math.min(MAX_WIDGET_HEIGHT, Math.max(MIN_WIDGET_HEIGHT, Math.round(height)));
+  for (const size of WIDGET_SIZES) {
+    if (Math.abs(WIDGET_WIDTH[size] - w) <= SNAP_DISTANCE) w = WIDGET_WIDTH[size];
+  }
+  if (Math.abs(WIDGET_HEIGHT - h) <= SNAP_DISTANCE) h = WIDGET_HEIGHT;
+  return { width: w, height: h };
+}
+
+/** The patch that gives a widget these dimensions. `size` follows the nearest preset (so page
+ *  layouts and slots keep working), and `width` and `height` are stored only when they differ from
+ *  that preset and the default height. */
+export function dimensionsPatch(width: number, height: number): WidgetPatch {
+  const snapped = snapDimensions(width, height);
+  const size = nearestSize(snapped.width);
+  return {
+    size,
+    width: snapped.width === WIDGET_WIDTH[size] ? undefined : snapped.width,
+    height: snapped.height === WIDGET_HEIGHT ? undefined : snapped.height,
+  };
+}
 
 export function isWidgetKind(value: unknown): value is WidgetKind {
   return WIDGET_KINDS.some((kind) => kind === value);

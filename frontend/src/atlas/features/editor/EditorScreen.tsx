@@ -196,6 +196,7 @@ export function EditorScreen() {
               onSelect={screen.select}
               onMove={screen.moveWidget}
               onDropWidget={screen.dropWidget}
+              onReorder={screen.reorderDrop}
               onResize={screen.resizeWidget}
               canResize={screen.canResize}
               sizeLabels={messages.properties.sizes}

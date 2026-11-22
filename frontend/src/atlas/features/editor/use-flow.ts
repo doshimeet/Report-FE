@@ -28,7 +28,8 @@ import type { WidgetModel } from "@/atlas/domain/widget";
 import { messages } from "@/atlas/platform/messages";
 import { useGenerationStore } from "@/atlas/state/generation-store";
 import { useRequestStore } from "@/atlas/state/request-store";
-import { initialWidgets } from "@/atlas/domain/sample-data";
+import { createProposal } from "@/atlas/registries/proposal-registry";
+import { useViewStore } from "@/atlas/state/view-store";
 import { useDraftStore } from "@/atlas/state/draft-store";
 import { useSpendStore } from "@/atlas/state/spend-store";
 import { useFinaliseStore } from "@/atlas/state/finalise-store";
@@ -41,14 +42,18 @@ export function useFlow(widgets: WidgetModel[]) {
   const [step, setStep] = useState<"request" | "clarify">("request");
   const loaded = useRef(false);
 
-  // Puts the sample report on the canvas once.
+  const fields = useRequestStore((state) => state.fields);
+  const setLayoutMode = useViewStore((state) => state.setLayoutMode);
+
+  // Puts the proposed structure on the canvas once: pages and widgets for the report type, with no
+  // data yet. It opens as a multi-page report so the pages are visible. Generate fills it in.
   const loadReport = useCallback(() => {
     if (loaded.current) return;
     loaded.current = true;
-    loadWidgets(initialWidgets);
-  }, [loadWidgets]);
+    loadWidgets(createProposal(fields.reportTypeId));
+    setLayoutMode("multi");
+  }, [loadWidgets, setLayoutMode, fields.reportTypeId]);
 
-  const fields = useRequestStore((state) => state.fields);
   const setField = useRequestStore((state) => state.setField);
 
   // Opening always starts at the request step.
@@ -106,13 +111,20 @@ export function useFlow(widgets: WidgetModel[]) {
   }, []);
   useEffect(() => clearTimers, [clearTimers]);
 
+  const updateWidget = useDraftStore((state) => state.updateWidget);
+  // A widget that finishes a run now has its data, so it is no longer only a proposal.
   const play = useCallback(
     (id: string, steps: ScheduleStep[]) => {
       for (const step of steps) {
-        timers.current.push(window.setTimeout(() => setWidgetStage(id, step.stage), step.at));
+        timers.current.push(
+          window.setTimeout(() => {
+            setWidgetStage(id, step.stage);
+            if (step.stage === "done") updateWidget(id, { proposed: false });
+          }, step.at)
+        );
       }
     },
-    [setWidgetStage]
+    [setWidgetStage, updateWidget]
   );
 
   // Hidden widgets are excluded from outputs (R-11), so a run does not cover them.
