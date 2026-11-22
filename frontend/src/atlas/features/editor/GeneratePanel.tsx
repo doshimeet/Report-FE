@@ -1,5 +1,4 @@
-import { useState } from "react";
-import { Check, ChevronDown, ChevronUp, CircleAlert, Download, Lock, OctagonX, Play } from "lucide-react";
+import { Check, CircleAlert, Download, LoaderCircle, Lock, OctagonX, Play } from "lucide-react";
 
 import type { RunCounts } from "@/atlas/domain/generation";
 import { messages } from "@/atlas/platform/messages";
@@ -14,28 +13,29 @@ const FOCUS =
 const PROGRESS =
   "h-2 w-full [&::-moz-progress-bar]:bg-primary [&::-webkit-progress-bar]:rounded-full [&::-webkit-progress-bar]:bg-surface-2 [&::-webkit-progress-value]:rounded-full [&::-webkit-progress-value]:bg-primary";
 
-// Presentational (R-27). The generate card, in the bottom-end cluster of the canvas (above the chat
-// button), rendered only once there is a run or a version to show. The run itself starts from the
-// Generate button in the dock. One card, in three parts, top to bottom:
-//   1. the header (title, and a minimize button once there is more than the Generate button),
-//   2. the run: the Generate button, then progress and any failure,
-//   3. the version: Finalise, the finalised version with its checks, cost and Download, and the
-//      kill switch at the very bottom.
-// The visible progress line updates per widget but is not live; the polite live region changes only at
-// the start and the end of a run (R-19). aria-disabled keeps focus on a button while it is inactive.
+// Presentational (R-27). The body of the Generate drawer, top to bottom:
+//   1. the run: the Generate button (a spinning ring while it runs), progress and any failure,
+//   2. Finalise, until there is a version,
+//   3. the version card: its heading and "n of m values verified", the "report changed" warning with
+//      its own Finalise button, the checks, the cost and Download PDF,
+//   4. the kill switch, below a divider.
+// The polite live region lives in the screen, so a run is announced even with the drawer closed (R-19).
+// aria-disabled keeps focus on a button while it is inactive.
 export function GeneratePanel({
   run,
   visibleText,
   failedNote,
-  liveText,
   running,
+  onGenerate,
+  generateLabel,
   finalise,
 }: {
   run: RunCounts;
   visibleText: string;
   failedNote: string;
-  liveText: string;
   running: boolean;
+  onGenerate: () => void;
+  generateLabel: string;
   finalise: {
     version: FinalVersion | null;
     stale: boolean;
@@ -48,37 +48,30 @@ export function GeneratePanel({
   };
 }) {
   const { version, stale } = finalise;
-  const [minimized, setMinimized] = useState(false);
-  const hasMore = run.total > 0 || version !== null;
-  const folded = minimized && hasMore;
+  const generateBlocked = running || finalise.killed;
 
   return (
-    <section
-      aria-label={messages.flow.cardTitle}
-      className="flex max-h-[min(36rem,calc(100dvh-19rem))] w-72 max-w-full flex-col rounded-xl border border-border bg-card shadow-md"
-    >
-      {/* 1. Header */}
-      <header className="flex shrink-0 items-center justify-between gap-2 px-4 py-3">
-        <h2 className="text-sm font-semibold text-ink-heading">{messages.flow.cardTitle}</h2>
-        {hasMore ? (
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-sm"
-            aria-expanded={!folded}
-            aria-label={folded ? messages.flow.expand : messages.flow.minimize}
-            title={folded ? messages.flow.expand : messages.flow.minimize}
-            onClick={() => setMinimized(!folded)}
-            className={cn("-me-2", FOCUS)}
-          >
-            {folded ? <ChevronUp aria-hidden /> : <ChevronDown aria-hidden />}
-          </Button>
-        ) : null}
-      </header>
-
-      {/* Folded: one status line and a thin bar. */}
-      {folded && run.total > 0 ? (
-        <div className="flex flex-col gap-2 px-4 pb-4">
+    <div className="flex min-h-0 flex-col gap-3">
+      {/* 1. The run */}
+      <Button
+        type="button"
+        aria-disabled={generateBlocked}
+        aria-busy={running}
+        aria-describedby={running ? "generate-busy" : finalise.killed ? "generate-killed" : undefined}
+        onClick={() => {
+          if (!generateBlocked) onGenerate();
+        }}
+        className={cn("w-full", FOCUS, generateBlocked && "opacity-60")}
+      >
+        {running ? (
+          <LoaderCircle aria-hidden className="motion-safe:animate-spin" />
+        ) : (
+          <Play aria-hidden />
+        )}
+        {generateLabel}
+      </Button>
+      {run.total > 0 ? (
+        <div className="flex flex-col gap-2">
           <p className="text-sm font-semibold text-ink-heading">{visibleText}</p>
           <progress
             aria-label={messages.generation.statusLabel}
@@ -86,141 +79,140 @@ export function GeneratePanel({
             max={run.total}
             className={PROGRESS}
           />
+          {failedNote ? (
+            <p className="flex items-start gap-2 rounded-md border border-error-icon bg-error-bg p-2 text-sm text-error">
+              <CircleAlert aria-hidden className="mt-0.5 size-4 shrink-0" />
+              {failedNote}
+            </p>
+          ) : null}
+          <p className="text-[0.8125rem] text-ink-muted">{messages.generation.sampleNote}</p>
         </div>
       ) : null}
 
-      {/* The body scrolls inside the card when it is taller than the space above the canvas. */}
-      <div className={cn("flex min-h-0 flex-col gap-4 overflow-y-auto px-4 pb-4", folded && "hidden")}>
-        {/* 2. The run (it is started from the Generate button in the dock) */}
-        <div className="flex flex-col gap-3">
-          {run.total > 0 ? (
-            <div className="flex flex-col gap-2">
-              <p className="text-sm font-semibold text-ink-heading">{visibleText}</p>
-              <progress
-                aria-label={messages.generation.statusLabel}
-                value={run.done + run.failed}
-                max={run.total}
-                className={PROGRESS}
-              />
-              {failedNote ? (
-                <p className="flex items-start gap-2 rounded-md border border-error-icon bg-error-bg p-2 text-sm text-error">
-                  <CircleAlert aria-hidden className="mt-0.5 size-4 shrink-0" />
-                  {failedNote}
-                </p>
-              ) : null}
-              <p className="text-[0.8125rem] text-ink-muted">{messages.generation.sampleNote}</p>
+      {/* 2. Finalise, until a version exists (after that the warning below has its own button) */}
+      {run.total > 0 && !running && !version ? (
+        <>
+          <Button
+            type="button"
+            variant="outline"
+            aria-disabled={!finalise.canFinalise}
+            aria-describedby={finalise.canFinalise ? undefined : "finalise-needs"}
+            onClick={() => {
+              if (finalise.canFinalise) finalise.onFinalise();
+            }}
+            className={cn("w-full", FOCUS, !finalise.canFinalise && "opacity-60")}
+          >
+            <Lock aria-hidden />
+            {messages.finalise.action}
+          </Button>
+          {!finalise.canFinalise ? (
+            <span id="finalise-needs" className="sr-only">
+              {messages.finalise.needsRun}
+            </span>
+          ) : null}
+        </>
+      ) : null}
+
+      {/* 3. The version card */}
+      {version ? (
+        <section
+          aria-label={messages.finalise.heading(version.number)}
+          className="flex flex-col gap-3 rounded-xl border border-border bg-muted/60 p-3.5"
+        >
+          <div className="flex items-start justify-between gap-3">
+            <p className="text-xs font-bold text-ink-heading">{messages.finalise.heading(version.number)}</p>
+            <p className="text-end text-xs font-medium text-ink">
+              {messages.finalise.count(version.verified, version.total)}
+            </p>
+          </div>
+          {stale ? (
+            <div className="flex items-start justify-between gap-2 rounded-lg border border-error-icon bg-error-bg px-2.5 py-2">
+              <p className="text-[11px] leading-snug font-medium text-error">
+                {messages.finalise.stale(version.number)}
+              </p>
+              <Button
+                type="button"
+                size="xs"
+                variant="destructive"
+                aria-disabled={!finalise.canFinalise}
+                onClick={() => {
+                  if (finalise.canFinalise) finalise.onFinalise();
+                }}
+                className={cn("shrink-0", FOCUS, !finalise.canFinalise && "opacity-60")}
+              >
+                {messages.finalise.shortAction}
+              </Button>
             </div>
           ) : null}
-        </div>
-
-        {/* 3. The version */}
-        {run.total > 0 && !running ? (
-          <div className="flex flex-col gap-2 border-t border-border pt-4">
-            <Button
-              type="button"
-              variant="outline"
-              aria-disabled={!finalise.canFinalise}
-              aria-describedby={finalise.canFinalise ? undefined : "finalise-needs"}
-              onClick={() => {
-                if (finalise.canFinalise) finalise.onFinalise();
-              }}
-              className={cn("w-full", FOCUS, !finalise.canFinalise && "opacity-60")}
-            >
-              <Lock aria-hidden />
-              {messages.finalise.action}
-            </Button>
-            {!finalise.canFinalise ? (
-              <span id="finalise-needs" className="sr-only">
-                {messages.finalise.needsRun}
-              </span>
-            ) : null}
-          </div>
-        ) : null}
-
-        {version ? (
-          <section
-            aria-label={messages.finalise.heading(version.number)}
-            className="flex flex-col gap-2 rounded-lg border border-border bg-muted/40 p-3"
+          {/* A short list that scrolls inside the drawer; the scroll region is keyboard reachable and
+              labelled (R-21). */}
+          <ul
+            aria-label={messages.finalise.checksLabel}
+            tabIndex={0}
+            className={cn(
+              "flex max-h-28 flex-col gap-1.5 overflow-y-auto border-y border-border py-2 pe-1.5 text-xs",
+              FOCUS
+            )}
           >
-            <div className="flex items-baseline justify-between gap-2">
-              <p className="text-sm font-semibold text-ink-heading">
-                {messages.finalise.heading(version.number)}
-              </p>
-              <p className="text-sm text-foreground">
-                {messages.finalise.count(version.verified, version.total)}
-              </p>
-            </div>
-            {stale ? <p className="text-sm text-error">{messages.finalise.stale(version.number)}</p> : null}
-            {/* A short list that scrolls inside the card; the scroll region is keyboard reachable
-                and labelled (R-21). */}
-            <ul
-              aria-label={messages.finalise.checksLabel}
-              tabIndex={0}
-              className={cn("flex max-h-20 flex-col gap-0.5 overflow-y-auto text-[0.8125rem]", FOCUS)}
-            >
-              {version.checks.map((check) => (
-                <li key={check.id} className="flex items-center gap-1.5">
-                  {check.verified ? (
-                    <Check aria-hidden className="size-3.5 shrink-0 text-primary" />
-                  ) : (
-                    <CircleAlert aria-hidden className="size-3.5 shrink-0 text-error" />
-                  )}
-                  <span className="min-w-0 flex-1 truncate">{check.title}</span>
-                  <span className="text-ink-muted">
-                    {check.verified ? messages.finalise.passed : messages.finalise.notPassed}
-                  </span>
-                </li>
-              ))}
-            </ul>
-            <p className="text-sm font-semibold text-ink-heading">
+            {version.checks.map((check) => (
+              <li key={check.id} className="flex items-center gap-2">
+                {check.verified ? (
+                  <Check aria-hidden className="size-3.5 shrink-0 text-primary" />
+                ) : (
+                  <CircleAlert aria-hidden className="size-3.5 shrink-0 text-error" />
+                )}
+                <span className="min-w-0 flex-1 truncate">{check.title}</span>
+                <span className="text-[11px] font-medium text-ink-muted">
+                  {check.verified ? messages.finalise.passed : messages.finalise.notPassed}
+                </span>
+              </li>
+            ))}
+          </ul>
+          <div className="space-y-1">
+            <p className="text-xs font-bold text-ink-heading">
               {messages.finalise.cost(formatUsd(version.costUsd))}
             </p>
-            <p className="text-[0.8125rem] text-ink-muted">
+            <p className="text-[11px] leading-relaxed text-ink-muted">
               {messages.finalise.costNote} {messages.finalise.sampleNote}
             </p>
-            <Button
-              type="button"
-              size="sm"
-              aria-label={messages.finalise.downloadLabel(version.number)}
-              aria-disabled={!finalise.exportReady}
-              onClick={() => {
-                if (finalise.exportReady) finalise.onDownload();
-              }}
-              className={cn("w-full", FOCUS, !finalise.exportReady && "opacity-60")}
-            >
-              <Download aria-hidden />
-              {messages.finalise.download}
-            </Button>
-          </section>
-        ) : null}
-
-        {version ? (
-          <div className="flex flex-col gap-2 border-t border-border pt-3">
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              onClick={finalise.onToggleKill}
-              className={cn(
-                "w-full",
-                FOCUS,
-                !finalise.killed && "border-destructive text-destructive hover:bg-destructive/10 hover:text-destructive"
-              )}
-            >
-              {finalise.killed ? <Play aria-hidden /> : <OctagonX aria-hidden />}
-              {finalise.killed ? messages.finalise.killOff : messages.finalise.killOn}
-            </Button>
           </div>
-        ) : null}
-        {finalise.killed ? (
-          <p className="text-sm text-error">
-            {messages.finalise.killedNote}
-          </p>
-        ) : null}
-      </div>
-      <div role="status" aria-live="polite" className="sr-only">
-        {finalise.killed ? messages.finalise.killedAnnounce : liveText}
-      </div>
-    </section>
+          <Button
+            type="button"
+            size="sm"
+            aria-label={messages.finalise.downloadLabel(version.number)}
+            aria-disabled={!finalise.exportReady}
+            onClick={() => {
+              if (finalise.exportReady) finalise.onDownload();
+            }}
+            className={cn("w-full", FOCUS, !finalise.exportReady && "opacity-60")}
+          >
+            <Download aria-hidden />
+            {messages.finalise.download}
+          </Button>
+        </section>
+      ) : null}
+
+      {/* 4. The kill switch */}
+      {version ? (
+        <div className="border-t border-border pt-3">
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            onClick={finalise.onToggleKill}
+            className={cn(
+              "w-full",
+              FOCUS,
+              !finalise.killed &&
+                "border-destructive text-destructive hover:bg-destructive/10 hover:text-destructive"
+            )}
+          >
+            {finalise.killed ? <Play aria-hidden /> : <OctagonX aria-hidden />}
+            {finalise.killed ? messages.finalise.killOff : messages.finalise.killOn}
+          </Button>
+        </div>
+      ) : null}
+      {finalise.killed ? <p className="text-sm text-error">{messages.finalise.killedNote}</p> : null}
+    </div>
   );
 }

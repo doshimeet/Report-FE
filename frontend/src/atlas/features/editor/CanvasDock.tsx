@@ -1,5 +1,5 @@
-import { useId } from "react";
-import { Maximize2, Minimize2, Minus, Play, Plus, Trash2 } from "lucide-react";
+import { useId, type ReactNode } from "react";
+import { ChevronUp, LoaderCircle, Maximize2, Minimize2, Minus, Plus, Trash2 } from "lucide-react";
 import { cn } from "cn";
 
 import { useCanvasControls } from "@/atlas/canvas/reactflow/CanvasControls";
@@ -30,6 +30,7 @@ export function CanvasDock({
   clearReasonId,
   run,
   onGenerate,
+  drawer,
 }: {
   items: readonly WidgetDefinition[];
   onAdd: (kind: WidgetKind) => void;
@@ -41,9 +42,20 @@ export function CanvasDock({
   onClear: () => void;
   /** The id of the text that says why Clear does nothing (the canvas is empty). */
   clearReasonId: string;
-  /** The Generate button, or null while the canvas has no widgets (nothing to generate: absent). */
-  run: { label: string; blocked: boolean; describedBy?: string } | null;
+  /** The Generate button, or null while the canvas has no widgets (nothing to generate: absent). It
+   *  opens and closes the Generate drawer above it. `status` shows as a dot (or a spinning ring while
+   *  it runs): idle none, failed red, stale amber, ready green. */
+  run: {
+    label: string;
+    blocked: boolean;
+    running: boolean;
+    status: "idle" | "running" | "failed" | "stale" | "ready";
+    describedBy?: string;
+  } | null;
+  /** Press on the Generate button. */
   onGenerate: () => void;
+  /** The Generate drawer, drawn just above the button while `open`. */
+  drawer: { id: string; open: boolean; content: ReactNode };
 }) {
   const [addRef, add] = usePopover();
   const menuId = useId();
@@ -53,8 +65,10 @@ export function CanvasDock({
     <div
       role="group"
       aria-label={messages.editorShell.dockLabel}
-      className="absolute bottom-4 left-1/2 z-30 max-w-[95%] -translate-x-1/2"
+      className="absolute bottom-5 left-1/2 z-30 max-w-[95%] -translate-x-1/2"
     >
+      {/* The Generate drawer opens just above the dock, anchored to its right edge. */}
+      {run && drawer.open ? drawer.content : null}
       <div className="flex items-center gap-1 rounded-full border border-border bg-card/85 px-2 py-1.5 shadow-[0_8px_30px_rgb(15,23,42,0.08)] backdrop-blur-md sm:gap-1.5">
         <div ref={addRef} className="relative">
           <button
@@ -171,25 +185,47 @@ export function CanvasDock({
 
         {run ? (
           <>
-        <div aria-hidden className="mx-0.5 hidden h-5 w-px shrink-0 bg-border sm:block" />
-  
-          <button
-            type="button"
-            aria-disabled={run.blocked}
-            aria-describedby={run.describedBy}
-            onClick={() => {
-              if (!run.blocked) onGenerate();
-            }}
-            className={cn(
-              "inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-gradient-to-r from-navy to-primary px-3.5 py-1.5 text-xs font-medium text-white shadow-sm transition-all hover:opacity-90 active:scale-95",
-              FOCUS,
-              run.blocked && "opacity-60"
-            )}
-          >
-            <Play aria-hidden className="size-3.5" />
-            {run.label}
-          </button>
-            </>
+            <div aria-hidden className="mx-0.5 hidden h-5 w-px shrink-0 bg-border sm:block" />
+
+            <button
+              type="button"
+              aria-expanded={drawer.open}
+              aria-controls={drawer.id}
+              aria-busy={run.running}
+              aria-describedby={run.describedBy}
+              onClick={onGenerate}
+              className={cn(
+                "inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-gradient-to-r from-navy to-primary px-3.5 py-1.5 text-xs font-medium text-white shadow-sm ring-2 ring-primary/30 transition-all hover:opacity-90 active:scale-95",
+                FOCUS,
+                run.blocked && "opacity-80"
+              )}
+            >
+              {/* A small spinning ring while the report is being generated (it stops under reduced
+                  motion, and the label changes too, so the state is not the animation alone, R-20).
+                  Otherwise a dot says how the last run ended. */}
+              {run.running ? (
+                <LoaderCircle aria-hidden className="size-3.5 motion-safe:animate-spin" />
+              ) : run.status !== "idle" ? (
+                <span
+                  aria-hidden
+                  className={cn(
+                    "size-1.5 rounded-full",
+                    run.status === "failed" && "bg-error",
+                    run.status === "stale" && "bg-amber-400 motion-safe:animate-pulse",
+                    run.status === "ready" && "bg-emerald-400"
+                  )}
+                />
+              ) : null}
+              {run.label}
+              <ChevronUp
+                aria-hidden
+                className={cn(
+                  "size-3.5 text-white/70 transition-transform duration-200",
+                  drawer.open && "rotate-180"
+                )}
+              />
+            </button>
+          </>
         ) : null}
       </div>
     </div>

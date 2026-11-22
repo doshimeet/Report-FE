@@ -32,7 +32,7 @@ export function ClarifyChat({ leading }: { leading?: ReactNode }) {
           type="button"
           aria-label={messages.chat.open}
           className={cn(
-            "grid size-12 shrink-0 place-items-center rounded-full bg-primary text-primary-foreground shadow-md hover:bg-primary-hover",
+            "grid size-12 shrink-0 place-items-center rounded-full border border-white/20 bg-gradient-to-br from-navy via-primary to-primary-hover text-white shadow-[0_8px_25px_rgba(0,100,160,0.35)] transition-transform duration-200 hover:scale-105 active:scale-95",
             FOCUS
           )}
         >
@@ -55,10 +55,10 @@ export function ClarifyChat({ leading }: { leading?: ReactNode }) {
             (event.currentTarget as HTMLElement).focus();
           }}
           onInteractOutside={(event) => event.preventDefault()}
-          className="z-50 flex max-h-[min(36rem,var(--radix-popover-content-available-height))] w-[min(24rem,calc(100vw-2rem))] flex-col overflow-hidden rounded-lg border border-line bg-popover text-popover-foreground shadow-lg outline-none"
+          className="z-50 flex max-h-[min(36rem,var(--radix-popover-content-available-height))] w-[min(22rem,calc(100vw-2rem))] flex-col overflow-hidden rounded-2xl border border-line bg-popover text-popover-foreground shadow-lg outline-none"
         >
-          <div className="flex items-start justify-between gap-2 border-b border-line px-4 py-3">
-            <h2 id={titleId} className="text-lg leading-6 font-semibold text-ink-heading">
+          <div className="flex items-center justify-between gap-2 bg-gradient-to-r from-navy to-primary-hover px-4 py-3 text-white">
+            <h2 id={titleId} className="text-lg leading-6 font-semibold text-white">
               {messages.chat.title}
             </h2>
             <Popover.Close asChild>
@@ -67,7 +67,7 @@ export function ClarifyChat({ leading }: { leading?: ReactNode }) {
                 variant="ghost"
                 size="icon"
                 aria-label={messages.chat.close}
-                className={`size-11 shrink-0 ${FOCUS}`}
+                className={`size-11 shrink-0 text-white/80 hover:bg-white/10 hover:text-white ${FOCUS}`}
               >
                 <X aria-hidden />
               </Button>

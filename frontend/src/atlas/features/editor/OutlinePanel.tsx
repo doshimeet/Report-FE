@@ -4,8 +4,8 @@ import {
   ArrowUp,
   Eye,
   EyeOff,
+  FilePlus2,
   GripVertical,
-  Plus,
   Trash2,
   type LucideIcon,
 } from "lucide-react";
@@ -265,15 +265,6 @@ export function OutlinePanel({
             </p>
           </div>
         </div>
-        <button
-          type="button"
-          aria-label={messages.editorShell.addPageLabel}
-          onClick={onAddPage}
-          className={`flex items-center gap-0.5 rounded text-[11px] font-medium text-primary hover:text-primary-hover ${FOCUS}`}
-        >
-          <Plus aria-hidden className="size-3" />
-          {messages.editorShell.addPage}
-        </button>
       </div>
 
       <div ref={rootRef} className="flex min-w-0 flex-col gap-3 px-2.5 pb-6">
@@ -309,7 +300,7 @@ export function OutlinePanel({
                   endDrag();
                   if (target !== dragPage) onMovePage?.(dragPage, target);
                 }}
-                className={`rounded-xl border p-2 transition-colors ${
+                className={`group/page rounded-xl border p-2 transition-colors ${
                   pageSelected ? "border-primary/40 bg-tint/60" : "border-border bg-card"
                 } ${
                   group.pageNumber !== null && overPage === group.pageNumber - 1 && dragPage !== overPage
@@ -354,7 +345,9 @@ export function OutlinePanel({
                     </div>
                     <div className="flex items-center gap-1">
                       {onMovePage ? (
-                        <>
+                        // The page move arrows show on hover and whenever focus is inside the card, so
+                        // the title keeps its room and the keyboard path is never hidden (R-21).
+                        <span className="flex items-center opacity-0 transition-opacity focus-within:opacity-100 group-hover/page:opacity-100">
                           <Button
                             type="button"
                             variant="ghost"
@@ -385,7 +378,7 @@ export function OutlinePanel({
                           >
                             <ArrowDown aria-hidden />
                           </Button>
-                        </>
+                        </span>
                       ) : null}
                       {onSelectPage ? (
                         <button
@@ -447,6 +440,19 @@ export function OutlinePanel({
             );
           })
         )}
+      </div>
+
+      {/* The Add New Page action stays at the bottom of the Outline tab. */}
+      <div className="sticky bottom-0 border-t border-border bg-page/95 p-3 backdrop-blur-sm">
+        <button
+          type="button"
+          aria-label={messages.editorShell.addPageLabel}
+          onClick={onAddPage}
+          className={`flex w-full items-center justify-center gap-1.5 rounded-lg border border-dashed border-input px-3 py-2 text-xs font-medium text-ink-muted transition-all hover:border-primary hover:bg-tint-hover hover:text-primary ${FOCUS}`}
+        >
+          <FilePlus2 aria-hidden className="size-3.5" />
+          {messages.editorShell.addPage}
+        </button>
       </div>
 
       <div role="status" aria-live="polite" className="sr-only">

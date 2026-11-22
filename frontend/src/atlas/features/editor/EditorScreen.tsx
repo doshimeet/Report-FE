@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { X } from "lucide-react";
 
 import { CanvasProvider } from "@/atlas/canvas/reactflow/CanvasControls";
@@ -11,6 +12,7 @@ import { ClarifyChat } from "./ClarifyChat";
 import { CollapsiblePane } from "./CollapsiblePane";
 import { EditorHeader } from "./EditorHeader";
 import { EditorSubBar } from "./EditorSubBar";
+import { GenerateDrawer } from "./GenerateDrawer";
 import { GeneratePanel } from "./GeneratePanel";
 import { InfoPopover } from "./InfoPopover";
 import { LeftSidebar } from "./LeftSidebar";
@@ -38,6 +40,29 @@ export function EditorScreen() {
   const hasWidgets = screen.widgets.length > 0;
   const { run } = flow.generate;
   const generateBlocked = flow.generate.running || flow.finalise.killed;
+  // The Generate drawer above the dock. The first press of Generate starts a run and opens it; after
+  // that the button opens and closes it.
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const { version, stale } = flow.finalise;
+  const genStatus = flow.generate.running
+    ? "running"
+    : run.failed > 0 && run.finished
+      ? "failed"
+      : version !== null && stale
+        ? "stale"
+        : run.total > 0
+          ? "ready"
+          : "idle";
+  const onDockGenerate = () => {
+    if (run.total === 0 && !flow.finalise.killed) {
+      flow.startRun();
+      setDrawerOpen(true);
+    } else {
+      setDrawerOpen((open) => !open);
+    }
+  };
+  const generateLabel =
+    run.total > 0 && !flow.generate.running ? messages.flow.generateAgain : messages.flow.generate;
 
   return (
     <>
@@ -239,11 +264,10 @@ export function EditorScreen() {
                 run={
                   hasWidgets
                     ? {
-                        label:
-                          run.total > 0 && !flow.generate.running
-                            ? messages.flow.generateAgain
-                            : messages.flow.generate,
+                        label: flow.generate.running ? messages.flow.generating : messages.flow.generate,
                         blocked: generateBlocked,
+                        running: flow.generate.running,
+                        status: genStatus,
                         describedBy: flow.generate.running
                           ? "generate-busy"
                           : flow.finalise.killed
@@ -252,20 +276,37 @@ export function EditorScreen() {
                       }
                     : null
                 }
-                onGenerate={flow.startRun}
+                onGenerate={onDockGenerate}
+                drawer={{
+                  id: "generate-drawer",
+                  open: drawerOpen,
+                  content: (
+                    <GenerateDrawer
+                      id="generate-drawer"
+                      version={version?.number ?? null}
+                      onCollapse={() => setDrawerOpen(false)}
+                    >
+                      <GeneratePanel
+                        run={run}
+                        visibleText={flow.generate.visibleText}
+                        failedNote={flow.generate.failedNote}
+                        running={flow.generate.running}
+                        onGenerate={flow.startRun}
+                        generateLabel={generateLabel}
+                        finalise={{ ...flow.finalise, onDownload: screen.downloadPdf }}
+                      />
+                    </GenerateDrawer>
+                  ),
+                }}
               />
 
-              <ClarifyChat
-                leading={
-                  // The progress and version card appears once there is a run or a version to show.
-                  hasWidgets && (run.total > 0 || flow.finalise.version !== null) ? (
-                    <GeneratePanel
-                      {...flow.generate}
-                      finalise={{ ...flow.finalise, onDownload: screen.downloadPdf }}
-                    />
-                  ) : null
-                }
-              />
+              {/* The run is announced politely at its start and its end, even with the drawer closed
+                  (R-19). */}
+              <div role="status" aria-live="polite" className="sr-only">
+                {flow.finalise.killed ? messages.finalise.killedAnnounce : flow.generate.liveText}
+              </div>
+
+              <ClarifyChat />
             </main>
 
             {showProperties ? (
