@@ -36,14 +36,15 @@ export function PaneSection({
 
   return (
     <div className="shrink-0 border-t border-border">
-      <h2 className="m-0 text-xl font-semibold">
+      <h2 className="m-0 text-[13px] font-semibold">
         <button
           type="button"
           id={buttonId}
           aria-expanded={open}
           aria-controls={regionId}
           onClick={onToggle}
-          className={`flex min-h-10 w-full items-center gap-2 px-4 py-2 text-start hover:bg-accent ${FOCUS}`}
+          // The heading style is on the button itself: the base styles reset `text-transform` on buttons.
+          className={`flex min-h-10 w-full items-center gap-2 px-4 py-2 text-start tracking-wider text-ink-muted uppercase hover:bg-accent ${FOCUS}`}
         >
           <ChevronDown
             aria-hidden="true"
@@ -54,7 +55,7 @@ export function PaneSection({
           <span className="min-w-0 flex-1">
             {title}
             {summary ? (
-              <span className="text-sm font-normal text-muted-foreground">
+              <span className="text-xs font-normal tracking-normal text-muted-foreground normal-case">
                 {": "}
                 {summary}
               </span>

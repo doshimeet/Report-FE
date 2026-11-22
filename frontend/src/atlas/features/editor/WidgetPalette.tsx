@@ -25,7 +25,7 @@ export function WidgetPalette({
 
   return (
     <div className="p-3">
-      <p className="mb-2 px-1 text-[11px] font-semibold tracking-wider text-ink-muted uppercase">
+      <p className="mb-2 px-1 text-xs font-semibold tracking-wider text-ink-muted uppercase">
         {messages.editorShell.sectionWidgets}
       </p>
       <p className="mb-2 px-1 text-xs text-ink-muted">{messages.palette.hint}</p>
