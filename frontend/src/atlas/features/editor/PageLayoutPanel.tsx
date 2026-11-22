@@ -11,6 +11,7 @@ import type { WidgetSize } from "@/atlas/domain/widget";
 import { messages } from "@/atlas/platform/messages";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 
+import { BlurredPreview, PREVIEW_CYCLE } from "./BlurredPreview";
 import { PaneSection } from "./PaneSection";
 
 // Visible focus (R-21). shadcn's own ring is a 50% tint, so add a solid outline. `outline-none` in
@@ -41,8 +42,10 @@ function Diagram({ preset }: { preset: PageLayoutPreset }) {
           {row.map((size, slotIndex) => (
             <span
               key={slotIndex}
-              className={`${SPAN[size]} rounded-xs border border-input bg-muted`}
-            />
+              className={`${SPAN[size]} relative overflow-hidden rounded-xs border border-input bg-muted`}
+            >
+              <BlurredPreview variant={PREVIEW_CYCLE[(rowIndex * 3 + slotIndex) % PREVIEW_CYCLE.length]} />
+            </span>
           ))}
         </span>
       ))}
@@ -77,6 +80,7 @@ export function PageLayoutPanel({
   onChange,
   open,
   onToggle,
+  scopeNote = null,
 }: {
   layouts: readonly PageLayoutPreset[];
   /** Null means "No layout". */
@@ -86,6 +90,8 @@ export function PageLayoutPanel({
   onChange: (id: PageLayoutId | null) => void;
   open: boolean;
   onToggle: () => void;
+  /** Shown when a page is selected: the layout then applies to that page only. */
+  scopeNote?: string | null;
 }) {
   const baseId = useId();
   const helpId = `${baseId}-help`;
@@ -105,6 +111,7 @@ export function PageLayoutPanel({
       <p id={helpId} className="text-xs text-muted-foreground">
         {messages.pageLayout.description}
       </p>
+      {scopeNote ? <p className="text-xs font-semibold text-primary">{scopeNote}</p> : null}
 
       <ToggleGroup
         type="single"
@@ -117,6 +124,12 @@ export function PageLayoutPanel({
         className="grid w-full grid-cols-[repeat(2,minmax(0,1fr))] items-stretch gap-2"
         // An empty value (choosing the active item again) must not deselect: ignore it.
         onValueChange={(value) => {
+          // For a selected page, pressing the active layout again applies it again (the widgets may
+          // have changed since). Otherwise an empty value must not deselect.
+          if (value === "") {
+            if (scopeNote && activeId) onChange(activeId);
+            return;
+          }
           if (value === NONE) onChange(null);
           else if (isPageLayoutId(value)) onChange(value);
         }}

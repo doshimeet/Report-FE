@@ -1,14 +1,15 @@
-import type { LucideIcon } from "lucide-react";
+import { Plus } from "lucide-react";
 
 import {
   templateWidgetCount,
   type PageTemplate,
   type PageTemplateId,
 } from "@/atlas/domain/page-template";
-import type { WidgetKind, WidgetSize } from "@/atlas/domain/widget";
+import type { WidgetSize } from "@/atlas/domain/widget";
 import { messages } from "@/atlas/platform/messages";
 import { Button } from "@/components/ui/button";
 
+import { BlurredPreview, previewForKind } from "./BlurredPreview";
 import { PaneSection } from "./PaneSection";
 
 // Visible focus (R-21). `outline-none` in the shadcn base also clears the width, so the solid style
@@ -23,16 +24,11 @@ const SPAN: Record<WidgetSize, string> = {
   full: "col-span-6",
 };
 
-// A mini diagram of the page, built from CSS. Each block carries the icon of its widget kind, so the
-// kind is not shown by colour alone (R-20). Decorative: the visible name carries the meaning, so the
-// whole diagram is aria-hidden. Tokens only (R-34).
-function Diagram({
-  template,
-  iconFor,
-}: {
-  template: PageTemplate;
-  iconFor: (kind: WidgetKind) => LucideIcon;
-}) {
+// A mini diagram of the page, built from CSS. Each block holds a still, blurred preview shaped like
+// its widget kind (text lines, bars, a pie, dots), so the kind is not shown by colour alone (R-20).
+// Decorative: the visible name carries the meaning, so the whole diagram is aria-hidden. Tokens only
+// (R-34).
+function Diagram({ template }: { template: PageTemplate }) {
   return (
     <span
       aria-hidden="true"
@@ -40,17 +36,14 @@ function Diagram({
     >
       {template.rows.map((row, rowIndex) => (
         <span key={rowIndex} className="grid min-h-0 flex-1 grid-cols-6 gap-1">
-          {row.map((slot, slotIndex) => {
-            const Icon = iconFor(slot.kind);
-            return (
-              <span
-                key={slotIndex}
-                className={`${SPAN[slot.size]} flex items-center justify-center rounded-xs border border-input bg-muted text-muted-foreground`}
-              >
-                <Icon className="size-3.5" />
-              </span>
-            );
-          })}
+          {row.map((slot, slotIndex) => (
+            <span
+              key={slotIndex}
+              className={`${SPAN[slot.size]} relative overflow-hidden rounded-xs border border-input bg-muted`}
+            >
+              <BlurredPreview variant={previewForKind(slot.kind)} />
+            </span>
+          ))}
         </span>
       ))}
     </span>
@@ -63,16 +56,20 @@ function Diagram({
 export function PageTemplatePanel({
   templates,
   announcement,
-  iconFor,
   onApply,
+  onBlankPage,
+  pageSelected = false,
   open,
   onToggle,
 }: {
   templates: readonly PageTemplate[];
   /** Text for the polite live region. One new text per action (R-19). */
   announcement: string;
-  iconFor: (kind: WidgetKind) => LucideIcon;
   onApply: (id: PageTemplateId) => void;
+  /** Add one blank page at the end. */
+  onBlankPage: () => void;
+  /** A page is selected, so a template goes onto it when it is empty. */
+  pageSelected?: boolean;
   open: boolean;
   onToggle: () => void;
 }) {
@@ -84,6 +81,28 @@ export function PageTemplatePanel({
       announcement={announcement}
     >
       <p className="text-xs text-muted-foreground">{messages.pageTemplate.hint}</p>
+      {pageSelected ? (
+        <p className="text-xs font-semibold text-primary">{messages.pageTemplate.onPageHint}</p>
+      ) : null}
+      <Button
+        type="button"
+        variant="outline"
+        onClick={onBlankPage}
+        className={`h-auto w-full justify-start gap-2 p-2 text-start whitespace-normal ${FOCUS}`}
+      >
+        <span
+          aria-hidden="true"
+          className="flex size-9 shrink-0 items-center justify-center rounded-xs border border-dashed border-input bg-muted text-muted-foreground"
+        >
+          <Plus className="size-4" />
+        </span>
+        <span className="min-w-0">
+          <span className="block text-xs leading-tight font-medium">{messages.pageTemplate.blankPage}</span>
+          <span className="block text-xs leading-tight font-normal text-muted-foreground">
+            {messages.pageTemplate.blankPageHint}
+          </span>
+        </span>
+      </Button>
       <ul className="grid grid-cols-[repeat(2,minmax(0,1fr))] gap-2">
         {templates.map((template) => (
           <li key={template.id} className="min-w-0">
@@ -93,7 +112,7 @@ export function PageTemplatePanel({
               onClick={() => onApply(template.id)}
               className={`h-auto w-full min-w-0 flex-col items-stretch justify-start gap-1.5 p-2 text-start whitespace-normal ${FOCUS}`}
             >
-              <Diagram template={template} iconFor={iconFor} />
+              <Diagram template={template} />
               <span className="block text-xs leading-tight font-medium">
                 {messages.pageTemplate.names[template.id]}
               </span>

@@ -5,13 +5,14 @@ import { create } from "zustand";
 import type { LayoutMode } from "@/atlas/domain/layout";
 
 /** Foldable sections of the left pane (the Outline is always open). */
-export type PaneSectionId = "widgets" | "pageLayouts" | "pageTemplates";
+export type PaneSectionId = "widgets" | "pageLayouts" | "pageTemplates" | "outline";
 
-// PROPOSED defaults: the palette is open, the two layout sections are folded.
+// PROPOSED defaults: the palette and the outline are open, the two layout sections are folded.
 const DEFAULT_SECTIONS: Record<PaneSectionId, boolean> = {
   widgets: true,
   pageLayouts: false,
   pageTemplates: false,
+  outline: true,
 };
 
 interface ViewState {
@@ -19,7 +20,14 @@ interface ViewState {
   openSections: Record<PaneSectionId, boolean>;
   toggleSection: (id: PaneSectionId) => void;
   selectedId: string | null;
+  /** Selecting a widget clears the page selection, and selecting nothing clears both. */
   select: (id: string | null) => void;
+  /** The page selected as a whole (zero-based), or null. Page layouts and templates then apply to it. */
+  selectedPage: number | null;
+  selectPage: (index: number | null) => void;
+  /** The layout last applied to each page (zero-based index), only to show which one is active. */
+  pageLayoutIds: Record<number, string>;
+  setPageLayoutId: (index: number, id: string | null) => void;
   /** Layout mode is view state: it changes how widgets are drawn, never where they are stored. */
   layoutMode: LayoutMode;
   setLayoutMode: (mode: LayoutMode) => void;
@@ -46,7 +54,17 @@ export const useViewStore = create<ViewState>()((set) => ({
   editingId: null,
   setEditingId: (id) => set({ editingId: id }),
   selectedId: null,
-  select: (id) => set({ selectedId: id }),
+  select: (id) => set({ selectedId: id, selectedPage: null }),
+  selectedPage: null,
+  selectPage: (index) => set({ selectedPage: index, selectedId: null }),
+  pageLayoutIds: {},
+  setPageLayoutId: (index, id) =>
+    set((state) => {
+      const next = { ...state.pageLayoutIds };
+      if (id === null) delete next[index];
+      else next[index] = id;
+      return { pageLayoutIds: next };
+    }),
   layoutMode: "freeform",
   setLayoutMode: (layoutMode) => set({ layoutMode }),
 }));

@@ -52,6 +52,32 @@ export const PAGE_GAP = 72;
 /** Vertical gap between widget rows. Reuses the widget gap. */
 export const ROW_GAP = WIDGET_GAP;
 
+/** How a page is turned. Horizontal ("landscape") is the wide page; vertical ("portrait") is a taller
+ *  page of the same width. The width stays 1024, so the thirds, halves and full widths still fit. */
+export const PAGE_ORIENTATIONS = ["landscape", "portrait"] as const;
+export type PageOrientation = (typeof PAGE_ORIENTATIONS)[number];
+
+export function isPageOrientation(value: unknown): value is PageOrientation {
+  return PAGE_ORIENTATIONS.some((orientation) => orientation === value);
+}
+
+/** Default widget rows on one page: two when horizontal, three when vertical (a 1024 by 1300 page,
+ *  close to a letter sheet). PROPOSED (R-35). */
+export function rowsForOrientation(orientation: PageOrientation = "landscape"): number {
+  return orientation === "portrait" ? 3 : 2;
+}
+
+/** Height of a page's widget area. */
+export function pageContentHeight(orientation: PageOrientation = "landscape"): number {
+  const rows = rowsForOrientation(orientation);
+  return rows * WIDGET_HEIGHT + (rows - 1) * ROW_GAP;
+}
+
+/** Distance between the tops of two pages in report space. */
+export function pageStride(orientation: PageOrientation = "landscape"): number {
+  return pageContentHeight(orientation) + ROW_GAP;
+}
+
 /** Outer width of every page: the 960px content width plus padding on both sides. */
 export const PAGE_FRAME_WIDTH = PAGE_WIDTH + 2 * PAGE_PADDING;
 
@@ -77,6 +103,7 @@ export interface PlaceholderFrame {
 
 export interface LayoutResult {
   mode: LayoutMode;
+  orientation: PageOrientation;
   /** Where each widget is drawn, by id. In freeform these are the stored positions. */
   positions: Record<string, Point>;
   /** Empty in freeform. Always at least one page in the report modes, even with no widgets. */
@@ -216,6 +243,11 @@ export interface LayoutOptions {
   /** Add empty-slot frames after the real widgets (report modes only, needs a preset). They are
    *  purely visual: never part of `pages[].widgetIds`, `positions` or the counts. */
   placeholders?: boolean;
+  /** Draw at least this many pages in the multi-page mode, so blank pages the person added stay
+   *  even when no widget is on them. Absent or 0: pages exist only where widgets are. */
+  minPages?: number;
+  /** How the pages are turned. Default horizontal. */
+  orientation?: PageOrientation;
 }
 
 export function computeLayout(
@@ -223,11 +255,35 @@ export function computeLayout(
   mode: LayoutMode,
   options: LayoutOptions = {}
 ): LayoutResult {
+  const result = computeLayoutCore(widgets, mode, options);
+  const wanted = options.minPages ?? 0;
+  if (mode !== "multi" || result.pages.length >= wanted) return result;
+  // Blank pages after the last one: same frame, no widgets. They count as pages ("n of m").
+  const first = result.pages[0];
+  const pages = [...result.pages];
+  for (let index = pages.length; index < wanted; index += 1) {
+    pages.push({
+      id: `page-${index}`,
+      index,
+      origin: { x: index * (PAGE_FRAME_WIDTH + PAGE_GAP), y: 0 },
+      size: first.size,
+      widgetIds: [],
+    });
+  }
+  return { ...result, pages, pageCount: Math.max(result.pageCount, wanted) };
+}
+
+function computeLayoutCore(
+  widgets: WidgetModel[],
+  mode: LayoutMode,
+  options: LayoutOptions
+): LayoutResult {
   if (mode === "freeform") {
     const positions: Record<string, Point> = {};
     for (const widget of widgets) positions[widget.id] = widget.position;
     return {
       mode,
+      orientation: options.orientation ?? "landscape",
       positions,
       pages: [],
       pageCount: 0,
@@ -237,10 +293,11 @@ export function computeLayout(
   }
 
   // Any pinned widget (dropped in a free place) switches to the free layout (see below).
-  if (widgets.some((widget) => widget.placement)) return computeFreeLayout(widgets, mode);
+  const orientation = options.orientation ?? "landscape";
+  if (widgets.some((widget) => widget.placement)) return computeFreeLayout(widgets, mode, orientation);
 
   const preset = options.preset ?? null;
-  const rowsPerPage = preset ? Math.max(preset.rows.length, 1) : ROWS_PER_PAGE;
+  const rowsPerPage = preset ? Math.max(preset.rows.length, 1) : rowsForOrientation(orientation);
 
   // Virtual items appended after the real widgets, packed by the same packer so they line up.
   const fillers: Packable[] =
@@ -259,7 +316,7 @@ export function computeLayout(
 
   const pageMode = mode === "single" ? "single" : "multi";
   // A page's widget area holds at least two default rows, whatever the preset (the frame never shrinks).
-  const frameRows = Math.max(rowsPerPage, ROWS_PER_PAGE);
+  const frameRows = Math.max(rowsPerPage, rowsForOrientation(orientation));
   const capacity = frameRows * WIDGET_HEIGHT + (frameRows - 1) * ROW_GAP;
   const realAssign = assignPages(realRows, pageMode, rowsPerPage, capacity);
   const assign =
@@ -302,7 +359,7 @@ export function computeLayout(
     }
   });
 
-  return { mode, positions, pages, pageCount, widgetCount: widgets.length, placeholders };
+  return { mode, orientation, positions, pages, pageCount, widgetCount: widgets.length, placeholders };
 }
 
 /** Where a dragged widget would land in a report mode: in front of `beforeId`, or at the end when it
@@ -364,10 +421,6 @@ export function reorderTarget(
 // are stacked at that height plus the row gap, and a drop snaps to an 8-unit grid.
 // ---------------------------------------------------------------------------------------------
 
-/** Height of a page's widget area: two default rows and the gap between them. */
-export const PAGE_CONTENT_HEIGHT = ROWS_PER_PAGE * WIDGET_HEIGHT + (ROWS_PER_PAGE - 1) * ROW_GAP;
-/** Distance between the tops of two pages in report space. */
-const PAGE_STRIDE = PAGE_CONTENT_HEIGHT + ROW_GAP;
 const DROP_GRID = 8;
 /** Free room kept around a widget dropped by hand, so two never touch. */
 const DROP_MARGIN = 8;
@@ -390,8 +443,14 @@ function overlaps(a: Rect, b: Rect, margin: number): boolean {
 
 const clamp = (value: number, min: number, max: number) => Math.min(Math.max(value, min), max);
 
-function computeFreeLayout(widgets: WidgetModel[], mode: "single" | "multi"): LayoutResult {
+function computeFreeLayout(
+  widgets: WidgetModel[],
+  mode: "single" | "multi",
+  orientation: PageOrientation
+): LayoutResult {
   const multi = mode === "multi";
+  const PAGE_CONTENT_HEIGHT = pageContentHeight(orientation);
+  const PAGE_STRIDE = pageStride(orientation);
   const placed: { page: number; rect: Rect }[] = [];
   const where = new Map<string, { page: number; rect: Rect }>();
   let lastPage = 0;
@@ -475,7 +534,7 @@ function computeFreeLayout(widgets: WidgetModel[], mode: "single" | "multi"): La
     };
     page.widgetIds.push(widget.id);
   }
-  return { mode, positions, pages, pageCount, widgetCount: widgets.length, placeholders: [] };
+  return { mode, orientation, positions, pages, pageCount, widgetCount: widgets.length, placeholders: [] };
 }
 
 /** What a drop in a report mode does. `place`: the widget fits in free room where it was dropped,
@@ -491,7 +550,7 @@ export type DropPlan =
  *  8-unit grid, inside the page and clear of every other widget. Pure. */
 export function dropPlan(
   widgets: WidgetModel[],
-  layout: Pick<LayoutResult, "mode" | "pages" | "positions">,
+  layout: Pick<LayoutResult, "mode" | "orientation" | "pages" | "positions">,
   draggedId: string,
   topLeft: Point
 ): DropPlan | null {
@@ -560,7 +619,7 @@ export function dropPlan(
   const multi = layout.mode === "multi";
   return {
     kind: "place",
-    placement: { x: best.x, y: multi ? frame.index * PAGE_STRIDE + best.y : best.y },
+    placement: { x: best.x, y: multi ? frame.index * pageStride(layout.orientation) + best.y : best.y },
     rect: { x: originX + best.x, y: originY + best.y, width: w, height: h },
   };
 }
@@ -587,5 +646,72 @@ export function pinnedSizeFits(
       { x: otherAt.x, y: otherAt.y, w: widgetWidth(other), h: widgetHeight(other) },
       0
     );
+  });
+}
+
+/** Moves a whole page to a new position in the multi-page report. Every widget keeps its place on its
+ *  page (read from where it is drawn now) and is pinned there with the page's new index, so the
+ *  pages swap exactly as drawn, whatever mix of flowing and placed widgets they hold. The report
+ *  order follows the new page order. `pageCount` is the number of pages to keep, so blank pages stay.
+ *  Null when the move is not possible (not the multi-page mode, or the same place). Pure. */
+export function reorderPages(
+  widgets: WidgetModel[],
+  layout: Pick<LayoutResult, "mode" | "orientation" | "pages" | "positions" | "pageCount">,
+  from: number,
+  to: number
+): { widgets: WidgetModel[]; pageCount: number } | null {
+  if (layout.mode !== "multi") return null;
+  const pages = layout.pages.slice(0, Math.max(layout.pageCount, 1));
+  if (from === to || from < 0 || to < 0 || from >= pages.length || to >= pages.length) return null;
+
+  // order[newIndex] = the old index of the page that goes there.
+  const order = pages.map((_, index) => index);
+  const [moved] = order.splice(from, 1);
+  order.splice(to, 0, moved);
+
+  const byId = new Map(widgets.map((widget) => [widget.id, widget]));
+  const seen = new Set<string>();
+  const result: WidgetModel[] = [];
+  order.forEach((oldIndex, newIndex) => {
+    const page = pages[oldIndex];
+    for (const id of page.widgetIds) {
+      const widget = byId.get(id);
+      const at = layout.positions[id];
+      if (!widget || !at) continue;
+      seen.add(id);
+      result.push({
+        ...widget,
+        placement: {
+          x: at.x - page.origin.x - PAGE_PADDING,
+          y: newIndex * pageStride(layout.orientation) + (at.y - page.origin.y - PAGE_PADDING - PAGE_HEADER_HEIGHT),
+        },
+      });
+    }
+  });
+  // Anything not drawn on a page (none expected) stays as it was, at the end.
+  for (const widget of widgets) if (!seen.has(widget.id)) result.push(widget);
+  return { widgets: result, pageCount: pages.length };
+}
+
+/** Re-expresses the placed widgets for a new orientation. A placement's y counts down the pages, and
+ *  the distance between pages changes with the orientation, so each page and the spot on it are read
+ *  with the old distance and written with the new one. A widget that no longer fits on its page (a
+ *  vertical page's third row, when turned horizontal) is handed back to the flow, so nothing
+ *  overlaps. Widgets with no placement are untouched. Pure. */
+export function convertOrientation(
+  widgets: WidgetModel[],
+  from: PageOrientation,
+  to: PageOrientation
+): WidgetModel[] {
+  if (from === to) return widgets;
+  const oldStride = pageStride(from);
+  const newStride = pageStride(to);
+  const newContent = pageContentHeight(to);
+  return widgets.map((widget) => {
+    if (!widget.placement) return widget;
+    const page = Math.floor(Math.max(0, widget.placement.y) / oldStride);
+    const local = widget.placement.y - page * oldStride;
+    if (local + widgetHeight(widget) > newContent) return { ...widget, placement: undefined };
+    return { ...widget, placement: { x: widget.placement.x, y: page * newStride + local } };
   });
 }

@@ -1,11 +1,10 @@
 "use client";
 
 import { LogIn, LogOut } from "lucide-react";
-import { useMsal } from "@azure/msal-react";
 
 import { messages } from "@/atlas/platform/messages";
 import { useSessionStore } from "@/atlas/state/session-store";
-import { isAuthBypassed, loginRequest } from "./auth-config";
+import { useAuthActions } from "./useAuthActions";
 
 
 const m = messages.auth;
@@ -18,28 +17,7 @@ const BUTTON =
 export function SignInButton() {
   const user = useSessionStore((state) => state.user);
   const me = useSessionStore((state) => state.me);
-  const mockSignIn = useSessionStore((state) => state.signIn);
-  const mockSignOut = useSessionStore((state) => state.signOut);
-  const { instance } = useMsal();
-
-  const signIn = async () => {
-    if (isAuthBypassed) return mockSignIn();
-    try {
-      const result = await instance.loginPopup(loginRequest);
-      instance.setActiveAccount(result.account);
-    } catch (error) {
-      // Closed popup, blocked popup or Entra rejecting the (dummy) client ID.
-      console.error("Sign-in failed", error);
-    }
-  };
-  const signOut = async () => {
-    if (isAuthBypassed) return mockSignOut();
-    try {
-      await instance.logoutPopup({ account: instance.getActiveAccount() ?? undefined });
-    } catch (error) {
-      console.error("Sign-out failed", error);
-    }
-  };
+  const { signIn, signOut } = useAuthActions();
 
   const name = me?.displayName ?? user?.name ?? "";
 

@@ -1,27 +1,22 @@
-import { ArrowLeft } from "lucide-react";
-import Link from "next/link";
 import type { DragEvent } from "react";
 
 import { WIDGET_DRAG_MIME } from "@/atlas/canvas/types";
 import type { WidgetKind } from "@/atlas/domain/widget";
 import type { WidgetDefinition } from "@/atlas/registries/widget-registry";
 import { messages } from "@/atlas/platform/messages";
-import { Button } from "@/components/ui/button";
 
-import { PaneSection } from "./PaneSection";
+const FOCUS =
+  "focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-ring";
 
-// Presentational (R-27). The pane around it (EditorScreen) is the landmark. Each item can be dragged onto the canvas, or added with its button so
-// nothing depends on dragging (R-21).
+// Presentational (R-27). The widget kinds as a grid of cards in the Add tab. Each card can be dragged
+// onto the canvas, or pressed to add the widget, so nothing depends on dragging (R-21). The widget
+// icons are the registry's own (R-29).
 export function WidgetPalette({
   items,
   onAdd,
-  open,
-  onToggle,
 }: {
   items: readonly WidgetDefinition[];
   onAdd: (kind: WidgetKind) => void;
-  open: boolean;
-  onToggle: () => void;
 }) {
   function handleDragStart(event: DragEvent, kind: WidgetKind) {
     event.dataTransfer.setData(WIDGET_DRAG_MIME, kind);
@@ -29,41 +24,28 @@ export function WidgetPalette({
   }
 
   return (
-    <>
-      {/* The back link stays at the top, outside any disclosure. */}
-      <div className="shrink-0 p-4 pb-2">
-        <Button asChild variant="ghost" size="sm" className="-ms-2 self-start">
-          <Link href="/">
-            <ArrowLeft aria-hidden className="rtl:rotate-180" />
-            {messages.palette.backHome}
-          </Link>
-        </Button>
-      </div>
-      <PaneSection title={messages.palette.title} open={open} onToggle={onToggle}>
-        <p className="text-xs text-muted-foreground">{messages.palette.hint}</p>
-        <ul className="grid grid-cols-1 gap-2">
-          {items.map(({ kind, label, icon: Icon }) => (
-            <li
-              key={kind}
-              draggable
-              onDragStart={(event) => handleDragStart(event, kind)}
-              className="flex min-w-0 cursor-grab items-center gap-3 rounded-lg border border-border bg-background p-2 active:cursor-grabbing"
+    <div className="p-3">
+      <p className="mb-2 px-1 text-[11px] font-semibold tracking-wider text-ink-muted uppercase">
+        {messages.editorShell.sectionWidgets}
+      </p>
+      <p className="mb-2 px-1 text-xs text-ink-muted">{messages.palette.hint}</p>
+      <ul className="grid grid-cols-2 gap-2">
+        {items.map(({ kind, label, icon: Icon }) => (
+          <li key={kind} draggable onDragStart={(event) => handleDragStart(event, kind)} className="min-w-0">
+            <button
+              type="button"
+              aria-label={messages.palette.addLabel(label)}
+              onClick={() => onAdd(kind)}
+              className={`group flex w-full cursor-grab flex-col items-center gap-1.5 rounded-xl border border-border p-2.5 text-center transition-all hover:border-primary hover:bg-tint-hover active:cursor-grabbing ${FOCUS}`}
             >
-              <Icon aria-hidden className="size-5 shrink-0 text-muted-foreground" />
-              <span className="min-w-0 flex-1 text-sm font-medium">{label}</span>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                aria-label={messages.palette.addLabel(label)}
-                onClick={() => onAdd(kind)}
-              >
-                {messages.palette.add}
-              </Button>
-            </li>
-          ))}
-        </ul>
-      </PaneSection>
-    </>
+              <span className="grid size-8 place-items-center rounded-lg bg-muted text-ink-muted group-hover:bg-tint group-hover:text-primary">
+                <Icon aria-hidden className="size-4" />
+              </span>
+              <span className="text-xs font-medium text-ink">{label}</span>
+            </button>
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }

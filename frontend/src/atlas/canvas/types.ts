@@ -3,7 +3,13 @@
 
 import type { ReactNode } from "react";
 
-import type { DropPlan, LayoutMode, PageFrame, PlaceholderFrame } from "@/atlas/domain/layout";
+import type {
+  DropPlan,
+  LayoutMode,
+  PageFrame,
+  PageOrientation,
+  PlaceholderFrame,
+} from "@/atlas/domain/layout";
 import type { Point, WidgetKind, WidgetModel, WidgetSize } from "@/atlas/domain/widget";
 
 /** The drag payload type used when a widget is dragged from the palette onto the canvas. */
@@ -41,6 +47,13 @@ export interface CanvasProps {
   mode?: LayoutMode;
   /** Where each widget is drawn, by id. A widget missing here is drawn at its stored position. */
   positions?: Record<string, Point>;
+  /** How the pages are turned (used to place a dropped widget on the right page). Default horizontal. */
+  orientation?: PageOrientation;
+  /** The page selected as a whole (zero-based), drawn in a highlight colour. Null or absent: none. */
+  selectedPage?: number | null;
+  /** A click on a page (its empty area, border or header) selects the whole page, or clears it when it
+   *  is already selected. Zero-based index. Absent: a page is not clickable. */
+  onSelectPage?: (index: number) => void;
   /** Report pages, drawn behind the widgets as decorative frames. Empty in freeform. */
   pages?: PageFrame[];
   /** Renders the inside of one page frame (header, empty state). Frames are decorative. */

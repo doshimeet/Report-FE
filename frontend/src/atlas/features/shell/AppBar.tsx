@@ -10,6 +10,7 @@ import { messages } from "@/atlas/platform/messages";
 import { Sheet, SheetClose, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 
 import { NavLinks } from "./NavLinks";
+import { TopTabs } from "./TopTabs";
 
 // Top bar: navy, 56px, the logo and the wordmark (design.md section 5). `withNav` adds the Menu
 // button below 1024px, which opens the sidebar's items in a modal sheet.
@@ -69,6 +70,7 @@ export function AppBar({ withNav, children }: { withNav: boolean; children?: Rea
         </span>
         <span className="text-lg leading-6 font-bold">{messages.app.name}</span>
       </Link>
+      {withNav ? <TopTabs currentPath={pathname} /> : null}
       {children ? <div className="ms-auto flex items-center gap-2">{children}</div> : null}
     </header>
   );

@@ -1,9 +1,11 @@
-import { useEffect, useId, useRef } from "react";
+import { useEffect, useId, useRef, useState, type DragEvent } from "react";
 import {
   ArrowDown,
   ArrowUp,
   Eye,
   EyeOff,
+  GripVertical,
+  Plus,
   Trash2,
   type LucideIcon,
 } from "lucide-react";
@@ -12,6 +14,7 @@ import type { OutlineGroup, OutlineItem } from "@/atlas/domain/outline";
 import type { WidgetKind } from "@/atlas/domain/widget";
 import { messages } from "@/atlas/platform/messages";
 import { Button } from "@/components/ui/button";
+
 
 type Direction = "up" | "down";
 type Control = "main" | "up" | "down" | "toggle" | "delete";
@@ -38,7 +41,11 @@ export function OutlinePanel({
   onDelete,
   removedNotice,
   onDeletePage,
+  selectedPage = null,
+  onSelectPage,
   onUndo,
+  onAddPage,
+  onMovePage,
 }: {
   groups: OutlineGroup[];
   selectedId: string | null;
@@ -53,14 +60,31 @@ export function OutlinePanel({
   onDelete: (id: string) => void;
   /** Delete every widget on a page (undoable). */
   onDeletePage: (pageNumber: number, ids: string[]) => void;
+  /** The page selected as a whole (zero-based), or null. */
+  selectedPage?: number | null;
+  /** Select the page (or clear it when it is already selected). Zero-based index. */
+  onSelectPage?: (index: number) => void;
   /** Text of the last delete ("Deleted: ..."), or null when there is nothing to undo. */
   removedNotice: string | null;
   onUndo: () => void;
+  /** Add one blank page at the end. */
+  onAddPage: () => void;
+  /** Move a whole page to a new position. Zero-based indexes. */
+  onMovePage?: (from: number, to: number) => void;
 }) {
   const baseId = useId();
-  const headingId = `${baseId}-heading`;
   const helpId = `${baseId}-help`;
-  const rootRef = useRef<HTMLElement>(null);
+  const rootRef = useRef<HTMLDivElement>(null);
+  // Dragging a page card by its grip: which page is being dragged, and which card it is over (the drop
+  // target). The up and down buttons on the card are the keyboard path (R-21).
+  const [dragPage, setDragPage] = useState<number | null>(null);
+  const [overPage, setOverPage] = useState<number | null>(null);
+  const PAGE_MIME = "application/x-atlas-page";
+  const pageCount = groups.filter((group) => group.pageNumber !== null).length;
+  function endDrag() {
+    setDragPage(null);
+    setOverPage(null);
+  }
   const pendingFocus = useRef<{ id: string; control: Control } | null>(null);
   const count = groups.reduce((sum, group) => sum + group.items.length, 0);
 
@@ -99,7 +123,9 @@ export function OutlinePanel({
       <li
         key={item.id}
         data-selected={selected}
-        className="flex items-center gap-1 rounded-md border-s-4 border-transparent ps-1 data-[selected=true]:border-ring data-[selected=true]:bg-accent"
+        className={`group relative flex items-center gap-0.5 rounded-md border-s-2 border-transparent ps-1 transition-colors hover:bg-card hover:shadow-2xs data-[selected=true]:border-primary data-[selected=true]:bg-tint ${
+          item.hidden ? "opacity-60" : ""
+        }`}
       >
         <button
           type="button"
@@ -132,6 +158,9 @@ export function OutlinePanel({
           </span>
         </button>
 
+        {/* The row actions show on hover and whenever focus is inside the row, so the keyboard
+            path is never hidden (R-21). */}
+        <div className="absolute end-1 top-1/2 flex -translate-y-1/2 items-center gap-0 rounded bg-card/95 ps-1 opacity-0 shadow-xs transition-opacity focus-within:opacity-100 group-hover:opacity-100">
         <Button
           type="button"
           variant="ghost"
@@ -205,91 +234,211 @@ export function OutlinePanel({
         >
           <Trash2 aria-hidden />
         </Button>
+        </div>
       </li>
     );
   }
 
   return (
-    <section
-      ref={rootRef}
-      aria-labelledby={headingId}
-      className="flex min-h-48 flex-1 flex-col gap-2 border-t border-border p-4"
-    >
-      <h2 id={headingId} className="text-xl font-semibold">
-        {messages.outline.title}
-      </h2>
-      <p id={helpId} className="text-xs text-muted-foreground">
-        {messages.outline.instructions}
-      </p>
-
-      {removedNotice !== null ? (
-        <div className="flex items-center justify-between gap-2 rounded-md border border-border bg-muted px-2 py-1 text-sm">
-          <span className="min-w-0 truncate">{removedNotice}</span>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={onUndo}
-            className={FOCUS}
-          >
-            {messages.outline.undo}
-          </Button>
+    <div className="flex min-w-0 flex-col" aria-labelledby={`${baseId}-title`} role="region">
+      <div className="flex items-center justify-between px-3.5 pt-3 pb-2">
+        <div className="flex items-center gap-1.5">
+          <h2 id={`${baseId}-title`} className="text-xs font-semibold tracking-wider text-ink-muted uppercase">
+            {messages.editorShell.layersTitle}
+          </h2>
+          {/* The long instructions moved into this tooltip (shown on hover and on keyboard focus). The
+              full text is still read by screen readers through `helpId`. */}
+          <div className="group/tip relative">
+            <button
+              type="button"
+              aria-label={messages.editorShell.layersHelp}
+              aria-describedby={helpId}
+              className={`grid size-4 place-items-center rounded-full bg-muted text-[10px] font-bold text-ink-muted hover:bg-tint hover:text-primary ${FOCUS}`}
+            >
+              ?
+            </button>
+            <p
+              id={helpId}
+              className="pointer-events-none absolute start-0 top-6 z-50 hidden w-56 rounded-lg bg-navy p-2.5 text-[11px] leading-relaxed font-normal tracking-normal text-white normal-case shadow-xl group-focus-within/tip:block group-hover/tip:block"
+            >
+              {messages.outline.instructions}
+            </p>
+          </div>
         </div>
-      ) : null}
+        <button
+          type="button"
+          aria-label={messages.editorShell.addPageLabel}
+          onClick={onAddPage}
+          className={`flex items-center gap-0.5 rounded text-[11px] font-medium text-primary hover:text-primary-hover ${FOCUS}`}
+        >
+          <Plus aria-hidden className="size-3" />
+          {messages.editorShell.addPage}
+        </button>
+      </div>
 
-      {/* With no rows there is nothing to scroll, so the region does not scroll: a scroll region with
-          no focusable content fails axe (scrollable-region-focusable) when the pane is short. */}
-      <div className={`-mx-1 min-h-0 flex-1 px-1 ${count === 0 ? "" : "overflow-y-auto"}`}>
+      <div ref={rootRef} className="flex min-w-0 flex-col gap-3 px-2.5 pb-6">
+        {removedNotice !== null ? (
+          <div className="flex items-center justify-between gap-2 rounded-md border border-border bg-muted px-2 py-1 text-sm">
+            <span className="min-w-0 truncate">{removedNotice}</span>
+            <Button type="button" variant="outline" size="sm" onClick={onUndo} className={FOCUS}>
+              {messages.outline.undo}
+            </Button>
+          </div>
+        ) : null}
+
         {count === 0 ? (
-          <p className="text-sm text-muted-foreground">{messages.outline.empty}</p>
+          <p className="py-6 text-center text-xs text-ink-muted">{messages.outline.empty}</p>
         ) : (
           groups.map((group) => {
             const headingTextId = `${baseId}-group-${group.id}`;
+            const pageSelected = group.pageNumber !== null && selectedPage === group.pageNumber - 1;
             return (
-              <div key={group.id} className="mb-3 last:mb-0">
+              <div
+                key={group.id}
+                data-page-card={group.pageNumber !== null ? "" : undefined}
+                onDragOver={(event: DragEvent) => {
+                  if (dragPage === null || group.pageNumber === null) return;
+                  event.preventDefault();
+                  event.dataTransfer.dropEffect = "move";
+                  if (overPage !== group.pageNumber - 1) setOverPage(group.pageNumber - 1);
+                }}
+                onDrop={(event: DragEvent) => {
+                  if (dragPage === null || group.pageNumber === null) return;
+                  event.preventDefault();
+                  const target = group.pageNumber - 1;
+                  endDrag();
+                  if (target !== dragPage) onMovePage?.(dragPage, target);
+                }}
+                className={`rounded-xl border p-2 transition-colors ${
+                  pageSelected ? "border-primary/40 bg-tint/60" : "border-border bg-card"
+                } ${
+                  group.pageNumber !== null && overPage === group.pageNumber - 1 && dragPage !== overPage
+                    ? "ring-2 ring-primary"
+                    : ""
+                } ${group.pageNumber !== null && dragPage === group.pageNumber - 1 ? "opacity-50" : ""}`}
+              >
                 {group.pageNumber === null ? null : (
-                  <div className="mb-1 flex items-center justify-between gap-2">
-                    <h3 id={headingTextId} className="text-sm font-semibold">
-                      {messages.outline.pageHeading(group.pageNumber)}
-                    </h3>
-                    {group.items.length > 0 ? (
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon-xs"
-                        aria-label={messages.outline.removePage(
-                          group.pageNumber,
-                          messages.layout.widgets(group.items.length)
-                        )}
-                        onClick={() => {
-                          // Focus goes to the nearest widget outside this page, if any.
-                          const ids = group.items.map((entry) => entry.id);
-                          const others = groups
-                            .flatMap((g) => g.items)
-                            .filter((entry) => !ids.includes(entry.id));
-                          const first = group.items[0].position;
-                          const near =
-                            others.find((entry) => entry.position > first) ??
-                            others[others.length - 1];
-                          if (near) pendingFocus.current = { id: near.id, control: "main" };
-                          onDeletePage(group.pageNumber as number, ids);
-                        }}
-                        className={`size-7 ${FOCUS}`}
+                  <div className="mb-1.5 flex items-center justify-between gap-2 px-1.5 py-1">
+                    <div className="flex min-w-0 items-center gap-1.5">
+                      {onMovePage ? (
+                        // The grip: drag the page card over the others to change its position. A
+                        // pointer path; the buttons on the card do the same from the keyboard.
+                        <span
+                          draggable
+                          aria-hidden
+                          title={messages.canvas.dragPage(group.pageNumber)}
+                          onDragStart={(event: DragEvent) => {
+                            const from = (group.pageNumber as number) - 1;
+                            event.dataTransfer.setData(PAGE_MIME, String(from));
+                            event.dataTransfer.effectAllowed = "move";
+                            const card = (event.currentTarget as HTMLElement).closest("[data-page-card]");
+                            if (card) event.dataTransfer.setDragImage(card, 16, 16);
+                            setDragPage(from);
+                          }}
+                          onDragEnd={endDrag}
+                          className="-ms-1 flex cursor-grab touch-none items-center text-ink-muted hover:text-ink active:cursor-grabbing"
+                        >
+                          <GripVertical className="size-3.5" />
+                        </span>
+                      ) : null}
+                      <span
+                        aria-hidden
+                        className={`size-1.5 rounded-full ${pageSelected ? "bg-primary" : "bg-border"}`}
+                      />
+                      <h3
+                        id={headingTextId}
+                        className={`truncate text-xs font-semibold ${pageSelected ? "text-ink-heading" : "text-ink"}`}
                       >
-                        <Trash2 aria-hidden />
-                      </Button>
-                    ) : null}
+                        {messages.outline.pageHeading(group.pageNumber)}
+                      </h3>
+                    </div>
+                    <div className="flex items-center gap-1">
+                      {onMovePage ? (
+                        <>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon-xs"
+                            aria-disabled={group.pageNumber === 1}
+                            aria-label={messages.canvas.movePageUp(group.pageNumber)}
+                            onClick={() => {
+                              if (group.pageNumber !== 1) {
+                                onMovePage((group.pageNumber as number) - 1, (group.pageNumber as number) - 2);
+                              }
+                            }}
+                            className={`size-6 text-ink-muted aria-disabled:cursor-default aria-disabled:opacity-40 ${FOCUS}`}
+                          >
+                            <ArrowUp aria-hidden />
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon-xs"
+                            aria-disabled={group.pageNumber === pageCount}
+                            aria-label={messages.canvas.movePageDown(group.pageNumber)}
+                            onClick={() => {
+                              if (group.pageNumber !== pageCount) {
+                                onMovePage((group.pageNumber as number) - 1, group.pageNumber as number);
+                              }
+                            }}
+                            className={`size-6 text-ink-muted aria-disabled:cursor-default aria-disabled:opacity-40 ${FOCUS}`}
+                          >
+                            <ArrowDown aria-hidden />
+                          </Button>
+                        </>
+                      ) : null}
+                      {onSelectPage ? (
+                        <button
+                          type="button"
+                          aria-pressed={pageSelected}
+                          aria-label={messages.canvas.selectPage(group.pageNumber)}
+                          onClick={() => onSelectPage((group.pageNumber as number) - 1)}
+                          className={`rounded px-1.5 py-0.5 text-[10px] font-medium ${FOCUS} ${
+                            pageSelected
+                              ? "bg-primary text-primary-foreground"
+                              : "bg-muted text-ink-muted hover:bg-accent"
+                          }`}
+                        >
+                          {pageSelected ? messages.editorShell.active : messages.canvas.selectPageShort}
+                        </button>
+                      ) : null}
+                      {group.items.length > 0 || group.pageNumber === groups.length ? (
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon-xs"
+                          aria-label={messages.outline.removePage(
+                            group.pageNumber,
+                            messages.layout.widgets(group.items.length)
+                          )}
+                          onClick={() => {
+                            // Focus goes to the nearest widget outside this page, if any.
+                            const ids = group.items.map((entry) => entry.id);
+                            const others = groups
+                              .flatMap((g) => g.items)
+                              .filter((entry) => !ids.includes(entry.id));
+                            const first = group.items[0]?.position ?? 0;
+                            const near =
+                              others.find((entry) => entry.position > first) ??
+                              others[others.length - 1];
+                            if (near) pendingFocus.current = { id: near.id, control: "main" };
+                            onDeletePage(group.pageNumber as number, ids);
+                          }}
+                          className={`size-6 text-ink-muted hover:bg-error-bg hover:text-error ${FOCUS}`}
+                        >
+                          <Trash2 aria-hidden />
+                        </Button>
+                      ) : null}
+                    </div>
                   </div>
                 )}
                 {group.items.length === 0 ? (
-                  <p className="text-xs text-muted-foreground">{messages.outline.pageEmpty}</p>
+                  <p className="px-1.5 text-xs text-ink-muted">{messages.outline.pageEmpty}</p>
                 ) : (
                   <ol
-                    aria-label={
-                      group.pageNumber === null ? messages.outline.flatLabel : undefined
-                    }
+                    aria-label={group.pageNumber === null ? messages.outline.flatLabel : undefined}
                     aria-labelledby={group.pageNumber === null ? undefined : headingTextId}
-                    className="grid grid-cols-1 gap-1"
+                    className="ms-2 grid grid-cols-1 gap-0.5 border-s border-border ps-1"
                   >
                     {group.items.map(renderItem)}
                   </ol>
@@ -303,6 +452,6 @@ export function OutlinePanel({
       <div role="status" aria-live="polite" className="sr-only">
         {announcement}
       </div>
-    </section>
+    </div>
   );
 }

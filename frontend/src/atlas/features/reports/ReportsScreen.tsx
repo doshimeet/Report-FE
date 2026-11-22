@@ -9,7 +9,6 @@ import { SignInButton } from "@/atlas/features/auth/SignInButton";
 import { formatDateTime } from "@/atlas/features/evidence/format";
 import { AppBar } from "@/atlas/features/shell/AppBar";
 import { AppFooter } from "@/atlas/features/shell/AppFooter";
-import { SideNav } from "@/atlas/features/shell/SideNav";
 import { messages } from "@/atlas/platform/messages";
 import { useDraftStore } from "@/atlas/state/draft-store";
 import { useFinaliseStore, type FinalVersion } from "@/atlas/state/finalise-store";
@@ -73,7 +72,6 @@ export function ReportsScreen() {
         <SignInButton />
       </AppBar>
       <div className="flex min-h-0 flex-1">
-        <SideNav />
         <main id="main" tabIndex={-1} className="min-w-0 flex-1 overflow-y-auto p-6 outline-none">
           <div className="mx-auto flex max-w-3xl flex-col gap-6">
             <header>

@@ -4,7 +4,16 @@
 import { create } from "zustand";
 
 import { applyPresetSizes, getPageLayout, type PageLayoutId } from "@/atlas/domain/page-layout";
-import type { Point, WidgetModel, WidgetPatch } from "@/atlas/domain/widget";
+import { convertOrientation, type PageOrientation } from "@/atlas/domain/layout";
+import {
+  PAGE_WIDTH,
+  WIDGET_GAP,
+  WIDGET_HEIGHT,
+  WIDGET_WIDTH,
+  type Point,
+  type WidgetModel,
+  type WidgetPatch,
+} from "@/atlas/domain/widget";
 
 interface DraftState {
   widgets: WidgetModel[];
@@ -15,6 +24,28 @@ interface DraftState {
    *  array order (hidden widgets included). Positions are never touched. Null clears the preset and
    *  leaves every size as it is. */
   applyPageLayout: (id: PageLayoutId | null) => void;
+  /** Blank pages the person added: the multi-page report shows at least this many pages. A layout
+   *  fact of the report, so it is draft state, not view state (R-30). */
+  minPages: number;
+  /** How the report's pages are turned: horizontal or vertical. A layout fact of the report, so it is
+   *  draft state (R-30). Changing it re-expresses the placed widgets (see `convertOrientation`). */
+  orientation: PageOrientation;
+  setOrientation: (orientation: PageOrientation) => void;
+  setMinPages: (count: number) => void;
+  /** A layout change (R-14). Replaces the widgets (same ones, new order and placements) and the number
+   *  of pages kept, used when whole pages are reordered. */
+  setPages: (widgets: WidgetModel[], minPages: number) => void;
+  /** A layout change (R-14). Rewrites the sizes of just these widgets (one page) from the preset's
+   *  slots, in the order given, and pins each in its place on that page (`baseY` is the top of the
+   *  page in report space), so they stay on the page. A widget that no longer fits the page is left
+   *  to flow. Custom sizes are cleared. The report-level preset and every other widget are left as
+   *  they are. */
+  applyLayoutToWidgets: (
+    ids: string[],
+    id: PageLayoutId,
+    baseY: number,
+    contentHeight: number
+  ) => void;
   /** Puts the report content in place once the report is ready (the sample report, until a
    *  generator exists). */
   loadWidgets: (widgets: WidgetModel[]) => void;
@@ -48,6 +79,43 @@ interface DraftState {
 export const useDraftStore = create<DraftState>()((set, get) => ({
   widgets: [],
   pageLayoutId: null,
+  minPages: 0,
+  orientation: "landscape",
+  setOrientation: (orientation) =>
+    set((state) =>
+      state.orientation === orientation
+        ? state
+        : { orientation, widgets: convertOrientation(state.widgets, state.orientation, orientation) }
+    ),
+  setMinPages: (count) => set({ minPages: Math.max(0, count) }),
+  setPages: (widgets, minPages) => set({ widgets, minPages: Math.max(0, minPages) }),
+  applyLayoutToWidgets: (ids, id, baseY, contentHeight) =>
+    set((state) => {
+      const preset = getPageLayout(id);
+      if (!preset) return state;
+      const wanted = new Set(ids);
+      const subset = state.widgets.filter((w) => wanted.has(w.id));
+      // Sizes from the slots, then pack them in rows on the page, top to bottom.
+      const sized = applyPresetSizes(subset, preset);
+      const updated = new Map<string, WidgetModel>();
+      let x = 0;
+      let y = 0;
+      let full = false;
+      for (const widget of sized) {
+        const width = WIDGET_WIDTH[widget.size];
+        if (x > 0 && x + width > PAGE_WIDTH + 0.001) {
+          x = 0;
+          y += WIDGET_HEIGHT + WIDGET_GAP;
+        }
+        if (y + WIDGET_HEIGHT > contentHeight) full = true;
+        updated.set(widget.id, {
+          ...widget,
+          placement: full ? undefined : { x, y: baseY + y },
+        });
+        x += width + WIDGET_GAP;
+      }
+      return { widgets: state.widgets.map((w) => updated.get(w.id) ?? w) };
+    }),
   applyPageLayout: (id) =>
     set((state) => {
       const preset = getPageLayout(id);
@@ -55,7 +123,7 @@ export const useDraftStore = create<DraftState>()((set, get) => ({
         ? { pageLayoutId: preset.id, widgets: applyPresetSizes(state.widgets, preset) }
         : { pageLayoutId: null };
     }),
-  loadWidgets: (widgets) => set({ widgets, pageLayoutId: null }),
+  loadWidgets: (widgets) => set({ widgets, pageLayoutId: null, minPages: 0 }),
   addWidget: (widget) => set((state) => ({ widgets: [...state.widgets, widget] })),
   addPageWidgets: (added) =>
     set((state) => ({ widgets: [...state.widgets, ...added], pageLayoutId: null })),

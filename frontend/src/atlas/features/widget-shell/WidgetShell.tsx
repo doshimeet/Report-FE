@@ -80,6 +80,8 @@ export function WidgetShell({
       data-editing={editing}
       className={cn(
         "flex h-full w-full flex-col gap-3 rounded-xl border border-border p-4 text-card-foreground shadow-sm",
+        // A new widget pops in (a short fade and zoom); skipped under reduced motion (R-20).
+        "motion-safe:animate-in motion-safe:fade-in motion-safe:zoom-in-95 motion-safe:duration-300",
         widget.hidden ? "border-dashed bg-muted" : "bg-card",
         // Selection is a thick outline, not a colour change alone (R-20).
         // (The same ring shows while the React Flow node wrapper has keyboard focus: see the

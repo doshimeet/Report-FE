@@ -11,9 +11,7 @@ import {
 } from "react";
 import {
   Background,
-  Controls,
   ReactFlow,
-  ReactFlowProvider,
   ViewportPortal,
   useReactFlow,
   type Node,
@@ -53,7 +51,10 @@ interface WidgetNodeData extends Record<string, unknown> {
   preview: ResizePreview | null;
 }
 type WidgetFlowNode = Node<WidgetNodeData, "widget">;
-type PageFlowNode = Node<{ content: ReactNode; leaving: boolean }, "page">;
+type PageFlowNode = Node<
+  { content: ReactNode; leaving: boolean; selected: boolean; onSelect?: () => void },
+  "page"
+>;
 type SlotFlowNode = Node<{ content: ReactNode }, "slot">;
 type FlowNode = WidgetFlowNode | PageFlowNode | SlotFlowNode;
 
@@ -69,12 +70,28 @@ function WidgetNode({ data }: NodeProps<WidgetFlowNode>) {
   );
 }
 
-// A report page: a decorative frame behind the widgets. The wrapper is aria-hidden, not
-// focusable, not selectable and not draggable (see the node below). The outline panel (R-17) is
-// the accessible path to the page structure.
+// A report page: a frame behind the widgets with a visible bounding outline. A click on the frame (its
+// empty area, border or header) selects the whole page. The frame is aria-hidden and not focusable,
+// so this is a pointer path; the outline panel (R-17) is the keyboard and screen reader path. A drag
+// that panned the canvas ends over the frame too, so a click after a move of more than a few pixels
+// is not a selection.
 function PageNode({ data }: NodeProps<PageFlowNode>) {
+  const down = useRef<{ x: number; y: number } | null>(null);
   return (
-    <div className={styles.sheet} data-leaving={data.leaving}>
+    <div
+      className={styles.sheet}
+      data-leaving={data.leaving}
+      data-selected={data.selected}
+      onPointerDown={(event) => {
+        down.current = { x: event.clientX, y: event.clientY };
+      }}
+      onClick={(event) => {
+        const start = down.current;
+        down.current = null;
+        if (start && Math.hypot(event.clientX - start.x, event.clientY - start.y) > 4) return;
+        data.onSelect?.();
+      }}
+    >
       {data.content}
     </div>
   );
@@ -120,6 +137,9 @@ function Canvas({
   positions,
   pages,
   renderPage,
+  selectedPage = null,
+  onSelectPage,
+  orientation = "landscape",
   placeholders = NO_SLOTS,
   renderPlaceholder,
   reveal,
@@ -223,7 +243,12 @@ function Canvas({
       id: page.id,
       type: "page",
       position: page.origin,
-      data: { content: renderPage?.(page) ?? null, leaving },
+      data: {
+        content: renderPage?.(page) ?? null,
+        leaving,
+        selected: page.index === selectedPage,
+        onSelect: onSelectPage ? () => onSelectPage(page.index) : undefined,
+      },
       style: { width: page.size.width, height: page.size.height },
       measured: { width: page.size.width, height: page.size.height },
       draggable: false,
@@ -288,6 +313,8 @@ function Canvas({
     shownPages,
     leaving,
     renderPage,
+    selectedPage,
+    onSelectPage,
     placeholders,
     renderPlaceholder,
     widgets,
@@ -344,8 +371,13 @@ function Canvas({
   // there is no room, a spot in the report order (shown as an insertion line).
   const plan = useMemo(() => {
     if (!drag || freeform || !positions) return null;
-    return dropPlan(widgets, { mode, pages: pages ?? NO_PAGES, positions }, drag.id, drag.position);
-  }, [drag, freeform, widgets, positions, mode, pages]);
+    return dropPlan(
+      widgets,
+      { mode, orientation, pages: pages ?? NO_PAGES, positions },
+      drag.id,
+      drag.position
+    );
+  }, [drag, freeform, widgets, positions, mode, orientation, pages]);
 
   const handleNodeDragStop = useCallback(() => {
     // The plan was worked out from the last pointer move; the layout then moves every widget to its
@@ -424,16 +456,13 @@ function Canvas({
           )}
         </ViewportPortal>
       ) : null}
-      <Background gap={24} />
-      <Controls showInteractive={false} />
+      <Background gap={20} size={1.15} />
     </ReactFlow>
   );
 }
 
+// The screen provides the React Flow context (see `CanvasProvider`), so controls outside the canvas
+// can zoom it.
 export function ReactFlowCanvas(props: CanvasProps) {
-  return (
-    <ReactFlowProvider>
-      <Canvas {...props} />
-    </ReactFlowProvider>
-  );
+  return <Canvas {...props} />;
 }

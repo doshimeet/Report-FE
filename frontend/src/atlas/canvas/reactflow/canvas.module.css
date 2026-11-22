@@ -26,10 +26,11 @@
     height var(--canvas-glide) var(--canvas-ease);
 }
 
-/* Page frames are decorative: they never take pointer events, so a click on a sheet falls through
-   to the pane and clears the selection. */
+/* Page frames take the pointer, so a click on one selects the whole page. Widgets sit above them and
+   keep their own clicks. The pane still pans when dragged over a frame (the node is not draggable). */
 .pageNode {
-  pointer-events: none;
+  /* React Flow sets pointer-events: none inline on a node that is not selectable or draggable. */
+  pointer-events: auto !important;
 }
 
 /* Empty slots of the active page layout: decorative too. The fade-in is the sheet's, shortened. */
@@ -281,4 +282,21 @@
   background: color-mix(in srgb, var(--ring) 8%, transparent);
   pointer-events: none;
   z-index: 4;
+}
+
+/* A page selected as a whole (PROPOSED look, R-35): a ring-coloured border, a thicker outline and a
+   faint tint of the same colour, so it is not colour alone (the header button reads as pressed). */
+/* The bounding box of a page (PROPOSED, R-35): a dashed outline just outside the frame, so the page
+   reads as one selectable unit. Selected, it becomes the solid ring below. */
+.sheet {
+  outline: 1px dashed color-mix(in srgb, var(--foreground) 28%, transparent);
+  outline-offset: 6px;
+}
+
+.sheet[data-selected="true"] {
+  border-color: var(--primary);
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+  background: color-mix(in srgb, var(--primary) 4%, var(--card));
+  box-shadow: 0 12px 32px color-mix(in srgb, var(--primary) 14%, transparent);
 }

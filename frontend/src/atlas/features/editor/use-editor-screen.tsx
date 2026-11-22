@@ -18,7 +18,14 @@ import {
   slotCount,
   type PageLayoutId,
 } from "@/atlas/domain/page-layout";
-import { pinnedSizeFits, type DropPlan } from "@/atlas/domain/layout";
+import {
+  pageContentHeight,
+  pageStride,
+  pinnedSizeFits,
+  reorderPages,
+  type DropPlan,
+  type PageOrientation,
+} from "@/atlas/domain/layout";
 import {
   PAGE_TEMPLATES,
   getPageTemplate,
@@ -77,6 +84,12 @@ export function useEditorScreen() {
   const moveWidgetBefore = useDraftStore((state) => state.moveWidgetBefore);
   const setWidgetHidden = useDraftStore((state) => state.setWidgetHidden);
   const pageLayoutId = useDraftStore((state) => state.pageLayoutId);
+  const minPages = useDraftStore((state) => state.minPages);
+  const orientation = useDraftStore((state) => state.orientation);
+  const setOrientationStore = useDraftStore((state) => state.setOrientation);
+  const setMinPages = useDraftStore((state) => state.setMinPages);
+  const setPages = useDraftStore((state) => state.setPages);
+  const applyLayoutToWidgets = useDraftStore((state) => state.applyLayoutToWidgets);
   const applyPageLayout = useDraftStore((state) => state.applyPageLayout);
   const addPageWidgets = useDraftStore((state) => state.addPageWidgets);
   const removeWidgets = useDraftStore((state) => state.removeWidgets);
@@ -88,6 +101,10 @@ export function useEditorScreen() {
   const toggleSection = useViewStore((state) => state.toggleSection);
   const selectedId = useViewStore((state) => state.selectedId);
   const select = useViewStore((state) => state.select);
+  const storedPage = useViewStore((state) => state.selectedPage);
+  const selectPage = useViewStore((state) => state.selectPage);
+  const pageLayoutIds = useViewStore((state) => state.pageLayoutIds);
+  const setPageLayoutId = useViewStore((state) => state.setPageLayoutId);
   const layoutMode = useViewStore((state) => state.layoutMode);
   const setLayoutMode = useViewStore((state) => state.setLayoutMode);
   const revealRequest = useViewStore((state) => state.revealRequest);
@@ -111,8 +128,8 @@ export function useEditorScreen() {
   const preset = useMemo(() => getPageLayout(pageLayoutId), [pageLayoutId]);
   // With a preset, the report modes also draw its empty slots (placeholders, purely visual).
   const layout = useMemo(
-    () => computeLayout(widgets, layoutMode, { preset, placeholders: true }),
-    [widgets, layoutMode, preset]
+    () => computeLayout(widgets, layoutMode, { preset, placeholders: true, minPages, orientation }),
+    [widgets, layoutMode, preset, minPages, orientation]
   );
   // The PDF is always the multi-page layout, whatever the editing mode is, and it holds the VISIBLE
   // widgets only: a hidden widget is excluded from outputs (R-11).
@@ -120,14 +137,21 @@ export function useEditorScreen() {
   const printWidgets = useMemo(() => outputWidgets(widgets), [widgets]);
   // The preset sets the rows per page, so the printed pages match the screen. No placeholders.
   const printLayout = useMemo(
-    () => computeLayout(printWidgets, "multi", { preset }),
-    [printWidgets, preset]
+    () => computeLayout(printWidgets, "multi", { preset, orientation }),
+    [printWidgets, preset, orientation]
   );
   const hiddenCount = widgets.length - printWidgets.length;
   const printEmptyMessage =
     widgets.length === 0 ? messages.print.noWidgets : messages.print.allHidden;
 
   const outline = useMemo(() => buildOutline(widgets, layout), [widgets, layout]);
+
+  // The page selected as a whole, only while it exists (the pages change as widgets move) and a
+  // report mode is on. A stale selection is treated as none.
+  const selectedPage =
+    layoutMode !== "freeform" && storedPage !== null && storedPage < layout.pages.length
+      ? storedPage
+      : null;
 
   const selectedWidget = widgets.find((w) => w.id === selectedId) ?? null;
 
@@ -169,14 +193,14 @@ export function useEditorScreen() {
       setLayoutMode(mode);
       // One polite announcement per change (R-19).
       const name = messages.layout.modes[mode];
-      const next = computeLayout(widgets, mode);
+      const next = computeLayout(widgets, mode, { orientation });
       setAnnouncement(
         mode === "freeform"
           ? messages.layout.announceFreeform(name)
           : messages.layout.announceReport(name, messages.layout.pages(next.pageCount))
       );
     },
-    [layoutMode, setLayoutMode, widgets]
+    [layoutMode, setLayoutMode, widgets, orientation]
   );
 
   const renderPlaceholder = useCallback(() => <EmptySlot />, []);
@@ -185,6 +209,29 @@ export function useEditorScreen() {
   // multi-page report so the result is visible. One polite announcement per choice (R-19).
   const changePageLayout = useCallback(
     (id: PageLayoutId | null) => {
+      // With a page selected, the layout is for that page only: its widgets take the slot sizes.
+      if (selectedPage !== null && layoutMode !== "freeform") {
+        const frame = layout.pages[selectedPage];
+        if (!frame) return;
+        if (id === null) {
+          setPageLayoutId(selectedPage, null);
+          setPageLayoutAnnouncement(messages.pageLayout.announceNone);
+          return;
+        }
+        if (frame.widgetIds.length > 0) {
+          applyLayoutToWidgets(
+            frame.widgetIds,
+            id,
+            layoutMode === "multi" ? frame.index * pageStride(orientation) : 0,
+            pageContentHeight(orientation)
+          );
+        }
+        setPageLayoutId(selectedPage, id);
+        setPageLayoutAnnouncement(
+          messages.canvas.announceLayoutOnPage(messages.pageLayout.presets[id], selectedPage + 1)
+        );
+        return;
+      }
       if (id === pageLayoutId) return;
       applyPageLayout(id);
       const chosen = getPageLayout(id);
@@ -202,7 +249,17 @@ export function useEditorScreen() {
       }
       setPageLayoutAnnouncement(text);
     },
-    [pageLayoutId, applyPageLayout, layoutMode, setLayoutMode]
+    [
+      orientation,
+      pageLayoutId,
+      applyPageLayout,
+      layoutMode,
+      setLayoutMode,
+      selectedPage,
+      layout.pages,
+      applyLayoutToWidgets,
+      setPageLayoutId,
+    ]
   );
 
   // Adding a page template appends a ready-made page at the end of the report. Its first widget
@@ -215,6 +272,40 @@ export function useEditorScreen() {
         x: ADD_ORIGIN.x,
         y: lowestFreeY(widgets),
       });
+      // An empty page is selected: the template's structure goes onto that page, each widget pinned
+      // in its place in the grid (nothing overlaps). The page stays selected.
+      const frame =
+        selectedPage !== null && layoutMode !== "freeform" ? layout.pages[selectedPage] : undefined;
+      if (frame && frame.widgetIds.length === 0) {
+        const baseY = layoutMode === "multi" ? frame.index * pageStride(orientation) : 0;
+        const placements: Point[] = [];
+        template.rows.forEach((row, rowIndex) => {
+          let x = 0;
+          for (const slot of row) {
+            placements.push({ x, y: baseY + rowIndex * (WIDGET_HEIGHT + WIDGET_GAP) });
+            x += WIDGET_WIDTH[slot.size] + WIDGET_GAP;
+          }
+        });
+        const onPage: WidgetModel[] = createTemplateWidgets(template).map((entry, index) => ({
+          id: createWidgetId(),
+          position: positions[index],
+          size: entry.size,
+          ...entry.draft,
+          proposed: true,
+          placement: placements[index],
+        }));
+        addPageWidgets(onPage);
+        // The page has new content, so the layout last applied to it no longer describes it.
+        setPageLayoutId(frame.index, null);
+        setTemplateNote((previous) => ({
+          text: messages.canvas.announceTemplateOnPage(
+            messages.pageTemplate.names[id],
+            frame.index + 1
+          ),
+          tick: previous.tick + 1,
+        }));
+        return;
+      }
       const created: WidgetModel[] = createTemplateWidgets(template).map((entry, index) => ({
         id: createWidgetId(),
         position: positions[index],
@@ -239,7 +330,19 @@ export function useEditorScreen() {
       }
       setTemplateNote((previous) => ({ text, tick: previous.tick + 1 }));
     },
-    [widgets, addPageWidgets, select, pageLayoutId, layoutMode, setLayoutMode, requestReveal]
+    [
+      orientation,
+      widgets,
+      addPageWidgets,
+      select,
+      pageLayoutId,
+      layoutMode,
+      setLayoutMode,
+      requestReveal,
+      selectedPage,
+      layout.pages,
+      setPageLayoutId,
+    ]
   );
 
   // CLIENT-SIDE STOPGAP: the real export is a server job (open contract, R-39).
@@ -362,6 +465,13 @@ export function useEditorScreen() {
   // it disappears with its widgets and the later pages move up.
   const deletePage = useCallback(
     (pageNumber: number, ids: string[]) => {
+      if (ids.length === 0) {
+        // A blank page: it goes away by lowering the number of blank pages kept.
+        setMinPages(layout.pages.length - 1);
+        selectPage(null);
+        announceOutline(messages.canvas.announceBlankRemoved(pageNumber));
+        return;
+      }
       const gone = removeWidgets(ids);
       if (gone.length === 0) return;
       afterDelete(ids);
@@ -369,7 +479,72 @@ export function useEditorScreen() {
         messages.outline.announceRemovedPage(pageNumber, messages.layout.widgets(gone.length))
       );
     },
-    [removeWidgets, afterDelete, announceOutline]
+    [removeWidgets, afterDelete, announceOutline, setMinPages, layout.pages.length, selectPage]
+  );
+
+  // Selecting a page as a whole (header button on the canvas, or the outline). Selecting the same
+  // page again clears it. A page and a widget are never selected together.
+  const togglePage = useCallback(
+    (index: number) => {
+      if (useViewStore.getState().selectedPage === index) {
+        select(null);
+        announceOutline(messages.canvas.pageDeselected);
+      } else {
+        selectPage(index);
+        announceOutline(messages.canvas.pageSelected(index + 1));
+      }
+    },
+    [select, selectPage, announceOutline]
+  );
+
+  // A whole page moved to a new position (zero-based indexes), from the outline. Each page keeps its
+  // widgets where they are drawn and the canvas shows the new order at once. The moved page stays
+  // selected. A layout change, never a widget version (R-14).
+  const movePage = useCallback(
+    (from: number, to: number) => {
+      const next = reorderPages(widgets, layout, from, to);
+      if (!next) return;
+      setPages(next.widgets, next.pageCount);
+      // The layouts last applied to pages were remembered by position, so they no longer match.
+      useViewStore.setState({ pageLayoutIds: {} });
+      selectPage(to);
+      announceOutline(messages.canvas.announcePageMoved(from + 1, to + 1));
+    },
+    [widgets, layout, setPages, selectPage, announceOutline]
+  );
+
+  // One blank page at the end, selected, so a template or a layout picked next goes onto it. From
+  // another mode it switches to the multi-page report, where pages are shown.
+  const addBlankPage = useCallback(() => {
+    const current = computeLayout(widgets, "multi", { preset, minPages, orientation });
+    const index = current.pages.length;
+    setMinPages(index + 1);
+    if (layoutMode !== "multi") setLayoutMode("multi");
+    selectPage(index);
+    announceOutline(messages.canvas.announceBlankAdded(index + 1));
+  }, [
+    widgets,
+    preset,
+    minPages,
+    orientation,
+    setMinPages,
+    layoutMode,
+    setLayoutMode,
+    selectPage,
+    announceOutline,
+  ]);
+
+  // Turning the pages (horizontal or vertical). Every page changes shape at once; placed widgets are
+  // re-expressed for the new height (see `convertOrientation`). A layout change, never a widget
+  // version (R-14). The layouts last applied to pages were sized for the old page, so they are forgotten.
+  const changeOrientation = useCallback(
+    (next: PageOrientation) => {
+      if (next === orientation) return;
+      setOrientationStore(next);
+      useViewStore.setState({ pageLayoutIds: {} });
+      announceOutline(messages.editorShell.announceOrientation(messages.editorShell.orientations[next]));
+    },
+    [orientation, setOrientationStore, announceOutline]
   );
 
   // CLEAR CANVAS (owner: one click, no confirmation). R-10 says delete must be undoable, so the
@@ -406,12 +581,15 @@ export function useEditorScreen() {
       <PageSheet
         page={page}
         pageCount={drawnPageCount}
+        selected={page.index === selectedPage}
+        onSelect={(frame) => togglePage(frame.index)}
+        canDelete={page.widgetIds.length > 0 || (page.index === drawnPageCount - 1 && drawnPageCount > 1)}
         onDelete={(frame) => deletePage(frame.index + 1, frame.widgetIds)}
         // The empty slots say it already, so the "no widgets yet" line would only overlap them.
         emptyText={hasPlaceholders ? "" : undefined}
       />
     ),
-    [drawnPageCount, hasPlaceholders, deletePage]
+    [drawnPageCount, hasPlaceholders, deletePage, selectedPage, togglePage]
   );
 
   // In-place editing: one widget at a time. The pencil starts it, Save commits the changed fields
@@ -627,6 +805,14 @@ export function useEditorScreen() {
     pageLayoutId,
     pageLayoutAnnouncement,
     changePageLayout,
+    selectedPage,
+    orientation,
+    changeOrientation,
+    togglePage,
+    movePage,
+    addBlankPage,
+    pageLayoutActive: selectedPage !== null ? ((pageLayoutIds[selectedPage] as PageLayoutId | undefined) ?? null) : pageLayoutId,
+    pageLayoutScope: selectedPage !== null && layoutMode !== "freeform" ? messages.pageLayout.onPageHint(selectedPage + 1) : null,
     sectionOpen,
     toggleSection,
     pageTemplates: PAGE_TEMPLATES,
