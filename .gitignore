@@ -224,3 +224,6 @@ __marimo__/
 /docs
 
 /commit-frontend.sh
+
+# macOS
+.DS_Store

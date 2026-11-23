@@ -6,6 +6,14 @@ requests a report, arranges widgets on a page, and generates the content.
 > **Status: Phase 1 prototype.** Report data and generation are simulated in the browser
 > unless the editor is connected to the Atlas Studio API (see below). The chat is simulated.
 
+**Where the code lives.** The frontend is the `frontend/` folder of this repository. It is a
+self-contained Next.js app with its own `package.json`, so every command below is run from
+inside `frontend/`, not from the repository root. This README and
+[DESIGN_DECISIONS.md](DESIGN_DECISIONS.md) are in that folder too.
+
+For the interface spec (widget placement, page layouts, panes, state, accessibility), see
+[DESIGN_DECISIONS.md](DESIGN_DECISIONS.md).
+
 ## Stack
 
 - [Next.js](https://nextjs.org) 16 (Pages Router) and React 19
@@ -20,11 +28,21 @@ requests a report, arranges widgets on a page, and generates the content.
 Requires Node.js 20 or later.
 
 ```bash
+cd frontend
 npm install
 npm run dev
 ```
 
-Open <http://localhost:3000>. The landing page links to the editor at `/canvas`.
+Open <http://localhost:3000>. The landing page links to the editor at `/canvas`, which
+needs a signed-in user (see "Signing in" below). With no `.env.local`, the app runs on
+sample data and the sign-in uses placeholder Entra values.
+
+| Route      | What it is                                                        |
+| ---------- | ----------------------------------------------------------------- |
+| `/`        | Landing page with the animated hero                               |
+| `/canvas`  | The editor (signed-in users only)                                 |
+| `/reports` | List of reports (signed-in users only)                            |
+| `/redirect`| Return page of the Entra sign-in popup. Not meant to be visited. |
 
 | Script              | What it does                    |
 | ------------------- | ------------------------------- |
@@ -58,44 +76,71 @@ of the sign-in is sent. `NEXT_PUBLIC_AUTH_BYPASS` is for an API on this machine 
 without Entra ID: the sign-in button then signs in a local user and no token is sent. A
 production build ignores it.
 
+## Signing in
+
+Sign-in uses Microsoft Entra ID through MSAL. Set the app registration in `.env.local`:
+
+```bash
+NEXT_PUBLIC_ENTRA_CLIENT_ID=<application (client) ID>
+NEXT_PUBLIC_ENTRA_AUTHORITY=https://login.microsoftonline.com/<tenant ID>
+```
+
+Without them the app falls back to placeholder values and real sign-in will not work. Add
+`<origin>/redirect` as a single-page-application redirect URI in the Entra app registration.
+For local work without Entra, set `NEXT_PUBLIC_AUTH_BYPASS=true`. If the API refuses the
+signed-in user, an access screen replaces the app.
+
 ## Using the editor (`/canvas`)
 
-- **New report:** press the plus button on the canvas, fill in the request form and
-  press Continue. The sample report appears on the canvas.
-- **Request summary:** a bar under the app bar shows the request in one line. Expand it
-  for the details, or use "Edit the request" to reopen the form.
-- **Arrange:** add widgets from the left pane, drag and resize them on the canvas, and
-  edit them in the Properties pane. Choose a freeform, single-page or multi-page layout.
-- **Generate:** the Generate button sits bottom-right above the chat button. Each widget
-  shows its own state (waiting, loading, writing, done or failed with Retry).
-- **Clear canvas:** removes every widget in one click, with an Undo message.
-- **Panes:** the left pane, Properties pane and layout controls each collapse.
-  "Focus canvas" collapses them all. Choices are remembered in the browser.
-- **Chat:** the chat button opens a window. Clarification is not available yet.
+- **New report:** on an empty canvas press "Describe your report", fill in the request
+  form and press Continue. With the API off, the sample report appears on the canvas.
+- **Request:** the header shows the request as the document title. Open it for the
+  details, or use its link to edit the request (with the API on, to start a new report
+  from it).
+- **Arrange:** the left sidebar has an Outline tab (reorder, hide, select pages) and an
+  Add tab (widgets, page layouts, page templates). Drag and resize widgets on the canvas,
+  and edit the selected widget in the Properties pane on the right. The header pill
+  switches between Freeform, Single-Page and Multi-Page layouts.
+- **Generate:** the Generate button is in the dock at the bottom centre of the canvas and
+  opens a drawer above it with progress, Finalise and Download PDF. Each widget shows its
+  own state (waiting, loading, writing, done or failed with Retry).
+- **Clear canvas:** in the dock. Removes every widget in one click, with an Undo message.
+- **Panes:** the left sidebar and the Properties pane collapse. "Focus canvas" in the dock
+  collapses them all. Choices are remembered in the browser.
+- **Chat:** the chat button, bottom-right, opens a window. Clarification is not available yet.
 
 ## Project layout
 
 ```
 src/
   atlas/
-    canvas/       React Flow canvas adapter
-    domain/       Widgets, layouts, outline, request and generation types
+    canvas/       React Flow canvas adapter (the only code that imports React Flow)
+    domain/       Pure TypeScript: widgets, layouts, outline, request, generation types
     features/
-      editor/     Editor screen, request form, summary, generate panel, panes
-      landing/    Landing page
+      auth/       Entra sign-in, session bridge, access screens
+      editor/     Editor screen, request form, panes, dock, generate drawer
+      evidence/   Evidence panel opened from a checked number
+      landing/    Landing page and animated hero
+      reports/    Reports list
       shell/      App bar, side navigation, footer
       widget-shell/  Widget frame and loading states
       widgets/    Individual widget types
     live/         Connection of the editor to the Atlas Studio API
     platform/     User-facing text (messages.ts)
-    registries/   Widget and template registries
+    registries/   Widget, page template and proposal registries
+    services/     The one place that calls the API (HTTP, errors, one file per service)
     state/        Zustand stores
-  components/ui/  shadcn components
-  pages/          Next.js routes (/ and /canvas)
+  components/ui/  shadcn components and chart wrappers
+  lib/            Shared helpers
+  pages/          Next.js routes (/, /canvas, /reports, /redirect)
   styles/         Design tokens and global CSS
 ```
 
 All user-facing strings live in `src/atlas/platform/messages.ts`.
+
+Further design and API notes (rules, foundations, endpoint lists) are kept in
+`frontend/docs/`. That folder is git-ignored, so it is not in a fresh clone: ask the team
+for it, or read [DESIGN_DECISIONS.md](DESIGN_DECISIONS.md), which is self-contained.
 
 ## Design
 
@@ -115,3 +160,25 @@ dialogs and panes, and state is shown with text or icons as well as colour.
 - Print output ignores generation states.
 - Not yet tested: Safari, Firefox, screen readers and print preview.
 - Fonts load from Google Fonts rather than being self-hosted.
+
+## Next milestone: testing
+
+There are no tests yet. No test runner is installed and `package.json` has no `test` script.
+The only automated checks today are `npm run lint` and `npm run typecheck`. Testing is the
+next milestone, in this order:
+
+1. **Unit tests for `src/atlas/domain/`.** It is pure TypeScript, so it is the cheapest to
+   cover and the riskiest to break: layout packing and page breaks, page layout presets,
+   page templates, size snapping, and drop planning.
+2. **Store tests for `src/atlas/state/`.** Draft, view and generation behaviour, including
+   that layout mode and selection never change the report.
+3. **Component tests** for the widget frame states (waiting, loading, writing, done, failed,
+   hidden, proposed), the Outline reordering, and the Generate drawer.
+4. **Accessibility checks.** An automated axe-core run on `/`, `/canvas` and `/reports`,
+   then manual keyboard and screen reader passes.
+5. **End-to-end tests** of the main path: describe a report, add and arrange widgets,
+   generate, finalise, download the PDF.
+6. **CI.** Run lint, typecheck and tests on every pull request.
+
+The tooling is not chosen yet. Vitest with Testing Library, and Playwright for end-to-end
+and axe, are the likely fit for this stack.
