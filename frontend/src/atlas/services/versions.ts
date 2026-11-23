@@ -1,6 +1,6 @@
 import { apiFetch, apiFetchBlob } from "./http";
 import { seg, serve } from "./serve";
-import type { ExportStatus, Id, VersionCost, VersionSummary } from "./types";
+import type { ExportAccepted, ExportStatus, Id, VersionCost, VersionSummary } from "./types";
 
 /** D3 */
 export function getVersion(versionId: Id): Promise<VersionSummary> {
@@ -17,8 +17,8 @@ export function getVersionCost(versionId: Id): Promise<VersionCost> {
   return serve("versions", "getVersionCost", () => apiFetch(`/versions/${seg(versionId)}/cost`));
 }
 
-/** H1: finalised versions only. A draft returns 409 not_finalised. */
-export function startExport(versionId: Id): Promise<{ id: Id }> {
+/** H1: starts the export job of a version. Its file is there once the job has succeeded. */
+export function startExport(versionId: Id): Promise<ExportAccepted> {
   return serve("versions", "startExport", () => apiFetch(`/versions/${seg(versionId)}/exports`, { method: "POST" }));
 }
 
@@ -27,7 +27,7 @@ export function getExport(exportId: Id): Promise<ExportStatus> {
   return serve("versions", "getExport", () => apiFetch(`/exports/${seg(exportId)}`));
 }
 
-/** H3: the PDF bytes. OPEN: the server may return a short-lived signed URL instead. */
+/** H3: the PDF bytes. 409 until the export job has succeeded. */
 export function downloadExport(exportId: Id): Promise<Blob> {
-  return serve("versions", "downloadExport", () => apiFetchBlob(`/exports/${seg(exportId)}/file`));
+  return serve("versions", "downloadExport", () => apiFetchBlob(`/exports/${seg(exportId)}/download`));
 }

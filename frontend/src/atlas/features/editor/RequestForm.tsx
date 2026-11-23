@@ -1,6 +1,8 @@
 import { useRef, useState, type FormEvent } from "react";
+import { LoaderCircle } from "lucide-react";
 
 import { PERSONAS, REPORT_TYPES, type RequestFields } from "@/atlas/domain/request";
+import { LIVE } from "@/atlas/live/mode";
 import { messages } from "@/atlas/platform/messages";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -12,12 +14,14 @@ import { ChoiceChips } from "./ChoiceChips";
 const FOCUS =
   "focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-ring";
 
-type TextKey = "audience" | "toneLength" | "economies" | "period";
+type TextKey = "audience" | "toneLength" | "economies" | "indicators" | "period";
 
 const TEXT_FIELDS: { key: TextKey; label: string }[] = [
   { key: "audience", label: messages.request.audience },
   { key: "toneLength", label: messages.request.toneLength },
   { key: "economies", label: messages.request.economies },
+  // Only the API reads the indicators (see atlas/live).
+  ...(LIVE ? [{ key: "indicators" as const, label: messages.request.indicators }] : []),
   { key: "period", label: messages.request.period },
 ];
 
@@ -28,16 +32,23 @@ export function RequestForm({
   values,
   onChange,
   onContinue,
+  pending = null,
+  failure = null,
 }: {
   values: RequestFields;
   onChange: <K extends keyof RequestFields>(key: K, value: RequestFields[K]) => void;
   onContinue: () => void;
+  /** What goes on while the report is made. Continue waits until it is done. */
+  pending?: string | null;
+  /** Why the last Continue did not make the report. */
+  failure?: string | null;
 }) {
   const [error, setError] = useState(false);
   const requestRef = useRef<HTMLTextAreaElement>(null);
 
   function submit(event: FormEvent) {
     event.preventDefault();
+    if (pending) return;
     if (values.request.trim() === "") {
       setError(true);
       requestRef.current?.focus();
@@ -54,7 +65,8 @@ export function RequestForm({
       aria-label={messages.request.heading}
       className="flex w-full flex-col gap-5"
     >
-      <p className="text-[0.8125rem] leading-5 text-ink-muted">{messages.request.sampleHint}</p>
+      {/* With the API the form starts empty, and Continue makes a real report. */}
+      {LIVE ? null : <p className="text-[0.8125rem] leading-5 text-ink-muted">{messages.request.sampleHint}</p>}
 
       <div className="flex flex-col gap-1">
         <Label htmlFor="request-text" className="text-[0.8125rem] font-semibold text-ink-muted">
@@ -112,9 +124,29 @@ export function RequestForm({
         ))}
       </div>
 
+      {failure ? (
+        <p id="request-failure" role="alert" className="text-sm font-semibold text-error">
+          {failure}
+        </p>
+      ) : null}
+
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <p className="text-base text-ink-muted">{messages.request.nothingFetched}</p>
-        <Button type="submit" size="lg" className={`h-11 px-6 text-base font-semibold ${FOCUS}`}>
+        {LIVE ? (
+          <p id="request-pending" role="status" className="text-base text-ink-muted">
+            {pending}
+          </p>
+        ) : (
+          <p className="text-base text-ink-muted">{messages.request.nothingFetched}</p>
+        )}
+        <Button
+          type="submit"
+          size="lg"
+          aria-disabled={pending ? true : undefined}
+          aria-busy={pending ? true : undefined}
+          aria-describedby={failure ? "request-failure" : pending ? "request-pending" : undefined}
+          className={`h-11 px-6 text-base font-semibold ${FOCUS}${pending ? " opacity-60" : ""}`}
+        >
+          {pending ? <LoaderCircle aria-hidden className="motion-safe:animate-spin" /> : null}
           {messages.request.continue}
         </Button>
       </div>

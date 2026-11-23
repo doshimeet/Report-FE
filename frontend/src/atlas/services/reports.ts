@@ -1,9 +1,13 @@
 import { apiFetch } from "./http";
 import { seg, serve } from "./serve";
 import type {
+  ApiReport,
+  ApiVersion,
   EntityKind,
   Id,
+  JobAccepted,
   MoveWidgetInput,
+  OutlinePage,
   Page,
   ReportDetail,
   ReportListItem,
@@ -11,7 +15,7 @@ import type {
 } from "./types";
 
 /** C1: the whole canvas draws from this one call. */
-export function getReport(reportId: Id): Promise<ReportDetail> {
+export function getReport(reportId: Id): Promise<ApiReport> {
   return serve("reports", "getReport", () => apiFetch(`/reports/${seg(reportId)}`));
 }
 
@@ -41,19 +45,25 @@ export function listVersions(kind: EntityKind, id: Id): Promise<VersionSummary[]
   return serve("reports", "listVersions", () => apiFetch(`/${kind}/${seg(id)}/versions`));
 }
 
-/** C27 / E1. 409 returns the current content if the draft moved on. */
-export function finalise(kind: EntityKind, id: Id, baseRowVersion: number): Promise<VersionSummary> {
-  return serve("reports", "finalise", () =>
-    apiFetch(`/${kind}/${seg(id)}/finalise`, {
-      method: "POST",
-      body: { baseRowVersion },
-      rowVersion: baseRowVersion,
-    })
+/** C27 / E1: closes the report and returns its new version. 409 unless the report is a draft. */
+export function finalise(reportId: Id): Promise<ApiVersion> {
+  return serve("reports", "finalise", () => apiFetch(`/reports/${seg(reportId)}/finalise`, { method: "POST" }));
+}
+
+/** Start the plan job, which proposes the pages and widgets of the report. */
+export function planReport(reportId: Id): Promise<JobAccepted> {
+  return serve("reports", "planReport", () => apiFetch(`/reports/${seg(reportId)}/outline`, { method: "POST" }));
+}
+
+/** Save the outline: every page in order, each with its widgets in order. A widget left out is deleted. */
+export function saveOutline(reportId: Id, pages: OutlinePage[], rowVersion: number): Promise<ApiReport> {
+  return serve("reports", "saveOutline", () =>
+    apiFetch(`/reports/${seg(reportId)}/outline`, { method: "PUT", body: { row_version: rowVersion, pages } })
   );
 }
 
-/** C19: start the generate job. */
-export function generateReport(reportId: Id): Promise<{ jobId: Id }> {
+/** C19: start the generate job. 409 unless the report is in outline. */
+export function generateReport(reportId: Id): Promise<JobAccepted> {
   return serve("reports", "generateReport", () => apiFetch(`/reports/${seg(reportId)}/generate`, { method: "POST" }));
 }
 

@@ -47,11 +47,12 @@ import {
   type WidgetPatch,
 } from "@/atlas/domain/widget";
 import { EmptySlot } from "./EmptySlot";
-import { useFlow } from "./use-flow";
 import { usePanes } from "./use-panes";
 import { PageSheet } from "./PageSheet";
 import { WidgetEditForm } from "@/atlas/features/widget-shell/WidgetEditForm";
 import { WidgetShell } from "@/atlas/features/widget-shell/WidgetShell";
+import { LIVE, addWidget as addLiveWidget, allVerified, isApiType, retryable } from "@/atlas/live/backend";
+import { useLiveFlow } from "@/atlas/live/use-live-flow";
 import { createTemplateWidgets } from "@/atlas/registries/page-template-registry";
 import {
   getWidgetDefinition,
@@ -109,7 +110,7 @@ export function useEditorScreen() {
   const setLayoutMode = useViewStore((state) => state.setLayoutMode);
   const revealRequest = useViewStore((state) => state.revealRequest);
   const requestReveal = useViewStore((state) => state.requestReveal);
-  const flow = useFlow(widgets);
+  const flow = useLiveFlow(widgets);
   const { clearRun } = flow;
   const panes = usePanes();
   const [announcement, setAnnouncement] = useState("");
@@ -157,6 +158,11 @@ export function useEditorScreen() {
 
   const addAt = useCallback(
     (kind: WidgetKind, position: Point) => {
+      // A type of the API is added there, at the end of the last page.
+      if (isApiType(kind)) {
+        void addLiveWidget(kind);
+        return;
+      }
       const widget: WidgetModel = {
         id: createWidgetId(),
         position,
@@ -345,10 +351,8 @@ export function useEditorScreen() {
     ]
   );
 
-  // CLIENT-SIDE STOPGAP: the real export is a server job (open contract, R-39).
-  const downloadPdf = useCallback(() => {
-    window.print();
-  }, []);
+  // The PDF of the API when it is switched on, the print of the browser otherwise.
+  const { downloadPdf } = flow;
 
   // The count covers every widget in the layout. The hidden count is added only when there is one.
   const widgetCountText = messages.layout.widgets(layout.widgetCount);
@@ -709,12 +713,14 @@ export function useEditorScreen() {
           onRemove={deleteWidget}
           runStage={flow.stages[widget.id]}
           claimCount={flow.claimCount}
-          onRetry={flow.retry}
-          onOpenEvidence={openEvidence}
+          onRetry={retryable(widget) ? flow.retry : undefined}
+          failedReason={retryable(widget) ? undefined : messages.live.failedFinal}
+          onOpenEvidence={allVerified(widget) ? openEvidence : undefined}
           editor={
             editing ? (
               <WidgetEditForm
                 widget={widget}
+                apiText={definition.apiText}
                 renderContentEditor={(draft, onChange) =>
                   Editor ? <Editor widget={draft} onChange={onChange} /> : null
                 }
@@ -765,7 +771,7 @@ export function useEditorScreen() {
     widgets,
     selectedId,
     selectedWidget,
-    paletteItems: widgetRegistry,
+    paletteItems: widgetRegistry.filter((entry) => isApiType(entry.kind) === LIVE),
     renderWidget,
     renderPrintWidget,
     resizeWidget,

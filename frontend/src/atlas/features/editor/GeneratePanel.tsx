@@ -14,7 +14,8 @@ const PROGRESS =
   "h-2 w-full [&::-moz-progress-bar]:bg-primary [&::-webkit-progress-bar]:rounded-full [&::-webkit-progress-bar]:bg-surface-2 [&::-webkit-progress-value]:rounded-full [&::-webkit-progress-value]:bg-primary";
 
 // Presentational (R-27). The body of the Generate drawer, top to bottom:
-//   1. the run: the Generate button (a spinning ring while it runs), progress and any failure,
+//   1. the run: the Generate button when it is offered (a spinning ring while it runs), progress and
+//      any failure,
 //   2. Finalise, until there is a version,
 //   3. the version card: its heading and "n of m values verified", the "report changed" warning with
 //      its own Finalise button, the checks, the cost and Download PDF,
@@ -26,6 +27,7 @@ export function GeneratePanel({
   visibleText,
   failedNote,
   running,
+  simulated = true,
   onGenerate,
   generateLabel,
   finalise,
@@ -34,7 +36,10 @@ export function GeneratePanel({
   visibleText: string;
   failedNote: string;
   running: boolean;
-  onGenerate: () => void;
+  /** False when the run and the checks come from the API. The sample notes and the cost are then left out. */
+  simulated?: boolean;
+  /** Absent when Generate is not offered. The button is then left out. */
+  onGenerate?: () => void;
   generateLabel: string;
   finalise: {
     version: FinalVersion | null;
@@ -53,23 +58,25 @@ export function GeneratePanel({
   return (
     <div className="flex min-h-0 flex-col gap-3">
       {/* 1. The run */}
-      <Button
-        type="button"
-        aria-disabled={generateBlocked}
-        aria-busy={running}
-        aria-describedby={running ? "generate-busy" : finalise.killed ? "generate-killed" : undefined}
-        onClick={() => {
-          if (!generateBlocked) onGenerate();
-        }}
-        className={cn("w-full", FOCUS, generateBlocked && "opacity-60")}
-      >
-        {running ? (
-          <LoaderCircle aria-hidden className="motion-safe:animate-spin" />
-        ) : (
-          <Play aria-hidden />
-        )}
-        {generateLabel}
-      </Button>
+      {onGenerate ? (
+        <Button
+          type="button"
+          aria-disabled={generateBlocked}
+          aria-busy={running}
+          aria-describedby={running ? "generate-busy" : finalise.killed ? "generate-killed" : undefined}
+          onClick={() => {
+            if (!generateBlocked) onGenerate();
+          }}
+          className={cn("w-full", FOCUS, generateBlocked && "opacity-60")}
+        >
+          {running ? (
+            <LoaderCircle aria-hidden className="motion-safe:animate-spin" />
+          ) : (
+            <Play aria-hidden />
+          )}
+          {generateLabel}
+        </Button>
+      ) : null}
       {run.total > 0 ? (
         <div className="flex flex-col gap-2">
           <p className="text-sm font-semibold text-ink-heading">{visibleText}</p>
@@ -85,7 +92,9 @@ export function GeneratePanel({
               {failedNote}
             </p>
           ) : null}
-          <p className="text-[0.8125rem] text-ink-muted">{messages.generation.sampleNote}</p>
+          {simulated ? (
+            <p className="text-[0.8125rem] text-ink-muted">{messages.generation.sampleNote}</p>
+          ) : null}
         </div>
       ) : null}
 
@@ -168,14 +177,16 @@ export function GeneratePanel({
               </li>
             ))}
           </ul>
-          <div className="space-y-1">
-            <p className="text-xs font-bold text-ink-heading">
-              {messages.finalise.cost(formatUsd(version.costUsd))}
-            </p>
-            <p className="text-[11px] leading-relaxed text-ink-muted">
-              {messages.finalise.costNote} {messages.finalise.sampleNote}
-            </p>
-          </div>
+          {simulated ? (
+            <div className="space-y-1">
+              <p className="text-xs font-bold text-ink-heading">
+                {messages.finalise.cost(formatUsd(version.costUsd))}
+              </p>
+              <p className="text-[11px] leading-relaxed text-ink-muted">
+                {messages.finalise.costNote} {messages.finalise.sampleNote}
+              </p>
+            </div>
+          ) : null}
           <Button
             type="button"
             size="sm"

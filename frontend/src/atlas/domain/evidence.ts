@@ -34,6 +34,8 @@ const FIXTURE_UNIT = "Sample units";
 function headline(widget: WidgetModel): string {
   const { content } = widget;
   if (content.kind === "text") return "Not applicable (narrative)";
+  // A widget the API made shows its own claims (see atlas/live).
+  if ("api" in content) return "";
   const points =
     content.kind === "scatter"
       ? content.data.map((d) => ({ label: d.label, value: d.y }))

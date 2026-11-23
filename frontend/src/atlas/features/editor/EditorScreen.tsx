@@ -4,6 +4,7 @@ import { X } from "lucide-react";
 import { CanvasProvider } from "@/atlas/canvas/reactflow/CanvasControls";
 import { ReactFlowCanvas } from "@/atlas/canvas/reactflow/ReactFlowCanvas";
 import { EvidencePanel } from "@/atlas/features/evidence/EvidencePanel";
+import { LiveNotice } from "@/atlas/live/LiveWidget";
 import { messages } from "@/atlas/platform/messages";
 import { Button } from "@/components/ui/button";
 
@@ -80,6 +81,7 @@ export function EditorScreen() {
           line={flow.summary.line}
           details={flow.summary.details}
           onEditRequest={() => flow.form.setOpen(true)}
+          newReport={flow.form.newReport}
           mode={screen.layoutMode}
           onModeChange={screen.changeLayoutMode}
           canExport={flow.finalise.exportReady}
@@ -291,7 +293,8 @@ export function EditorScreen() {
                         visibleText={flow.generate.visibleText}
                         failedNote={flow.generate.failedNote}
                         running={flow.generate.running}
-                        onGenerate={flow.startRun}
+                        simulated={flow.generate.simulated}
+                        onGenerate={flow.generate.canGenerate ? flow.startRun : undefined}
                         generateLabel={generateLabel}
                         finalise={{ ...flow.finalise, onDownload: screen.downloadPdf }}
                       />
@@ -339,8 +342,12 @@ export function EditorScreen() {
         onContinue={flow.form.onContinue}
         onBack={flow.form.onBack}
         onConfirm={flow.form.onConfirm}
+        pending={flow.form.pending}
+        failure={flow.form.failure}
       />
       <EvidencePanel />
+      {/* Left out while the form is open: the form is modal and shows its own failure. */}
+      {flow.form.open ? null : <LiveNotice />}
       <PrintReport
         widgets={screen.printWidgets}
         layout={screen.printLayout}

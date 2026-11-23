@@ -1,7 +1,15 @@
-import type { WidgetDraft } from "@/atlas/domain/widget";
 import { apiFetch } from "./http";
 import { seg, serve } from "./serve";
-import type { Id, Proposal, WidgetDraftResponse, WidgetFlagsPatch, WidgetSummary } from "./types";
+import type {
+  ApiWidget,
+  Id,
+  JobAccepted,
+  Proposal,
+  WidgetDraftInput,
+  WidgetDraftResponse,
+  WidgetFlagsPatch,
+  WidgetSummary,
+} from "./types";
 
 /** C3 */
 export function getWidget(widgetId: Id): Promise<WidgetSummary> {
@@ -13,10 +21,10 @@ export function getWidgetDraft(widgetId: Id): Promise<WidgetDraftResponse> {
   return serve("widgets", "getWidgetDraft", () => apiFetch(`/widgets/${seg(widgetId)}/draft`));
 }
 
-/** C12: a content edit. The response carries the re-verified verdicts. */
-export function saveWidgetDraft(widgetId: Id, draft: Partial<WidgetDraft>, rowVersion: number): Promise<WidgetDraftResponse> {
+/** C12: an edit, with the row version it was based on. The reply is the widget, checked again. */
+export function saveWidgetDraft(widgetId: Id, draft: WidgetDraftInput, rowVersion: number): Promise<ApiWidget> {
   return serve("widgets", "saveWidgetDraft", () =>
-    apiFetch(`/widgets/${seg(widgetId)}/draft`, { method: "PATCH", body: draft, rowVersion })
+    apiFetch(`/widgets/${seg(widgetId)}/draft`, { method: "PATCH", body: { row_version: rowVersion, ...draft } })
   );
 }
 
@@ -28,7 +36,7 @@ export function patchWidget(widgetId: Id, patch: WidgetFlagsPatch, rowVersion: n
 }
 
 /** C20: regenerate one widget. Also the retry after a failure. */
-export function regenerateWidget(widgetId: Id): Promise<{ jobId: Id }> {
+export function regenerateWidget(widgetId: Id): Promise<JobAccepted> {
   return serve("widgets", "regenerateWidget", () => apiFetch(`/widgets/${seg(widgetId)}/regenerate`, { method: "POST" }));
 }
 

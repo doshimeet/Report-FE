@@ -24,11 +24,14 @@ const FOCUS =
 // `nodrag nowheel nopan`: typing, selecting text and scrolling never move the canvas.
 export function WidgetEditForm({
   widget,
+  apiText = false,
   renderContentEditor,
   onSave,
   onCancel,
 }: {
   widget: WidgetModel;
+  /** The description and the citation come from the API: neither is offered. */
+  apiText?: boolean;
   renderContentEditor: (
     draft: WidgetModel,
     onChange: (patch: WidgetPatch) => void
@@ -85,29 +88,35 @@ export function WidgetEditForm({
             onChange={(event) => update({ title: event.target.value })}
           />
         </div>
-        <div className="grid gap-1.5">
-          <Label htmlFor={`${id}-description`}>{messages.properties.fieldDescription}</Label>
-          <Textarea
-            id={`${id}-description`}
-            rows={2}
-            value={draft.description}
-            onChange={(event) => update({ description: event.target.value })}
-          />
-        </div>
+        {apiText ? null : (
+          <div className="grid gap-1.5">
+            <Label htmlFor={`${id}-description`}>{messages.properties.fieldDescription}</Label>
+            <Textarea
+              id={`${id}-description`}
+              rows={2}
+              value={draft.description}
+              onChange={(event) => update({ description: event.target.value })}
+            />
+          </div>
+        )}
         {proposed ? (
-          <p className="text-sm text-muted-foreground">{messages.properties.proposedHint}</p>
+          <p className="text-sm text-muted-foreground">
+            {apiText ? messages.live.proposedHint : messages.properties.proposedHint}
+          </p>
         ) : (
           <>
             {renderContentEditor(draft, update)}
-            <div className="grid gap-1.5">
-              <Label htmlFor={`${id}-citation`}>{messages.properties.fieldCitation}</Label>
-              <Textarea
-                id={`${id}-citation`}
-                rows={2}
-                value={draft.citation}
-                onChange={(event) => update({ citation: event.target.value })}
-              />
-            </div>
+            {apiText ? null : (
+              <div className="grid gap-1.5">
+                <Label htmlFor={`${id}-citation`}>{messages.properties.fieldCitation}</Label>
+                <Textarea
+                  id={`${id}-citation`}
+                  rows={2}
+                  value={draft.citation}
+                  onChange={(event) => update({ citation: event.target.value })}
+                />
+              </div>
+            )}
           </>
         )}
         <div className="grid gap-1.5">

@@ -30,6 +30,7 @@ export function EditorHeader({
   line,
   details,
   onEditRequest,
+  newReport = false,
   mode,
   onModeChange,
   canExport,
@@ -40,6 +41,8 @@ export function EditorHeader({
   line: string;
   details: { label: string; value: string }[];
   onEditRequest: () => void;
+  /** The form makes a new report from the request, so the control says so. */
+  newReport?: boolean;
   mode: LayoutMode;
   onModeChange: (mode: LayoutMode) => void;
   /** The PDF can be exported only from a current finalised version. */
@@ -125,7 +128,7 @@ export function EditorHeader({
                   }}
                   className={FOCUS}
                 >
-                  {messages.editorShell.editParams} →
+                  {newReport ? messages.editorShell.newFromRequest : messages.editorShell.editParams} →
                 </Button>
               </div>
             </div>

@@ -146,6 +146,17 @@
     --chart-5: #E4002B; /* data/5-red */
     --chart-6: #7B4FA3; /* data/6-purple */
     --chart-7: #F2C500; /* data/7-yellow */
+    /* The chart colours of the PDF, in its order, and its grid lines (see atlas/live) */
+    --series-1: #106ca1;
+    --series-2: #b65f0c;
+    --series-3: #664ab6;
+    --series-4: #208383;
+    --series-5: #bb3b64;
+    --series-6: #081079;
+    --series-7: #0c7c68;
+    --series-8: #aa0000;
+    --series-9: #767712;
+    --chart-grid: #ced4de;
     --success: #388004;
     --radius: 0.5rem;
     --sidebar: var(--page);

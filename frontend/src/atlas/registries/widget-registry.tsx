@@ -2,7 +2,16 @@
 // read this list. A new type is added by adding one entry here and nothing else.
 
 import type { ComponentType } from "react";
-import { ChartColumn, ChartPie, ChartScatter, Type, type LucideIcon } from "lucide-react";
+import {
+  ChartColumn,
+  ChartLine,
+  ChartPie,
+  ChartScatter,
+  Hash,
+  Table,
+  Type,
+  type LucideIcon,
+} from "lucide-react";
 
 import {
   SAMPLE_CITATION,
@@ -24,6 +33,8 @@ import {
   TextWidgetEditor,
 } from "@/atlas/features/widgets/text-widget";
 import { CategoryDataEditor, ScatterDataEditor } from "@/atlas/features/widgets/data-editor";
+import { API_TYPES } from "@/atlas/live/backend";
+import { LiveWidgetBody, LiveWidgetEditor } from "@/atlas/live/LiveWidget";
 import { messages } from "@/atlas/platform/messages";
 
 export interface WidgetDefinition {
@@ -38,7 +49,11 @@ export interface WidgetDefinition {
     widget: WidgetModel;
     onChange: (patch: WidgetPatch) => void;
   }>;
+  /** The description and the citation come from the API, so the forms do not offer them. */
+  apiText?: boolean;
 }
+
+const API_ICONS = { narrative: Type, kpi: Hash, chart: ChartLine, table: Table };
 
 export const widgetRegistry: readonly WidgetDefinition[] = [
   {
@@ -104,6 +119,42 @@ export const widgetRegistry: readonly WidgetDefinition[] = [
     Body: PieWidgetBody,
     Editor: CategoryDataEditor,
   },
+  // The types of the API. One is added through the API and comes back filled, so create is only
+  // the empty shape.
+  ...API_TYPES.map(
+    (kind): WidgetDefinition => ({
+      kind,
+      label: messages.kinds[kind].label,
+      icon: API_ICONS[kind],
+      create: () => ({
+        title: messages.kinds[kind].defaultTitle,
+        description: "",
+        citation: "",
+        content: {
+          kind,
+          api: {
+            id: "",
+            type: kind,
+            title: "",
+            state: "planned",
+            width: "half",
+            row_version: 0,
+            source_line: null,
+            verified: null,
+            failure: null,
+            plan: null,
+            content: null,
+            insight: null,
+          },
+        },
+        isSample: false,
+        hidden: false,
+      }),
+      Body: LiveWidgetBody,
+      Editor: LiveWidgetEditor,
+      apiText: true,
+    })
+  ),
 ];
 
 export function getWidgetDefinition(kind: WidgetKind): WidgetDefinition {

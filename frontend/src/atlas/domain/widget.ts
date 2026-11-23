@@ -1,6 +1,9 @@
 // Pure TypeScript: no React in the domain layer (R-28).
 
-export const WIDGET_KINDS = ["text", "bar", "scatter", "pie"] as const;
+import type { ApiType, ApiWidget } from "@/atlas/services";
+
+// The last four are the types of the API. They are made there, not in the browser.
+export const WIDGET_KINDS = ["text", "bar", "scatter", "pie", "narrative", "kpi", "chart", "table"] as const;
 export type WidgetKind = (typeof WIDGET_KINDS)[number];
 
 /** Widgets are a third, half or the full width of a page (R-17). */
@@ -27,7 +30,8 @@ export type WidgetContent =
   | { kind: "text"; body: string }
   | { kind: "bar"; data: CategoryDatum[] }
   | { kind: "scatter"; data: ScatterDatum[] }
-  | { kind: "pie"; data: CategoryDatum[] };
+  | { kind: "pie"; data: CategoryDatum[] }
+  | { kind: ApiType; api: ApiWidget };
 
 export interface WidgetModel {
   id: string;
