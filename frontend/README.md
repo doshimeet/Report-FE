@@ -3,8 +3,8 @@
 The report-building interface for Atlas Studio. It is a single canvas where a user
 requests a report, arranges widgets on a page, and generates the content.
 
-> **Status: Phase 1 prototype.** There is no backend yet. Report data, generation and
-> the chat are simulated in the browser, and nothing is fetched or sent anywhere.
+> **Status: Phase 1 prototype.** Report data and generation are simulated in the browser
+> unless the editor is connected to the Atlas Studio API (see below). The chat is simulated.
 
 ## Stack
 
@@ -34,6 +34,30 @@ Open <http://localhost:3000>. The landing page links to the editor at `/canvas`.
 | `npm run lint`      | Run ESLint                      |
 | `npm run typecheck` | Run the TypeScript compiler     |
 
+## Connecting to the API
+
+Point the editor at the Atlas Studio API in `.env.local`:
+
+```bash
+NEXT_PUBLIC_API_BASE_URL=http://localhost:8000/api/v1
+NEXT_PUBLIC_API_LIVE=all
+NEXT_PUBLIC_AUTH_BYPASS=true
+```
+
+With the API switched on, the request form starts empty and also asks for indicators.
+Continue creates the report and the API plans its pages. Generate runs the API's jobs and
+shows their progress, edits are saved as they are made, a checked number opens its source
+in the evidence panel, and Finalise and Download PDF use the API's versions and export.
+Edit request becomes "New report from this request". The editor needs all of its services
+on: `catalog`, `intake`, `reports`, `pages`, `widgets`, `jobs`, `evidence` and
+`versions`, which `all` covers. With any of them off it runs on sample data as before. The
+connection is in `src/atlas/live/` and makes its calls through `src/atlas/services/`.
+
+`NEXT_PUBLIC_API_SCOPE` is the scope of the token sent to the API. Left unset, the ID token
+of the sign-in is sent. `NEXT_PUBLIC_AUTH_BYPASS` is for an API on this machine that runs
+without Entra ID: the sign-in button then signs in a local user and no token is sent. A
+production build ignores it.
+
 ## Using the editor (`/canvas`)
 
 - **New report:** press the plus button on the canvas, fill in the request form and
@@ -62,6 +86,7 @@ src/
       shell/      App bar, side navigation, footer
       widget-shell/  Widget frame and loading states
       widgets/    Individual widget types
+    live/         Connection of the editor to the Atlas Studio API
     platform/     User-facing text (messages.ts)
     registries/   Widget and template registries
     state/        Zustand stores
@@ -83,7 +108,9 @@ dialogs and panes, and state is shown with text or icons as well as colour.
 
 ## Known gaps
 
-- Report data, generation and chat are mock; no API is connected.
+- The chat is mock. With the API switched on, the clarifying questions are skipped, the
+  Reports page, the stop switch and page templates still work on browser data, and free
+  placement, custom sizes, orientation and blank pages are not saved.
 - Report type and persona options are fixed lists until a config endpoint exists.
 - Print output ignores generation states.
 - Not yet tested: Safari, Firefox, screen readers and print preview.

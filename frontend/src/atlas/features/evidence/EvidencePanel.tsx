@@ -4,6 +4,7 @@ import { Check, ExternalLink, X } from "lucide-react";
 
 import { buildEvidence } from "@/atlas/domain/evidence";
 import { formatDateTime } from "@/atlas/features/evidence/format";
+import { useLiveEvidence } from "@/atlas/live/LiveWidget";
 import { messages } from "@/atlas/platform/messages";
 import { useDraftStore } from "@/atlas/state/draft-store";
 import { useEvidenceStore } from "@/atlas/state/evidence-store";
@@ -17,7 +18,9 @@ export function EvidencePanel() {
   const widgetId = useEvidenceStore((state) => state.openWidgetId);
   const close = useEvidenceStore((state) => state.close);
   const widget = useDraftStore((state) => state.widgets.find((w) => w.id === widgetId));
-  const record = widget ? buildEvidence(widget) : null;
+  // A widget the API made shows the claim behind its number. Any other shows the fixture.
+  const claim = useLiveEvidence(widget);
+  const record = claim !== undefined ? claim : widget ? buildEvidence(widget) : null;
 
   const rows: [string, string][] = record
     ? [

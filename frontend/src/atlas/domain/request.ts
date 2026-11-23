@@ -31,6 +31,7 @@ export interface RequestFields {
   audience: string;
   toneLength: string;
   economies: string;
+  indicators: string;
   period: string;
 }
 
@@ -42,7 +43,20 @@ export const SAMPLE_REQUEST: RequestFields = {
   audience: "Economists and analysts",
   toneLength: "Analytical, medium",
   economies: "Kenya",
+  indicators: "",
   period: "2019 to 2023",
+};
+
+/** An empty request, with the first report type and persona chosen. */
+export const EMPTY_REQUEST: RequestFields = {
+  request: "",
+  reportTypeId: REPORT_TYPES[0].id,
+  personaId: PERSONAS[0].id,
+  audience: "",
+  toneLength: "",
+  economies: "",
+  indicators: "",
+  period: "",
 };
 
 export function fieldLabelFor(options: readonly RequestOption[], id: string): string {

@@ -1,10 +1,18 @@
 import { buildQuestions, resolveEconomies } from "@/atlas/domain/clarify";
 import { apiFetch } from "./http";
 import { seg, serve } from "./serve";
-import type { ClarifyAnswer, ClarifyResponse, CreateReportInput, CreatedReport, ResolvedName } from "./types";
+import type {
+  ApiReport,
+  ClarifyAnswer,
+  ClarifyResponse,
+  CreateReportInput,
+  EconomyMatch,
+  IndicatorMatch,
+  NewReportInput,
+} from "./types";
 
-/** Start a report (modal, step 1). */
-export function createReport(input: CreateReportInput): Promise<CreatedReport> {
+/** Start a report (modal, step 1). Returns the whole report, in status intake. */
+export function createReport(input: NewReportInput): Promise<ApiReport> {
   return serve("intake", "createReport", () => apiFetch("/reports", { method: "POST", body: input }));
 }
 
@@ -31,14 +39,16 @@ export function answerClarifications(reportId: string, answers: ClarifyAnswer[])
   );
 }
 
-export function resolveEconomyNames(names: string[]): Promise<ResolvedName[]> {
+/** The ten best matches for one economy name, each with its code. One name per call. */
+export function resolveEconomyNames(name: string): Promise<EconomyMatch[]> {
   return serve("intake", "resolveEconomyNames", () =>
-    apiFetch("/resolve/economies", { method: "GET", query: { names: names.join(",") } })
+    apiFetch("/lookup/economies", { method: "GET", query: { q: name } })
   );
 }
 
-export function resolveIndicatorNames(names: string[]): Promise<ResolvedName[]> {
+/** The ten best matches for one indicator name. With an economy, each says if it has values there. */
+export function resolveIndicatorNames(name: string, economy?: string): Promise<IndicatorMatch[]> {
   return serve("intake", "resolveIndicatorNames", () =>
-    apiFetch("/resolve/indicators", { method: "GET", query: { names: names.join(",") } })
+    apiFetch("/lookup/indicators", { method: "GET", query: { q: name, economy } })
   );
 }

@@ -18,6 +18,8 @@ export function NewReportSheet({
   onContinue,
   onBack,
   onConfirm,
+  pending,
+  failure,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -29,6 +31,10 @@ export function NewReportSheet({
   onBack: () => void;
   /** Questions done (or skipped): create the report and show the canvas. */
   onConfirm: () => void;
+  /** What goes on while the report is made. */
+  pending?: string | null;
+  /** Why the last Continue did not make the report. */
+  failure?: string | null;
 }) {
   // The control that opened the sheet (the plus button, or "Edit the request"). The sheet has no
   // trigger of its own, so focus is returned to this element by hand (R-21).
@@ -52,7 +58,13 @@ export function NewReportSheet({
           {step === "request" ? messages.request.heading : messages.clarify.heading}
         </SheetTitle>
         {step === "request" ? (
-          <RequestForm values={values} onChange={onChange} onContinue={onContinue} />
+          <RequestForm
+            values={values}
+            onChange={onChange}
+            onContinue={onContinue}
+            pending={pending}
+            failure={failure}
+          />
         ) : (
           <ClarifyStep fields={values} onBack={onBack} onConfirm={onConfirm} />
         )}

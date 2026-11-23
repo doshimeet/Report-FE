@@ -126,21 +126,25 @@ export function PropertiesPanel({
         />
       </div>
 
-      <div className="grid gap-2">
-        <Label htmlFor={`${id}-description`}>
-          {messages.properties.fieldDescription}
-        </Label>
-        <Textarea
-          id={`${id}-description`}
-          rows={3}
-          value={widget.description}
-          onChange={(event) => onChange({ description: event.target.value })}
-        />
-      </div>
+      {definition.apiText ? null : (
+        <div className="grid gap-2">
+          <Label htmlFor={`${id}-description`}>
+            {messages.properties.fieldDescription}
+          </Label>
+          <Textarea
+            id={`${id}-description`}
+            rows={3}
+            value={widget.description}
+            onChange={(event) => onChange({ description: event.target.value })}
+          />
+        </div>
+      )}
 
       {proposed ? (
-        <p className="text-sm text-muted-foreground">{messages.properties.proposedHint}</p>
-      ) : (
+        <p className="text-sm text-muted-foreground">
+          {definition.apiText ? messages.live.proposedHint : messages.properties.proposedHint}
+        </p>
+      ) : definition.apiText ? null : (
         <div className="grid gap-2">
           <Label htmlFor={`${id}-citation`}>
             {messages.properties.fieldCitation}

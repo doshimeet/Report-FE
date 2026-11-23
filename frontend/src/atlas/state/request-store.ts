@@ -1,9 +1,10 @@
 // Request state. The request is report input, so it is draft state, not view state (R-30).
-// FIXTURE: nothing is sent anywhere; no backend exists.
+// FIXTURE while the API is off. With it on, the request is sent with POST /reports (see atlas/live).
 
 import { create } from "zustand";
 
-import { SAMPLE_REQUEST, type RequestFields } from "@/atlas/domain/request";
+import { EMPTY_REQUEST, SAMPLE_REQUEST, type RequestFields } from "@/atlas/domain/request";
+import { LIVE } from "@/atlas/live/mode";
 
 interface RequestState {
   /** True once the new-report form has been submitted: a report context exists. */
@@ -16,6 +17,7 @@ interface RequestState {
 export const useRequestStore = create<RequestState>()((set) => ({
   created: false,
   create: () => set({ created: true }),
-  fields: SAMPLE_REQUEST,
+  // With the API on, Continue makes a real report, so the form starts empty.
+  fields: LIVE ? EMPTY_REQUEST : SAMPLE_REQUEST,
   setField: (key, value) => set((state) => ({ fields: { ...state.fields, [key]: value } })),
 }));

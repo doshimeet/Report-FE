@@ -1,6 +1,6 @@
 import { apiFetch } from "./http";
 import { seg, serve } from "./serve";
-import type { AddWidgetInput, Id, PageLayout, PageSummary, WidgetSummary } from "./types";
+import type { AddWidgetInput, AddedWidget, ApiPage, Id, PageLayoutInput, PageSummary, WidgetSummary } from "./types";
 
 /** C2 */
 export function getPage(pageId: Id): Promise<PageSummary> {
@@ -13,9 +13,9 @@ export function addPage(reportId: Id): Promise<PageSummary> {
 }
 
 /** C5: layout only. Never creates a widget version. */
-export function patchPageLayout(pageId: Id, layout: PageLayout, rowVersion: number): Promise<PageSummary> {
+export function patchPageLayout(pageId: Id, layout: PageLayoutInput): Promise<ApiPage> {
   return serve("pages", "patchPageLayout", () =>
-    apiFetch(`/pages/${seg(pageId)}/layout`, { method: "PATCH", body: layout, rowVersion })
+    apiFetch(`/pages/${seg(pageId)}/layout`, { method: "PATCH", body: layout })
   );
 }
 
@@ -24,10 +24,10 @@ export function deletePage(pageId: Id): Promise<void> {
   return serve("pages", "deletePage", () => apiFetch(`/pages/${seg(pageId)}`, { method: "DELETE" }));
 }
 
-/** C7 */
-export function addWidget(pageId: Id, input: AddWidgetInput): Promise<WidgetSummary> {
+/** C7: a widget at the end of the page. A job fills it, unless it is a text written by hand. */
+export function addWidget(pageId: Id, input: AddWidgetInput): Promise<AddedWidget> {
   return serve("pages", "addWidget", () =>
-    apiFetch(`/pages/${seg(pageId)}/widgets`, { method: "POST", body: input })
+    apiFetch("/widgets", { method: "POST", body: { page_id: pageId, ...input } })
   );
 }
 

@@ -23,11 +23,14 @@ export function WidgetStateBody({
   stage,
   title,
   claimCount,
+  reason,
   onRetry,
 }: {
   stage: Exclude<RunStage, "done">;
   title: string;
   claimCount: number;
+  /** Why it failed, in place of the default text. */
+  reason?: string;
   onRetry?: () => void;
 }) {
   if (stage === "failed") {
@@ -36,7 +39,7 @@ export function WidgetStateBody({
         <p className="flex items-start gap-2 text-base font-semibold text-error">
           <CircleAlert aria-hidden className="mt-0.5 size-5 shrink-0" />
           <span>
-            {messages.generation.stage.failed}. {messages.generation.failedBody}
+            {messages.generation.stage.failed}. {reason ?? messages.generation.failedBody}
           </span>
         </p>
         {onRetry ? (

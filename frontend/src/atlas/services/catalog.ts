@@ -11,6 +11,14 @@ export function getReportTypes(): Promise<RequestOption[]> {
 /** B2 */
 export function getPersonas(): Promise<Persona[]> {
   return serve("catalog", "getPersonas", () => apiFetch("/config/personas"), () =>
-    PERSONAS.map((option) => ({ ...option, version: 1 }))
+    PERSONAS.map((option) => ({
+      id: option.id,
+      version: 1,
+      name: option.label,
+      audience: "",
+      tone: "",
+      length: "",
+      outline: [],
+    }))
   );
 }

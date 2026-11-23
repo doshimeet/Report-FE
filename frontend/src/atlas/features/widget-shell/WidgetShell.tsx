@@ -39,6 +39,7 @@ export function WidgetShell({
   runStage,
   claimCount = 0,
   onRetry,
+  failedReason,
   onOpenEvidence,
   children,
 }: {
@@ -62,6 +63,8 @@ export function WidgetShell({
   claimCount?: number;
   /** The Retry control of a failed widget (a single-widget retry, R-09). */
   onRetry?: (id: string) => void;
+  /** Why the widget failed, when the default text does not say it. */
+  failedReason?: string;
   /** The evidence badge on a finished widget. Absent in the print copy. */
   onOpenEvidence?: (id: string) => void;
   children: ReactNode;
@@ -160,6 +163,7 @@ export function WidgetShell({
                 stage={runStage}
                 title={title}
                 claimCount={claimCount}
+                reason={failedReason}
                 onRetry={onRetry ? () => onRetry(widget.id) : undefined}
               />
             ) : proposed ? (

@@ -5,6 +5,8 @@ import type { LayoutMode } from "@/atlas/domain/layout";
 import type { PageLayoutId } from "@/atlas/domain/page-layout";
 import type { PageTemplateId } from "@/atlas/domain/page-template";
 import type { WidgetKind, WidgetSize } from "@/atlas/domain/widget";
+import { LIVE } from "@/atlas/live/mode";
+import type { ErrorKind } from "@/atlas/services";
 
 export const messages = {
   app: {
@@ -122,7 +124,9 @@ export const messages = {
     values: [
       {
         title: "Every number shows its status",
-        body: "Numbers that match their claim carry a badge. Numbers that do not are still shown, with no badge and no warning mark.",
+        body: LIVE
+          ? "Numbers that match their claim carry a badge. Numbers that do not are shown with a warning mark."
+          : "Numbers that match their claim carry a badge. Numbers that do not are still shown, with no badge and no warning mark.",
       },
       {
         title: "Evidence is one click away",
@@ -133,8 +137,10 @@ export const messages = {
         body: "Arrange pages and widgets side by side. An outline gives the same structure as a list, with keyboard reordering.",
       },
     ],
-    closingNote:
-      "Atlas Studio is in development. Any figure shown in the app is sample data, not production data, and verdicts are fixtures, not verifier output.",
+    // With the API, the editor's figures and verdicts are real ones (see atlas/live).
+    closingNote: LIVE
+      ? "Atlas Studio is in development. The figures on this page are sample data. In the editor, figures come from the data source and verdicts are verifier output."
+      : "Atlas Studio is in development. Any figure shown in the app is sample data, not production data, and verdicts are fixtures, not verifier output.",
   },
   flow: {
     generate: "Generate report",
@@ -202,6 +208,8 @@ export const messages = {
     paramsTitle: "Report parameters",
     activeRequest: "Active request",
     editParams: "Edit request",
+    // With the API, the form makes a new report: the request of a stored one does not change.
+    newFromRequest: "New report from this request",
     userMenu: "Account menu",
     myReports: "My reports",
     active: "Active",
@@ -282,6 +290,7 @@ export const messages = {
     audience: "Audience",
     toneLength: "Tone and length",
     economies: "Economies",
+    indicators: "Indicators",
     period: "Period",
     nothingFetched: "Nothing is fetched yet",
     continue: "Continue",
@@ -457,7 +466,10 @@ export const messages = {
   },
   print: {
     download: "Download PDF",
-    hint: "Opens your browser's print dialog. Choose Save as PDF.",
+    // With the API, the PDF is made by its export job and kept in blob storage (see atlas/live).
+    hint: LIVE
+      ? "Downloads the PDF of the finalised version, made by the API."
+      : "Opens your browser's print dialog. Choose Save as PDF.",
     needsFinal: "Finalise the report to export the PDF.",
     // Hidden widgets are excluded from the PDF (R-11).
     allHidden:
@@ -511,7 +523,71 @@ export const messages = {
     bar: { label: "Bar chart", defaultTitle: "Bar chart" },
     scatter: { label: "Scatter plot", defaultTitle: "Scatter plot" },
     pie: { label: "Pie chart", defaultTitle: "Pie chart" },
+    narrative: { label: "Text", defaultTitle: "Text" },
+    kpi: { label: "Key figure", defaultTitle: "Key figure" },
+    chart: { label: "Chart", defaultTitle: "Chart" },
+    table: { label: "Table", defaultTitle: "Table" },
   } satisfies Record<WidgetKind, { label: string; defaultTitle: string }>,
+  // Texts of the connection to the API (see atlas/live).
+  live: {
+    plan: (indicator: string, economies: string, from: number, to: number) =>
+      `${indicator}. ${economies}, ${from} to ${to}.`,
+    notVerified: "not verified",
+    openClaim: (value: string) => `Evidence for ${value}`,
+    verifiedCount: (verified: number, total: number) => `${verified} of ${total} numbers verified`,
+    chartType: "Chart type",
+    chartTypes: { line: "Line", bar: "Bar" },
+    text: "Text",
+    insight: "Insight",
+    numbersHint:
+      "A number keeps its check mark while it is typed the same way. A new number counts as not verified.",
+    dismiss: "Dismiss",
+    closed: "The report is finalised and takes no more edits.",
+    nothingToBuild: "Every widget is built. A widget that fails shows its own Retry.",
+    addAfterGenerate: "A widget can be added after Generate, until the report is finalised.",
+    textOnly: "This report names no indicator, so only a text can be added.",
+    proposedHint: "No data yet, so the content and its source appear after Generate. You can change the title and size now.",
+    failedFinal: "The source cannot give this widget its data. Trying again will not help.",
+    hideFailed: "A widget that failed to build cannot be hidden. Delete it instead.",
+    source: (database: string, source: string, row: string) => `${database}. ${source}, row ${row}`,
+    evidenceFailed: "The evidence for this number cannot be loaded. Try again.",
+    // Said politely: a job that waits to start is not an error.
+    waiting: "This is waiting to start. It starts as soon as the work before it is done.",
+    working: "Working on the report. This can take a minute.",
+    oneAtATime: "Another action is still running. Try again when it ends.",
+    periodYears: "Give the period as years, for example 2019 to 2023.",
+    noEconomies: "Name at least one economy.",
+    twoEconomies: "A comparative analysis needs two or more economies.",
+    noEconomy: (name: string) => `No economy was found for "${name}".`,
+    noIndicator: (name: string) => `No indicator was found for "${name}".`,
+    // By the last part of a problem type, or by the code of a job error (R-33). The server's own text is
+    // never shown.
+    problems: {
+      "stale-write": "The report changed in the meantime, so this was not saved. Try it again.",
+      "wrong-state": "The report cannot take this now, for example while it generates or once it is finalised.",
+      "not-found": "This is no longer there. Load the page again.",
+      "usage-cap-reached": "The allowance of AI work for the day is used up.",
+      "ai-work-stopped": "AI work is stopped for now. Reading, editing by hand and export still work.",
+      "source-unavailable": "The data source did not answer. Try again in a moment.",
+      "checks-blocking": "A blocking finding of the checks stops the export of this version.",
+      "model-unavailable": "The AI model did not answer. Try again in a moment.",
+      "model-answer-refused": "The text could not be written from the data. Try again.",
+      "no-indicator": "The request names no indicator. Add at least one.",
+      "indicator-not-found": "The data source has no such indicator.",
+      "no-data": "The data source has no values for this request.",
+      "too-many-rows": "The data source has too many values for this request. Ask for fewer economies or years.",
+      "report-type-not-found": "This report type is not offered any more. Choose another one.",
+    },
+    // By error kind, for a problem that has no text above.
+    errors: {
+      validation: "This was not accepted as it is. Check it and try again.",
+      conflict: "The report changed in the meantime. Try again.",
+      access: "This was refused for your account. Sign in again, or ask your administrator for access.",
+      kill_switch: "Generation is switched off. Nothing new can start until it is switched back on.",
+      unavailable: "The service cannot be reached. Check the connection and try again.",
+      unexpected: "Something went wrong. Try again in a moment.",
+    } satisfies Record<ErrorKind, string>,
+  },
   properties: {
     placedHint: "This widget was placed by hand in the report, so it stays where you put it. Others arrange around it.",
     resetPlacement: "Return to automatic placement",
