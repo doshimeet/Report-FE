@@ -47,7 +47,7 @@ sheet. Only routes that exist are listed.
 | Dock | floating, bottom centre | Add widget menu, Focus, Clear, zoom controls, Generate |
 | Generate drawer | 350px wide | Opens above the dock, right-aligned |
 | Properties pane | 20rem | Right side, only while a widget is selected. Common fields, then the widget type's own editor |
-| Chat | bottom-right | Button that opens a chat window (a shell; clarification is not available) |
+| Chat | bottom-right | Button that opens a chat window (a shell; clarification is not available). Full screen opens the simulated chat at `/chat` |
 | Request sheet | modal | The new-report form |
 
 **Panes.**

@@ -1,5 +1,6 @@
 import { useId, type ReactNode } from "react";
-import { MessageCircle, Send, X } from "lucide-react";
+import { Maximize2, MessageCircle, Send, X } from "lucide-react";
+import Link from "next/link";
 import { Popover } from "radix-ui";
 import { cn } from "cn";
 
@@ -61,6 +62,16 @@ export function ClarifyChat({ leading }: { leading?: ReactNode }) {
             <h2 id={titleId} className="text-lg leading-6 font-semibold text-white">
               {messages.chat.title}
             </h2>
+            <Button
+              asChild
+              variant="ghost"
+              className={`ms-auto h-11 shrink-0 text-white/80 hover:bg-white/10 hover:text-white ${FOCUS}`}
+            >
+              <Link href="/chat">
+                <Maximize2 aria-hidden />
+                {messages.chat.fullScreen}
+              </Link>
+            </Button>
             <Popover.Close asChild>
               <Button
                 type="button"

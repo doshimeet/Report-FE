@@ -42,6 +42,7 @@ sample data and the sign-in uses placeholder Entra values.
 | `/`        | Landing page with the animated hero                               |
 | `/canvas`  | The editor (signed-in users only)                                 |
 | `/reports` | List of reports (signed-in users only)                            |
+| `/chat`    | Full-screen document chat, simulated (signed-in users only)       |
 | `/redirect`| Return page of the Entra sign-in popup. Not meant to be visited. |
 
 | Script              | What it does                    |
@@ -107,7 +108,8 @@ signed-in user, an access screen replaces the app.
 - **Clear canvas:** in the dock. Removes every widget in one click, with an Undo message.
 - **Panes:** the left sidebar and the Properties pane collapse. "Focus canvas" in the dock
   collapses them all. Choices are remembered in the browser.
-- **Chat:** the chat button, bottom-right, opens a window. Clarification is not available yet.
+- **Chat:** the chat button, bottom-right, opens a window. Clarification is not available yet. Its Full
+  screen button opens the document chat at `/chat`, which is simulated.
 
 ## Project layout
 

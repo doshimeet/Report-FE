@@ -757,22 +757,38 @@
    Landscape stage: 961px and wider
    ===================================================================================== */
 @media (min-width: 961px) {
+  /* The headline block and the window fit one screen on load (owner request): the stage height
+     follows the viewport height (the rest of the hero is about 428px: bar, headline, window chrome,
+     controller and padding), between 360px and the original 716px. PROPOSED values (R-35). */
   .root {
-    padding-block: 28px 44px;
+    --hero-stage-h: clamp(360px, calc(100dvh - 428px), 716px);
+    /* One design unit: 1/716 of the stage height, so every px position below scales together. */
+    --u: calc(var(--hero-stage-h) / 716);
+    padding-block: 8px 16px;
+  }
+
+  .content {
+    padding-block: 4px;
   }
 
   .focal {
-    margin-block-end: 36px;
+    margin-block-end: 14px;
+  }
+
+  .actions {
+    margin-block-start: 14px;
   }
 
   .stage {
-    min-block-size: 716px;
+    min-block-size: var(--hero-stage-h);
   }
 
-  /* Fixed-ratio composition box: percentages inside it line up with the 1000 by 560 SVG overlays. */
+  /* Fixed-ratio composition box: percentages inside it line up with the 1000 by 560 SVG overlays.
+     It also shrinks with the stage height (--u), keeping its ratio, so a short screen scales the
+     scenes down instead of clipping them. */
   .comp {
     position: relative;
-    inline-size: min(94%, 1000px);
+    inline-size: min(94%, calc(1000 * var(--u)));
     aspect-ratio: 1000 / 560;
   }
 
@@ -850,36 +866,36 @@
   /* ---- Scenes 3 and 4 ---- */
   .sheetSingle {
     inset-inline-start: 11%;
-    inset-block-start: 94px;
+    inset-block-start: calc(94 * var(--u));
     inline-size: 78%;
-    block-size: 534px;
+    block-size: calc(534 * var(--u));
   }
 
   .sheetOne {
     inset-inline-start: 3.5%;
-    inset-block-start: 94px;
+    inset-block-start: calc(94 * var(--u));
     inline-size: 45%;
-    block-size: 534px;
+    block-size: calc(534 * var(--u));
   }
 
   .sheetTwo {
     inset-inline-start: 51.5%;
-    inset-block-start: 94px;
+    inset-block-start: calc(94 * var(--u));
     inline-size: 45%;
-    block-size: 534px;
+    block-size: calc(534 * var(--u));
   }
 
   .pageBar {
     inset-inline-start: 3.5%;
-    inset-block-start: 16px;
+    inset-block-start: calc(16 * var(--u));
     inline-size: 93%;
-    block-size: 58px;
+    block-size: calc(58 * var(--u));
     padding-inline: 20px;
   }
 
   .hub {
     left: 50%;
-    top: 350px;
+    top: calc(350 * var(--u));
     inline-size: 132px;
   }
 
@@ -891,7 +907,7 @@
     --x: 0%;
     --y: 0px;
     --w: 10%;
-    --h: 80px;
+    --h: calc(80 * var(--u));
     padding: 10px 12px;
   }
 
@@ -908,57 +924,57 @@
 
   /* Mode 1: freeform canvas. Two columns of four around the focal card, three tiles above it and
      three below, in different sizes. */
-  .stage[data-mode="freeform"] .wBar     { --x: 2.5%;  --y: 24px;  --w: 22%;   --h: 150px; }
-  .stage[data-mode="freeform"] .wPie     { --x: 2.5%;  --y: 190px; --w: 22%;   --h: 150px; }
-  .stage[data-mode="freeform"] .wHbar    { --x: 2.5%;  --y: 356px; --w: 22%;   --h: 120px; }
-  .stage[data-mode="freeform"] .wRadar   { --x: 2.5%;  --y: 492px; --w: 22%;   --h: 130px; }
-  .stage[data-mode="freeform"] .wArea    { --x: 75.5%; --y: 24px;  --w: 22%;   --h: 130px; }
-  .stage[data-mode="freeform"] .wDonut   { --x: 75.5%; --y: 170px; --w: 22%;   --h: 150px; }
-  .stage[data-mode="freeform"] .wScatter { --x: 75.5%; --y: 336px; --w: 22%;   --h: 150px; }
-  .stage[data-mode="freeform"] .wStack   { --x: 75.5%; --y: 502px; --w: 22%;   --h: 120px; }
-  .stage[data-mode="freeform"] .wText    { --x: 29%;   --y: 24px;  --w: 13%;   --h: 116px; }
-  .stage[data-mode="freeform"] .wGauge   { --x: 43.5%; --y: 24px;  --w: 13%;   --h: 116px; }
-  .stage[data-mode="freeform"] .wLine    { --x: 58%;   --y: 24px;  --w: 13%;   --h: 116px; }
-  .stage[data-mode="freeform"] .wTextB   { --x: 29%;   --y: 560px; --w: 13%;   --h: 80px; }
-  .stage[data-mode="freeform"] .wHeat    { --x: 43.5%; --y: 560px; --w: 13%;   --h: 80px; }
-  .stage[data-mode="freeform"] .wTree    { --x: 58%;   --y: 560px; --w: 13%;   --h: 80px; }
+  .stage[data-mode="freeform"] .wBar     { --x: 2.5%;  --y: calc(24 * var(--u));  --w: 22%;   --h: calc(150 * var(--u)); }
+  .stage[data-mode="freeform"] .wPie     { --x: 2.5%;  --y: calc(190 * var(--u)); --w: 22%;   --h: calc(150 * var(--u)); }
+  .stage[data-mode="freeform"] .wHbar    { --x: 2.5%;  --y: calc(356 * var(--u)); --w: 22%;   --h: calc(120 * var(--u)); }
+  .stage[data-mode="freeform"] .wRadar   { --x: 2.5%;  --y: calc(492 * var(--u)); --w: 22%;   --h: calc(130 * var(--u)); }
+  .stage[data-mode="freeform"] .wArea    { --x: 75.5%; --y: calc(24 * var(--u));  --w: 22%;   --h: calc(130 * var(--u)); }
+  .stage[data-mode="freeform"] .wDonut   { --x: 75.5%; --y: calc(170 * var(--u)); --w: 22%;   --h: calc(150 * var(--u)); }
+  .stage[data-mode="freeform"] .wScatter { --x: 75.5%; --y: calc(336 * var(--u)); --w: 22%;   --h: calc(150 * var(--u)); }
+  .stage[data-mode="freeform"] .wStack   { --x: 75.5%; --y: calc(502 * var(--u)); --w: 22%;   --h: calc(120 * var(--u)); }
+  .stage[data-mode="freeform"] .wText    { --x: 29%;   --y: calc(24 * var(--u));  --w: 13%;   --h: calc(116 * var(--u)); }
+  .stage[data-mode="freeform"] .wGauge   { --x: 43.5%; --y: calc(24 * var(--u));  --w: 13%;   --h: calc(116 * var(--u)); }
+  .stage[data-mode="freeform"] .wLine    { --x: 58%;   --y: calc(24 * var(--u));  --w: 13%;   --h: calc(116 * var(--u)); }
+  .stage[data-mode="freeform"] .wTextB   { --x: 29%;   --y: calc(560 * var(--u)); --w: 13%;   --h: calc(80 * var(--u)); }
+  .stage[data-mode="freeform"] .wHeat    { --x: 43.5%; --y: calc(560 * var(--u)); --w: 13%;   --h: calc(80 * var(--u)); }
+  .stage[data-mode="freeform"] .wTree    { --x: 58%;   --y: calc(560 * var(--u)); --w: 13%;   --h: calc(80 * var(--u)); }
 
   /* Mode 2: single-page report. Rows: full, 3 thirds, 2 halves, 3 thirds, 2 halves, 3 thirds. */
-  .stage[data-mode="single"] .wText    { --x: 13.5%; --y: 156px; --w: 73%;   --h: 44px; }
-  .stage[data-mode="single"] .wBar     { --x: 13.5%; --y: 210px; --w: 23%;   --h: 72px; }
-  .stage[data-mode="single"] .wPie     { --x: 38.5%; --y: 210px; --w: 23%;   --h: 72px; }
-  .stage[data-mode="single"] .wGauge   { --x: 63.5%; --y: 210px; --w: 23%;   --h: 72px; }
-  .stage[data-mode="single"] .wLine    { --x: 13.5%; --y: 292px; --w: 35.5%; --h: 72px; }
-  .stage[data-mode="single"] .wStack   { --x: 51%;   --y: 292px; --w: 35.5%; --h: 72px; }
-  .stage[data-mode="single"] .wDonut   { --x: 13.5%; --y: 374px; --w: 23%;   --h: 72px; }
-  .stage[data-mode="single"] .wScatter { --x: 38.5%; --y: 374px; --w: 23%;   --h: 72px; }
-  .stage[data-mode="single"] .wHbar    { --x: 63.5%; --y: 374px; --w: 23%;   --h: 72px; }
-  .stage[data-mode="single"] .wArea    { --x: 13.5%; --y: 456px; --w: 35.5%; --h: 72px; }
-  .stage[data-mode="single"] .wTextB   { --x: 51%;   --y: 456px; --w: 35.5%; --h: 72px; }
-  .stage[data-mode="single"] .wRadar   { --x: 13.5%; --y: 538px; --w: 23%;   --h: 72px; }
-  .stage[data-mode="single"] .wHeat    { --x: 38.5%; --y: 538px; --w: 23%;   --h: 72px; }
-  .stage[data-mode="single"] .wTree    { --x: 63.5%; --y: 538px; --w: 23%;   --h: 72px; }
+  .stage[data-mode="single"] .wText    { --x: 13.5%; --y: calc(156 * var(--u)); --w: 73%;   --h: calc(44 * var(--u)); }
+  .stage[data-mode="single"] .wBar     { --x: 13.5%; --y: calc(210 * var(--u)); --w: 23%;   --h: calc(72 * var(--u)); }
+  .stage[data-mode="single"] .wPie     { --x: 38.5%; --y: calc(210 * var(--u)); --w: 23%;   --h: calc(72 * var(--u)); }
+  .stage[data-mode="single"] .wGauge   { --x: 63.5%; --y: calc(210 * var(--u)); --w: 23%;   --h: calc(72 * var(--u)); }
+  .stage[data-mode="single"] .wLine    { --x: 13.5%; --y: calc(292 * var(--u)); --w: 35.5%; --h: calc(72 * var(--u)); }
+  .stage[data-mode="single"] .wStack   { --x: 51%;   --y: calc(292 * var(--u)); --w: 35.5%; --h: calc(72 * var(--u)); }
+  .stage[data-mode="single"] .wDonut   { --x: 13.5%; --y: calc(374 * var(--u)); --w: 23%;   --h: calc(72 * var(--u)); }
+  .stage[data-mode="single"] .wScatter { --x: 38.5%; --y: calc(374 * var(--u)); --w: 23%;   --h: calc(72 * var(--u)); }
+  .stage[data-mode="single"] .wHbar    { --x: 63.5%; --y: calc(374 * var(--u)); --w: 23%;   --h: calc(72 * var(--u)); }
+  .stage[data-mode="single"] .wArea    { --x: 13.5%; --y: calc(456 * var(--u)); --w: 35.5%; --h: calc(72 * var(--u)); }
+  .stage[data-mode="single"] .wTextB   { --x: 51%;   --y: calc(456 * var(--u)); --w: 35.5%; --h: calc(72 * var(--u)); }
+  .stage[data-mode="single"] .wRadar   { --x: 13.5%; --y: calc(538 * var(--u)); --w: 23%;   --h: calc(72 * var(--u)); }
+  .stage[data-mode="single"] .wHeat    { --x: 38.5%; --y: calc(538 * var(--u)); --w: 23%;   --h: calc(72 * var(--u)); }
+  .stage[data-mode="single"] .wTree    { --x: 63.5%; --y: calc(538 * var(--u)); --w: 23%;   --h: calc(72 * var(--u)); }
 
   /* Mode 3: multi-page report. Page one holds the first nine tiles, page two the other five. */
-  .stage[data-mode="multi"] .wText    { --x: 5.5%;   --y: 156px; --w: 41%;   --h: 44px; }
-  .stage[data-mode="multi"] .wBar     { --x: 5.5%;   --y: 212px; --w: 12.8%; --h: 118px; }
-  .stage[data-mode="multi"] .wPie     { --x: 19.65%; --y: 212px; --w: 12.8%; --h: 118px; }
-  .stage[data-mode="multi"] .wGauge   { --x: 33.8%;  --y: 212px; --w: 12.7%; --h: 118px; }
-  .stage[data-mode="multi"] .wLine    { --x: 5.5%;   --y: 342px; --w: 19.7%; --h: 118px; }
-  .stage[data-mode="multi"] .wStack   { --x: 26.8%;  --y: 342px; --w: 19.7%; --h: 118px; }
-  .stage[data-mode="multi"] .wDonut   { --x: 5.5%;   --y: 472px; --w: 12.8%; --h: 118px; }
-  .stage[data-mode="multi"] .wScatter { --x: 19.65%; --y: 472px; --w: 12.8%; --h: 118px; }
-  .stage[data-mode="multi"] .wHbar    { --x: 33.8%;  --y: 472px; --w: 12.7%; --h: 118px; }
-  .stage[data-mode="multi"] .wArea    { --x: 53.5%;  --y: 156px; --w: 19.7%; --h: 200px; }
-  .stage[data-mode="multi"] .wTextB   { --x: 74.8%;  --y: 156px; --w: 19.7%; --h: 200px; }
-  .stage[data-mode="multi"] .wRadar   { --x: 53.5%;  --y: 368px; --w: 12.8%; --h: 200px; }
-  .stage[data-mode="multi"] .wHeat    { --x: 67.65%; --y: 368px; --w: 12.8%; --h: 200px; }
-  .stage[data-mode="multi"] .wTree    { --x: 81.8%;  --y: 368px; --w: 12.7%; --h: 200px; }
+  .stage[data-mode="multi"] .wText    { --x: 5.5%;   --y: calc(156 * var(--u)); --w: 41%;   --h: calc(44 * var(--u)); }
+  .stage[data-mode="multi"] .wBar     { --x: 5.5%;   --y: calc(212 * var(--u)); --w: 12.8%; --h: calc(118 * var(--u)); }
+  .stage[data-mode="multi"] .wPie     { --x: 19.65%; --y: calc(212 * var(--u)); --w: 12.8%; --h: calc(118 * var(--u)); }
+  .stage[data-mode="multi"] .wGauge   { --x: 33.8%;  --y: calc(212 * var(--u)); --w: 12.7%; --h: calc(118 * var(--u)); }
+  .stage[data-mode="multi"] .wLine    { --x: 5.5%;   --y: calc(342 * var(--u)); --w: 19.7%; --h: calc(118 * var(--u)); }
+  .stage[data-mode="multi"] .wStack   { --x: 26.8%;  --y: calc(342 * var(--u)); --w: 19.7%; --h: calc(118 * var(--u)); }
+  .stage[data-mode="multi"] .wDonut   { --x: 5.5%;   --y: calc(472 * var(--u)); --w: 12.8%; --h: calc(118 * var(--u)); }
+  .stage[data-mode="multi"] .wScatter { --x: 19.65%; --y: calc(472 * var(--u)); --w: 12.8%; --h: calc(118 * var(--u)); }
+  .stage[data-mode="multi"] .wHbar    { --x: 33.8%;  --y: calc(472 * var(--u)); --w: 12.7%; --h: calc(118 * var(--u)); }
+  .stage[data-mode="multi"] .wArea    { --x: 53.5%;  --y: calc(156 * var(--u)); --w: 19.7%; --h: calc(200 * var(--u)); }
+  .stage[data-mode="multi"] .wTextB   { --x: 74.8%;  --y: calc(156 * var(--u)); --w: 19.7%; --h: calc(200 * var(--u)); }
+  .stage[data-mode="multi"] .wRadar   { --x: 53.5%;  --y: calc(368 * var(--u)); --w: 12.8%; --h: calc(200 * var(--u)); }
+  .stage[data-mode="multi"] .wHeat    { --x: 67.65%; --y: calc(368 * var(--u)); --w: 12.8%; --h: calc(200 * var(--u)); }
+  .stage[data-mode="multi"] .wTree    { --x: 81.8%;  --y: calc(368 * var(--u)); --w: 12.7%; --h: calc(200 * var(--u)); }
 
   /* ---- Scene 5, download ---- */
   .stage[data-scene="download"] .widget {
     --x: 50%;
-    --y: 300px;
+    --y: calc(300 * var(--u));
     --w: 0%;
     --h: 0px;
   }
@@ -967,9 +983,9 @@
   .stage[data-scene="download"] .sheetOne,
   .stage[data-scene="download"] .sheetTwo {
     inset-inline-start: 46%;
-    inset-block-start: 250px;
+    inset-block-start: calc(250 * var(--u));
     inline-size: 8%;
-    block-size: 100px;
+    block-size: calc(100 * var(--u));
   }
 
   .s5Pdf {
@@ -1009,7 +1025,7 @@
   }
 
   .dock {
-    inset-block-end: 18px;
+    inset-block-end: calc(18 * var(--u));
   }
 }
 
