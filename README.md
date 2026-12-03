@@ -28,4 +28,3 @@ Then open <http://localhost:3000>.
 | Path | What it is |
 | --- | --- |
 | `frontend/` | The application |
-| `.claude/` | Agent configuration for this project |
