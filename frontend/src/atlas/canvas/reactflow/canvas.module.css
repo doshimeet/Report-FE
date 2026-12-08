@@ -3,13 +3,13 @@
    class names need `:global()` here.
 
    PROPOSED values (R-35), copied from the landing hero so the canvas and the hero feel alike:
-   the easing, the 16px sheet radius, the navy-tinted shadow (built from `--accent-foreground`,
+   the easing, the 22px sheet radius (the theme's card radius), the navy-tinted shadow (built from `--accent-foreground`,
    which is brand/navy, so no new colour) and the 0.7s glide. None is in FOUNDATIONS.md. */
 .flow {
   --canvas-ease: cubic-bezier(0.22, 1, 0.36, 1);
   --canvas-glide: 0.7s;
   --canvas-sheet-in: 0.55s;
-  --canvas-radius-sheet: 18px;
+  --canvas-radius-sheet: 22px;
   --canvas-shade: color-mix(in srgb, var(--accent-foreground) 14%, transparent);
   --canvas-shade-soft: color-mix(in srgb, var(--accent-foreground) 6%, transparent);
   --canvas-shadow-sheet:
@@ -93,10 +93,10 @@
   }
 }
 
-/* While a resize drag runs, no glide: the dragged width must follow the pointer. Placed after the
-   rule above so it wins at equal specificity. On release the attribute goes off in the same render
-   as the new size, so the report modes glide from the pointer width to the snapped width. */
-.flow[data-resizing="true"] :global(.react-flow__node) {
+/* While a resize drag runs, the widget under the pointer has no glide: its size must follow the
+   pointer. The widgets it pushes aside still glide out of its way. On release the class goes off in
+   the same render as the new size, so it glides from the pointer size to the snapped size. */
+.flow :global(.react-flow__node).resizingNode {
   transition: none;
 }
 

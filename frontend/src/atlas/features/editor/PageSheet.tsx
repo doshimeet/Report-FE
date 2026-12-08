@@ -56,7 +56,11 @@ export function PageSheet({
             tabIndex={-1}
             aria-pressed={selected}
             aria-label={messages.canvas.selectPage(number)}
-            onClick={() => onSelect(page)}
+            onClick={(event) => {
+              // The frame around it selects the page on a click too: one toggle, not two.
+              event.stopPropagation();
+              onSelect(page);
+            }}
             className="nodrag pointer-events-auto h-6 rounded-full px-2.5 text-[11px] font-bold tracking-[0.08em] uppercase"
           >
             {messages.layout.pageTitle(number)}

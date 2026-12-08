@@ -478,6 +478,8 @@ export const messages = {
     // Drag-to-resize is a pointer shortcut (aria-hidden); the Size control stays the keyboard path.
     // One polite announcement per committed change (R-19).
     announceResized: (title: string, size: string) => `Resized ${title} to ${size}`,
+    announcePushed: (title: string, others: number) =>
+      `Resized ${title}. Moved ${others === 1 ? "1 other widget" : `${others} other widgets`} out of its way, so nothing overlaps.`,
     announceReflowed: (title: string, others: number) =>
       `Resized ${title}. ${others === 1 ? "1 widget beside it was" : `${others} widgets beside it were`} resized to fill the row.`,
     announceMoved: (title: string) => `Moved ${title}`,
@@ -497,6 +499,33 @@ export const messages = {
     announceLayoutOnPage: (name: string, page: number) => `Applied ${name} to page ${page}`,
     noRoomToResize: (title: string) => `There is no room to resize ${title} here. Move the widget next to it first.`,
     dimensions: (width: number, height: number) => `${width} by ${height}`,
+    announceAddedToPage: (kind: string, page: number) => `Added ${kind} to page ${page}`,
+    announcePageFull: (kind: string, page: number) =>
+      `Page ${page} has no room left, so ${kind} was added at the end of the report`,
+  },
+  // The context of the page selected as a whole: in the Add tab (where new widgets go) and in the
+  // Properties tab (the page's own details and actions).
+  pageContext: {
+    addingTo: (page: number) => `Adding to page ${page}`,
+    addingToEnd: "Adding to the end of the report",
+    addingHintNone: "Select a page on the canvas or in the outline to add widgets onto it.",
+    addingHintFull: "This page is full, so new widgets go to the end of the report.",
+    roomFor: (size: string) => `Room for a ${size.toLowerCase()} widget or smaller`,
+    clear: "Clear page selection",
+    title: (page: number) => `Page ${page}`,
+    ofPages: (page: number, total: number) => `${page} of ${total}`,
+    widgetsHeading: "On this page",
+    noWidgets: "No widgets on this page yet.",
+    selectWidget: (title: string) => `Select ${title}`,
+    detailsHeading: "Page details",
+    widgetCount: "Widgets",
+    room: "Free room",
+    roomNone: "None",
+    layout: "Page layout",
+    layoutNone: "None",
+    orientation: "Orientation",
+    addHere: "Add a widget here",
+    deletePage: "Delete this page",
   },
   layout: {
     toolbarLabel: "Report layout",

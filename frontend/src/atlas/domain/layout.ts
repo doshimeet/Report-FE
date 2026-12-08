@@ -295,6 +295,191 @@ export function reflowResize(
   return changes;
 }
 
+/** One widget's change after a resize, with the freeform position when it was pushed there. */
+export interface PushChange extends ResizeChange {
+  position?: Point;
+}
+
+interface PushBox {
+  id: string;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+/** Pushes boxes out of the way of `movedId` after it changed size, so nothing overlaps. A box that
+ *  sat wholly to the right of the moved box's OLD size is pushed right (the width grew into it); any
+ *  other is pushed down. A pushed box pushes the boxes it now meets in turn. With bounds, a push
+ *  right that would leave the page goes down instead, and a push down past the bottom marks the box
+ *  as having no room (`overflow`). Pure; returns the boxes that moved. */
+function pushApart(
+  boxes: PushBox[],
+  movedId: string,
+  before: PushBox,
+  bounds: { width: number; height: number } | null
+): { moved: Map<string, PushBox>; overflow: Set<string> } {
+  const current = new Map(boxes.map((box) => [box.id, { ...box }]));
+  const previous = new Map(boxes.map((box) => [box.id, { ...box }]));
+  previous.set(movedId, before);
+  const moved = new Map<string, PushBox>();
+  const overflow = new Set<string>();
+  const queue = [movedId];
+  // Each push moves a box strictly right or down, so this ends; the cap is a guard only.
+  for (let guard = 0; queue.length > 0 && guard < boxes.length * boxes.length + 10; guard += 1) {
+    const pusher = current.get(queue.shift() as string);
+    if (!pusher || overflow.has(pusher.id)) continue;
+    const old = previous.get(pusher.id) ?? pusher;
+    for (const box of current.values()) {
+      if (box.id === pusher.id || box.id === movedId || overflow.has(box.id)) continue;
+      if (!overlaps(pusher, box, WIDGET_GAP - FIT_EPSILON)) continue;
+      previous.set(box.id, { ...box });
+      const right = box.x >= old.x + old.w - FIT_EPSILON;
+      let next = right
+        ? { ...box, x: pusher.x + pusher.w + WIDGET_GAP }
+        : { ...box, y: pusher.y + pusher.h + WIDGET_GAP };
+      if (bounds && next.x + next.w > bounds.width + FIT_EPSILON) {
+        next = { ...box, y: pusher.y + pusher.h + WIDGET_GAP };
+      }
+      if (bounds && next.y + next.h > bounds.height + FIT_EPSILON) {
+        overflow.add(box.id);
+        moved.delete(box.id);
+        continue;
+      }
+      current.set(box.id, next);
+      moved.set(box.id, next);
+      queue.push(box.id);
+    }
+  }
+  return { moved, overflow };
+}
+
+/** Everything a resize changes, in every layout, so a widget that grows pushes the others away and
+ *  never covers one:
+ *  - report modes with rows: the row re-fits (see `reflowResize`), and taller rows move the next ones
+ *    down (onto the next page when the page is full);
+ *  - freeform: widgets in the way are pushed right (when the width grew into them) or down, in turn;
+ *  - the free (pinned) layout: pinned widgets on the same page are pushed the same way inside the
+ *    page, and one with no room left is handed back to the flow (it takes the next free place). The
+ *    flowing widgets arrange around the pinned ones by themselves.
+ *  The first change is always the resized widget itself. Pure. A layout change, never a version. */
+export function resizeChanges(
+  widgets: WidgetModel[],
+  layout: Pick<LayoutResult, "mode" | "orientation" | "positions" | "pages">,
+  id: string,
+  width: number,
+  height: number
+): PushChange[] {
+  const target = widgets.find((widget) => widget.id === id);
+  if (!target) return [];
+  const changes = reportResizeChanges(widgets, layout, target, width, height);
+  if (layout.mode === "freeform") return changes;
+  // The freeform positions are kept for when the person goes back to freeform: the widgets in the
+  // way there are pushed too, so that view never shows two on top of each other either.
+  const freeform = freeformPushes(widgets, target, width, height);
+  for (const push of freeform) {
+    const existing = changes.find((change) => change.id === push.id);
+    if (existing) existing.position = push.position;
+    else changes.push(push);
+  }
+  return changes;
+}
+
+function freeformPushes(
+  widgets: WidgetModel[],
+  target: WidgetModel,
+  width: number,
+  height: number
+): PushChange[] {
+  const box = (widget: WidgetModel): PushBox => ({
+    id: widget.id,
+    x: widget.position.x,
+    y: widget.position.y,
+    w: widgetWidth(widget),
+    h: widgetHeight(widget),
+  });
+  const boxes = widgets.map((widget) =>
+    widget.id === target.id ? { ...box(widget), w: width, h: height } : box(widget)
+  );
+  const { moved } = pushApart(boxes, target.id, box(target), null);
+  return [...moved.values()].map((moved) => ({
+    id: moved.id,
+    patch: {},
+    position: { x: moved.x, y: moved.y },
+  }));
+}
+
+function reportResizeChanges(
+  widgets: WidgetModel[],
+  layout: Pick<LayoutResult, "mode" | "orientation" | "positions" | "pages">,
+  target: WidgetModel,
+  width: number,
+  height: number
+): PushChange[] {
+  const id = target.id;
+  const pinnedLayout = layout.mode !== "freeform" && widgets.some((widget) => widget.placement);
+  if (layout.mode !== "freeform" && !pinnedLayout) {
+    return reflowResize(widgets, layout.mode, id, width, height);
+  }
+  const own: PushChange = { id, patch: dimensionsPatch(width, height) };
+  const before = (widget: WidgetModel, at: Point): PushBox => ({
+    id: widget.id,
+    x: at.x,
+    y: at.y,
+    w: widgetWidth(widget),
+    h: widgetHeight(widget),
+  });
+
+  if (layout.mode === "freeform") return [own, ...freeformPushes(widgets, target, width, height)];
+
+  // The free layout: only a pinned widget pushes, inside its own page.
+  const at = layout.positions[id];
+  const frame = at
+    ? layout.pages.find((page) => page.widgetIds.includes(id))
+    : undefined;
+  if (!target.placement || !at || !frame) return [own];
+  const originX = frame.origin.x + PAGE_PADDING;
+  const originY = frame.origin.y + PAGE_PADDING + PAGE_HEADER_HEIGHT;
+  const contentHeight = pageContentHeight(layout.orientation);
+  const baseY = layout.mode === "multi" ? frame.index * pageStride(layout.orientation) : 0;
+  const local = (point: Point) => ({ x: point.x - originX, y: point.y - originY });
+
+  // The resized widget stays inside the page: it moves up or left when it would cross the edge.
+  const start = local(at);
+  const x = clamp(start.x, 0, Math.max(0, PAGE_WIDTH - width));
+  const y = layout.mode === "multi" ? clamp(start.y, 0, Math.max(0, contentHeight - height)) : start.y;
+  if (x !== start.x || y !== start.y) own.patch = { ...own.patch, placement: { x, y: baseY + y } };
+
+  const boxes: PushBox[] = [{ id, x, y, w: width, h: height }];
+  for (const widget of widgets) {
+    if (widget.id === id || !widget.placement || !frame.widgetIds.includes(widget.id)) continue;
+    const point = layout.positions[widget.id];
+    if (point) boxes.push(before(widget, local(point)));
+  }
+  const bounds =
+    layout.mode === "multi" ? { width: PAGE_WIDTH, height: contentHeight } : { width: PAGE_WIDTH, height: Infinity };
+  const { moved, overflow } = pushApart(boxes, id, { ...before(target, start) }, bounds);
+  const changes: PushChange[] = [own];
+  for (const box of moved.values()) {
+    changes.push({ id: box.id, patch: { placement: { x: box.x, y: baseY + box.y } } });
+  }
+  for (const other of overflow) changes.push({ id: other, patch: { placement: undefined } });
+  return changes;
+}
+
+/** The widgets with a set of resize changes applied (for a live preview while dragging). Pure. */
+export function applyResizeChanges(widgets: WidgetModel[], changes: PushChange[]): WidgetModel[] {
+  if (changes.length === 0) return widgets;
+  const byId = new Map(changes.map((change) => [change.id, change]));
+  return widgets.map((widget) => {
+    const change = byId.get(widget.id);
+    if (!change) return widget;
+    const next: WidgetModel = { ...widget, ...change.patch };
+    if (change.position) next.position = change.position;
+    return next;
+  });
+}
+
 /** The widgets an output (the PDF) is made from: the visible ones. A hidden widget's page break is
  *  carried to the next visible widget, so hiding the first widget of a page does not merge the page
  *  into the previous one. Pure. */
@@ -699,6 +884,45 @@ export function dropPlan(
     placement: { x: best.x, y: multi ? frame.index * pageStride(layout.orientation) + best.y : best.y },
     rect: { x: originX + best.x, y: originY + best.y, width: w, height: h },
   };
+}
+
+/** Free room on one page for a new widget of this size: the first place in reading order (top to
+ *  bottom, then left to right) that is inside the page and a gap away from every widget drawn on it.
+ *  Candidates are the page's corner and the places just right of or below each widget, so a new
+ *  widget lines up with the others. Returns the placement (report space, as `placement` stores it),
+ *  or null when the page is full. Report modes only. Pure. */
+export function freeSpotOnPage(
+  widgets: WidgetModel[],
+  layout: Pick<LayoutResult, "mode" | "orientation" | "pages" | "positions">,
+  pageIndex: number,
+  width: number,
+  height: number
+): Point | null {
+  if (layout.mode === "freeform") return null;
+  const frame = layout.pages[pageIndex];
+  if (!frame) return null;
+  const originX = frame.origin.x + PAGE_PADDING;
+  const originY = frame.origin.y + PAGE_PADDING + PAGE_HEADER_HEIGHT;
+  const multi = layout.mode === "multi";
+  const contentHeight = multi ? pageContentHeight(layout.orientation) : Infinity;
+  const rects: Rect[] = [];
+  for (const widget of widgets) {
+    const at = layout.positions[widget.id];
+    if (!at || !frame.widgetIds.includes(widget.id)) continue;
+    rects.push({ x: at.x - originX, y: at.y - originY, w: widgetWidth(widget), h: widgetHeight(widget) });
+  }
+  const xs = [...new Set([0, ...rects.map((r) => r.x + r.w + WIDGET_GAP)])];
+  const ys = [...new Set([0, ...rects.map((r) => r.y + r.h + WIDGET_GAP)])].sort((a, b) => a - b);
+  xs.sort((a, b) => a - b);
+  for (const y of ys) {
+    for (const x of xs) {
+      if (x + width > PAGE_WIDTH + FIT_EPSILON || y + height > contentHeight + FIT_EPSILON) continue;
+      const rect = { x, y, w: width, h: height };
+      if (rects.some((r) => overlaps(rect, r, WIDGET_GAP - FIT_EPSILON))) continue;
+      return { x, y: (multi ? frame.index * pageStride(layout.orientation) : 0) + y };
+    }
+  }
+  return null;
 }
 
 /** Whether a pinned widget can take this size where it is drawn without overlapping another pinned

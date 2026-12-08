@@ -37,6 +37,9 @@ export interface CanvasProps {
    *  on release, and only when the size differs from the current one. A layout change, never a
    *  widget version (R-14). Absent: no handles are drawn. */
   onResize?: (id: string, dimensions: { width: number; height: number }) => void;
+  /** The live size while a resize handle is dragged (null when the drag ends or is cancelled), so
+   *  the caller can push the other widgets aside as the widget grows. Called on every pointer move. */
+  onResizePreview?: (preview: { id: string; width: number; height: number } | null) => void;
   /** Whether a widget shows the resize handle (false while it is edited in place). Default true. */
   canResize?: (widget: WidgetModel) => boolean;
   /** Visible names of the preset sizes, for the pill shown while dragging. Required with `onResize`. */

@@ -131,6 +131,7 @@ function Canvas({
   onDropWidget,
   onReorder,
   onResize,
+  onResizePreview,
   canResize,
   sizeLabels,
   mode = "freeform",
@@ -150,7 +151,15 @@ function Canvas({
 
   // The live width while a resize handle is dragged. Only this changes per pointer move; the widget
   // content is not rebuilt for it (see `baseNodes` and `nodes`).
-  const [preview, setPreview] = useState<ResizePreview | null>(null);
+  const [preview, setPreviewState] = useState<ResizePreview | null>(null);
+  // The caller hears about the live size too, so it can push the other widgets aside.
+  const setPreview = useCallback(
+    (next: ResizePreview | null) => {
+      setPreviewState(next);
+      onResizePreview?.(next);
+    },
+    [onResizePreview]
+  );
 
   // Report modes: where the dragged widget is right now (it follows the pointer; the layout does not
   // change until the drop).
@@ -326,6 +335,7 @@ function Canvas({
     canResize,
     sizeLabels,
     drag,
+    setPreview,
   ]);
 
   // While dragging, only the dragged node changes: its width and height follow the pointer.
@@ -337,6 +347,8 @@ function Canvas({
             ...node,
             style: { width: preview.width, height: preview.height },
             data: { ...node.data, preview },
+            // Only the widget under the pointer follows it without a glide; the pushed ones glide.
+            className: styles.resizingNode,
           } as FlowNode)
         : node
     );
@@ -411,7 +423,7 @@ function Canvas({
       aria-label={ariaLabel}
       className={styles.flow}
       // No glide while a widget is dragged in a report mode: it would lag behind the pointer.
-      data-transition={(!freeform && !drag) || transitioning}
+      data-transition={(!freeform && !drag) || transitioning || preview !== null}
       data-resizing={preview !== null}
       nodes={nodes}
       edges={[]}

@@ -19,11 +19,12 @@ import {
   type PageLayoutId,
 } from "@/atlas/domain/page-layout";
 import {
+  applyResizeChanges,
   pageContentHeight,
   pageStride,
-  pinnedSizeFits,
-  reflowResize,
+  freeSpotOnPage,
   reorderPages,
+  resizeChanges,
   type DropPlan,
   type PageOrientation,
 } from "@/atlas/domain/layout";
@@ -40,11 +41,11 @@ import {
   WIDGET_WIDTH,
   createWidgetId,
   widgetHeight,
-  widgetWidth,
   type Point,
   type WidgetKind,
   type WidgetModel,
   type WidgetPatch,
+  type WidgetSize,
 } from "@/atlas/domain/widget";
 import { EmptySlot } from "./EmptySlot";
 import { usePanes } from "./use-panes";
@@ -145,6 +146,42 @@ export function useEditorScreen() {
   const printEmptyMessage =
     widgets.length === 0 ? messages.print.noWidgets : messages.print.allHidden;
 
+  // While a resize handle is dragged, the canvas shows the report as it will be on release: the
+  // widgets in the way are pushed aside live, so the growing widget never covers one.
+  const [resizePreview, setResizePreview] = useState<
+    { id: string; width: number; height: number } | null
+  >(null);
+  const previewWidgets = useMemo(
+    () =>
+      resizePreview
+        ? applyResizeChanges(
+            widgets,
+            resizeChanges(widgets, layout, resizePreview.id, resizePreview.width, resizePreview.height)
+          )
+        : widgets,
+    [widgets, layout, resizePreview]
+  );
+  const canvasLayout = useMemo(
+    () =>
+      previewWidgets === widgets
+        ? layout
+        : computeLayout(previewWidgets, layoutMode, { preset, placeholders: true, minPages, orientation }),
+    [previewWidgets, widgets, layout, layoutMode, preset, minPages, orientation]
+  );
+  // The dragged widget keeps its stored size here: the canvas draws it at the pointer size itself,
+  // and its handle compares the final size with the stored one to decide whether to commit.
+  const canvasWidgets = useMemo(
+    () =>
+      resizePreview && previewWidgets !== widgets
+        ? previewWidgets.map((widget) =>
+            widget.id === resizePreview.id
+              ? (widgets.find((original) => original.id === widget.id) ?? widget)
+              : widget
+          )
+        : widgets,
+    [previewWidgets, widgets, resizePreview]
+  );
+
   const outline = useMemo(() => buildOutline(widgets, layout), [widgets, layout]);
 
   // The page selected as a whole, only while it exists (the pages change as widgets move) and a
@@ -156,48 +193,130 @@ export function useEditorScreen() {
 
   const selectedWidget = widgets.find((w) => w.id === selectedId) ?? null;
 
+  // The context of the selected page, for the Add and Properties tabs: what is on it, how much room
+  // is left (the widest preset size that still fits), and its layout.
+  const pageContext = useMemo(() => {
+    if (selectedPage === null) return null;
+    const frame = layout.pages[selectedPage];
+    if (!frame) return null;
+    const room =
+      [...WIDGET_SIZES]
+        .reverse()
+        .find((size) => freeSpotOnPage(widgets, layout, selectedPage, WIDGET_WIDTH[size], WIDGET_HEIGHT)) ??
+      null;
+    const layoutId = pageLayoutIds[selectedPage] as PageLayoutId | undefined;
+    return {
+      index: selectedPage,
+      total: layout.pages.length,
+      widgets: frame.widgetIds.flatMap((id) => {
+        const widget = widgets.find((w) => w.id === id);
+        return widget
+          ? [{ id, title: widget.title || messages.widget.untitled, icon: getWidgetDefinition(widget.content.kind).icon }]
+          : [];
+      }),
+      room: room ? messages.properties.sizes[room] : null,
+      layoutName: layoutId ? messages.pageLayout.presets[layoutId] : null,
+      orientation: messages.editorShell.orientations[orientation],
+    };
+  }, [selectedPage, layout, widgets, pageLayoutIds, orientation]);
+
   const generateOne = flow.generateOne;
   const addAt = useCallback(
-    (kind: WidgetKind, position: Point) => {
+    (
+      kind: WidgetKind,
+      position: Point,
+      onPage?: { size: WidgetSize; placement: Point }
+    ): WidgetModel | null => {
       // A type of the API is added there, at the end of the last page.
       if (isApiType(kind)) {
         void addLiveWidget(kind);
-        return;
+        return null;
       }
       const definition = getWidgetDefinition(kind);
       const widget: WidgetModel = {
         id: createWidgetId(),
         position,
         // With a preset, a new widget takes the next slot (widgets before it, mod slot count).
-        size: preset ? sizeForSlot(preset, widgets.length) : (definition.defaultSize ?? "half"),
+        size: onPage?.size ?? (preset ? sizeForSlot(preset, widgets.length) : (definition.defaultSize ?? "half")),
         ...definition.create(),
         proposed: true,
+        ...(onPage ? { placement: onPage.placement } : {}),
       };
       addWidget(widget);
-      select(widget.id);
+      // Added onto a selected page: the page stays selected, so the next one goes there too.
+      if (onPage) requestReveal(widget.id);
+      else select(widget.id);
       // A data widget fills itself straight away from the request (sample data, R-37).
       // Rich text has its starter sections and needs no run either.
       if ((widget.isSample && "data" in widget.content) || widget.content.kind === "richtext") {
         generateOne(widget.id);
       }
+      return widget;
     },
-    [addWidget, select, preset, widgets.length, generateOne]
+    [addWidget, select, requestReveal, preset, widgets.length, generateOne]
   );
 
+  // Adds a widget onto one page of a report mode, in its first free room (it is placed there, so it
+  // stays on the page). When the page is full it joins the end of the report, and that is said.
+  const addToPage = useCallback(
+    (kind: WidgetKind, pageIndex: number) => {
+      const position = { x: ADD_ORIGIN.x, y: lowestFreeY(widgets) };
+      const definition = getWidgetDefinition(kind);
+      const wanted: WidgetSize = preset
+        ? sizeForSlot(preset, widgets.length)
+        : (definition.defaultSize ?? "half");
+      const label = definition.label;
+      // Some kinds start taller than the default (the map), so the room is looked for at their height.
+      const draft: Partial<WidgetModel> = definition.create();
+      const height = draft.height ?? WIDGET_HEIGHT;
+      // The size it would have, then smaller ones, so a narrower gap still takes it.
+      const sizes = WIDGET_SIZES.filter((size) => WIDGET_WIDTH[size] <= WIDGET_WIDTH[wanted]).reverse();
+      for (const size of sizes) {
+        const placement = freeSpotOnPage(widgets, layout, pageIndex, WIDGET_WIDTH[size], height);
+        if (!placement) continue;
+        addAt(kind, position, { size, placement });
+        announceOutline(messages.canvas.announceAddedToPage(label, pageIndex + 1));
+        return;
+      }
+      const added = addAt(kind, position);
+      if (added) requestReveal(added.id);
+      announceOutline(messages.canvas.announcePageFull(label, pageIndex + 1));
+    },
+    [addAt, widgets, preset, layout, announceOutline, requestReveal]
+  );
+
+  // The Add buttons (the Add tab and the dock). With a page selected in a report mode, the widget
+  // goes onto that page; otherwise it joins the end of the report.
   const addWidgetStaggered = useCallback(
     (kind: WidgetKind) => {
-      addAt(kind, { x: ADD_ORIGIN.x, y: lowestFreeY(widgets) });
+      if (selectedPage === null || layoutMode === "freeform" || isApiType(kind)) {
+        addAt(kind, { x: ADD_ORIGIN.x, y: lowestFreeY(widgets) });
+        return;
+      }
+      addToPage(kind, selectedPage);
     },
-    [addAt, widgets]
+    [addAt, addToPage, widgets, selectedPage, layoutMode]
   );
 
-  // In the report modes the drop position is ignored: the new widget joins the flow, last.
+  // Dropped from the palette. Freeform: where it was dropped. A report mode: onto the page under the
+  // pointer when there is one (in its first free room), else the selected page, else the end.
   const dropWidget = useCallback(
     (kind: WidgetKind, position: Point) => {
-      if (layoutMode === "freeform") addAt(kind, position);
+      if (layoutMode === "freeform") {
+        addAt(kind, position);
+        return;
+      }
+      const page = layout.pages.find(
+        (frame) =>
+          position.x >= frame.origin.x &&
+          position.x <= frame.origin.x + frame.size.width &&
+          position.y >= frame.origin.y &&
+          position.y <= frame.origin.y + frame.size.height
+      );
+      if (page && !isApiType(kind)) addToPage(kind, page.index);
       else addWidgetStaggered(kind);
     },
-    [layoutMode, addAt, addWidgetStaggered]
+    [layoutMode, layout.pages, addAt, addToPage, addWidgetStaggered]
   );
 
   const changeLayoutMode = useCallback(
@@ -425,11 +544,31 @@ export function useEditorScreen() {
     [widgets, titleOf, setWidgetHidden, announceOutline]
   );
 
-  // A pinned widget cannot grow into another pinned widget: nothing overlaps (report modes).
-  const sizeFits = useCallback(
-    (id: string, width: number, height: number) =>
-      layoutMode === "freeform" || pinnedSizeFits(widgets, layout.positions, id, width, height),
-    [layoutMode, widgets, layout.positions]
+  // Applies a resize everywhere it reaches: the widget itself, then every widget it pushed aside (see
+  // `resizeChanges`: nothing is ever covered). Returns how many other widgets moved or re-fitted.
+  const applyResize = useCallback(
+    (id: string, width: number, height: number, extra: WidgetPatch = {}) => {
+      const current = useDraftStore.getState().widgets;
+      const changes = resizeChanges(current, layout, id, width, height);
+      changes.forEach((change, index) => {
+        updateWidget(change.id, index === 0 ? { ...extra, ...change.patch } : change.patch);
+        if (change.position) moveWidget(change.id, change.position);
+      });
+      // What the person sees: in a report mode the kept freeform positions are not on screen.
+      const seen = changes
+        .slice(1)
+        .filter((change) => layoutMode === "freeform" || Object.keys(change.patch).length > 0);
+      const pushed = layoutMode === "freeform" || seen.some((change) => "placement" in change.patch);
+      return { count: seen.length, pushed };
+    },
+    [layout, layoutMode, updateWidget, moveWidget]
+  );
+  const resizeNote = useCallback(
+    (title: string, result: { count: number; pushed: boolean }) =>
+      result.pushed
+        ? messages.canvas.announcePushed(title, result.count)
+        : messages.canvas.announceReflowed(title, result.count),
+    []
   );
 
   const updateSelected = useCallback(
@@ -437,32 +576,23 @@ export function useEditorScreen() {
       if (!selectedId) return;
       const widget = widgets.find((w) => w.id === selectedId);
       if (widget && (patch.size !== undefined || "width" in patch || "height" in patch)) {
-        const resized = patch.size !== undefined || "width" in patch || "height" in patch;
         // A size patch carries the new width and height (absent means the preset width / default height).
-        const width = resized ? (patch.width ?? WIDGET_WIDTH[patch.size ?? widget.size]) : widgetWidth(widget);
-        const height = resized ? (patch.height ?? WIDGET_HEIGHT) : widgetHeight(widget);
-        if (!sizeFits(selectedId, width, height)) {
-          announceOutline(messages.canvas.noRoomToResize(widget.title || messages.widget.untitled));
-          return;
-        }
-        // The row re-fits around the new size (see reflowResize): its own size first, then the
-        // neighbours. The other fields of the patch go with the widget's own change.
+        const width = patch.width ?? WIDGET_WIDTH[patch.size ?? widget.size];
+        const height = patch.height ?? WIDGET_HEIGHT;
+        // The other fields of the patch go with the widget's own change.
         const rest: WidgetPatch = { ...patch };
         delete rest.size;
         delete rest.width;
         delete rest.height;
-        const changes = reflowResize(widgets, layoutMode, selectedId, width, height);
-        changes.forEach((change, index) =>
-          updateWidget(change.id, index === 0 ? { ...rest, ...change.patch } : change.patch)
-        );
-        if (changes.length > 1) {
-          announceOutline(messages.canvas.announceReflowed(widget.title || messages.widget.untitled, changes.length - 1));
+        const result = applyResize(selectedId, width, height, rest);
+        if (result.count > 0) {
+          announceOutline(resizeNote(widget.title || messages.widget.untitled, result));
         }
         return;
       }
       updateWidget(selectedId, patch);
     },
-    [selectedId, widgets, layoutMode, sizeFits, updateWidget, announceOutline]
+    [selectedId, widgets, applyResize, resizeNote, updateWidget, announceOutline]
   );
 
   // Delete is undoable (R-10): the store keeps the last deleted widget. Used by the cross on a
@@ -667,25 +797,15 @@ export function useEditorScreen() {
   // never a widget version (R-14). One polite announcement per commit.
   const resizeWidget = useCallback(
     (id: string, dimensions: { width: number; height: number }) => {
+      setResizePreview(null);
       const widget = useDraftStore.getState().widgets.find((w) => w.id === id);
       if (!widget) return;
-      if (!sizeFits(id, dimensions.width, dimensions.height)) {
-        announceOutline(messages.canvas.noRoomToResize(widget.title || messages.widget.untitled));
-        return;
-      }
-      const changes = reflowResize(
-        useDraftStore.getState().widgets,
-        layoutMode,
-        id,
-        dimensions.width,
-        dimensions.height
-      );
-      for (const change of changes) updateWidget(change.id, change.patch);
+      const result = applyResize(id, dimensions.width, dimensions.height);
       const preset = WIDGET_SIZES.find((size) => WIDGET_WIDTH[size] === dimensions.width);
       const title = widget.title || messages.widget.untitled;
       announceOutline(
-        changes.length > 1
-          ? messages.canvas.announceReflowed(title, changes.length - 1)
+        result.count > 0
+          ? resizeNote(title, result)
           : messages.canvas.announceResized(
               title,
               preset && dimensions.height === WIDGET_HEIGHT
@@ -694,7 +814,7 @@ export function useEditorScreen() {
             )
       );
     },
-    [updateWidget, sizeFits, announceOutline, layoutMode]
+    [applyResize, resizeNote, announceOutline]
   );
 
   // A widget dropped in a report mode. With free room under the drop it is pinned there (no two
@@ -805,6 +925,9 @@ export function useEditorScreen() {
     renderWidget,
     renderPrintWidget,
     resizeWidget,
+    resizePreview: setResizePreview,
+    canvasWidgets,
+    canvasLayout,
     reorderDrop,
     canResize,
     deleteWidget,
@@ -858,5 +981,7 @@ export function useEditorScreen() {
     downloadPdf,
     addWidget: addWidgetStaggered,
     updateSelected,
+    pageContext,
+    clearPageSelection: () => select(null),
   };
 }

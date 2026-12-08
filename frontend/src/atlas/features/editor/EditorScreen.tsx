@@ -17,6 +17,7 @@ import { GeneratePanel } from "./GeneratePanel";
 import { InfoPopover } from "./InfoPopover";
 import { NewReportSheet } from "./NewReportSheet";
 import { OutlinePanel } from "./OutlinePanel";
+import { AddTarget, PagePanel } from "./PageContext";
 import { PageLayoutPanel } from "./PageLayoutPanel";
 import { PageTemplatePanel } from "./PageTemplatePanel";
 import { PrintReport } from "./PrintReport";
@@ -47,6 +48,14 @@ export function EditorScreen() {
   if (selectedId !== seenSelected) {
     setSeenSelected(selectedId);
     if (selectedId !== null && panelTab !== "add") setPanelTab("properties");
+  }
+  // Selecting a page brings its context forward the same way: Properties shows the page, and the
+  // Add tab (left as it is) says new widgets go onto it.
+  const selectedPage = screen.selectedPage;
+  const [seenPage, setSeenPage] = useState(selectedPage);
+  if (selectedPage !== seenPage) {
+    setSeenPage(selectedPage);
+    if (selectedPage !== null && panelTab === "outline") setPanelTab("properties");
   }
   const { right: panelOpen, toggleRight } = panes;
   useEffect(() => {
@@ -167,7 +176,7 @@ export function EditorScreen() {
                   </div>
                 ) : null}
                 <ReactFlowCanvas
-                  widgets={screen.widgets}
+                  widgets={screen.canvasWidgets}
                   selectedId={screen.selectedId}
                   ariaLabel={messages.canvas.label}
                   renderWidget={screen.renderWidget}
@@ -176,16 +185,17 @@ export function EditorScreen() {
                   onDropWidget={screen.dropWidget}
                   onReorder={screen.reorderDrop}
                   onResize={screen.resizeWidget}
+                  onResizePreview={screen.resizePreview}
                   canResize={screen.canResize}
                   sizeLabels={messages.properties.sizes}
                   mode={screen.layoutMode}
-                  positions={screen.layout.positions}
-                  pages={screen.layout.pages}
+                  positions={screen.canvasLayout.positions}
+                  pages={screen.canvasLayout.pages}
                   renderPage={screen.renderPage}
                   selectedPage={screen.selectedPage}
                   onSelectPage={screen.togglePage}
                   orientation={screen.orientation}
-                  placeholders={screen.placeholders}
+                  placeholders={screen.canvasLayout.placeholders}
                   renderPlaceholder={screen.renderPlaceholder}
                   reveal={screen.revealRequest}
                   refitKey={`${panes.key}${chatFull ? 1 : 0}${screen.layout.pages.length}`}
@@ -326,6 +336,11 @@ export function EditorScreen() {
                 }
                 add={
                   <>
+                    <AddTarget
+                      page={screen.pageContext}
+                      reportMode={screen.layoutMode !== "freeform"}
+                      onClear={screen.clearPageSelection}
+                    />
                     <WidgetPalette items={screen.paletteItems} onAdd={screen.addWidget} />
                     <PageLayoutPanel
                       layouts={screen.pageLayouts}
@@ -347,7 +362,22 @@ export function EditorScreen() {
                     />
                   </>
                 }
-                properties={<PropertiesPanel widget={screen.selectedWidget} onChange={screen.updateSelected} />}
+                properties={
+                  screen.pageContext && !screen.selectedWidget ? (
+                    <PagePanel
+                      page={screen.pageContext}
+                      onSelectWidget={screen.outlineSelect}
+                      onAddHere={() => setPanelTab("add")}
+                      onDelete={() => {
+                        const page = selectedPage === null ? undefined : screen.layout.pages[selectedPage];
+                        if (page) screen.deletePage(page.index + 1, page.widgetIds);
+                      }}
+                      onClear={screen.clearPageSelection}
+                    />
+                  ) : (
+                    <PropertiesPanel widget={screen.selectedWidget} onChange={screen.updateSelected} />
+                  )
+                }
               />
             )}
           </div>

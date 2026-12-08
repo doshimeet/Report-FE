@@ -105,7 +105,7 @@ export function WidgetShell({
         )}
         <div className="flex shrink-0 items-center gap-1">
           {widget.hidden ? (
-            <span className="inline-flex shrink-0 items-center gap-1 rounded-sm border border-border bg-card px-1.5 py-0.5 text-xs font-medium text-foreground">
+            <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-border bg-card px-1.5 py-0.5 text-xs font-medium text-foreground">
               <EyeOff aria-hidden className="size-3" />
               {messages.widget.hidden}
             </span>
@@ -181,7 +181,7 @@ export function WidgetShell({
           >
             <span>{proposed ? "" : widget.citation}</span>
             {proposed ? (
-              <span className="shrink-0 rounded-sm border border-dashed border-border px-1.5 py-0.5">
+              <span className="shrink-0 rounded-full border border-dashed border-border px-1.5 py-0.5">
                 {messages.widget.proposed}
               </span>
             ) : null}
@@ -200,13 +200,13 @@ export function WidgetShell({
               </button>
             ) : null}
             {runStage === "done" ? (
-              <span className="inline-flex shrink-0 items-center gap-1 rounded-sm border border-border px-1.5 py-0.5 text-foreground">
+              <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-border px-1.5 py-0.5 text-foreground">
                 <Check aria-hidden className="size-3" />
                 {messages.generation.stage.done}
               </span>
             ) : null}
             {widget.isSample && !proposed ? (
-              <span className="shrink-0 rounded-sm border border-border px-1.5 py-0.5">
+              <span className="shrink-0 rounded-full border border-border px-1.5 py-0.5">
                 {messages.widget.sampleData}
               </span>
             ) : null}

@@ -1,4 +1,4 @@
-import { useId, type KeyboardEvent, type ReactNode } from "react";
+import { useId, useState, type KeyboardEvent, type ReactNode } from "react";
 
 import { messages } from "@/atlas/platform/messages";
 
@@ -37,6 +37,15 @@ export function ReportPanel({
     properties: messages.editorShell.tabProperties,
   };
   const panels: Record<ReportPanelTab, ReactNode> = { outline, add, properties };
+  // Which way the panels move when the tab changes: a later tab slides in from the end, an earlier
+  // one from the start, so the three read as one strip. Adjusted while rendering, not in an effect.
+  const [shownTab, setShownTab] = useState(tab);
+  const [direction, setDirection] = useState<"forward" | "back">("forward");
+  if (tab !== shownTab) {
+    setDirection(TABS.indexOf(tab) > TABS.indexOf(shownTab) ? "forward" : "back");
+    setShownTab(tab);
+  }
+  const tabIndex = TABS.indexOf(tab);
 
   function onKeyDown(event: KeyboardEvent, current: ReportPanelTab) {
     if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
@@ -61,8 +70,17 @@ export function ReportPanel({
           <div
             role="tablist"
             aria-label={messages.editorShell.tabsLabel}
-            className="grid grid-cols-3 rounded-full bg-muted p-1"
+            className="relative grid grid-cols-3 rounded-full bg-muted p-1"
           >
+            {/* The selected tab's pill slides between the tabs instead of jumping. Decorative. */}
+            <span
+              aria-hidden
+              className="absolute inset-y-1 start-1 rounded-full bg-navy shadow-xs motion-safe:transition-transform motion-safe:duration-300 motion-safe:ease-[cubic-bezier(0.22,1,0.36,1)]"
+              style={{
+                width: "calc((100% - 0.5rem) / 3)",
+                transform: `translateX(${tabIndex * 100}%)`,
+              }}
+            />
             {TABS.map((item) => {
               const selected = tab === item;
               return (
@@ -76,10 +94,8 @@ export function ReportPanel({
                   tabIndex={selected ? 0 : -1}
                   onClick={() => onTab(item)}
                   onKeyDown={(event) => onKeyDown(event, item)}
-                  className={`rounded-full py-1.5 text-xs transition-colors ${FOCUS} ${
-                    selected
-                      ? "bg-navy font-bold text-white shadow-xs"
-                      : "font-medium text-ink-muted hover:text-ink"
+                  className={`relative rounded-full py-1.5 text-xs transition-colors duration-300 ${FOCUS} ${
+                    selected ? "font-bold text-white" : "font-medium text-ink-muted hover:text-ink"
                   }`}
                 >
                   {labels[item]}
@@ -95,8 +111,10 @@ export function ReportPanel({
             id={`${baseId}-panel-${item}`}
             aria-labelledby={`${baseId}-tab-${item}`}
             hidden={tab !== item}
-            className="min-h-0 flex-1 flex-col overflow-y-auto data-[shown=true]:flex"
+            // Each time a panel is shown it fades and slides in a little, from the side of its tab.
+            className="min-h-0 flex-1 flex-col overflow-y-auto data-[shown=true]:flex motion-safe:data-[shown=true]:animate-in motion-safe:data-[shown=true]:fade-in-0 motion-safe:data-[shown=true]:duration-300 motion-safe:data-[dir=forward]:slide-in-from-right-3 motion-safe:data-[dir=back]:slide-in-from-left-3"
             data-shown={tab === item}
+            data-dir={direction}
           >
             {panels[item]}
           </div>
