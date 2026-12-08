@@ -5,7 +5,7 @@ import { formatUsd } from "@/atlas/domain/cost";
 import { fieldLabelFor, PERSONAS } from "@/atlas/domain/request";
 import { reportSignature } from "@/atlas/domain/report-signature";
 import { countRun } from "@/atlas/domain/generation";
-import { SignInButton } from "@/atlas/features/auth/SignInButton";
+import { UserAvatar } from "@/atlas/features/auth/UserAvatar";
 import { formatDateTime } from "@/atlas/features/evidence/format";
 import { AppBar } from "@/atlas/features/shell/AppBar";
 import { AppFooter } from "@/atlas/features/shell/AppFooter";
@@ -69,7 +69,7 @@ export function ReportsScreen() {
         {messages.shell.skipToMain}
       </a>
       <AppBar withNav>
-        <SignInButton />
+        <UserAvatar onDark />
       </AppBar>
       <div className="flex min-h-0 flex-1">
         <main id="main" tabIndex={-1} className="min-w-0 flex-1 overflow-y-auto p-6 outline-none">

@@ -300,7 +300,7 @@ export function OutlinePanel({
                   endDrag();
                   if (target !== dragPage) onMovePage?.(dragPage, target);
                 }}
-                className={`group/page rounded-xl border p-2 transition-colors ${
+                className={`group/page rounded-2xl border p-2 transition-colors ${
                   pageSelected ? "border-primary/40 bg-tint/60" : "border-border bg-card"
                 } ${
                   group.pageNumber !== null && overPage === group.pageNumber - 1 && dragPage !== overPage
@@ -448,7 +448,7 @@ export function OutlinePanel({
           type="button"
           aria-label={messages.editorShell.addPageLabel}
           onClick={onAddPage}
-          className={`flex w-full items-center justify-center gap-1.5 rounded-lg border border-dashed border-input px-3 py-2 text-xs font-medium text-ink-muted transition-all hover:border-primary hover:bg-tint-hover hover:text-primary ${FOCUS}`}
+          className={`flex w-full items-center justify-center gap-1.5 rounded-full border border-dashed border-input px-3 py-2 text-xs font-semibold text-ink-muted transition-all hover:border-primary hover:bg-tint-hover hover:text-primary ${FOCUS}`}
         >
           <FilePlus2 aria-hidden className="size-3.5" />
           {messages.editorShell.addPage}

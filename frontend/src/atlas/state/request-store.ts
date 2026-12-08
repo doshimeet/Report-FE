@@ -12,6 +12,9 @@ interface RequestState {
   create: () => void;
   fields: RequestFields;
   setField: <K extends keyof RequestFields>(key: K, value: RequestFields[K]) => void;
+  /** A search from the home page: a new report request with the search as its text, so the
+   *  new-report form opens on the canvas. */
+  startFromSearch: (query: string) => void;
 }
 
 export const useRequestStore = create<RequestState>()((set) => ({
@@ -20,4 +23,6 @@ export const useRequestStore = create<RequestState>()((set) => ({
   // With the API on, Continue makes a real report, so the form starts empty.
   fields: LIVE ? EMPTY_REQUEST : SAMPLE_REQUEST,
   setField: (key, value) => set((state) => ({ fields: { ...state.fields, [key]: value } })),
+  startFromSearch: (query) =>
+    set((state) => ({ created: false, fields: { ...state.fields, request: query } })),
 }));

@@ -9,7 +9,7 @@
   --canvas-ease: cubic-bezier(0.22, 1, 0.36, 1);
   --canvas-glide: 0.7s;
   --canvas-sheet-in: 0.55s;
-  --canvas-radius-sheet: 16px;
+  --canvas-radius-sheet: 18px;
   --canvas-shade: color-mix(in srgb, var(--accent-foreground) 14%, transparent);
   --canvas-shade-soft: color-mix(in srgb, var(--accent-foreground) 6%, transparent);
   --canvas-shadow-sheet:

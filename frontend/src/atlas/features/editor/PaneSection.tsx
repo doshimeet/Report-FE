@@ -44,7 +44,7 @@ export function PaneSection({
           aria-controls={regionId}
           onClick={onToggle}
           // The heading style is on the button itself: the base styles reset `text-transform` on buttons.
-          className={`flex min-h-10 w-full items-center gap-2 px-4 py-2 text-start tracking-wider text-ink-muted uppercase hover:bg-accent ${FOCUS}`}
+          className={`flex min-h-10 w-full items-center gap-2 px-4 py-2 text-start text-[11px] font-bold tracking-[0.12em] text-primary uppercase hover:bg-accent ${FOCUS}`}
         >
           <ChevronDown
             aria-hidden="true"

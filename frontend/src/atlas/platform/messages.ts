@@ -35,10 +35,30 @@ export const messages = {
     navCanvas: "Canvas",
     heroEyebrow: "Atlas Studio",
     heroTitle: "Reports that explain the world",
+    // The headline in three parts: the middle word is shown in the accent colour.
+    heroTitleParts: ["Reports that ", "explain", " the world"] as const,
+    // The side panel of the hero: invented figures that show what a report summary looks like.
+    glance: {
+      label: "Sample report summary",
+      heading: "A report, at a glance",
+      sample: "Sample data",
+      rows: [
+        { label: "Indicator one", period: "2023", value: 5.6, format: "percent" },
+        { label: "Indicator two", period: "2023", value: 44, format: "number" },
+        { label: "Indicator three", period: "2022", value: 27.3, format: "percent" },
+      ] as const,
+      note: "Invented values. In a real report each number links to its source.",
+    },
     heroBody:
       "Build evidence-backed reports on an infinite canvas. Every number shows whether it has been checked against its source.",
     ctaNew: "New report",
     ctaExplore: "Explore the widgets",
+    search: {
+      label: "Search",
+      placeholder: "Search a country, indicator or topic",
+      submit: "Search",
+      hint: "Your search starts a new report, with the request filled in.",
+    },
     hero: {
       // Decorative window chrome (aria-hidden), except the sample-data label (R-37).
       chromeUrl: "atlas.studio / workspace",
@@ -121,6 +141,19 @@ export const messages = {
       inspectWorkspace: "Inspect full workspace",
     },
     valuesLabel: "What Atlas Studio offers",
+    valuesEyebrow: "How it works",
+    valuesHeading: "Three things every report gets",
+    // The dark band under the values.
+    band: {
+      eyebrow: "The editor",
+      heading: "Compact tools, large clear shapes",
+      body: "Chat on the left, the report in the middle and its outline on the right. Every panel folds away when you need the room.",
+      items: [
+        { title: "Chat beside the canvas", body: "Ask for a widget or a change, then keep working on the page." },
+        { title: "Rows that reflow", body: "Resize one widget and the others in its row share the rest." },
+        { title: "Eight widget kinds", body: "Bar, line, area, scatter, pie, key figure, table and text." },
+      ],
+    },
     values: [
       {
         title: "Every number shows its status",
@@ -213,14 +246,17 @@ export const messages = {
     userMenu: "Account menu",
     myReports: "My reports",
     active: "Active",
-    tabsLabel: "Left pane sections",
+    tabsLabel: "Report panel sections",
     tabOutline: "Outline",
     tabAdd: "+ Add",
+    tabProperties: "Properties",
     orientationLabel: "Page orientation",
     orientations: { landscape: "Horizontal", portrait: "Vertical" } as const,
     announceOrientation: (name: string) => `Pages are now ${name.toLowerCase()}`,
-    sidebar: "Sidebar",
-    sidebarLabel: "Toggle the sidebar",
+    sidebar: "Chat",
+    sidebarLabel: "Show or hide the chat",
+    panel: "Outline",
+    panelLabel: "Show or hide the outline, add and properties panel",
     modeSelect: "Layout mode",
     layersTitle: "Document tree",
     layersHelp: "More about the outline",
@@ -277,7 +313,7 @@ export const messages = {
     open: "New report",
     emptyTitle: "No report yet",
     emptyBody: "Describe the report you want, and the canvas will propose its pages.",
-    canvasEmpty: "The canvas is empty. Add widgets from the left pane.",
+    canvasEmpty: "The canvas is empty. Add widgets from the Add tab in the panel on the right.",
   },
   request: {
     heading: "New report",
@@ -320,6 +356,10 @@ export const messages = {
   chat: {
     open: "Open the chat",
     fullScreen: "Full screen",
+    fullView: "Full view",
+    exitFullView: "Back to canvas",
+    minimize: "Minimize the chat",
+    newChat: "New chat",
     title: "Chat",
     close: "Close the chat",
     notAvailable: "Clarification is not available yet. Nothing is asked or sent from here.",
@@ -438,6 +478,8 @@ export const messages = {
     // Drag-to-resize is a pointer shortcut (aria-hidden); the Size control stays the keyboard path.
     // One polite announcement per committed change (R-19).
     announceResized: (title: string, size: string) => `Resized ${title} to ${size}`,
+    announceReflowed: (title: string, others: number) =>
+      `Resized ${title}. ${others === 1 ? "1 widget beside it was" : `${others} widgets beside it were`} resized to fill the row.`,
     announceMoved: (title: string) => `Moved ${title}`,
     selectPage: (page: number) => `Select page ${page}`,
     movePageUp: (page: number) => `Move page ${page} up`,
@@ -601,9 +643,15 @@ export const messages = {
   },
   kinds: {
     text: { label: "Text", defaultTitle: "Text block" },
+    richtext: { label: "Rich text", defaultTitle: "Rich text" },
     bar: { label: "Bar chart", defaultTitle: "Bar chart" },
     scatter: { label: "Scatter plot", defaultTitle: "Scatter plot" },
     pie: { label: "Pie chart", defaultTitle: "Pie chart" },
+    line: { label: "Line chart", defaultTitle: "Line chart" },
+    area: { label: "Area chart", defaultTitle: "Area chart" },
+    stat: { label: "Key figure", defaultTitle: "Key figure" },
+    datatable: { label: "Table", defaultTitle: "Table" },
+    map: { label: "Country map", defaultTitle: "Country map" },
     narrative: { label: "Text", defaultTitle: "Text" },
     kpi: { label: "Key figure", defaultTitle: "Key figure" },
     chart: { label: "Chart", defaultTitle: "Chart" },
@@ -756,6 +804,52 @@ export const messages = {
     meaning:
       "A badge means the displayed number matches the value of its claim under the stated policy. It does not mean the indicator is the right one, or that the sentence interprets the number correctly.",
   },
+  // The rich text widget and its section editor in the properties panel.
+  richText: {
+    empty: "No sections yet. Add one in the properties.",
+    editorTitle: "Sections",
+    editorHint: "Select a section to format it. Formatting applies to the whole section.",
+    formatting: (n: number) => `Formatting for section ${n}`,
+    section: (n: number, type: string) => `Section ${n}: ${type}`,
+    sectionText: (n: number) => `Text of section ${n}`,
+    listHint: "One item per line.",
+    type: "Type",
+    font: "Font",
+    size: "Size",
+    sizeUp: "Larger text",
+    sizeDown: "Smaller text",
+    sizeValue: (px: number) => `${px} px`,
+    bold: "Bold",
+    italic: "Italic",
+    underline: "Underline",
+    align: "Alignment",
+    color: "Colour",
+    moveUp: (n: number) => `Move section ${n} up`,
+    moveDown: (n: number) => `Move section ${n} down`,
+    duplicate: (n: number) => `Duplicate section ${n}`,
+    remove: (n: number) => `Delete section ${n}`,
+    add: "Add section",
+    types: {
+      heading1: "Heading",
+      heading2: "Subheading",
+      paragraph: "Paragraph",
+      bullets: "Bulleted list",
+      numbered: "Numbered list",
+      quote: "Quote",
+    },
+    families: { sans: "Open Sans", serif: "Serif", mono: "Roboto Mono" },
+    aligns: { start: "Align left", center: "Centre", end: "Align right", justify: "Justify" },
+    colors: { ink: "Body text", muted: "Muted", primary: "Blue", navy: "Navy" },
+    // The sections a new rich text widget starts with.
+    starter: [
+      { type: "heading1", text: "Key findings" },
+      {
+        type: "paragraph",
+        text: "Write the main point here. Select a section in the properties to change its type, font, size, style and alignment.",
+      },
+      { type: "bullets", text: "First point\nSecond point\nThird point" },
+    ] as const,
+  },
   charts: {
     valueLabel: "Value",
     xLabel: "X",
@@ -766,5 +860,32 @@ export const messages = {
     xHeader: "X",
     yHeader: "Y",
     tableCaption: (title: string) => `Data table for ${title}`,
+    statPeriod: (period: string) => `Period: ${period}`,
+    statEmpty: "No value yet. Add a row in the properties.",
+    mapLabel: (title: string) => `${title}: world map`,
+    mapLoading: "Loading the map…",
+    mapFailed: "The map could not be loaded. The values are in the data table.",
+    mapViewLabel: "Map view",
+    mapViewData: "Data region",
+    mapViewWorld: "World",
+    mapCountryHeader: "Economy",
+    mapNoData: "No data",
+    mapLegend: "Legend",
+    // Shown under the map: the focused or hovered tile, else a hint.
+    mapHint: "Hover over a shaded country, or tab to it, to see its value.",
+    mapTile: (name: string, code: string) => `${name} (${code})`,
+    mapNotOnGrid: (codes: string) =>
+      `Too small to draw or not recognised: ${codes}. They are in the data table.`,
+    mapCodeHint: "Use economy codes as labels, for example KEN or BRA.",
+    // The description a generated widget gets when it has none (R-37: says the values are sample).
+    sampleDescription: (economies: string[], years: number[]) => {
+      const who =
+        economies.length <= 2
+          ? economies.join(" and ")
+          : `${economies.slice(0, 2).join(", ")} and ${economies.length - 2} more`;
+      const when =
+        years.length === 0 ? "" : years.length === 1 ? `, ${years[0]}` : `, ${years[0]} to ${years[years.length - 1]}`;
+      return `Sample values for ${who}${when}, generated from the request. Not real data.`;
+    },
   },
 };

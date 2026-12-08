@@ -33,7 +33,7 @@ const FIXTURE_UNIT = "Sample units";
 // The headline value of a widget: the largest data point, or none for a text widget.
 function headline(widget: WidgetModel): string {
   const { content } = widget;
-  if (content.kind === "text") return "Not applicable (narrative)";
+  if (content.kind === "text" || content.kind === "richtext") return "Not applicable (narrative)";
   // A widget the API made shows its own claims (see atlas/live).
   if ("api" in content) return "";
   const points =

@@ -1,6 +1,6 @@
-// Session store (R-30): holds the signed-in user. It mirrors the MSAL account (see
-// features/auth/SessionBridge). `signIn` and the mock user are unused by the app now.
-// The mock session is kept in sessionStorage so a refresh does not sign the person out.
+// Session store (R-30): holds the signed-in user. There is no Sign in or Sign out in the UI: the
+// person is the demo user by default, and SessionBridge swaps in the MSAL account once MSAL has
+// verified one. The user is kept in sessionStorage so a refresh keeps it.
 
 import { useEffect } from "react";
 import { create } from "zustand";
@@ -15,7 +15,7 @@ export interface SessionUser {
   email: string;
 }
 
-// Placeholder identity shown after the mock sign-in. A fixture, not a real account.
+// Placeholder identity shown until MSAL verifies the real account. A fixture, not a real account.
 const MOCK_USER: SessionUser = { id: "demo-user", name: "Demo user", email: "demo.user@example.org" };
 
 /** Result of GET /me for the signed-in user. "denied" is a user who signed in but is not allowed. */
@@ -40,7 +40,7 @@ interface SessionState {
 export const useSessionStore = create<SessionState>()(
   persist(
     (set) => ({
-      user: null,
+      user: MOCK_USER,
       ready: false,
       me: null,
       access: "idle",
@@ -54,6 +54,11 @@ export const useSessionStore = create<SessionState>()(
       name: "atlas.session",
       storage: createJSONStorage(() => sessionStorage),
       partialize: (state) => ({ user: state.user }),
+      // An older stored session may hold no user (from the removed Sign out): fall back to the demo user.
+      merge: (persisted, current) => ({
+        ...current,
+        user: (persisted as { user?: SessionUser | null } | undefined)?.user ?? MOCK_USER,
+      }),
       // Read storage on the client after mount, so the server and first client render match.
       skipHydration: true,
       onRehydrateStorage: () => () => useSessionStore.setState({ ready: true }),

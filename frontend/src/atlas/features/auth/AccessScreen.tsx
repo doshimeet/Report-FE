@@ -5,7 +5,7 @@ import { useSessionStore } from "@/atlas/state/session-store";
 import { AppBar } from "@/atlas/features/shell/AppBar";
 import { AppFooter } from "@/atlas/features/shell/AppFooter";
 
-import { SignInButton } from "./SignInButton";
+import { UserAvatar } from "./UserAvatar";
 
 const m = messages.auth;
 
@@ -20,7 +20,7 @@ export function AccessScreen({ kind }: { kind: "denied" | "error" }) {
   return (
     <div className="flex min-h-screen flex-col">
       <AppBar withNav={false}>
-        <SignInButton />
+        <UserAvatar onDark />
       </AppBar>
       <main id="main" className="flex flex-1 items-center justify-center px-4 py-16">
         <div role="alert" className="max-w-lg text-center">

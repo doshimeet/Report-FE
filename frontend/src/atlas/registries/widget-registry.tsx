@@ -3,11 +3,14 @@
 
 import type { ComponentType } from "react";
 import {
+  ChartArea,
   ChartColumn,
   ChartLine,
   ChartPie,
   ChartScatter,
+  FileText,
   Hash,
+  Map as MapIcon,
   Table,
   Type,
   type LucideIcon,
@@ -18,15 +21,26 @@ import {
   sampleBarData,
   samplePieData,
   sampleScatterData,
+  sampleSeriesData,
+  sampleMapData,
+  sampleStatData,
 } from "@/atlas/domain/sample-data";
 import type {
+  CategoryDatum,
+  CategoryKind,
   WidgetDraft,
   WidgetKind,
   WidgetModel,
   WidgetPatch,
+  WidgetSize,
 } from "@/atlas/domain/widget";
 import { BarWidgetBody } from "@/atlas/features/widgets/bar-widget";
+import { LineWidgetBody } from "@/atlas/features/widgets/line-widget";
+import { MapWidgetBody } from "@/atlas/features/widgets/map-widget";
+import { RichTextEditor, RichTextWidgetBody, starterBlocks } from "@/atlas/features/widgets/richtext-widget";
 import { PieWidgetBody } from "@/atlas/features/widgets/pie-widget";
+import { StatWidgetBody } from "@/atlas/features/widgets/stat-widget";
+import { TableWidgetBody } from "@/atlas/features/widgets/table-widget";
 import { ScatterWidgetBody } from "@/atlas/features/widgets/scatter-widget";
 import {
   TextWidgetBody,
@@ -43,6 +57,8 @@ export interface WidgetDefinition {
   icon: LucideIcon;
   /** Defaults for a newly added widget. */
   create: () => WidgetDraft;
+  /** The width a new widget takes when no page layout decides it. Half when absent. */
+  defaultSize?: WidgetSize;
   Body: ComponentType<{ widget: WidgetModel }>;
   /** Type-specific properties, shown below the common ones. */
   Editor?: ComponentType<{
@@ -54,6 +70,37 @@ export interface WidgetDefinition {
 }
 
 const API_ICONS = { narrative: Type, kpi: Hash, chart: ChartLine, table: Table };
+
+// A sample-data kind whose content is label and value rows (R-37: the data is labelled sample).
+function categoryEntry(
+  kind: Exclude<CategoryKind, "bar" | "pie">,
+  icon: LucideIcon,
+  Body: WidgetDefinition["Body"],
+  data: CategoryDatum[]
+): WidgetDefinition {
+  return {
+    kind,
+    label: messages.kinds[kind].label,
+    icon,
+    create: () => ({
+      title: messages.kinds[kind].defaultTitle,
+      description: "",
+      citation: SAMPLE_CITATION,
+      content: { kind, data: data.map((d) => ({ ...d })) },
+      isSample: true,
+      hidden: false,
+    }),
+    Body,
+    Editor: CategoryDataEditor,
+  };
+}
+
+// The country map needs room to be readable: a new one is a full row and taller than the default
+// (PROPOSED, R-35: 560 canvas units, within MAX_WIDGET_HEIGHT).
+function mapEntry(): WidgetDefinition {
+  const base = categoryEntry("map", MapIcon, MapWidgetBody, sampleMapData);
+  return { ...base, defaultSize: "full", create: () => ({ ...base.create(), height: 560 }) };
+}
 
 export const widgetRegistry: readonly WidgetDefinition[] = [
   {
@@ -72,6 +119,22 @@ export const widgetRegistry: readonly WidgetDefinition[] = [
     Editor: TextWidgetEditor,
   },
   {
+    // Text in sections, each with its own type and formatting (domain/rich-text.ts).
+    kind: "richtext",
+    label: messages.kinds.richtext.label,
+    icon: FileText,
+    create: () => ({
+      title: messages.kinds.richtext.defaultTitle,
+      description: "",
+      citation: "",
+      content: { kind: "richtext", blocks: starterBlocks() },
+      isSample: false,
+      hidden: false,
+    }),
+    Body: RichTextWidgetBody,
+    Editor: RichTextEditor,
+  },
+  {
     kind: "bar",
     label: messages.kinds.bar.label,
     icon: ChartColumn,
@@ -86,6 +149,8 @@ export const widgetRegistry: readonly WidgetDefinition[] = [
     Body: BarWidgetBody,
     Editor: CategoryDataEditor,
   },
+  categoryEntry("line", ChartLine, LineWidgetBody, sampleSeriesData),
+  categoryEntry("area", ChartArea, LineWidgetBody, sampleSeriesData),
   {
     kind: "scatter",
     label: messages.kinds.scatter.label,
@@ -119,6 +184,9 @@ export const widgetRegistry: readonly WidgetDefinition[] = [
     Body: PieWidgetBody,
     Editor: CategoryDataEditor,
   },
+  categoryEntry("stat", Hash, StatWidgetBody, sampleStatData),
+  categoryEntry("datatable", Table, TableWidgetBody, sampleBarData),
+  mapEntry(),
   // The types of the API. One is added through the API and comes back filled, so create is only
   // the empty shape.
   ...API_TYPES.map(

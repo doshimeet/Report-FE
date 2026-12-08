@@ -112,8 +112,8 @@ const TRANSITION_WINDOW_MS = 900;
 const FIT_DELAY_MS = 60;
 const FIT_DURATION_MS = 500;
 const FIT_PADDING = 0.12;
-// PROPOSED (R-35): wait for the pane width transition (about 200ms) before fitting.
-const REFIT_DELAY_MS = 250;
+// PROPOSED (R-35): wait for the side panes' width transition (300ms) before fitting.
+const REFIT_DELAY_MS = 340;
 const REVEAL_DURATION_MS = 300;
 const REVEAL_DELAY_MS = 120; // PROPOSED (R-35)
 const REVEAL_PADDING = 0.2;

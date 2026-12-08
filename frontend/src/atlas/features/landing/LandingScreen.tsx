@@ -3,10 +3,11 @@ import { messages } from "@/atlas/platform/messages";
 import Link from "next/link";
 
 import { useIsSignedIn } from "@/atlas/state/session-store";
-import { SignInButton } from "@/atlas/features/auth/SignInButton";
+import { UserAvatar } from "@/atlas/features/auth/UserAvatar";
 import { AppBar } from "@/atlas/features/shell/AppBar";
 import { AppFooter } from "@/atlas/features/shell/AppFooter";
 
+import { EditorBand } from "./EditorBand";
 import { LandingHero } from "./LandingHero";
 import { ValueStatements } from "./ValueStatements";
 
@@ -27,17 +28,18 @@ export function LandingScreen() {
         <nav aria-label={messages.landing.navLabel}>
           <Link
             href="/canvas"
-            className="inline-flex min-h-11 items-center rounded-sm px-3 text-sm font-semibold text-white underline-offset-4 hover:underline"
+            className="inline-flex min-h-10 items-center rounded-full px-4 text-sm font-bold text-white hover:bg-white/10"
           >
             {messages.landing.navCanvas}
           </Link>
         </nav>
         ) : null}
-        <SignInButton />
+        <UserAvatar onDark />
       </AppBar>
       <main id="main" className="flex-1">
         <LandingHero />
         <ValueStatements />
+        <EditorBand />
       </main>
       <AppFooter note={messages.landing.closingNote} />
     </div>

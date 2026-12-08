@@ -25,7 +25,7 @@ export function AppBar({ withNav, children }: { withNav: boolean; children?: Rea
   return (
     <header
       data-on-dark
-      className="sticky top-0 z-20 flex h-(--bar-height) shrink-0 items-center gap-4 bg-navy px-4 text-white lg:px-6"
+      className="sticky top-0 z-20 flex h-(--bar-height) shrink-0 items-center gap-4 bg-navy-deep px-4 text-white lg:px-6"
     >
       {withNav ? (
         <Sheet open={sheetOpen} onOpenChange={setSheetOpen}>

@@ -29,7 +29,7 @@
   --hero-shadow-widget-lift: 0 18px 36px -10px var(--hero-shade), 0 4px 10px var(--hero-shade-soft);
   --hero-shadow-sheet: 0 14px 36px -10px var(--hero-shade), 0 2px 6px var(--hero-shade-soft);
   --hero-shadow-dock: 0 12px 30px -6px var(--hero-shade);
-  --hero-radius-window: 20px;
+  --hero-radius-window: 22px;
   --hero-radius-sheet: 16px;
   --hero-radius-widget: 14px;
   --hero-radius-inset: 10px;
@@ -74,18 +74,17 @@
   z-index: 1;
 }
 
-/* Hero background: the decorative world map, behind the headline and the window. It is a child of
-   .windowWrap (same box as the window), takes no space (absolute), no pointer events, and is
-   wider than the page: the section (.root) clips it. */
+/* The decorative world map, contained in the workspace window: the first child of the stage, under
+   the scenes (they come later in the same stacking layer), takes no space, no pointer events. The
+   stage clips it. */
 .bg {
   position: absolute;
   inset: 0;
-  z-index: -1; /* inside .content's stacking context: behind the window and the headline */
+  z-index: 0;
   pointer-events: none;
 }
 
-/* The window's box. The map layer lives in it, centred on it (top 50%), so the map's vertical
-   centre is the window's vertical centre at every width with no measurement. */
+/* The window's box. */
 .windowWrap {
   position: relative;
 }
@@ -132,34 +131,143 @@
   }
 }
 
-/* ---- Headline block above the window ---- */
+/* ---- Dark hero band above the window ----
+   PROPOSED (R-35): navy band, 800-weight display headline with one accent word, pill search and
+   pill actions, a raised navy side panel. Text on navy-deep: white 18.6:1, white/70 9.5:1,
+   accent-blue 6.0:1. */
+.band {
+  position: relative;
+  z-index: 1;
+  background:
+    radial-gradient(60rem 30rem at 85% -10%, color-mix(in srgb, var(--accent-blue) 16%, transparent), transparent 70%),
+    var(--navy);
+  color: #fff;
+  padding-block: 56px 120px;
+  margin-block-start: -16px; /* the root's top padding belongs to the window area */
+}
+
 .focal {
-  margin: 0 auto 20px;
-  max-inline-size: 46rem;
-  text-align: center;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 22rem;
+  gap: 48px;
+  align-items: center;
+}
+
+.copy {
+  min-inline-size: 0;
 }
 
 .eyebrow {
-  margin-block-end: 10px;
+  color: var(--accent-blue);
+  margin-block-end: 14px;
 }
 
 .title {
-  font-size: clamp(1.75rem, 2.5vw, 2.35rem);
-  line-height: 1.12;
-  letter-spacing: -0.03em;
+  font-size: clamp(2.5rem, 5.2vw, 4.25rem);
+  font-weight: 800;
+  line-height: 1.02;
+  letter-spacing: -0.035em;
+  color: #fff;
+  max-inline-size: 14ch;
+}
+
+.accent {
+  color: var(--accent-blue);
 }
 
 .sub {
-  margin: 12px auto 0;
-  max-inline-size: 40ch;
+  margin-block-start: 16px;
+  max-inline-size: 46ch;
+  font-size: 1.0625rem;
+  line-height: 1.6;
+  color: rgb(255 255 255 / 0.78);
+}
+
+.search {
+  margin-block-start: 28px;
+  max-inline-size: 38rem;
 }
 
 .actions {
   display: flex;
   flex-wrap: wrap;
-  justify-content: center;
   gap: 10px;
-  margin-block-start: 18px;
+  margin-block-start: 20px;
+}
+
+.pill {
+  border-radius: 9999px;
+  padding-inline: 20px;
+  font-weight: 700;
+}
+
+.ghostPill {
+  border-radius: 9999px;
+  padding-inline: 20px;
+  font-weight: 700;
+  color: #fff;
+  border: 1.5px solid rgb(255 255 255 / 0.35);
+}
+.ghostPill:hover {
+  background: rgb(255 255 255 / 0.1);
+  color: #fff;
+}
+
+/* The side panel: a raised navy card. */
+.glance {
+  background: var(--navy-deep);
+  border: 1px solid rgb(255 255 255 / 0.1);
+  border-radius: 22px;
+  padding: 24px;
+  box-shadow: 0 30px 60px -20px rgb(0 0 0 / 0.45);
+}
+
+.glanceRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: var(--navy-2);
+}
+
+.glanceValue {
+  font-size: 1.5rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: #fff;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 9999px;
+  padding: 3px 10px;
+  font-size: 0.6875rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--accent-blue);
+  background: color-mix(in srgb, var(--accent-blue) 14%, transparent);
+}
+
+/* The window rises into the band. */
+.windowWrap {
+  margin-block-start: -88px;
+}
+
+@media (max-width: 960px) {
+  .band {
+    padding-block: 36px 96px;
+  }
+  .focal {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 28px;
+  }
+  .glance {
+    display: none; /* the phone keeps the search near the top */
+  }
 }
 
 /* ---- Stage: shared look ---- */
@@ -171,14 +279,14 @@
   overflow: hidden;
 }
 
-/* The map: the whole map fits across the section and is centred on the window's height, so the
-   continents are recognisable. The radial mask fades it into the page band (bright in the middle,
-   gone at the edges). It fades in once (1.6s), never loops. PROPOSED values (R-35). */
+/* The map: the whole map fits across the stage and is centred in it, so the continents are
+   recognisable. The radial mask fades it out towards the window's edges. It fades in once (1.6s),
+   never loops. PROPOSED values (R-35). */
 .map {
   position: absolute;
   inset-block-start: 50%;
   inset-inline-start: 50%;
-  inline-size: min(112vw, 1700px); /* whole map visible, centred on the window's height */
+  inline-size: 96%; /* whole map visible inside the window */
   block-size: auto;
   transform: translate(-50%, -50%);
   animation: mapIn 1.6s ease both;
@@ -757,11 +865,11 @@
    Landscape stage: 961px and wider
    ===================================================================================== */
 @media (min-width: 961px) {
-  /* The headline block and the window fit one screen on load (owner request): the stage height
-     follows the viewport height (the rest of the hero is about 428px: bar, headline, window chrome,
-     controller and padding), between 360px and the original 716px. PROPOSED values (R-35). */
+  /* The window sits under the dark band and rises into it. Once scrolled to, it should fit one
+     screen: the stage follows the viewport height less the bar, window chrome and controller
+     (about 260px), between 420px and 640px. PROPOSED values (R-35). */
   .root {
-    --hero-stage-h: clamp(360px, calc(100dvh - 428px), 716px);
+    --hero-stage-h: clamp(420px, calc(100dvh - 260px), 640px);
     /* One design unit: 1/716 of the stage height, so every px position below scales together. */
     --u: calc(var(--hero-stage-h) / 716);
     padding-block: 8px 16px;
@@ -769,14 +877,6 @@
 
   .content {
     padding-block: 4px;
-  }
-
-  .focal {
-    margin-block-end: 14px;
-  }
-
-  .actions {
-    margin-block-start: 14px;
   }
 
   .stage {
@@ -1063,10 +1163,10 @@
     inset: 0;
   }
 
-  /* Phones: a large crop of the map (three screen widths wide) centred on Africa and Europe, so
-     the continents stay readable; the section clips the rest. */
+  /* Phones: a large crop of the map (about two and a half stage widths) centred on Africa and
+     Europe, so the continents stay readable; the stage clips the rest. */
   .map {
-    inline-size: 300vw;
+    inline-size: 260%;
     transform: translate(-54%, -50%);
   }
 

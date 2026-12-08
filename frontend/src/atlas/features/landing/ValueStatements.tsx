@@ -1,36 +1,42 @@
-import { LayoutGrid, Link2, ShieldCheck } from "lucide-react";
-
 import { messages } from "@/atlas/platform/messages";
 
-// Icons are decorative; the heading and text carry the meaning (R-20).
-// PROPOSED (R-35): 3 columns from 1024px (Tailwind `lg`), 24px gap, 48px vertical padding,
-// 40px icon tile with 8px radius.
-const icons = [ShieldCheck, Link2, LayoutGrid];
+const m = messages.landing;
 
+// Numbered cards: the numbers 01 to 03 are decorative order marks, not data, so they are hidden
+// from assistive tech and the heading and text carry the meaning (R-20).
+// PROPOSED (R-35): 3 columns from 1024px, 16px gap, 22px card radius, 28px padding, 800-weight
+// display heading, uppercase accent eyebrow.
 export function ValueStatements() {
   return (
     <section
-      aria-label={messages.landing.valuesLabel}
-      className="mx-auto max-w-[75rem] px-4 py-12 sm:px-6"
+      aria-labelledby="landing-values-title"
+      className="mx-auto max-w-[75rem] px-4 py-16 sm:px-6"
     >
-      <ul className="grid gap-6 lg:grid-cols-3">
-        {messages.landing.values.map(({ title, body }, index) => {
-          const Icon = icons[index];
-          return (
-            <li key={title} className="flex gap-4">
-              <span
-                aria-hidden
-                className="grid size-10 shrink-0 place-items-center rounded-md bg-accent text-primary"
-              >
-                <Icon className="size-5" />
-              </span>
-              <div>
-                <h2 className="text-xl leading-snug font-semibold">{title}</h2>
-                <p className="mt-1 text-muted-foreground">{body}</p>
-              </div>
-            </li>
-          );
-        })}
+      <p className="text-xs font-bold tracking-[0.14em] text-primary uppercase">
+        {m.valuesEyebrow}
+      </p>
+      <h2
+        id="landing-values-title"
+        className="mt-2 text-[clamp(1.75rem,3vw,2.5rem)] leading-tight font-extrabold tracking-[-0.03em] text-ink-heading"
+      >
+        {m.valuesHeading}
+      </h2>
+      <ul className="mt-8 grid gap-4 lg:grid-cols-3">
+        {m.values.map(({ title, body }, index) => (
+          <li
+            key={title}
+            className="rounded-[22px] border border-line bg-card p-7 transition-shadow hover:shadow-lg"
+          >
+            <span
+              aria-hidden
+              className="block text-[2.5rem] leading-none font-extrabold tracking-[-0.04em] text-accent-blue"
+            >
+              {String(index + 1).padStart(2, "0")}
+            </span>
+            <h3 className="mt-5 text-xl leading-snug font-bold text-ink-heading">{title}</h3>
+            <p className="mt-2 text-muted-foreground">{body}</p>
+          </li>
+        ))}
       </ul>
     </section>
   );

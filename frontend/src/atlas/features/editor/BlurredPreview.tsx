@@ -7,8 +7,8 @@ export const PREVIEW_CYCLE: readonly PreviewVariant[] = ["bars", "text", "pie", 
 
 /** The preview that stands for a widget kind in a template thumbnail. */
 export function previewForKind(kind: WidgetKind): PreviewVariant {
-  if (kind === "text") return "text";
-  if (kind === "bar") return "bars";
+  if (kind === "text" || kind === "richtext") return "text";
+  if (kind === "bar" || kind === "line" || kind === "area" || kind === "datatable") return "bars";
   if (kind === "pie") return "pie";
   return "dots";
 }

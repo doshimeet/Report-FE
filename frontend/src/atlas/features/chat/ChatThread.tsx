@@ -33,9 +33,11 @@ interface Props {
   chat: Chat;
   onShowSources: (messageId: string) => void;
   onNotice: (text: string) => void;
+  /** The narrow editor sidebar: no document picker in the header, tighter spacing, icon-only Send. */
+  compact?: boolean;
 }
 
-export function ChatThread({ chat, onShowSources, onNotice }: Props) {
+export function ChatThread({ chat, onShowSources, onNotice, compact = false }: Props) {
   const documents = useChatStore((s) => s.documents);
   const busyChatId = useChatStore((s) => s.busyChatId);
   const { send, stop, retry, setDraft, patchChat, clearMessages } = useChatStore.getState();
@@ -58,10 +60,11 @@ export function ChatThread({ chat, onShowSources, onNotice }: Props) {
 
   return (
     <>
-      <div className="flex flex-wrap items-center gap-2 border-b border-border px-4 py-2">
-        <h2 className="min-w-40 flex-1 truncate text-base font-semibold text-ink-heading">
+      <div className={`flex flex-wrap items-center gap-2 border-b border-border py-2 ${compact ? "px-3" : "px-4"}`}>
+        <h2 className={`flex-1 truncate text-base font-semibold text-ink-heading ${compact ? "min-w-0" : "min-w-40"}`}>
           {chat.title || m.untitled}
         </h2>
+        {compact ? null : (
         <select
           aria-label={m.moveLabel}
           className={`${FIELD} max-w-60`}
@@ -75,6 +78,7 @@ export function ChatThread({ chat, onShowSources, onNotice }: Props) {
             </option>
           ))}
         </select>
+        )}
         <Button type="button" variant="ghost" size="icon" aria-label={m.download} title={m.download} className={FOCUS} onClick={() => download(chat)}>
           <Download aria-hidden />
         </Button>
@@ -83,11 +87,11 @@ export function ChatThread({ chat, onShowSources, onNotice }: Props) {
         </Button>
       </div>
 
-      <div className="min-h-0 flex-1 overflow-y-auto px-4 py-6">
+      <div className={`min-h-0 flex-1 overflow-y-auto ${compact ? "px-3 py-4" : "px-4 py-6"}`}>
         <div className="mx-auto flex max-w-3xl flex-col gap-6">
           {chat.messages.length === 0 ? (
             <div className="flex flex-col gap-3">
-              <p className="text-2xl font-light text-ink-heading">{m.welcome}</p>
+              <p className={`${compact ? "text-xl" : "text-2xl"} font-light text-ink-heading`}>{m.welcome}</p>
               <p className="text-sm text-ink-muted">{m.welcomeBody}</p>
               <div className="flex flex-wrap gap-2">
                 {m.prompts.map((p) => (
@@ -112,7 +116,7 @@ export function ChatThread({ chat, onShowSources, onNotice }: Props) {
             message.role === "user" ? (
               <div key={message.id} className="flex flex-col items-end gap-1">
                 <span className="sr-only">{m.you}</span>
-                <p className="max-w-[85%] rounded-lg bg-tint px-3 py-2 break-words whitespace-pre-wrap">{message.text}</p>
+                <p className="max-w-[85%] rounded-2xl rounded-ee-md bg-tint px-4 py-2.5 break-words whitespace-pre-wrap">{message.text}</p>
                 <span className="text-xs text-ink-muted">{time.format(message.at)}</span>
               </div>
             ) : (
@@ -163,19 +167,19 @@ export function ChatThread({ chat, onShowSources, onNotice }: Props) {
       </p>
 
       <form
-        className="mx-auto w-full max-w-3xl px-4 pb-3"
+        className={`mx-auto w-full max-w-3xl pb-3 ${compact ? "px-3" : "px-4"}`}
         onSubmit={(e) => {
           e.preventDefault();
           send();
         }}
       >
-        <div className="flex items-end gap-2">
+        <div className="flex items-end gap-2 rounded-[22px] border border-border bg-card p-1.5 shadow-sm focus-within:border-primary focus-within:ring-3 focus-within:ring-ring/30">
           <Textarea
             ref={input}
             aria-label={m.inputLabel}
             aria-describedby="chat-hint"
             placeholder={m.inputPlaceholder}
-            className="max-h-48 min-h-11 bg-card"
+            className="max-h-48 min-h-11 border-0 bg-transparent shadow-none focus-visible:ring-0"
             value={chat.draft}
             onChange={(e) => setDraft(e.target.value)}
             onKeyDown={(e) => {
@@ -186,18 +190,33 @@ export function ChatThread({ chat, onShowSources, onNotice }: Props) {
           />
           {streaming ? (
             // Keys keep React from turning Stop into a submit button during the click.
-            <Button key="stop" type="button" variant="outline" size="lg" className={FOCUS} onClick={stop}>
+            <Button
+              key="stop"
+              type="button"
+              variant="outline"
+              size={compact ? "icon-lg" : "lg"}
+              aria-label={compact ? m.stop : undefined}
+              className={`rounded-full ${FOCUS}`}
+              onClick={stop}
+            >
               <Square aria-hidden />
-              {m.stop}
+              {compact ? null : m.stop}
             </Button>
           ) : (
-            <Button key="send" type="submit" size="lg" className={FOCUS} disabled={!chat.draft.trim() || busyChatId !== null}>
+            <Button
+              key="send"
+              type="submit"
+              size={compact ? "icon-lg" : "lg"}
+              aria-label={compact ? m.send : undefined}
+              className={`rounded-full ${FOCUS}`}
+              disabled={!chat.draft.trim() || busyChatId !== null}
+            >
               <ArrowUp aria-hidden />
-              {m.send}
+              {compact ? null : m.send}
             </Button>
           )}
         </div>
-        <p id="chat-hint" className="mt-1 text-xs text-ink-muted">
+        <p id="chat-hint" className="mt-1.5 px-2 text-xs text-ink-muted">
           {m.inputHint} {m.sample}
         </p>
       </form>

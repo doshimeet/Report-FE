@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 
 import { usePopover } from "./use-popover";
-import { UserMenu } from "./UserMenu";
+import { UserAvatar } from "@/atlas/features/auth/UserAvatar";
 
 const MODE_ICONS: Record<LayoutMode, LucideIcon> = {
   freeform: LayoutGrid,
@@ -51,13 +51,13 @@ export function EditorHeader({
 }) {
   const [docRef, doc] = usePopover();
   return (
-    <header className="z-30 flex h-14 shrink-0 items-center justify-between gap-3 border-b border-border bg-card px-3 sm:px-5">
+    <header className="z-30 flex h-12 shrink-0 items-center justify-between gap-3 border-b border-border bg-card px-3 sm:px-5">
       <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-3">
         <Link
           href="/reports"
           aria-label={messages.editorShell.backToReports}
           title={messages.editorShell.backToReports}
-          className={`rounded-lg p-1.5 text-ink-muted hover:bg-accent hover:text-ink ${FOCUS}`}
+          className={`rounded-full p-1.5 text-ink-muted hover:bg-accent hover:text-ink ${FOCUS}`}
         >
           <ArrowLeft aria-hidden className="size-4 rtl:rotate-180" />
         </Link>
@@ -74,7 +74,7 @@ export function EditorHeader({
             priority
             className="size-8 object-contain"
           />
-          <span className="hidden text-sm font-semibold tracking-tight text-ink-heading xl:inline">
+          <span className="hidden text-sm font-extrabold tracking-[-0.01em] text-ink-heading xl:inline">
             {messages.app.name}
           </span>
         </Link>
@@ -88,7 +88,7 @@ export function EditorHeader({
             aria-expanded={doc.open}
             aria-label={`${messages.summary.request}: ${created ? line : messages.editorShell.untitled}`}
             onClick={created ? doc.toggle : onEditRequest}
-            className={`flex w-full max-w-[12rem] items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-start hover:bg-accent sm:max-w-xs md:max-w-md ${FOCUS}`}
+            className={`flex w-full max-w-[12rem] items-center gap-1.5 rounded-full px-3 py-1.5 text-start hover:bg-accent sm:max-w-xs md:max-w-md ${FOCUS}`}
           >
             <span className="truncate text-xs font-medium text-ink-heading sm:text-sm">
               {created ? line : messages.editorShell.untitled}
@@ -99,7 +99,7 @@ export function EditorHeader({
             <div
               role="dialog"
               aria-label={messages.editorShell.paramsTitle}
-              className="absolute start-0 top-full z-50 mt-2 w-80 rounded-xl border border-border bg-popover p-4 text-xs shadow-xl"
+              className="absolute start-0 top-full z-50 mt-2 w-80 rounded-2xl border border-border bg-popover p-4 text-xs shadow-xl"
             >
               <div className="mb-2.5 flex items-center justify-between border-b border-border pb-2.5">
                 <span className="text-sm font-semibold text-ink-heading">{messages.editorShell.paramsTitle}</span>
@@ -146,7 +146,7 @@ export function EditorHeader({
         onValueChange={(value) => {
           if (isLayoutMode(value)) onModeChange(value);
         }}
-        className="hidden shrink-0 items-center rounded-full border border-border bg-muted p-1 lg:flex"
+        className="hidden shrink-0 items-center rounded-full bg-page p-1 lg:flex"
       >
         {LAYOUT_MODES.map((item) => {
           const Icon = MODE_ICONS[item];
@@ -154,7 +154,7 @@ export function EditorHeader({
             <ToggleGroupItem
               key={item}
               value={item}
-              className={`h-auto gap-1.5 rounded-full px-3.5 py-1 text-xs font-medium text-ink-muted hover:bg-transparent hover:text-ink data-[state=on]:bg-card data-[state=on]:font-semibold data-[state=on]:text-ink-heading data-[state=on]:shadow-sm ${FOCUS}`}
+              className={`h-auto gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold text-ink-muted hover:bg-transparent hover:text-ink data-[state=on]:bg-navy data-[state=on]:font-bold data-[state=on]:text-white data-[state=on]:shadow-sm ${FOCUS}`}
             >
               <Icon aria-hidden className="size-3.5" />
               {messages.layout.modes[item]}
@@ -178,7 +178,7 @@ export function EditorHeader({
           <Download aria-hidden />
           {messages.print.download}
         </Button>
-        <UserMenu />
+        <UserAvatar />
       </div>
     </header>
   );

@@ -11,6 +11,8 @@ interface GenerationState {
   /** Bumped on each run start, so a status line can tell a new run apart. */
   runId: number;
   begin: (ids: string[]) => void;
+  /** Adds one widget to the current run (queued) without resetting the others. */
+  track: (id: string) => void;
   setStage: (id: string, stage: RunStage) => void;
   clear: () => void;
 }
@@ -23,6 +25,7 @@ export const useGenerationStore = create<GenerationState>()((set) => ({
       stages: Object.fromEntries(ids.map((id) => [id, "queued" as RunStage])),
       runId: state.runId + 1,
     })),
+  track: (id) => set((state) => ({ stages: { ...state.stages, [id]: "queued" } })),
   setStage: (id, stage) =>
     set((state) => (id in state.stages ? { stages: { ...state.stages, [id]: stage } } : state)),
   clear: () => set({ stages: {} }),

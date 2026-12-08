@@ -8,7 +8,8 @@ import { useSessionStore } from "@/atlas/state/session-store";
 import { isAuthBypassed } from "./auth-config";
 
 // Two jobs, both keeping session-store in step with sign-in:
-// 1. Mirror the MSAL account into the store (skipped with the dev bypass, which keeps the mock user).
+// 1. Mirror the MSAL account into the store once MSAL has one (skipped with the dev bypass). With no
+//    MSAL account the demo user stays: the UI has no Sign in or Sign out.
 // 2. Whenever there is a signed-in user, ask GET /me whether they are allowed in. 403 means not on
 //    the allow-list ("denied"); anything else that fails is "error" with a retry.
 export function SessionBridge() {
@@ -18,11 +19,9 @@ export function SessionBridge() {
   const attempt = useSessionStore((state) => state.accessAttempt);
 
   useEffect(() => {
-    if (isAuthBypassed) return; // keep the mock user
+    if (isAuthBypassed || !account) return; // keep the demo user
     useSessionStore.setState({
-      user: account
-        ? { id: account.localAccountId, name: account.name ?? account.username, email: account.username }
-        : null,
+      user: { id: account.localAccountId, name: account.name ?? account.username, email: account.username },
     });
   }, [account]);
 

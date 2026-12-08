@@ -2,8 +2,27 @@
 
 import type { ApiType, ApiWidget } from "@/atlas/services";
 
+import type { TextBlock } from "./rich-text";
+
 // The last four are the types of the API. They are made there, not in the browser.
-export const WIDGET_KINDS = ["text", "bar", "scatter", "pie", "narrative", "kpi", "chart", "table"] as const;
+// "line", "area", "stat", "datatable" and "map" are sample-data kinds like bar and pie (no API type
+// yet). "map" is a country tile map: each row's label is an ISO3 (or ISO2) economy code.
+export const WIDGET_KINDS = [
+  "text",
+  "richtext",
+  "bar",
+  "line",
+  "area",
+  "scatter",
+  "pie",
+  "stat",
+  "datatable",
+  "map",
+  "narrative",
+  "kpi",
+  "chart",
+  "table",
+] as const;
 export type WidgetKind = (typeof WIDGET_KINDS)[number];
 
 /** Widgets are a third, half or the full width of a page (R-17). */
@@ -28,9 +47,18 @@ export interface ScatterDatum {
 
 export type WidgetContent =
   | { kind: "text"; body: string }
+  /** Text in sections, each with its own type and formatting (see rich-text.ts). */
+  | { kind: "richtext"; blocks: TextBlock[] }
   | { kind: "bar"; data: CategoryDatum[] }
   | { kind: "scatter"; data: ScatterDatum[] }
   | { kind: "pie"; data: CategoryDatum[] }
+  | { kind: "line"; data: CategoryDatum[] }
+  | { kind: "area"; data: CategoryDatum[] }
+  /** A key figure: the first row is the figure, its label the period. */
+  | { kind: "stat"; data: CategoryDatum[] }
+  | { kind: "datatable"; data: CategoryDatum[] }
+  /** A country tile map: label is an economy code (ISO3 or ISO2), value its figure. */
+  | { kind: "map"; data: CategoryDatum[] }
   | { kind: ApiType; api: ApiWidget };
 
 export interface WidgetModel {
@@ -139,6 +167,27 @@ export function dimensionsPatch(width: number, height: number): WidgetPatch {
     size,
     width: snapped.width === WIDGET_WIDTH[size] ? undefined : snapped.width,
     height: snapped.height === WIDGET_HEIGHT ? undefined : snapped.height,
+  };
+}
+
+/** The kinds whose content is a list of label and value rows (one shared data editor). */
+export const CATEGORY_KINDS = ["bar", "pie", "line", "area", "stat", "datatable", "map"] as const;
+export type CategoryKind = (typeof CATEGORY_KINDS)[number];
+
+export function isCategoryKind(kind: WidgetKind): kind is CategoryKind {
+  return CATEGORY_KINDS.some((k) => k === kind);
+}
+
+/** The patch for an exact size, with no snapping (used when a row is re-fitted, where a snap of a
+ *  few units would push the row over the page width). `size` follows the nearest preset. */
+export function exactSizePatch(width: number, height: number): WidgetPatch {
+  const w = Math.min(MAX_WIDGET_WIDTH, Math.max(MIN_WIDGET_WIDTH, width));
+  const h = Math.min(MAX_WIDGET_HEIGHT, Math.max(MIN_WIDGET_HEIGHT, Math.round(height)));
+  const size = nearestSize(w);
+  return {
+    size,
+    width: Math.abs(w - WIDGET_WIDTH[size]) < 0.5 ? undefined : w,
+    height: h === WIDGET_HEIGHT ? undefined : h,
   };
 }
 

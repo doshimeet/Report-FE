@@ -1,4 +1,4 @@
-import { PanelLeft, RectangleHorizontal, RectangleVertical } from "lucide-react";
+import { MessageSquare, PanelRight, RectangleHorizontal, RectangleVertical } from "lucide-react";
 
 import {
   LAYOUT_MODES,
@@ -17,13 +17,17 @@ import { PDF_HINT_ID } from "./EditorHeader";
 const FOCUS =
   "focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-ring";
 
-// Presentational (R-27). Tier 2: a slim 38px bar under the header. On the left the sidebar toggle (and
+// Presentational (R-27). Tier 2: a slim 38px bar under the header. On the left the chat toggle (and
 // the layout mode select below 1024px), in the centre the live count of pages and widgets, on the
-// right the PDF hint. The polite live region announces a mode change once (R-19).
+// right the PDF hint and the report panel toggle. The polite live region announces a mode change
+// once (R-19).
 export function EditorSubBar({
   sidebarOpen,
   onToggleSidebar,
   sidebarId,
+  panelOpen,
+  onTogglePanel,
+  panelId,
   mode,
   onModeChange,
   status,
@@ -34,8 +38,12 @@ export function EditorSubBar({
 }: {
   sidebarOpen: boolean;
   onToggleSidebar: () => void;
-  /** The id of the sidebar the toggle controls. */
+  /** The id of the chat sidebar the toggle controls. */
   sidebarId: string;
+  panelOpen: boolean;
+  onTogglePanel: () => void;
+  /** The id of the report panel (Outline, Add, Properties) on the right. */
+  panelId: string;
   mode: LayoutMode;
   onModeChange: (mode: LayoutMode) => void;
   /** "3 pages, 10 widgets" (or just the widget count in freeform). */
@@ -59,11 +67,11 @@ export function EditorSubBar({
           aria-controls={sidebarId}
           aria-label={messages.editorShell.sidebarLabel}
           onClick={onToggleSidebar}
-          className={`flex items-center gap-1.5 rounded-md px-2 py-1 font-medium hover:bg-accent ${FOCUS} ${
+          className={`flex items-center gap-1.5 rounded-full px-3 py-1 font-semibold hover:bg-accent ${FOCUS} ${
             sidebarOpen ? "text-ink-muted hover:text-ink" : "bg-tint text-ink-heading"
           }`}
         >
-          <PanelLeft aria-hidden className="size-3.5" />
+          <MessageSquare aria-hidden className="size-3.5" />
           <span>{messages.editorShell.sidebar}</span>
         </button>
         <select
@@ -72,7 +80,7 @@ export function EditorSubBar({
           onChange={(event) => {
             if (isLayoutMode(event.target.value)) onModeChange(event.target.value);
           }}
-          className={`rounded-md border border-border bg-card px-2 py-0.5 text-xs font-medium text-ink lg:hidden ${FOCUS}`}
+          className={`rounded-full border border-border bg-card px-2.5 py-0.5 text-xs font-medium text-ink lg:hidden ${FOCUS}`}
         >
           {LAYOUT_MODES.map((item) => (
             <option key={item} value={item}>
@@ -97,7 +105,7 @@ export function EditorSubBar({
             onValueChange={(value) => {
               if (isPageOrientation(value)) onOrientationChange(value);
             }}
-            className="items-center rounded-full border border-border bg-muted p-0.5"
+            className="items-center rounded-full bg-card p-0.5 shadow-2xs"
           >
             {PAGE_ORIENTATIONS.map((item) => {
               const Icon = item === "landscape" ? RectangleHorizontal : RectangleVertical;
@@ -107,7 +115,7 @@ export function EditorSubBar({
                   value={item}
                   aria-label={messages.editorShell.orientations[item]}
                   title={messages.editorShell.orientations[item]}
-                  className={`h-6 gap-1 rounded-full px-2 text-[11px] font-medium text-ink-muted hover:bg-transparent hover:text-ink data-[state=on]:bg-card data-[state=on]:font-semibold data-[state=on]:text-ink-heading data-[state=on]:shadow-sm ${FOCUS}`}
+                  className={`h-6 gap-1 rounded-full px-2 text-[11px] font-medium text-ink-muted hover:bg-transparent hover:text-ink data-[state=on]:bg-navy data-[state=on]:font-bold data-[state=on]:text-white data-[state=on]:shadow-sm ${FOCUS}`}
                 >
                   <Icon aria-hidden className="size-3.5" />
                   <span className="hidden sm:inline">{messages.editorShell.orientations[item]}</span>
@@ -118,9 +126,24 @@ export function EditorSubBar({
         ) : null}
       </div>
 
-      <span id={PDF_HINT_ID} className="hidden text-[11px] text-ink-muted sm:inline">
-        {canExport ? messages.print.hint : messages.print.needsFinal}
-      </span>
+      <div className="flex items-center gap-3">
+        <span id={PDF_HINT_ID} className="hidden text-[11px] text-ink-muted xl:inline">
+          {canExport ? messages.print.hint : messages.print.needsFinal}
+        </span>
+        <button
+          type="button"
+          aria-expanded={panelOpen}
+          aria-controls={panelId}
+          aria-label={messages.editorShell.panelLabel}
+          onClick={onTogglePanel}
+          className={`flex items-center gap-1.5 rounded-full px-3 py-1 font-semibold hover:bg-accent ${FOCUS} ${
+            panelOpen ? "text-ink-muted hover:text-ink" : "bg-tint text-ink-heading"
+          }`}
+        >
+          <span>{messages.editorShell.panel}</span>
+          <PanelRight aria-hidden className="size-3.5" />
+        </button>
+      </div>
 
       <div role="status" aria-live="polite" className="sr-only">
         {announcement}

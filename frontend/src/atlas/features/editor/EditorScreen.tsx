@@ -1,43 +1,59 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { X } from "lucide-react";
 
 import { CanvasProvider } from "@/atlas/canvas/reactflow/CanvasControls";
 import { ReactFlowCanvas } from "@/atlas/canvas/reactflow/ReactFlowCanvas";
+import { ChatSidebar } from "@/atlas/features/chat/ChatSidebar";
 import { EvidencePanel } from "@/atlas/features/evidence/EvidencePanel";
 import { LiveNotice } from "@/atlas/live/LiveWidget";
 import { messages } from "@/atlas/platform/messages";
 import { Button } from "@/components/ui/button";
 
 import { CanvasDock } from "./CanvasDock";
-import { ClarifyChat } from "./ClarifyChat";
-import { CollapsiblePane } from "./CollapsiblePane";
 import { EditorHeader } from "./EditorHeader";
 import { EditorSubBar } from "./EditorSubBar";
 import { GenerateDrawer } from "./GenerateDrawer";
 import { GeneratePanel } from "./GeneratePanel";
 import { InfoPopover } from "./InfoPopover";
-import { LeftSidebar } from "./LeftSidebar";
 import { NewReportSheet } from "./NewReportSheet";
 import { OutlinePanel } from "./OutlinePanel";
 import { PageLayoutPanel } from "./PageLayoutPanel";
 import { PageTemplatePanel } from "./PageTemplatePanel";
 import { PrintReport } from "./PrintReport";
 import { PropertiesPanel } from "./PropertiesPanel";
+import { ReportPanel, type ReportPanelTab } from "./ReportPanel";
 import { useEditorScreen } from "./use-editor-screen";
 import { WidgetPalette } from "./WidgetPalette";
 
-const SIDEBAR_ID = "editor-left-sidebar";
+const CHAT_ID = "editor-chat";
+const PANEL_ID = "editor-report-panel";
 
 // The editor, laid out as: a 56px header (back, home, the request as the document title, the layout
-// mode pill, PDF, account), a 38px sub-bar (sidebar toggle, live page and widget count), then the
-// workspace: the left sidebar (Outline and Add tabs), the dot-grid canvas with its floating dock at
-// the bottom centre, and the Properties pane on the right while a widget is selected.
-// PROPOSED sizes (R-35): header 56px, sub-bar 38px, sidebar 260px, Properties 20rem.
+// mode pill, PDF, account), a 38px sub-bar (chat toggle, live page and widget count, panel toggle),
+// then the workspace: the chat on the left (20% of the window, can slide away or take the whole
+// workspace in its full view), the dot-grid canvas with its floating dock at the bottom centre, and
+// the report panel on the right (Outline, Add and Properties tabs; selecting a widget opens
+// Properties). PROPOSED sizes (R-35): header 56px, sub-bar 38px, chat 20% (at least 17rem), panel 20rem.
 export function EditorScreen() {
   const screen = useEditorScreen();
   const { flow, panes } = screen;
-  // The Properties pane is there only while a widget is selected.
-  const showProperties = screen.selectedWidget !== null;
+  const [chatFull, setChatFull] = useState(false);
+  const [panelTab, setPanelTab] = useState<ReportPanelTab>("outline");
+  // Selecting a widget brings its properties forward (and opens the panel if it was closed). Only
+  // when the selection changes, not when the panel is toggled by hand, and not on the Add tab: a
+  // widget added from there is selected too, and the palette stays for the next one.
+  const selectedId = screen.selectedWidget?.id ?? null;
+  const [seenSelected, setSeenSelected] = useState(selectedId);
+  if (selectedId !== seenSelected) {
+    setSeenSelected(selectedId);
+    if (selectedId !== null && panelTab !== "add") setPanelTab("properties");
+  }
+  const { right: panelOpen, toggleRight } = panes;
+  useEffect(() => {
+    if (selectedId !== null && !panelOpen) toggleRight();
+    // The pane preference is an external store: only a new selection opens it.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedId]);
   const hasWidgets = screen.widgets.length > 0;
   const { run } = flow.generate;
   const generateBlocked = flow.generate.running || flow.finalise.killed;
@@ -88,9 +104,18 @@ export function EditorScreen() {
           onDownload={screen.downloadPdf}
         />
         <EditorSubBar
-          sidebarOpen={panes.left}
-          onToggleSidebar={panes.toggleLeft}
-          sidebarId={SIDEBAR_ID}
+          sidebarOpen={panes.left || chatFull}
+          onToggleSidebar={() => {
+            if (chatFull) setChatFull(false);
+            else panes.toggleLeft();
+          }}
+          sidebarId={CHAT_ID}
+          panelOpen={panes.right && !chatFull}
+          onTogglePanel={() => {
+            setChatFull(false);
+            panes.toggleRight();
+          }}
+          panelId={PANEL_ID}
           mode={screen.layoutMode}
           onModeChange={screen.changeLayoutMode}
           status={screen.status || messages.layout.widgets(screen.widgets.length)}
@@ -102,56 +127,19 @@ export function EditorScreen() {
 
         <CanvasProvider>
           <div className="flex min-h-0 min-w-0 flex-1">
-            <LeftSidebar
-              id={SIDEBAR_ID}
+            <ChatSidebar
+              id={CHAT_ID}
               open={panes.left}
-              outline={
-                <OutlinePanel
-                  groups={screen.outline}
-                  selectedId={screen.selectedId}
-                  announcement={screen.outlineAnnouncement}
-                  iconFor={screen.iconFor}
-                  onSelect={screen.outlineSelect}
-                  onMove={screen.outlineMove}
-                  onToggleHidden={screen.outlineToggleHidden}
-                  onDelete={screen.deleteWidget}
-                  removedNotice={screen.removedNotice}
-                  onDeletePage={screen.deletePage}
-                  selectedPage={screen.selectedPage}
-                  onSelectPage={screen.togglePage}
-                  onMovePage={screen.movePage}
-                  onAddPage={screen.addBlankPage}
-                  onUndo={screen.undoDelete}
-                />
-              }
-              add={
-                <>
-                  <WidgetPalette items={screen.paletteItems} onAdd={screen.addWidget} />
-                  <PageLayoutPanel
-                    layouts={screen.pageLayouts}
-                    activeId={screen.pageLayoutActive}
-                    scopeNote={screen.pageLayoutScope}
-                    announcement={screen.pageLayoutAnnouncement}
-                    onChange={screen.changePageLayout}
-                    open={screen.sectionOpen.pageLayouts}
-                    onToggle={() => screen.toggleSection("pageLayouts")}
-                  />
-                  <PageTemplatePanel
-                    templates={screen.pageTemplates}
-                    announcement={screen.pageTemplateAnnouncement}
-                    onApply={screen.applyPageTemplate}
-                    onBlankPage={screen.addBlankPage}
-                    pageSelected={screen.selectedPage !== null}
-                    open={screen.sectionOpen.pageTemplates}
-                    onToggle={() => screen.toggleSection("pageTemplates")}
-                  />
-                </>
-              }
+              full={chatFull}
+              onMinimize={panes.toggleLeft}
+              onToggleFull={() => setChatFull((full) => !full)}
             />
 
             <main
               id="main"
               tabIndex={-1}
+              inert={chatFull}
+              aria-hidden={chatFull || undefined}
               className="relative flex h-full min-h-0 min-w-0 flex-1 flex-col outline-none"
             >
               <div className="relative min-h-0 flex-1">
@@ -200,7 +188,7 @@ export function EditorScreen() {
                   placeholders={screen.placeholders}
                   renderPlaceholder={screen.renderPlaceholder}
                   reveal={screen.revealRequest}
-                  refitKey={`${panes.key}${showProperties ? 1 : 0}${screen.layout.pages.length}`}
+                  refitKey={`${panes.key}${chatFull ? 1 : 0}${screen.layout.pages.length}`}
                 />
               </div>
 
@@ -309,27 +297,59 @@ export function EditorScreen() {
                 {flow.finalise.killed ? messages.finalise.killedAnnounce : flow.generate.liveText}
               </div>
 
-              <ClarifyChat />
             </main>
 
-            {showProperties ? (
-              <div
-                style={{ width: panes.right ? "20rem" : "2.75rem" }}
-                className="flex min-h-0 shrink-0 flex-col motion-safe:transition-[width] motion-safe:duration-200"
-              >
-                <CollapsiblePane
-                  id="pane-right"
-                  side="end"
-                  open={panes.right}
-                  onToggle={panes.toggleRight}
-                  collapseLabel={messages.panes.rightCollapse}
-                  expandLabel={messages.panes.rightExpand}
-                  railText={messages.panes.rightRail}
-                >
-                  <PropertiesPanel widget={screen.selectedWidget} onChange={screen.updateSelected} />
-                </CollapsiblePane>
-              </div>
-            ) : null}
+            {chatFull ? null : (
+              <ReportPanel
+                id={PANEL_ID}
+                open={panes.right}
+                tab={panelTab}
+                onTab={setPanelTab}
+                outline={
+                  <OutlinePanel
+                    groups={screen.outline}
+                    selectedId={screen.selectedId}
+                    announcement={screen.outlineAnnouncement}
+                    iconFor={screen.iconFor}
+                    onSelect={screen.outlineSelect}
+                    onMove={screen.outlineMove}
+                    onToggleHidden={screen.outlineToggleHidden}
+                    onDelete={screen.deleteWidget}
+                    removedNotice={screen.removedNotice}
+                    onDeletePage={screen.deletePage}
+                    selectedPage={screen.selectedPage}
+                    onSelectPage={screen.togglePage}
+                    onMovePage={screen.movePage}
+                    onAddPage={screen.addBlankPage}
+                    onUndo={screen.undoDelete}
+                  />
+                }
+                add={
+                  <>
+                    <WidgetPalette items={screen.paletteItems} onAdd={screen.addWidget} />
+                    <PageLayoutPanel
+                      layouts={screen.pageLayouts}
+                      activeId={screen.pageLayoutActive}
+                      scopeNote={screen.pageLayoutScope}
+                      announcement={screen.pageLayoutAnnouncement}
+                      onChange={screen.changePageLayout}
+                      open={screen.sectionOpen.pageLayouts}
+                      onToggle={() => screen.toggleSection("pageLayouts")}
+                    />
+                    <PageTemplatePanel
+                      templates={screen.pageTemplates}
+                      announcement={screen.pageTemplateAnnouncement}
+                      onApply={screen.applyPageTemplate}
+                      onBlankPage={screen.addBlankPage}
+                      pageSelected={screen.selectedPage !== null}
+                      open={screen.sectionOpen.pageTemplates}
+                      onToggle={() => screen.toggleSection("pageTemplates")}
+                    />
+                  </>
+                }
+                properties={<PropertiesPanel widget={screen.selectedWidget} onChange={screen.updateSelected} />}
+              />
+            )}
           </div>
         </CanvasProvider>
       </div>

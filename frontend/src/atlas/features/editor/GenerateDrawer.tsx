@@ -39,7 +39,7 @@ export function GenerateDrawer({
           aria-label={messages.flow.minimize}
           title={messages.flow.minimize}
           onClick={onCollapse}
-          className="grid size-7 place-items-center rounded-lg border border-border bg-muted text-ink-muted transition-colors hover:bg-accent focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-ring"
+          className="grid size-7 place-items-center rounded-full border border-border bg-muted text-ink-muted transition-colors hover:bg-accent focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-ring"
         >
           <ChevronDown aria-hidden className="size-4" />
         </button>

@@ -2,7 +2,7 @@ import { Minimize2 } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 
-import { SignInButton } from "@/atlas/features/auth/SignInButton";
+import { UserAvatar } from "@/atlas/features/auth/UserAvatar";
 import { AppBar } from "@/atlas/features/shell/AppBar";
 import { messages } from "@/atlas/platform/messages";
 import { useChatStore } from "@/atlas/state/chat-store";
@@ -28,7 +28,7 @@ export function ChatScreen() {
   return (
     <div className="flex h-dvh flex-col bg-background text-foreground">
       <AppBar withNav>
-        <SignInButton />
+        <UserAvatar onDark />
       </AppBar>
       <main className="flex min-h-0 flex-1 flex-col lg:flex-row">
         <h1 className="sr-only">{m.heading}</h1>

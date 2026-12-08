@@ -13,12 +13,12 @@ const KEYS: Record<PaneId, string> = {
   layout: "atlas.pane.layout",
 };
 
-// PROPOSED breakpoints (R-35): the side panes start collapsed below 1024px (the owner's rule). The
-// Properties pane needs more room, so it also starts collapsed below 1280px. The layout toolbar is
-// slim and starts open everywhere.
+// PROPOSED breakpoints (R-35): the side panes ("left" is the chat, "right" the Outline, Add and
+// Properties panel) start collapsed below 1024px (the owner's rule). The layout toolbar is slim and
+// starts open everywhere.
 const QUERIES: Record<PaneId, string | null> = {
   left: "(min-width: 1024px)",
-  right: "(min-width: 1280px)",
+  right: "(min-width: 1024px)",
   layout: null,
 };
 

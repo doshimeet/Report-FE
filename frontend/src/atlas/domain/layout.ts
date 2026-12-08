@@ -20,13 +20,18 @@
 
 import { placeholderSizes, type PageLayoutPreset } from "./page-layout";
 import {
+  MIN_WIDGET_WIDTH,
   PAGE_WIDTH,
   WIDGET_GAP,
   WIDGET_HEIGHT,
+  WIDGET_WIDTH,
+  dimensionsPatch,
+  exactSizePatch,
   widgetHeight,
   widgetWidth,
   type Point,
   type WidgetModel,
+  type WidgetPatch,
   type WidgetSize,
 } from "./widget";
 
@@ -216,6 +221,78 @@ function assignPages(
     used += 1;
   }
   return { page, offset, pageCount: Math.max(1, current + 1), contentHeight: capacity };
+}
+
+/** One widget's change after a resize. */
+export interface ResizeChange {
+  id: string;
+  patch: WidgetPatch;
+}
+
+/** Resizing a widget re-fits its row in the report modes, so the row keeps filling the page width:
+ *  - the other widgets of its row share the width that is left, equally;
+ *  - a widget that was alone on its row and shrinks pulls the next widget up beside it (not across a
+ *    page break), so shrinking a full-width widget makes room for its neighbour; the widgets left
+ *    behind on that next row share its width in turn;
+ *  - a neighbour that would end up narrower than the smallest width moves to the next row instead
+ *    and keeps its size (so growing a widget to the full width pushes its neighbours down).
+ *  Freeform and the free (pinned) layout have no rows: only the widget itself changes. Pure.
+ *  The first change is always the resized widget itself. A layout change, never a version (R-14). */
+export function reflowResize(
+  widgets: WidgetModel[],
+  mode: LayoutMode,
+  id: string,
+  width: number,
+  height: number
+): ResizeChange[] {
+  const own = dimensionsPatch(width, height);
+  const changes: ResizeChange[] = [{ id, patch: own }];
+  const target = widgets.find((widget) => widget.id === id);
+  if (!target || mode === "freeform" || widgets.some((widget) => widget.placement)) return changes;
+
+  const newWidth = own.width ?? WIDGET_WIDTH[own.size ?? target.size];
+  const honourBreaks = mode === "multi";
+  const rows = packRows(widgets, honourBreaks);
+  const rowIndex = rows.findIndex((row) => row.items.some((item) => item.id === id));
+  if (rowIndex < 0) return changes;
+
+  let mates = rows[rowIndex].items.filter((item) => item.id !== id);
+  let leftBehind: WidgetModel[] = [];
+  if (mates.length === 0 && newWidth < widgetWidth(target)) {
+    const nextRow = rows[rowIndex + 1]?.items ?? [];
+    const next = nextRow[0];
+    const blocked = !next || (honourBreaks && next.pageBreakBefore === true);
+    if (!blocked) {
+      mates = [next];
+      leftBehind = nextRow.slice(1);
+    }
+  }
+
+  // Drop neighbours from the end until each one left gets at least the smallest width.
+  const share = (count: number) => (PAGE_WIDTH - newWidth - count * WIDGET_GAP) / count;
+  while (mates.length > 0 && share(mates.length) < MIN_WIDGET_WIDTH - FIT_EPSILON) mates = mates.slice(0, -1);
+  if (mates.length === 0) return changes;
+
+  // Whole units, with the rounding remainder on the last one, so the row never exceeds the page.
+  const each = Math.floor(share(mates.length));
+  const last = PAGE_WIDTH - newWidth - mates.length * WIDGET_GAP - each * (mates.length - 1);
+  mates.forEach((mate, index) => {
+    const mateWidth = index === mates.length - 1 ? last : each;
+    if (Math.abs(mateWidth - widgetWidth(mate)) < 0.5) return;
+    changes.push({ id: mate.id, patch: exactSizePatch(mateWidth, widgetHeight(mate)) });
+  });
+  // The pulled widget actually joined the row (it was not dropped above): its old row re-fills.
+  if (mates.length === 1 && leftBehind.length > 0) {
+    const count = leftBehind.length;
+    const width = Math.floor((PAGE_WIDTH - (count - 1) * WIDGET_GAP) / count);
+    const rest = PAGE_WIDTH - (count - 1) * WIDGET_GAP - width * (count - 1);
+    leftBehind.forEach((item, index) => {
+      const itemWidth = index === count - 1 ? rest : width;
+      if (Math.abs(itemWidth - widgetWidth(item)) < 0.5) return;
+      changes.push({ id: item.id, patch: exactSizePatch(itemWidth, widgetHeight(item)) });
+    });
+  }
+  return changes;
 }
 
 /** The widgets an output (the PDF) is made from: the visible ones. A hidden widget's page break is

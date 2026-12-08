@@ -22,6 +22,7 @@ import {
   pageContentHeight,
   pageStride,
   pinnedSizeFits,
+  reflowResize,
   reorderPages,
   type DropPlan,
   type PageOrientation,
@@ -38,7 +39,6 @@ import {
   WIDGET_SIZES,
   WIDGET_WIDTH,
   createWidgetId,
-  dimensionsPatch,
   widgetHeight,
   widgetWidth,
   type Point,
@@ -156,6 +156,7 @@ export function useEditorScreen() {
 
   const selectedWidget = widgets.find((w) => w.id === selectedId) ?? null;
 
+  const generateOne = flow.generateOne;
   const addAt = useCallback(
     (kind: WidgetKind, position: Point) => {
       // A type of the API is added there, at the end of the last page.
@@ -163,18 +164,24 @@ export function useEditorScreen() {
         void addLiveWidget(kind);
         return;
       }
+      const definition = getWidgetDefinition(kind);
       const widget: WidgetModel = {
         id: createWidgetId(),
         position,
         // With a preset, a new widget takes the next slot (widgets before it, mod slot count).
-        size: preset ? sizeForSlot(preset, widgets.length) : "half",
-        ...getWidgetDefinition(kind).create(),
+        size: preset ? sizeForSlot(preset, widgets.length) : (definition.defaultSize ?? "half"),
+        ...definition.create(),
         proposed: true,
       };
       addWidget(widget);
       select(widget.id);
+      // A data widget fills itself straight away from the request (sample data, R-37).
+      // Rich text has its starter sections and needs no run either.
+      if ((widget.isSample && "data" in widget.content) || widget.content.kind === "richtext") {
+        generateOne(widget.id);
+      }
     },
-    [addWidget, select, preset, widgets.length]
+    [addWidget, select, preset, widgets.length, generateOne]
   );
 
   const addWidgetStaggered = useCallback(
@@ -438,10 +445,24 @@ export function useEditorScreen() {
           announceOutline(messages.canvas.noRoomToResize(widget.title || messages.widget.untitled));
           return;
         }
+        // The row re-fits around the new size (see reflowResize): its own size first, then the
+        // neighbours. The other fields of the patch go with the widget's own change.
+        const rest: WidgetPatch = { ...patch };
+        delete rest.size;
+        delete rest.width;
+        delete rest.height;
+        const changes = reflowResize(widgets, layoutMode, selectedId, width, height);
+        changes.forEach((change, index) =>
+          updateWidget(change.id, index === 0 ? { ...rest, ...change.patch } : change.patch)
+        );
+        if (changes.length > 1) {
+          announceOutline(messages.canvas.announceReflowed(widget.title || messages.widget.untitled, changes.length - 1));
+        }
+        return;
       }
       updateWidget(selectedId, patch);
     },
-    [selectedId, widgets, sizeFits, updateWidget, announceOutline]
+    [selectedId, widgets, layoutMode, sizeFits, updateWidget, announceOutline]
   );
 
   // Delete is undoable (R-10): the store keeps the last deleted widget. Used by the cross on a
@@ -652,19 +673,28 @@ export function useEditorScreen() {
         announceOutline(messages.canvas.noRoomToResize(widget.title || messages.widget.untitled));
         return;
       }
-      const patch = dimensionsPatch(dimensions.width, dimensions.height);
-      updateWidget(id, patch);
+      const changes = reflowResize(
+        useDraftStore.getState().widgets,
+        layoutMode,
+        id,
+        dimensions.width,
+        dimensions.height
+      );
+      for (const change of changes) updateWidget(change.id, change.patch);
       const preset = WIDGET_SIZES.find((size) => WIDGET_WIDTH[size] === dimensions.width);
+      const title = widget.title || messages.widget.untitled;
       announceOutline(
-        messages.canvas.announceResized(
-          widget.title || messages.widget.untitled,
-          preset && dimensions.height === WIDGET_HEIGHT
-            ? messages.properties.sizes[preset]
-            : messages.canvas.dimensions(dimensions.width, dimensions.height)
-        )
+        changes.length > 1
+          ? messages.canvas.announceReflowed(title, changes.length - 1)
+          : messages.canvas.announceResized(
+              title,
+              preset && dimensions.height === WIDGET_HEIGHT
+                ? messages.properties.sizes[preset]
+                : messages.canvas.dimensions(dimensions.width, dimensions.height)
+            )
       );
     },
-    [updateWidget, sizeFits, announceOutline]
+    [updateWidget, sizeFits, announceOutline, layoutMode]
   );
 
   // A widget dropped in a report mode. With free room under the drop it is pinned there (no two

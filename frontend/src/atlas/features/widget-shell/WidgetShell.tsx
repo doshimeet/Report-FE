@@ -82,7 +82,7 @@ export function WidgetShell({
       data-hidden={widget.hidden}
       data-editing={editing}
       className={cn(
-        "flex h-full w-full flex-col gap-3 rounded-xl border border-border p-4 text-card-foreground shadow-sm",
+        "flex h-full w-full flex-col gap-3 rounded-2xl border border-border p-4 text-card-foreground shadow-sm",
         // A new widget pops in (a short fade and zoom); skipped under reduced motion (R-20).
         "motion-safe:animate-in motion-safe:fade-in motion-safe:zoom-in-95 motion-safe:duration-300",
         widget.hidden ? "border-dashed bg-muted" : "bg-card",
@@ -97,9 +97,9 @@ export function WidgetShell({
           <p className="text-sm font-semibold">{messages.widget.editing}</p>
         ) : (
           <div className={cn("min-w-0", dim)}>
-            <h2 className="text-xl leading-tight font-semibold">{title}</h2>
+            <h2 className="text-base leading-tight font-extrabold tracking-[-0.01em]">{title}</h2>
             {widget.description ? (
-              <p className="mt-1 text-base text-muted-foreground">{widget.description}</p>
+              <p className="mt-1 text-sm text-muted-foreground">{widget.description}</p>
             ) : null}
           </div>
         )}

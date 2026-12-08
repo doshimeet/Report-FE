@@ -10,6 +10,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { reportSignature } from "@/atlas/domain/report-signature";
+import { sampleContentFor, sampleContext } from "@/atlas/domain/sample-generator";
 import { widgetCostUsd } from "@/atlas/domain/cost";
 import {
   MOCK_CLAIM_COUNT,
@@ -112,19 +113,49 @@ export function useFlow(widgets: WidgetModel[]) {
   useEffect(() => clearTimers, [clearTimers]);
 
   const updateWidget = useDraftStore((state) => state.updateWidget);
-  // A widget that finishes a run now has its data, so it is no longer only a proposal.
+  // A widget that finishes a run now has its data, so it is no longer only a proposal. A sample-data
+  // widget with no data yet is filled from the request (its economies, period and wording) by the sample generator
+  // (R-37: still sample data, and its description says so when it has none of its own).
+  const finish = useCallback(
+    (id: string) => {
+      const widget = useDraftStore.getState().widgets.find((w) => w.id === id);
+      if (!widget) return;
+      const context = sampleContext(useRequestStore.getState().fields);
+      // Only a widget that has no data yet is filled, so a later run never replaces numbers the user
+      // has edited (R-13: never overwrite silently).
+      const content =
+        widget.isSample && widget.proposed ? sampleContentFor(widget.content.kind, context) : null;
+      if (!content) {
+        updateWidget(id, { proposed: false });
+        return;
+      }
+      updateWidget(id, {
+        proposed: false,
+        content,
+        ...(widget.description.trim()
+          ? {}
+          : {
+              description: messages.charts.sampleDescription(
+                context.economies.map((e) => e.name),
+                context.years
+              ),
+            }),
+      });
+    },
+    [updateWidget]
+  );
   const play = useCallback(
     (id: string, steps: ScheduleStep[]) => {
       for (const step of steps) {
         timers.current.push(
           window.setTimeout(() => {
+            if (step.stage === "done") finish(id);
             setWidgetStage(id, step.stage);
-            if (step.stage === "done") updateWidget(id, { proposed: false });
           }, step.at)
         );
       }
     },
-    [setWidgetStage, updateWidget]
+    [setWidgetStage, finish]
   );
 
   // Hidden widgets are excluded from outputs (R-11), so a run does not cover them.
@@ -157,6 +188,18 @@ export function useFlow(widgets: WidgetModel[]) {
       play(w.id, widgetSchedule(index, w.content.kind === "text", index === failAt));
     });
   }, [killed, widgets, begin, clearTimers, play]);
+
+  // A sample-data widget added by hand is generated at once, on its own (like a retry, it always
+  // succeeds in the simulation), so it shows data without another run of the whole report.
+  const track = useGenerationStore((state) => state.track);
+  const generateOne = useCallback(
+    (id: string) => {
+      if (killed) return;
+      track(id);
+      play(id, retrySchedule(false));
+    },
+    [killed, track, play]
+  );
 
   const retry = useCallback(
     (id: string) => {
@@ -238,6 +281,7 @@ export function useFlow(widgets: WidgetModel[]) {
     startRun,
     clearRun,
     retry,
+    generateOne,
     claimCount: MOCK_CLAIM_COUNT,
   };
 }

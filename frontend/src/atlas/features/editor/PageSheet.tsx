@@ -57,16 +57,16 @@ export function PageSheet({
             aria-pressed={selected}
             aria-label={messages.canvas.selectPage(number)}
             onClick={() => onSelect(page)}
-            className="nodrag pointer-events-auto h-6 rounded-md px-2 text-[11px] font-semibold"
+            className="nodrag pointer-events-auto h-6 rounded-full px-2.5 text-[11px] font-bold tracking-[0.08em] uppercase"
           >
             {messages.layout.pageTitle(number)}
           </Button>
         ) : (
-          <span className="text-base font-semibold text-foreground">
+          <span className="text-[11px] font-bold tracking-[0.08em] text-ink-muted uppercase">
             {messages.layout.pageTitle(number)}
           </span>
         )}
-        <span className="text-[11px] font-medium text-muted-foreground">
+        <span className="text-[11px] font-bold tracking-[0.08em] text-ink-muted uppercase">
           {messages.layout.pageOf(number, pageCount)}
         </span>
       </div>

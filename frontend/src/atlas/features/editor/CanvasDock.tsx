@@ -91,7 +91,7 @@ export function CanvasDock({
               id={menuId}
               role="menu"
               aria-label={messages.editorShell.addWidgetMenu}
-              className="absolute bottom-full left-0 z-40 mb-2 w-44 rounded-xl border border-border bg-popover p-1.5 shadow-xl"
+              className="absolute bottom-full left-0 z-40 mb-2 w-48 rounded-2xl border border-border bg-popover p-1.5 shadow-xl"
             >
               {items.map(({ kind, label, icon: Icon }) => (
                 <li key={kind} role="none">
@@ -103,7 +103,7 @@ export function CanvasDock({
                       onAdd(kind);
                       add.setOpen(false);
                     }}
-                    className={`flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-start text-xs font-medium text-ink hover:bg-accent ${FOCUS}`}
+                    className={`flex w-full items-center gap-2 rounded-full px-3 py-2 text-start text-xs font-semibold text-ink hover:bg-accent ${FOCUS}`}
                   >
                     <Icon aria-hidden className="size-4 text-ink-muted" />
                     {label}

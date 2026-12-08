@@ -1,7 +1,7 @@
 import { useId } from "react";
 import { Plus, Trash2 } from "lucide-react";
 
-import type { CategoryDatum, ScatterDatum, WidgetModel, WidgetPatch } from "@/atlas/domain/widget";
+import { isCategoryKind, type CategoryDatum, type ScatterDatum, type WidgetModel, type WidgetPatch } from "@/atlas/domain/widget";
 import { messages } from "@/atlas/platform/messages";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -59,19 +59,23 @@ function RemoveRow({ n, onClick }: { n: number; onClick: () => void }) {
   );
 }
 
-// Bar and pie share one shape: a label and a value per row.
+// Bar, pie, line, area, key figure, table and map share one shape: a label and a value per row.
 export function CategoryDataEditor({ widget, onChange }: EditorProps) {
   const content = widget.content;
-  if (content.kind !== "bar" && content.kind !== "pie") return null;
+  if (!("data" in content) || !isCategoryKind(content.kind)) return null;
   const kind = content.kind;
-  const data = content.data;
-  const commit = (next: CategoryDatum[]) => onChange({ content: { kind, data: next } });
+  const data = content.data as CategoryDatum[];
+  const commit = (next: CategoryDatum[]) =>
+    onChange({ content: { kind, data: next } as WidgetModel["content"] });
   const edit = (i: number, patch: Partial<CategoryDatum>) =>
     commit(data.map((d, index) => (index === i ? { ...d, ...patch } : d)));
 
   return (
     <fieldset className="grid gap-3">
       <legend className="mb-1 text-sm font-medium">{t.title}</legend>
+      {kind === "map" ? (
+        <p className="-mt-1 text-xs text-muted-foreground">{messages.charts.mapCodeHint}</p>
+      ) : null}
       {data.map((d, i) => (
         <div key={i} role="group" aria-label={t.rowGroup(i + 1)} className="flex items-end gap-2">
           <Field label={t.label}>

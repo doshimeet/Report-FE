@@ -31,6 +31,33 @@ export const samplePieData: CategoryDatum[] = [
   { label: "Sample D", value: 14 },
 ];
 
+export const sampleSeriesData: CategoryDatum[] = [
+  { label: "2019", value: 31 },
+  { label: "2020", value: 28 },
+  { label: "2021", value: 34 },
+  { label: "2022", value: 39 },
+  { label: "2023", value: 44 },
+];
+
+/** The key figure: one value, labelled with its period. */
+export const sampleStatData: CategoryDatum[] = [{ label: "2023", value: 44 }];
+
+/** Invented values for the country tile map (R-37: sample data). Labels are ISO3 economy codes. */
+export const sampleMapData: CategoryDatum[] = [
+  { label: "KEN", value: 5.6 },
+  { label: "UGA", value: 5.3 },
+  { label: "TZA", value: 5.1 },
+  { label: "ETH", value: 7.2 },
+  { label: "RWA", value: 8.2 },
+  { label: "NGA", value: 2.9 },
+  { label: "GHA", value: 3.1 },
+  { label: "ZAF", value: 0.7 },
+  { label: "EGY", value: 3.8 },
+  { label: "IND", value: 7.0 },
+  { label: "BRA", value: 2.9 },
+  { label: "DEU", value: 0.3 },
+];
+
 /** Two widgets so the canvas is not empty on first load. */
 export const initialWidgets: WidgetModel[] = [
   {

@@ -25,7 +25,7 @@ export function WidgetPalette({
 
   return (
     <div className="p-3">
-      <p className="mb-2 px-1 text-xs font-semibold tracking-wider text-ink-muted uppercase">
+      <p className="mb-2 px-1 text-[11px] font-bold tracking-[0.12em] text-primary uppercase">
         {messages.editorShell.sectionWidgets}
       </p>
       <p className="mb-2 px-1 text-xs text-ink-muted">{messages.palette.hint}</p>
@@ -36,12 +36,12 @@ export function WidgetPalette({
               type="button"
               aria-label={messages.palette.addLabel(label)}
               onClick={() => onAdd(kind)}
-              className={`group flex w-full cursor-grab flex-col items-center gap-1.5 rounded-xl border border-border p-2.5 text-center transition-all hover:border-primary hover:bg-tint-hover active:cursor-grabbing ${FOCUS}`}
+              className={`group flex w-full cursor-grab flex-col items-center gap-1.5 rounded-xl border border-border bg-card p-3 text-center transition-all hover:border-primary hover:bg-tint-hover active:cursor-grabbing ${FOCUS}`}
             >
-              <span className="grid size-8 place-items-center rounded-lg bg-muted text-ink-muted group-hover:bg-tint group-hover:text-primary">
+              <span className="grid size-9 place-items-center rounded-[10px] bg-tint text-primary group-hover:bg-primary group-hover:text-white">
                 <Icon aria-hidden className="size-4" />
               </span>
-              <span className="text-xs font-medium text-ink">{label}</span>
+              <span className="text-xs font-semibold text-ink">{label}</span>
             </button>
           </li>
         ))}
