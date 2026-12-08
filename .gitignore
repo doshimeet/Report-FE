@@ -230,3 +230,8 @@ __marimo__/
 
 # Generated AI context pack (frontend: npm run ai-context)
 ai-context/
+
+# Proposal decks and their HTML exports (kept locally, not in git)
+*.pptx
+*.ppt
+/Prototype-Proposal*.html
