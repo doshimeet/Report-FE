@@ -6,6 +6,7 @@ import {
   Landmark,
   Newspaper,
   Users,
+  Undo2,
   type LucideIcon,
 } from "lucide-react";
 import { cn } from "cn";
@@ -34,6 +35,8 @@ export function StepYou() {
   const answers = useJourneyStore((state) => state.answers);
   const set = useJourneyStore((state) => state.set);
   const setStep = useJourneyStore((state) => state.setStep);
+  const revisiting = useJourneyStore((state) => state.revisiting);
+  const keepLens = useJourneyStore((state) => state.keepLens);
   const [errors, setErrors] = useState({ name: false, role: false });
   const nameRef = useRef<HTMLInputElement>(null);
   const roleRef = useRef<HTMLFieldSetElement>(null);
@@ -163,7 +166,18 @@ export function StepYou() {
         ) : null}
       </fieldset>
 
-      <JourneyFooter />
+      {/* Only after "Change my lens" in step 4: go straight back with every answer kept. */}
+      <JourneyFooter
+        secondary={
+          revisiting
+            ? {
+                label: m.keepLens,
+                onClick: keepLens,
+                icon: <Undo2 aria-hidden />,
+              }
+            : undefined
+        }
+      />
     </form>
   );
 }

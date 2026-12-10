@@ -19,11 +19,11 @@
      page sheet still reads as a sheet, and the white "iPhone widget" cards sit on top. Dark text
      on the pane: ink-heading 13.1:1, ink-muted 5.7:1. React Flow paints the pane with these
      variables; the dot grid stays on top. */
-  --canvas-sky: #dcf0fa;
-  --canvas-page: #eaf1f8;
+  --canvas-sky: var(--canvas-pane); /* theme tokens in globals.css */
+  --canvas-page: var(--canvas-sheet);
   --xy-background-color: var(--canvas-sky);
-  --xy-background-pattern-color: #a3d3ea;
-  --xy-background-pattern-dots-color-default: #a3d3ea;
+  --xy-background-pattern-color: var(--canvas-dots);
+  --xy-background-pattern-dots-color-default: var(--canvas-dots);
   background: var(--canvas-sky);
 }
 
@@ -311,8 +311,8 @@
 }
 
 .sheet[data-selected="true"] {
-  border: 2px solid #1d4ed8;
+  border: 2px solid var(--canvas-selected);
   box-shadow:
-    0 24px 48px -16px color-mix(in srgb, #1d4ed8 30%, transparent),
+    0 24px 48px -16px color-mix(in srgb, var(--canvas-selected) 30%, transparent),
     0 2px 6px color-mix(in srgb, var(--navy) 8%, transparent);
 }

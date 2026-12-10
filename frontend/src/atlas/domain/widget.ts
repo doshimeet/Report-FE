@@ -232,20 +232,3 @@ export function isWidgetSize(value: unknown): value is WidgetSize {
 export function createWidgetId(): string {
   return crypto.randomUUID();
 }
-
-/** Kinds that need decoding (charts, maps, tables): left out of the At a glance view, which keeps
- *  headlines, key figures and text only. */
-const DETAIL_KINDS: readonly WidgetKind[] = [
-  "bar",
-  "line",
-  "area",
-  "scatter",
-  "pie",
-  "chart",
-  "map",
-  "datatable",
-  "table",
-];
-export function isDetailKind(kind: WidgetKind): boolean {
-  return DETAIL_KINDS.includes(kind);
-}

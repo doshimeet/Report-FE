@@ -5,55 +5,61 @@ import { messages } from "@/atlas/platform/messages";
 
 const m = messages.journey;
 
-// The journey tracker: four numbered steps joined by a line, with "Step n of 4" under it. Done steps
-// show a tick, the current one a navy ring and bold number, and each says its state to screen
-// readers (aria-current, and the label), so it is never colour alone (R-20).
-export function StepTracker({ step, total }: { step: number; total: number }) {
-  const steps = Array.from({ length: total }, (_, i) => i + 1);
+// The journey tracker: four numbered steps joined by a line, each named underneath (WHO, WHERE,
+// LENS, VIEW). Done steps show a tick, the current one a ring and a bold name, and each says its
+// number, name and state to screen readers (aria-current and hidden text), so it is never colour
+// alone (R-20). A fixed 4rem column per step keeps the names centred without bending the lines.
+export function StepTracker({ step }: { step: number }) {
+  const total = m.stepNames.length;
   return (
-    <nav
-      aria-label={m.trackerLabel}
-      className="flex w-full flex-col items-center gap-2"
-    >
-      <ol className="flex w-full max-w-md items-center">
-        {steps.map((n) => {
+    <nav aria-label={m.trackerLabel} className="flex w-full justify-center">
+      <ol className="flex w-full max-w-lg items-start">
+        {m.stepNames.map((name, index) => {
+          const n = index + 1;
           const done = n < step;
           const current = n === step;
           return (
             <li
-              key={n}
-              className={cn("flex items-center", n < total && "flex-1")}
+              key={name}
+              className={cn("flex items-start", n < total && "flex-1")}
             >
               <span
                 aria-current={current ? "step" : undefined}
-                className={cn(
-                  "grid size-9 shrink-0 place-items-center rounded-full text-sm font-bold transition-colors",
-                  done && "bg-splash text-navy",
-                  current &&
-                    "bg-white text-navy ring-2 ring-splash ring-offset-2 ring-offset-navy",
-                  !done &&
-                    !current &&
-                    "text-white ring-1 ring-white/50",
-                )}
+                className="flex w-16 shrink-0 flex-col items-center gap-2"
               >
-                {done ? (
-                  <Check aria-hidden className="size-4" strokeWidth={3} />
-                ) : (
-                  <span aria-hidden>{n}</span>
-                )}
+                <span
+                  aria-hidden
+                  className={cn(
+                    "grid size-9 place-items-center rounded-full text-sm font-bold transition-colors",
+                    done && "bg-splash text-navy",
+                    current &&
+                      "bg-white text-navy ring-2 ring-splash ring-offset-2 ring-offset-navy",
+                    !done && !current && "text-white ring-1 ring-white/50",
+                  )}
+                >
+                  {done ? <Check className="size-4" strokeWidth={3} /> : n}
+                </span>
+                <span
+                  aria-hidden
+                  className={cn(
+                    "text-xs tracking-[0.12em] uppercase",
+                    current
+                      ? "font-extrabold text-white"
+                      : "font-semibold text-white/75",
+                    done && "text-splash",
+                  )}
+                >
+                  {name}
+                </span>
                 <span className="sr-only">
-                  {done
-                    ? m.stepDone(n)
-                    : current
-                      ? m.stepCurrent(n)
-                      : m.stepNumber(n)}
+                  {`${done ? m.stepDone(n) : current ? m.stepCurrent(n) : m.stepNumber(n)}: ${name}`}
                 </span>
               </span>
               {n < total ? (
                 <span
                   aria-hidden
                   className={cn(
-                    "mx-2 h-0.5 flex-1 rounded-full",
+                    "mt-[17px] h-0.5 flex-1 rounded-full",
                     done ? "bg-splash" : "bg-white/25",
                   )}
                 />
@@ -62,9 +68,6 @@ export function StepTracker({ step, total }: { step: number; total: number }) {
           );
         })}
       </ol>
-      <p className="text-xs font-semibold tracking-[0.08em] text-white/80 uppercase">
-        {m.stepOf(step, total)}
-      </p>
     </nav>
   );
 }

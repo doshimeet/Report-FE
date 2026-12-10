@@ -113,3 +113,9 @@ export function economyNames(): readonly string[] {
   ).sort((a, b) => a.localeCompare(b));
   return ECONOMY_NAMES;
 }
+
+/** The grid tile of an economy given by its English name (as the journey stores it), if any. */
+export function tileForName(name: string): MapTile | undefined {
+  const wanted = name.trim().toLowerCase();
+  return MAP_TILES.find((tile) => economyName(tile.iso2, tile.iso3).toLowerCase() === wanted);
+}

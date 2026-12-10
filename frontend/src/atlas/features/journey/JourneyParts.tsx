@@ -38,30 +38,45 @@ export function JourneyHeading({
   );
 }
 
-// Back (when there is a step before) and the main action, which submits the step's form.
+// Back (when there is a step before), an optional secondary action beside it, and the main action,
+// which submits the step's form.
 export function JourneyFooter({
   onBack,
   action = m.continue,
+  secondary,
 }: {
   onBack?: () => void;
   action?: string;
+  secondary?: { label: string; onClick: () => void; icon?: ReactNode };
 }) {
   return (
-    <div className="flex items-center justify-between gap-3 border-t border-border pt-6">
-      {onBack ? (
-        <Button
-          type="button"
-          variant="outline"
-          size="lg"
-          onClick={onBack}
-          className={`h-11 rounded-full px-5 ${FOCUS}`}
-        >
-          <ArrowLeft aria-hidden className="rtl:rotate-180" />
-          {m.back}
-        </Button>
-      ) : (
-        <span />
-      )}
+    <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-6">
+      <div className="flex flex-wrap items-center gap-3">
+        {onBack ? (
+          <Button
+            type="button"
+            variant="outline"
+            size="lg"
+            onClick={onBack}
+            className={`h-11 rounded-full px-5 ${FOCUS}`}
+          >
+            <ArrowLeft aria-hidden className="rtl:rotate-180" />
+            {m.back}
+          </Button>
+        ) : null}
+        {secondary ? (
+          <Button
+            type="button"
+            variant="outline"
+            size="lg"
+            onClick={secondary.onClick}
+            className={`h-11 rounded-full border-navy px-5 font-semibold text-navy ${FOCUS}`}
+          >
+            {secondary.icon}
+            {secondary.label}
+          </Button>
+        ) : null}
+      </div>
       <Button
         type="submit"
         size="lg"

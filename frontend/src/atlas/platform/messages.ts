@@ -23,7 +23,8 @@ export const messages = {
     expandSidebar: "Expand the sidebar",
     collapseSidebar: "Collapse the sidebar",
     navHome: "Home",
-    navEditor: "Report editor",
+    navEditor: "Report generator",
+    navReportGenerator: "Report generator",
     navReports: "Reports",
     disclaimer:
       "Atlas Studio is an independent demo built on World Bank open data. It is not a World Bank product, and the World Bank has not reviewed or endorsed it.",
@@ -32,7 +33,6 @@ export const messages = {
     pageTitle: "Atlas Studio: reports that explain the world",
     skipToMain: "Skip to main content",
     navLabel: "Primary",
-    navCanvas: "Canvas",
     heroEyebrow: "Atlas Studio",
     heroTitle: "Reports that explain the world",
     // The headline in three parts: the middle word is shown in the accent colour.
@@ -391,6 +391,10 @@ export const messages = {
     stepNumber: (step: number) => `Step ${step}`,
     stepDone: (step: number) => `Step ${step}, done`,
     stepCurrent: (step: number) => `Step ${step}, current`,
+    /** The tracker's step names, shown in capitals under each step (owner request 2026-12-10). */
+    stepNames: ["Who", "Where", "Lens", "View"] as const,
+    changeLens: "Change my lens",
+    keepLens: "Keep my current lens",
     back: "Back",
     continue: "Continue",
     // Step 1
@@ -461,13 +465,140 @@ export const messages = {
     viewError: "Choose a view to continue.",
     finish: "Show my story",
   },
+  // The workspace bar's lens, builder and theme controls (owner request 2026-12-10).
+  workspaceBar: {
+    editLens: "Edit my lens",
+    lensGroup: "Lens",
+    lenses: { mine: "My lens", jobs: "Jobs lens", full: "Full lens" },
+    lensHints: {
+      mine: "What you chose in Get started",
+      jobs: "Your economies, through the outcome areas that create jobs",
+      full: "Every client economy and outcome area, World Bank Group",
+    },
+    reportBuilder: "Report builder",
+    theme: "Colour theme",
+    themes: { ocean: "Ocean (World Bank blue)", forest: "Forest", plum: "Plum" },
+  },
+  // The In depth view's left menu and its full-screen sections (owner request 2026-12-10).
+  depth: {
+    title: "In depth",
+    menuLabel: "In depth sections",
+    progressLabel: "Progress",
+    progress: (percent: number) => `${percent}%`,
+    progressValue: (percent: number) => `${percent}% of the way through In depth`,
+    collapse: "Collapse the menu",
+    expand: "Expand the menu",
+    groups: { explore: "Explore", learn: "Learn", create: "Create", exchange: "Exchange" },
+    sections: {
+      yourLens: {
+        label: "Your lens",
+        description: "The economies, groups and outcome areas this story covers.",
+      },
+      ourResults: {
+        label: "Our results",
+        description: "What the operations in your lens have achieved, indicator by indicator.",
+      },
+      resultsMap: {
+        label: "Results map",
+        description: "Where the results are, economy by economy.",
+      },
+      resultsNarratives: {
+        label: "Results narratives",
+        description: "The stories behind the numbers, told by the teams that delivered them.",
+      },
+      developmentContext: {
+        label: "The development context",
+        description: "The wider picture each result sits in: growth, poverty, jobs and risk.",
+      },
+      knowledgeStories: {
+        label: "Our knowledge and stories",
+        description: "Research, evaluations and lessons from across the World Bank Group.",
+      },
+      dashboard: {
+        label: "Create your own dashboard",
+        description: "Pick the figures you follow and keep them on one page.",
+      },
+      lensArt: {
+        label: "Your lens as art",
+        description: "Turn the numbers of your lens into a picture to share.",
+      },
+      reportBuilder: {
+        label: "Report builder",
+        description: "Build a report on the canvas, widget by widget.",
+      },
+      shareKnowledge: {
+        label: "Share your knowledge",
+        description: "Send what you have found to colleagues, or publish it.",
+      },
+    },
+    slotNote: "Widgets for this section come next. This space is held for them.",
+    toTop: "Jump to the top of In depth",
+    toTopShort: "Top",
+    sampleNote: "Sample data for the demo: placeholders until the results data is connected.",
+    lensHero: (place: string) => `What the World Bank Group delivers in ${place}.`,
+    lensSubtext: (institution: string, outcomes: number, from: number, to: number) =>
+      `${institution} results across ${outcomes} outcome ${outcomes === 1 ? "area" : "areas"}, FY${from} to FY${to}. Switch between My lens, Jobs lens and Full lens in the top bar.`,
+    lensPlace: (names: string[], all: number) =>
+      names.length === 0
+        ? `${all} client economies`
+        : names.length <= 3
+          ? names.join(", ")
+          : `${names.slice(0, 3).join(", ")} and ${names.length - 3} more`,
+    lensEmpty: "No filters chosen yet: the story covers every client economy.",
+    lensRegions: "Regions",
+    lensGroups: "Country groups",
+    lensEconomies: "Countries and economies",
+    lensOutcomes: "Outcome areas",
+    lensInstitution: "Institution",
+    changeLens: "Change my lens",
+  },
+  // The At a glance scorecard (owner request 2026-12-10): what "Show my story" opens in At a glance.
+  scorecard: {
+    eyebrow: (institution: string, year: number) => `${institution} Scorecard FY${year} · At a glance`,
+    title: "Your Scorecard in five minutes.",
+    bottomLineLabel: "The bottom line",
+    bottomLine:
+      "In all client economies, World Bank Group is building the path to more and better paid jobs, with results achieved by 2,138 operations. But 39% of people in fragile and conflict-affected economies here still live in extreme poverty. The job is not done.",
+    lensLabel: "Your lens",
+    allEconomies: (count: number) => `${count} economies`,
+    cardsLabel: "Five things to know",
+    cardNumber: (n: number) => String(n).padStart(2, "0"),
+    cards: {
+      northStar: {
+        title: "The north star",
+        body: "Every result points to one goal: more and better paid jobs.",
+        widget: "Operations with results",
+      },
+      whereWeAre: {
+        title: "Where we are",
+        body: "Results achieved so far, on all three paths to jobs.",
+        widget: "Results by path to jobs",
+      },
+      behindNumbers: {
+        title: "Behind the numbers",
+        body: "Headlines from the ground.",
+        widget: "Headlines",
+      },
+      whoBenefits: {
+        title: "Who benefits, who delivers it",
+        body: "55% of the people reached are women and girls; 18% are young people; and 15% are reached through disability-inclusive operations.",
+        widget: "People reached",
+      },
+      progress: {
+        title: "Progress, and what is left",
+        body: "Life is measurably better. The job is not done.",
+        widget: "Extreme poverty in fragile and conflict-affected economies, %",
+      },
+    },
+    sampleNote:
+      "Sample data: the figures and headlines are placeholders until the scorecard data is connected.",
+    sampleBadge: "Sample data",
+  },
   // The At a glance / In depth switch in the editor's top bar (labels shared with the journey).
   readingView: {
     groupLabel: "Reading view",
     glance: "At a glance",
     depth: "In depth",
-    detailHidden: "Left out of At a glance, which shows headlines only.",
-    showDepth: "Show in depth",
   },
   // The icon rail on the left of the editor (owner request 2026-12-09): icon over a short label.
   editorRail: {

@@ -13,6 +13,11 @@ interface JourneyState {
   answers: JourneyAnswers;
   set: <K extends keyof JourneyAnswers>(key: K, value: JourneyAnswers[K]) => void;
   reset: () => void;
+  /** True after "Change my lens" in step 4 sent the person back to step 1: step 1 then offers
+   *  "Keep my current lens", which returns to step 4 with every answer as it was. */
+  revisiting: boolean;
+  changeLens: () => void;
+  keepLens: () => void;
 }
 
 export const useJourneyStore = create<JourneyState>()((set) => ({
@@ -20,5 +25,8 @@ export const useJourneyStore = create<JourneyState>()((set) => ({
   setStep: (step) => set({ step }),
   answers: EMPTY_ANSWERS,
   set: (key, value) => set((state) => ({ answers: { ...state.answers, [key]: value } })),
-  reset: () => set({ step: 1, answers: EMPTY_ANSWERS }),
+  reset: () => set({ step: 1, answers: EMPTY_ANSWERS, revisiting: false }),
+  revisiting: false,
+  changeLens: () => set({ step: 1, revisiting: true }),
+  keepLens: () => set({ step: 4, revisiting: false }),
 }));

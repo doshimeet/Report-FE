@@ -1,9 +1,7 @@
 import { PanelRight, RectangleHorizontal, RectangleVertical } from "lucide-react";
 
 import {
-  LAYOUT_MODES,
   PAGE_ORIENTATIONS,
-  isLayoutMode,
   isPageOrientation,
   type LayoutMode,
   type PageOrientation,
@@ -17,8 +15,8 @@ import { PDF_HINT_ID } from "./EditorHeader";
 const FOCUS =
   "focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-ring";
 
-// Presentational (R-27). Tier 2: a slim 38px bar under the header. On the left the layout mode
-// select below 1024px (the chat toggle moved to the icon rail, EditorRail), in the centre the live count of pages and widgets, on the
+// Presentational (R-27). Tier 2: a slim 38px bar under the header. The layout mode choice was
+// removed from the bars (owner request 2026-12-10); in the centre the live count of pages and widgets, on the
 // right the PDF hint and the report panel toggle. The polite live region announces a mode change
 // once (R-19).
 export function EditorSubBar({
@@ -26,7 +24,6 @@ export function EditorSubBar({
   onTogglePanel,
   panelId,
   mode,
-  onModeChange,
   status,
   announcement,
   canExport,
@@ -38,7 +35,6 @@ export function EditorSubBar({
   /** The id of the report panel (Outline, Add, Properties) on the right. */
   panelId: string;
   mode: LayoutMode;
-  onModeChange: (mode: LayoutMode) => void;
   /** "3 pages, 10 widgets" (or just the widget count in freeform). */
   status: string;
   announcement: string;
@@ -54,20 +50,6 @@ export function EditorSubBar({
       className="chrome-sky z-20 flex h-[38px] shrink-0 items-center justify-between gap-3 border-b border-border bg-page px-3 text-xs sm:px-5"
     >
       <div className="flex items-center gap-2">
-        <select
-          aria-label={messages.editorShell.modeSelect}
-          value={mode}
-          onChange={(event) => {
-            if (isLayoutMode(event.target.value)) onModeChange(event.target.value);
-          }}
-          className={`rounded-full border border-border bg-card px-2.5 py-0.5 text-xs font-medium text-ink lg:hidden ${FOCUS}`}
-        >
-          {LAYOUT_MODES.map((item) => (
-            <option key={item} value={item}>
-              {messages.layout.modes[item]}
-            </option>
-          ))}
-        </select>
       </div>
 
       <div className="flex items-center gap-2">

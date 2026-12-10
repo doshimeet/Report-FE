@@ -41,13 +41,15 @@ export function ChatThread({ chat, onShowSources, onNotice, compact = false }: P
   const documents = useChatStore((s) => s.documents);
   const busyChatId = useChatStore((s) => s.busyChatId);
   const { send, stop, retry, setDraft, patchChat, clearMessages } = useChatStore.getState();
-  const end = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLTextAreaElement>(null);
   const streaming = busyChatId === chat.id;
   const last = chat.messages.at(-1);
 
+  // Keep the latest message in view by scrolling the thread's own list only: scrollIntoView would
+  // also scroll the page around it (the In depth page jumped to Report builder on load).
+  const list = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    end.current?.scrollIntoView({ block: "nearest" });
+    if (list.current) list.current.scrollTop = list.current.scrollHeight;
   }, [chat.id, chat.messages.length, last?.text]);
 
   function copy(message: Extract<ChatMessage, { role: "assistant" }>) {
@@ -89,7 +91,7 @@ export function ChatThread({ chat, onShowSources, onNotice, compact = false }: P
       </div>
       )}
 
-      <div className={`min-h-0 flex-1 overflow-y-auto ${compact ? "px-3 py-4" : "px-4 py-6"}`}>
+      <div ref={list} className={`min-h-0 flex-1 overflow-y-auto ${compact ? "px-3 py-4" : "px-4 py-6"}`}>
         <div className="mx-auto flex max-w-3xl flex-col gap-6">
           {chat.messages.length === 0 ? (
             compact ? (
@@ -187,7 +189,6 @@ export function ChatThread({ chat, onShowSources, onNotice, compact = false }: P
               </div>
             )
           )}
-          <div ref={end} />
         </div>
       </div>
 

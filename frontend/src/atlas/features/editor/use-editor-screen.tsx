@@ -40,7 +40,6 @@ import {
   WIDGET_SIZES,
   WIDGET_WIDTH,
   cardToneFor,
-  isDetailKind,
   createWidgetId,
   widgetHeight,
   type Point,
@@ -50,7 +49,6 @@ import {
   type WidgetPatch,
   type WidgetSize,
 } from "@/atlas/domain/widget";
-import { GlanceNote } from "@/atlas/features/widgets/glance-note";
 import { EmptySlot } from "./EmptySlot";
 import { usePanes } from "./use-panes";
 import { PageSheet } from "./PageSheet";
@@ -978,19 +976,11 @@ export function useEditorScreen() {
             ) : undefined
           }
         >
-          {readingView === "glance" &&
-          !editing &&
-          isDetailKind(widget.content.kind) ? (
-            <GlanceNote onShowDepth={() => setReadingView("depth")} />
-          ) : (
-            <Body widget={widget} />
-          )}
+          <Body widget={widget} />
         </WidgetShell>
       );
     },
     [
-      readingView,
-      setReadingView,
       editingId,
       startEdit,
       focusEditor,

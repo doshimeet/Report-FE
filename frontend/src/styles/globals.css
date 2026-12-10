@@ -95,12 +95,24 @@
     --page: #f5f7f9;
     --surface: #ffffff;
     --surface-2: #e7edf3;
-    --tint: #e9f7fd;
+    /* Brand tokens the colour themes re-map (html[data-theme], at the end of this file). */
+    --brand: #004370;
+    --brand-ink: #012740;
+    --brand-tint: #e9f7fd;
+    --sky: #eef7fc;
+    --sky-line: #cfe3ee;
+    --sky-deep: #c9e3f2; /* sub-bar and rail */
+    --sky-muted: #dcecf6; /* muted fills in the side panels */
+    --canvas-pane: #dcf0fa; /* the canvas behind the pages */
+    --canvas-dots: #a3d3ea;
+    --canvas-sheet: #eaf1f8; /* a report page on the canvas */
+    --canvas-selected: #1d4ed8; /* a selected page's border */
+    --tint: var(--brand-tint);
     --tint-hover: #f6fcff;
     --line: #dae3eb;
     --line-strong: #586e84;
     --ink: #181f25;
-    --ink-heading: #012740;
+    --ink-heading: var(--brand-ink);
     --ink-muted: #4b5e71;
     --primary-hover: #00538a;
     --link-hover: #066db1;
@@ -148,7 +160,7 @@
     --card-foreground: var(--ink);
     --popover: var(--surface);
     --popover-foreground: var(--ink);
-    --primary: #004370;
+    --primary: var(--brand);
     --primary-foreground: #ffffff;
     --secondary: var(--surface-2);
     --secondary-foreground: var(--ink);
@@ -255,7 +267,7 @@
    the selected tint and 14% for lines, and the splash #03D7F2 for the focus ring and the seam (5.9:1 on
    #004370). White text is 10.3:1. Primary turns white with navy text. */
 .chrome-navy {
-  --card: #004370; /* the brand primary, a step lighter than navy */
+  --card: var(--brand); /* the brand primary, a step lighter than navy */
   --page: var(--navy-2);
   --ink: #ffffff;
   --ink-heading: #ffffff;
@@ -273,7 +285,7 @@
    Text on it: ink 12.5:1, ink-heading 11.5:1, ink-muted 5.0:1; the focus ring 4.0:1 and the
    selected primary pill 7.7:1. Chips on it (bg-card) stay white. */
 .chrome-sky {
-  --page: #c9e3f2;
+  --page: var(--sky-deep);
   --border: color-mix(in srgb, var(--navy) 14%, transparent);
   background: var(--page);
 }
@@ -282,13 +294,13 @@
   --card: var(--surface);
   --page: #f5f7f9;
   --ink: #181f25;
-  --ink-heading: #012740;
+  --ink-heading: var(--brand-ink);
   --ink-muted: #4b5e71;
-  --accent: #e9f7fd;
-  --tint: #e9f7fd;
+  --accent: var(--brand-tint);
+  --tint: var(--brand-tint);
   --border: #dae3eb;
   --input: #dae3eb;
-  --primary: #004370;
+  --primary: var(--brand);
   --primary-foreground: #ffffff;
   --ring: var(--focus);
   color: var(--ink);
@@ -299,8 +311,8 @@
    ink-muted 6.2:1, primary 9.5:1, line-strong 4.9:1. Cards and fields inside stay white (bg-card);
    --page follows the tint, so bands and sticky footers that use it blend in. */
 .panel-sky {
-  --page: #eef7fc;
-  --muted: #dcecf6;
+  --page: var(--sky);
+  --muted: var(--sky-muted);
   background: var(--page);
 }
 
@@ -458,4 +470,62 @@ html .react-flow {
     ),
     var(--navy);
   color: #fff;
+}
+
+/* Colour themes (owner request 2026-12-10), chosen from the palette icon in the workspace bar.
+   "ocean" is :root. Each theme re-maps the navy family, the brand primary, the splash and the
+   tints; everything built on those tokens follows. PROPOSED (R-35). Contrast, forest: white on
+   #0b5c3f 7.6:1, splash #5ee6a8 on #0b2e24 10.4:1 and on #0b5c3f 5.3:1, #0b2e24 on #e8f8f0 14.1:1.
+   Plum: white on #5b2a86 9.9:1, splash #f0a8ff on #2a1240 10.6:1 and on #5b2a86 5.6:1, #2a1240 on
+   #f6eefc 15.2:1. Canvas and panels: ink-muted #4b5e71 on the sub-bar sky 4.8:1 (forest #c6e6d5,
+   plum #e3d5f0); a selected page's border 7.6:1 (forest) and 9.9:1 (plum) on the page sheet. */
+html[data-theme="forest"] {
+  --navy: #0b2e24;
+  --navy-deep: #061d16;
+  --navy-2: #12402f;
+  --brand: #0b5c3f;
+  --brand-ink: #0b2e24;
+  --brand-tint: #e8f8f0;
+  --tint-hover: #f4fcf8;
+  --sky: #eef9f3;
+  --sky-line: #cfe9db;
+  --sky-deep: #c6e6d5;
+  --sky-muted: #d9efe3;
+  --canvas-pane: #dcf3e7;
+  --canvas-dots: #9fd6b9;
+  --canvas-sheet: #e8f3ee;
+  --canvas-selected: #0b5c3f;
+  --primary-hover: #0e7350;
+  --link-hover: #0e7350;
+  --info: #0e7350;
+  --info-icon: #0b5c3f;
+  --accent-blue: #1aa673;
+  --splash: #5ee6a8;
+  --chart-1: #0b5c3f;
+  --chart-2: #1aa673;
+}
+html[data-theme="plum"] {
+  --navy: #2a1240;
+  --navy-deep: #1a0a29;
+  --navy-2: #3a1d55;
+  --brand: #5b2a86;
+  --brand-ink: #2a1240;
+  --brand-tint: #f6eefc;
+  --tint-hover: #fbf7fe;
+  --sky: #f8f2fd;
+  --sky-line: #e6d6f2;
+  --sky-deep: #e3d5f0;
+  --sky-muted: #ebe0f5;
+  --canvas-pane: #ece0f6;
+  --canvas-dots: #cdb2e4;
+  --canvas-sheet: #f1eaf7;
+  --canvas-selected: #5b2a86;
+  --primary-hover: #6d34a0;
+  --link-hover: #6d34a0;
+  --info: #6d34a0;
+  --info-icon: #5b2a86;
+  --accent-blue: #a35fd6;
+  --splash: #f0a8ff;
+  --chart-1: #5b2a86;
+  --chart-2: #a35fd6;
 }

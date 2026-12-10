@@ -1,6 +1,12 @@
 import { useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/router";
-import { BookOpenText, Check, Zap, type LucideIcon } from "lucide-react";
+import {
+  BookOpenText,
+  Check,
+  SlidersHorizontal,
+  Zap,
+  type LucideIcon,
+} from "lucide-react";
 import { cn } from "cn";
 
 import {
@@ -29,6 +35,7 @@ export function StepView() {
   const answers = useJourneyStore((state) => state.answers);
   const set = useJourneyStore((state) => state.set);
   const setStep = useJourneyStore((state) => state.setStep);
+  const changeLens = useJourneyStore((state) => state.changeLens);
   const startFromJourney = useRequestStore((state) => state.startFromJourney);
   const setReadingView = useViewStore((state) => state.setReadingView);
   const router = useRouter();
@@ -126,7 +133,15 @@ export function StepView() {
           </p>
         ) : null}
       </fieldset>
-      <JourneyFooter onBack={() => setStep(3)} action={m.finish} />
+      <JourneyFooter
+        onBack={() => setStep(3)}
+        action={m.finish}
+        secondary={{
+          label: m.changeLens,
+          onClick: changeLens,
+          icon: <SlidersHorizontal aria-hidden />,
+        }}
+      />
     </form>
   );
 }

@@ -10,6 +10,8 @@ import { messages } from "@/atlas/platform/messages";
 import { Button } from "@/components/ui/button";
 
 import { CanvasDock } from "./CanvasDock";
+import { ScorecardScreen } from "@/atlas/features/scorecard/ScorecardScreen";
+import { DepthScreen } from "@/atlas/features/depth/DepthScreen";
 import { EditorHeader } from "./EditorHeader";
 import { EditorSubBar } from "./EditorSubBar";
 import { GenerateDrawer } from "./GenerateDrawer";
@@ -112,13 +114,21 @@ export function EditorScreen() {
           details={flow.summary.details}
           onEditRequest={() => flow.form.setOpen(true)}
           newReport={flow.form.newReport}
-          mode={screen.layoutMode}
-          onModeChange={screen.changeLayoutMode}
           canExport={flow.finalise.exportReady}
           onDownload={screen.downloadPdf}
           readingView={screen.readingView}
           onReadingViewChange={screen.setReadingView}
         />
+        {/* At a glance shows the scorecard in place of the canvas; In depth shows the canvas. The
+            top-bar switch moves between them, and the draft stays in its stores either way. */}
+        {screen.readingView === "glance" ? (
+          <main id="main" tabIndex={-1} className="min-h-0 flex-1 snap-y snap-proximity overflow-y-auto outline-none">
+            <ScorecardScreen />
+          </main>
+        ) : (
+          <DepthScreen
+            builder={
+          <>
         <EditorSubBar
           panelOpen={panes.right && !chatFull}
           onTogglePanel={() => {
@@ -127,7 +137,6 @@ export function EditorScreen() {
           }}
           panelId={PANEL_ID}
           mode={screen.layoutMode}
-          onModeChange={screen.changeLayoutMode}
           status={screen.status || messages.layout.widgets(screen.widgets.length)}
           announcement={screen.announcement}
           canExport={flow.finalise.exportReady}
@@ -153,9 +162,10 @@ export function EditorScreen() {
               onToggleFull={() => setChatFull((full) => !full)}
             />
 
-            <main
-              id="main"
-              tabIndex={-1}
+            <div
+              id="canvas-main"
+              role="region"
+              aria-label={messages.depth.sections.reportBuilder.label}
               inert={chatFull}
               aria-hidden={chatFull || undefined}
               className="relative flex h-full min-h-0 min-w-0 flex-1 flex-col outline-none"
@@ -316,7 +326,7 @@ export function EditorScreen() {
                 {flow.finalise.killed ? messages.finalise.killedAnnounce : flow.generate.liveText}
               </div>
 
-            </main>
+            </div>
 
             {chatFull ? null : (
               <ReportPanel
@@ -391,6 +401,10 @@ export function EditorScreen() {
             )}
           </div>
         </CanvasProvider>
+          </>
+            }
+          />
+        )}
       </div>
       <NewReportSheet
         open={flow.form.open}

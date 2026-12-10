@@ -4,29 +4,21 @@ import {
   ArrowLeft,
   ChevronDown,
   Download,
-  FileText,
-  Files,
-  LayoutGrid,
   BookOpenText,
   Zap,
-  type LucideIcon,
 } from "lucide-react";
 
-import { LAYOUT_MODES, isLayoutMode, type LayoutMode } from "@/atlas/domain/layout";
 import { messages } from "@/atlas/platform/messages";
 import { Button } from "@/components/ui/button";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { LensSwitch } from "@/atlas/features/shell/LensSwitch";
+import { ReportGeneratorLink } from "@/atlas/features/shell/ReportGeneratorLink";
+import { ThemeMenu } from "@/atlas/features/shell/ThemeMenu";
 import type { JourneyView } from "@/atlas/domain/journey";
 
 import { usePopover } from "./use-popover";
 import { UserAvatar } from "@/atlas/features/auth/UserAvatar";
 import { ROUTES } from "@/atlas/platform/routes";
-
-const MODE_ICONS: Record<LayoutMode, LucideIcon> = {
-  freeform: LayoutGrid,
-  single: FileText,
-  multi: Files,
-};
 
 const FOCUS =
   "focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-ring";
@@ -35,7 +27,7 @@ export const PDF_HINT_ID = "editor-pdf-hint";
 
 // Presentational (R-27). Tier 1 of the editor's top: one 56px header with, on the left, the way back
 // to the reports list, the home link and the request as the document title (a popover with the full
-// parameters); in the centre the layout mode as a pill switcher; on the right the PDF button and the
+// parameters); in the centre the lens, Report builder and theme controls; on the right the PDF button and the
 // account menu. Sections of the app are reached from the account menu and the home link.
 export function EditorHeader({
   created,
@@ -43,8 +35,6 @@ export function EditorHeader({
   details,
   onEditRequest,
   newReport = false,
-  mode,
-  onModeChange,
   canExport,
   onDownload,
   readingView,
@@ -57,8 +47,6 @@ export function EditorHeader({
   onEditRequest: () => void;
   /** The form makes a new report from the request, so the control says so. */
   newReport?: boolean;
-  mode: LayoutMode;
-  onModeChange: (mode: LayoutMode) => void;
   /** The PDF can be exported only from a current finalised version. */
   canExport: boolean;
   onDownload: () => void;
@@ -152,32 +140,15 @@ export function EditorHeader({
         </div>
       </div>
 
-      {/* The layout mode as a pill switcher; below 1024px the sub-bar has a select instead. */}
-      <ToggleGroup
-        type="single"
-        spacing={0}
-        value={mode}
-        aria-label={messages.layout.groupLabel}
-        // An empty value (clicking the active item) must not deselect: ignore it.
-        onValueChange={(value) => {
-          if (isLayoutMode(value)) onModeChange(value);
-        }}
-        className="hidden shrink-0 items-center rounded-full bg-page p-1 lg:flex"
-      >
-        {LAYOUT_MODES.map((item) => {
-          const Icon = MODE_ICONS[item];
-          return (
-            <ToggleGroupItem
-              key={item}
-              value={item}
-              className={`h-auto gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold text-ink-muted hover:bg-transparent hover:text-ink data-[state=on]:bg-white data-[state=on]:font-bold data-[state=on]:text-navy data-[state=on]:shadow-sm ${FOCUS}`}
-            >
-              <Icon aria-hidden className="size-3.5" />
-              {messages.layout.modes[item]}
-            </ToggleGroupItem>
-          );
-        })}
-      </ToggleGroup>
+      {/* The workspace navigation (owner request 2026-12-10): edit the lens, choose My, Jobs or
+          Full lens | Report builder | colour theme. Below 1280px the bar is too full for it. */}
+      <nav aria-label={messages.landing.navLabel} className="hidden shrink-0 items-center gap-2 xl:flex">
+        <LensSwitch />
+        <span aria-hidden className="h-5 w-px bg-white/25" />
+        <ReportGeneratorLink label={messages.workspaceBar.reportBuilder} />
+        <span aria-hidden className="h-5 w-px bg-white/25" />
+        <ThemeMenu />
+      </nav>
 
       <div className="flex flex-1 shrink-0 items-center justify-end gap-2 sm:gap-2.5">
         {/* At a glance (headlines only) or In depth: the view chosen at the end of the journey. */}

@@ -2,6 +2,8 @@
 
 import { create } from "zustand";
 
+import type { DepthSectionId } from "@/atlas/domain/depth";
+import type { LensScope } from "@/atlas/domain/lens";
 import type { JourneyView } from "@/atlas/domain/journey";
 import type { LayoutMode } from "@/atlas/domain/layout";
 
@@ -39,10 +41,20 @@ interface ViewState {
   /** The widget being edited in place (its pencil is on), or null. One at a time. UI-only. */
   editingId: string | null;
   setEditingId: (id: string | null) => void;
-  /** At a glance (headlines only: charts, maps and tables are left out) or In depth. Chosen in the
-   *  journey's last step and switched from the top bar. It changes the canvas only, never the PDF. */
+  /** At a glance (the scorecard page, features/scorecard) or In depth (the canvas). Chosen in the
+   *  journey's last step and switched from the top bar. It never changes the draft or the PDF. */
   readingView: JourneyView;
   setReadingView: (view: JourneyView) => void;
+  /** The In depth menu shows icons only when collapsed. UI-only. */
+  depthMenuCollapsed: boolean;
+  toggleDepthMenu: () => void;
+  /** A request to bring an In depth section into view (Report generator asks for the builder).
+   *  The In depth page handles it once and clears it. */
+  depthSectionRequest: DepthSectionId | null;
+  /** The lens the story is read through: the person's own, jobs, or the full picture. */
+  lensScope: LensScope;
+  setLensScope: (scope: LensScope) => void;
+  requestDepthSection: (id: DepthSectionId | null) => void;
 }
 
 export const useViewStore = create<ViewState>()((set) => ({
@@ -60,6 +72,12 @@ export const useViewStore = create<ViewState>()((set) => ({
   setEditingId: (id) => set({ editingId: id }),
   readingView: "depth",
   setReadingView: (view) => set({ readingView: view }),
+  depthMenuCollapsed: false,
+  toggleDepthMenu: () => set((state) => ({ depthMenuCollapsed: !state.depthMenuCollapsed })),
+  depthSectionRequest: null,
+  lensScope: "mine",
+  setLensScope: (scope) => set({ lensScope: scope }),
+  requestDepthSection: (id) => set({ depthSectionRequest: id }),
   selectedId: null,
   select: (id) => set({ selectedId: id, selectedPage: null }),
   selectedPage: null,
