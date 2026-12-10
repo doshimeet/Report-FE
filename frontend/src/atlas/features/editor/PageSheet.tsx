@@ -7,9 +7,10 @@ import {
 } from "@/atlas/domain/layout";
 import { messages } from "@/atlas/platform/messages";
 import { Button } from "@/components/ui/button";
+import { cn } from "cn";
 
-// The inside of one report page frame: a header band with the page title (it selects the whole page)
-// and "n of m", an empty-state line when no widget landed on the page, and the Delete page button at
+// The inside of one report page frame: a header with the page pill (it selects the whole page), the
+// widget count and "n of m" (restyled after the bento reference, owner request 2026-12-09), an empty-state line when no widget landed on the page, and the Delete page button at
 // the bottom. Presentational (R-27). The frame itself is decorative and aria-hidden, drawn by the
 // canvas, so the controls here are pointer shortcuts only (tabIndex -1, axe: no focusable control
 // inside aria-hidden). The outline panel (R-17) is the accessible path to select and delete a page.
@@ -46,31 +47,39 @@ export function PageSheet({
           insetInline: PAGE_PADDING,
           blockSize: PAGE_HEADER_HEIGHT,
         }}
-        className="absolute flex items-center justify-between gap-3 border-b border-border"
+        className="absolute flex items-center justify-between gap-3"
       >
-        {onSelect ? (
-          <Button
-            type="button"
-            variant={selected ? "default" : "secondary"}
-            size="sm"
-            tabIndex={-1}
-            aria-pressed={selected}
-            aria-label={messages.canvas.selectPage(number)}
-            onClick={(event) => {
-              // The frame around it selects the page on a click too: one toggle, not two.
-              event.stopPropagation();
-              onSelect(page);
-            }}
-            className="nodrag pointer-events-auto h-6 rounded-full px-2.5 text-[11px] font-bold tracking-[0.08em] uppercase"
-          >
-            {messages.layout.pageTitle(number)}
-          </Button>
-        ) : (
-          <span className="text-[11px] font-bold tracking-[0.08em] text-ink-muted uppercase">
-            {messages.layout.pageTitle(number)}
+        <div className="flex min-w-0 items-center gap-2.5">
+          {onSelect ? (
+            <button
+              type="button"
+              tabIndex={-1}
+              aria-pressed={selected}
+              aria-label={messages.canvas.selectPage(number)}
+              onClick={(event) => {
+                // The frame around it selects the page on a click too: one toggle, not two.
+                event.stopPropagation();
+                onSelect(page);
+              }}
+              className={cn(
+                "nodrag pointer-events-auto rounded-full px-3.5 py-1 text-sm font-bold shadow-[0_1px_3px_color-mix(in_srgb,var(--navy)_12%,transparent)] transition-colors",
+                selected
+                  ? "bg-navy text-white"
+                  : "bg-white text-ink-heading hover:bg-tint",
+              )}
+            >
+              {messages.layout.pageTitle(number)}
+            </button>
+          ) : (
+            <span className="rounded-full bg-white px-3.5 py-1 text-sm font-bold text-ink-heading">
+              {messages.layout.pageTitle(number)}
+            </span>
+          )}
+          <span className="truncate text-sm font-medium text-ink-muted">
+            {messages.editorShell.pageCount(page.widgetIds.length)}
           </span>
-        )}
-        <span className="text-[11px] font-bold tracking-[0.08em] text-ink-muted uppercase">
+        </div>
+        <span className="shrink-0 text-sm font-medium text-ink-muted tabular-nums">
           {messages.layout.pageOf(number, pageCount)}
         </span>
       </div>
@@ -86,18 +95,18 @@ export function PageSheet({
           {emptyText}
         </p>
       ) : null}
-      {/* The footer, in the padding below the widget area: the widget count, and the Delete page
-          button (red outline, destructive) at the end. */}
+      {/* The footer, in the padding below the widget area: a hairline, then the Delete page button
+          at the end, quiet until hovered (its label and icon say what it does, R-20). The widget
+          count moved up beside the page pill. */}
       <span
-        style={{ insetBlockEnd: 8, insetInlineStart: PAGE_PADDING }}
-        className="absolute text-[11px] text-muted-foreground"
-      >
-        {messages.editorShell.pageCount(page.widgetIds.length)}
-      </span>
+        aria-hidden
+        style={{ insetBlockEnd: PAGE_PADDING - 2, insetInline: PAGE_PADDING }}
+        className="absolute h-px bg-[color-mix(in_srgb,var(--navy)_10%,transparent)]"
+      />
       {onDelete && canDelete ? (
         <Button
           type="button"
-          variant="outline"
+          variant="ghost"
           size="sm"
           tabIndex={-1}
           aria-label={
@@ -106,8 +115,8 @@ export function PageSheet({
               : messages.layout.deletePage(number, messages.layout.widgets(page.widgetIds.length))
           }
           onClick={() => onDelete(page)}
-          style={{ insetBlockEnd: 2, insetInlineEnd: PAGE_PADDING }}
-          className="nodrag pointer-events-auto absolute h-7 border-destructive text-destructive hover:bg-destructive/10 hover:text-destructive"
+          style={{ insetBlockEnd: 1, insetInlineEnd: PAGE_PADDING - 8 }}
+          className="nodrag pointer-events-auto absolute h-7 rounded-full text-ink-muted hover:bg-destructive/10 hover:text-destructive"
         >
           <Trash2 aria-hidden />
           {messages.canvas.deletePageButton}

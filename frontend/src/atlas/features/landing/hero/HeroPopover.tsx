@@ -10,6 +10,7 @@ import { ClaimValue } from "@/components/ui/claim-value";
 import { formatDate, formatYear } from "./hero-format";
 import type { HeroClaim } from "./hero-fixtures";
 import styles from "./hero.module.css";
+import { ROUTES } from "@/atlas/platform/routes";
 
 const m = messages.landing.hero;
 
@@ -65,13 +66,13 @@ export function HeroPopover({
       </dl>
       <p className="text-xs text-muted-foreground">{m.evidenceMeaning}</p>
       {signedIn ? (
-      <Link
-        href="/canvas"
-        onClick={onClose}
-        className="inline-flex items-center gap-1 rounded-sm text-xs font-semibold text-primary outline-none hover:underline focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-ring"
-      >
-        {m.inspectWorkspace}
-      </Link>
+        <Link
+          href={ROUTES.workspace}
+          onClick={onClose}
+          className="inline-flex items-center gap-1 rounded-sm text-xs font-semibold text-primary outline-none hover:underline focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-ring"
+        >
+          {m.inspectWorkspace}
+        </Link>
       ) : null}
     </div>
   );

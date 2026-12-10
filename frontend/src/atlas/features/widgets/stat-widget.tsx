@@ -12,7 +12,7 @@ export function StatWidgetBody({ widget }: { widget: WidgetModel }) {
   }
   return (
     <div className="flex h-full flex-col justify-center gap-1">
-      <p className="text-[2.25rem] leading-tight font-bold text-ink-heading">
+      <p className="text-[2.5rem] leading-none font-extrabold tracking-[-0.02em] text-ink-heading">
         <ClaimValue value={figure.value} />
       </p>
       <p className="text-xs text-ink-muted">{messages.charts.statPeriod(figure.label)}</p>

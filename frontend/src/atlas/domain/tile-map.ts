@@ -89,3 +89,27 @@ export function binOf(value: number, bins: readonly MapBin[]): number {
   for (const bin of bins) if (value <= bin.to) return bin.index;
   return bins[bins.length - 1].index;
 }
+
+// Names from the browser's region list (Intl.DisplayNames), falling back to the ISO3 code.
+const regionNames =
+  typeof Intl !== "undefined" && "DisplayNames" in Intl
+    ? new Intl.DisplayNames(["en"], { type: "region" })
+    : null;
+
+/** The English name of an economy on the grid, by its ISO2 code. */
+export function economyName(iso2: string, fallback: string): string {
+  try {
+    return regionNames?.of(iso2) ?? fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+let ECONOMY_NAMES: string[] | null = null;
+/** Every economy on the grid by name, A to Z: the choices of the request form's Economies field. */
+export function economyNames(): readonly string[] {
+  ECONOMY_NAMES ??= MAP_TILES.map((tile) =>
+    economyName(tile.iso2, tile.iso3),
+  ).sort((a, b) => a.localeCompare(b));
+  return ECONOMY_NAMES;
+}

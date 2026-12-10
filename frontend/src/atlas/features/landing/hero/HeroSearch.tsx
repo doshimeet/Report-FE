@@ -7,6 +7,7 @@ import { useRequestStore } from "@/atlas/state/request-store";
 import { Button } from "@/components/ui/button";
 
 import styles from "./hero.module.css";
+import { ROUTES } from "@/atlas/platform/routes";
 
 const m = messages.landing.search;
 
@@ -25,7 +26,7 @@ export function HeroSearch() {
     const text = query.trim();
     if (!text) return;
     startFromSearch(text);
-    void router.push("/canvas");
+    void router.push(ROUTES.workspace);
   }
 
   return (

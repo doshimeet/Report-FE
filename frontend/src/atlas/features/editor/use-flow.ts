@@ -71,6 +71,11 @@ export function useFlow(widgets: WidgetModel[]) {
     setFormOpen(true);
   }, [created, setFormOpen]);
 
+  // The "Get started" journey already made the request: load its proposed pages once, with no form.
+  useEffect(() => {
+    if (useRequestStore.getState().consumeAutoLoad()) loadReport();
+  }, [loadReport]);
+
   // Step 1 (request and persona preset) leads to step 2 (clarifying questions). The report exists,
   // and the canvas gets its widgets, only once step 2 is confirmed.
   const onContinue = useCallback(() => setStep("clarify"), []);

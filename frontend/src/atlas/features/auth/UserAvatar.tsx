@@ -7,6 +7,7 @@ import { cn } from "cn";
 import { usePopover } from "@/atlas/features/editor/use-popover";
 import { messages } from "@/atlas/platform/messages";
 import { useSessionStore } from "@/atlas/state/session-store";
+import { ROUTES } from "@/atlas/platform/routes";
 
 const FOCUS =
   "focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-ring";
@@ -50,14 +51,14 @@ export function UserAvatar({ onDark = false }: { onDark?: boolean }) {
       {open ? (
         <div
           role="menu"
-          className="absolute end-0 top-full z-50 mt-2 w-56 rounded-xl border border-border bg-popover py-1.5 text-sm text-ink shadow-xl"
+          className="chrome-reset absolute end-0 top-full z-50 mt-2 w-56 rounded-xl border border-border bg-popover py-1.5 text-sm text-ink shadow-xl"
         >
           <div className="border-b border-border px-3.5 py-2">
             <p className="font-semibold text-ink-heading">{name}</p>
             {email ? <p className="text-xs text-ink-muted">{email}</p> : null}
           </div>
           <Link
-            href="/reports"
+            href={ROUTES.reports}
             role="menuitem"
             onClick={() => setOpen(false)}
             className={`flex items-center gap-2 px-3.5 py-2 text-ink hover:bg-accent hover:text-ink ${FOCUS}`}

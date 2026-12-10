@@ -51,7 +51,7 @@ export function EditorSubBar({
     <div
       role="group"
       aria-label={messages.layout.toolbarLabel}
-      className="z-20 flex h-[38px] shrink-0 items-center justify-between gap-3 border-b border-border bg-page px-3 text-xs sm:px-5"
+      className="chrome-sky z-20 flex h-[38px] shrink-0 items-center justify-between gap-3 border-b border-border bg-page px-3 text-xs sm:px-5"
     >
       <div className="flex items-center gap-2">
         <select

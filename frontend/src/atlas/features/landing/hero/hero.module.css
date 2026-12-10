@@ -139,7 +139,11 @@
   position: relative;
   z-index: 1;
   background:
-    radial-gradient(60rem 30rem at 85% -10%, color-mix(in srgb, var(--accent-blue) 16%, transparent), transparent 70%),
+    radial-gradient(
+      60rem 30rem at 85% -10%,
+      color-mix(in srgb, var(--splash) 16%, transparent),
+      transparent 70%
+    ),
     var(--navy);
   color: #fff;
   padding-block: 56px 120px;
@@ -158,7 +162,7 @@
 }
 
 .eyebrow {
-  color: var(--accent-blue);
+  color: var(--splash);
   margin-block-end: 14px;
 }
 
@@ -172,7 +176,7 @@
 }
 
 .accent {
-  color: var(--accent-blue);
+  color: var(--splash);
 }
 
 .sub {

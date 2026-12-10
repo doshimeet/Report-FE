@@ -39,6 +39,8 @@ import {
   WIDGET_HEIGHT,
   WIDGET_SIZES,
   WIDGET_WIDTH,
+  cardToneFor,
+  isDetailKind,
   createWidgetId,
   widgetHeight,
   type Point,
@@ -48,6 +50,7 @@ import {
   type WidgetPatch,
   type WidgetSize,
 } from "@/atlas/domain/widget";
+import { GlanceNote } from "@/atlas/features/widgets/glance-note";
 import { EmptySlot } from "./EmptySlot";
 import { usePanes } from "./use-panes";
 import { PageSheet } from "./PageSheet";
@@ -88,7 +91,14 @@ function lowestFreeY(widgets: WidgetModel[]): number {
 // "Change visual" (R-10): sample widgets whose content is label and value rows can switch between
 // these kinds with the same data. Key figure and map read the rows differently, and live API
 // widgets carry server content, so they are left out (PROPOSED set, R-35).
-const VISUAL_KINDS = ["bar", "line", "area", "pie", "datatable"] as const satisfies readonly WidgetKind[];
+const VISUAL_KINDS = [
+  "bar",
+  "line",
+  "area",
+  "pie",
+  "stats",
+  "datatable",
+] as const satisfies readonly WidgetKind[];
 type VisualKind = (typeof VISUAL_KINDS)[number];
 
 function isVisualKind(kind: WidgetKind): kind is VisualKind {
@@ -144,6 +154,8 @@ export function useEditorScreen() {
   const layoutMode = useViewStore((state) => state.layoutMode);
   const setLayoutMode = useViewStore((state) => state.setLayoutMode);
   const revealRequest = useViewStore((state) => state.revealRequest);
+  const readingView = useViewStore((state) => state.readingView);
+  const setReadingView = useViewStore((state) => state.setReadingView);
   const requestReveal = useViewStore((state) => state.requestReveal);
   const flow = useLiveFlow(widgets);
   const { clearRun } = flow;
@@ -937,6 +949,7 @@ export function useEditorScreen() {
       const editing = editingId === widget.id;
       return (
         <WidgetShell
+          tone={cardToneFor(widget.content.kind)}
           widget={widget}
           selected={selected}
           editing={editing}
@@ -965,11 +978,31 @@ export function useEditorScreen() {
             ) : undefined
           }
         >
-          <Body widget={widget} />
+          {readingView === "glance" &&
+          !editing &&
+          isDetailKind(widget.content.kind) ? (
+            <GlanceNote onShowDepth={() => setReadingView("depth")} />
+          ) : (
+            <Body widget={widget} />
+          )}
         </WidgetShell>
       );
     },
-    [editingId, startEdit, focusEditor, deleteWidget, saveEdit, cancelEdit, flow.stages, flow.claimCount, flow.retry, openEvidence, widgetActions]
+    [
+      readingView,
+      setReadingView,
+      editingId,
+      startEdit,
+      focusEditor,
+      deleteWidget,
+      saveEdit,
+      cancelEdit,
+      flow.stages,
+      flow.claimCount,
+      flow.retry,
+      openEvidence,
+      widgetActions,
+    ],
   );
 
   // The print copy has no controls.
@@ -1028,6 +1061,8 @@ export function useEditorScreen() {
     moveWidget,
     dropWidget,
     layoutMode,
+    readingView,
+    setReadingView,
     layout,
     printWidgets,
     printLayout,

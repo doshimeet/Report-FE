@@ -52,6 +52,7 @@ export const messages = {
     heroBody:
       "Build evidence-backed reports on an infinite canvas. Every number shows whether it has been checked against its source.",
     ctaNew: "New report",
+    ctaStart: "Get started",
     ctaExplore: "Explore the widgets",
     search: {
       label: "Search",
@@ -329,6 +330,19 @@ export const messages = {
     economies: "Economies",
     indicators: "Indicators",
     period: "Period",
+    tone: "Tone",
+    length: "Length",
+    choose: "Choose",
+    periodFrom: "From",
+    periodTo: "To",
+    periodFromLabel: "Period: from year",
+    periodToLabel: "Period: to year",
+    economiesChoose: "Choose economies",
+    economiesCount: (n: number) => (n === 1 ? "1 economy" : `${n} economies`),
+    economiesSearch: "Search economies",
+    economiesNone: "No economy matches",
+    economiesClear: "Clear all",
+    economyRemove: (name: string) => `Remove ${name}`,
     nothingFetched: "Nothing is fetched yet",
     continue: "Continue",
   },
@@ -368,19 +382,99 @@ export const messages = {
     inputPlaceholder: "Not available yet",
     send: "Send message",
   },
+  // The "Get started" journey (owner request 2026-12-10): four steps from the landing page to a report.
+  journey: {
+    pageTitle: "Get started: Atlas Studio",
+    eyebrow: "Get started",
+    trackerLabel: "Progress",
+    stepOf: (step: number, total: number) => `Step ${step} of ${total}`,
+    stepNumber: (step: number) => `Step ${step}`,
+    stepDone: (step: number) => `Step ${step}, done`,
+    stepCurrent: (step: number) => `Step ${step}, current`,
+    back: "Back",
+    continue: "Continue",
+    // Step 1
+    nameLabel: "What should we call you?",
+    namePlaceholder: "Your name",
+    nameError: "Enter a name to continue.",
+    roleLegend: "Which best describes you?",
+    roleError: "Choose the role that fits you best.",
+    // Step 2
+    countryLabel: "Which country do you represent?",
+    countryHint: "Start typing and pick from the suggestions.",
+    countryPlaceholder: "Search countries",
+    countryError: "Choose a country from the list.",
+    noMatch: "No country matches",
+    suggestions: "Suggestions",
+    // Step 3
+    lensTitle: "Set your lens",
+    lensIntro: (name: string) =>
+      name
+        ? `${name}, choose what the story should cover. Every filter is optional.`
+        : "Choose what the story should cover. Every filter is optional.",
+    regions: "Regions",
+    groups: "Country groups",
+    economies: "Countries and economies",
+    economiesHint: "Optional. One or several.",
+    economiesAdd: "Add a country or economy",
+    economiesClear: "Clear",
+    remove: (name: string) => `Remove ${name}`,
+    outcomes: "Outcome areas",
+    outcomesHint: "Remove any you don't need.",
+    outcomesAddMore: "Add more",
+    outcomeAdd: (name: string) => `Add ${name}`,
+    institution: "WBG institution",
+    describeLabel: "Or describe what you are looking for",
+    describePlaceholder:
+      "For example: women's access to digital services in East Africa since 2019",
+    suggest: "Suggest filters",
+    suggestNone:
+      "No filters matched those words. Try naming a region, a country or a topic.",
+    suggestDone: (count: number) =>
+      `Added ${count} suggested ${count === 1 ? "filter" : "filters"} from your words. Review them above.`,
+    suggestNote:
+      "Simulated: matched on keywords until the AI service is connected.",
+    suggestApply: (count: number) =>
+      `Add ${count === 1 ? "this" : `these ${count}`}`,
+    suggestDismiss: "Dismiss",
+    build: (count: number) =>
+      count === 0
+        ? "Build my story"
+        : `Build my story for ${count} ${count === 1 ? "economy" : "economies"}`,
+    // Step 4
+    viewTitle: "How much time do you have?",
+    viewIntro:
+      "Same lens and numbers, two ways to explore them. You can switch at any time from the top bar.",
+    viewLegend: "Choose a view",
+    views: {
+      glance: {
+        label: "At a glance",
+        description:
+          "The bottom line, five things to know and one story. Headlines only, no charts to decode.",
+      },
+      depth: {
+        label: "In depth",
+        description:
+          "Every section in full, with the charts, tables and sources behind each number.",
+      },
+    },
+    viewError: "Choose a view to continue.",
+    finish: "Show my story",
+  },
+  // The At a glance / In depth switch in the editor's top bar (labels shared with the journey).
+  readingView: {
+    groupLabel: "Reading view",
+    glance: "At a glance",
+    depth: "In depth",
+    detailHidden: "Left out of At a glance, which shows headlines only.",
+    showDepth: "Show in depth",
+  },
   // The icon rail on the left of the editor (owner request 2026-12-09): icon over a short label.
   editorRail: {
     label: "Editor tools",
     chat: "Chat",
     chatOpen: "Show the chat",
     chatClose: "Hide the chat",
-    fullView: "Full view",
-    fullViewOpen: "Open the chat in full view",
-    fullViewClose: "Back to the canvas",
-    add: "Add",
-    outline: "Outline",
-    properties: "Properties",
-    panelLabel: (name: string) => `Show ${name} in the side panel`,
   },
   // The full-screen document chat (/chat). Replies are simulated until there is a chat service.
   chatPage: {
@@ -694,6 +788,7 @@ export const messages = {
     line: { label: "Line chart", defaultTitle: "Line chart" },
     area: { label: "Area chart", defaultTitle: "Area chart" },
     stat: { label: "Key figure", defaultTitle: "Key figure" },
+    stats: { label: "Stats card", defaultTitle: "Stats card" },
     datatable: { label: "Table", defaultTitle: "Table" },
     map: { label: "Country map", defaultTitle: "Country map" },
     narrative: { label: "Text", defaultTitle: "Text" },
@@ -930,6 +1025,7 @@ export const messages = {
     tableCaption: (title: string) => `Data table for ${title}`,
     statPeriod: (period: string) => `Period: ${period}`,
     statEmpty: "No value yet. Add a row in the properties.",
+    statsMore: (count: number) => `${count} more in the table view`,
     mapLabel: (title: string) => `${title}: world map`,
     mapLoading: "Loading the map…",
     mapFailed: "The map could not be loaded. The values are in the data table.",

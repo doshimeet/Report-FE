@@ -5,6 +5,7 @@ import { useEffect } from "react";
 import { ReportsScreen } from "@/atlas/features/reports/ReportsScreen";
 import { messages } from "@/atlas/platform/messages";
 import { useIsSignedIn, useSessionResolved } from "@/atlas/state/session-store";
+import { ROUTES } from "@/atlas/platform/routes";
 
 // UI-only guard, like the canvas: a signed-out visitor goes back to the home page.
 export default function ReportsPage() {
@@ -12,7 +13,7 @@ export default function ReportsPage() {
   const resolved = useSessionResolved();
   const signedIn = useIsSignedIn();
   useEffect(() => {
-    if (resolved && !signedIn) void router.replace("/");
+    if (resolved && !signedIn) void router.replace(ROUTES.home);
   }, [resolved, signedIn, router]);
 
   return (

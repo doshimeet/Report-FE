@@ -2,6 +2,7 @@
 
 import { create } from "zustand";
 
+import type { JourneyView } from "@/atlas/domain/journey";
 import type { LayoutMode } from "@/atlas/domain/layout";
 
 /** Foldable sections of the left pane (the Outline is always open). */
@@ -38,6 +39,10 @@ interface ViewState {
   /** The widget being edited in place (its pencil is on), or null. One at a time. UI-only. */
   editingId: string | null;
   setEditingId: (id: string | null) => void;
+  /** At a glance (headlines only: charts, maps and tables are left out) or In depth. Chosen in the
+   *  journey's last step and switched from the top bar. It changes the canvas only, never the PDF. */
+  readingView: JourneyView;
+  setReadingView: (view: JourneyView) => void;
 }
 
 export const useViewStore = create<ViewState>()((set) => ({
@@ -53,6 +58,8 @@ export const useViewStore = create<ViewState>()((set) => ({
     })),
   editingId: null,
   setEditingId: (id) => set({ editingId: id }),
+  readingView: "depth",
+  setReadingView: (view) => set({ readingView: view }),
   selectedId: null,
   select: (id) => set({ selectedId: id, selectedPage: null }),
   selectedPage: null,

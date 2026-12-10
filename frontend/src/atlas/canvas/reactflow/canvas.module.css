@@ -9,17 +9,22 @@
   --canvas-ease: cubic-bezier(0.22, 1, 0.36, 1);
   --canvas-glide: 0.7s;
   --canvas-sheet-in: 0.55s;
-  --canvas-radius-sheet: 22px;
+  --canvas-radius-sheet: 32px;
   --canvas-shade: color-mix(in srgb, var(--accent-foreground) 14%, transparent);
   --canvas-shade-soft: color-mix(in srgb, var(--accent-foreground) 6%, transparent);
   --canvas-shadow-sheet:
     0 14px 36px -10px var(--canvas-shade), 0 2px 6px var(--canvas-shade-soft);
-  /* A light grey pane, so the white "iPhone widget" cards stand out in freeform too (owner request
-     2026-12-09, PROPOSED R-35). One step darker (surface-2) than the report page (--widget-page),
-     so a page sheet still reads as a sheet in the page modes. React Flow paints the pane with this
-     variable; the dot grid stays on top. */
-  --xy-background-color: var(--surface-2);
-  background: var(--surface-2);
+  /* A sky blue pane inside the navy frame (owner request 2026-12-09, PROPOSED R-35): #dcf0fa, a step
+     deeper than the brand tint, with #a3d3ea dots. The report page is a paler sky (#f3fafd), so a
+     page sheet still reads as a sheet, and the white "iPhone widget" cards sit on top. Dark text
+     on the pane: ink-heading 13.1:1, ink-muted 5.7:1. React Flow paints the pane with these
+     variables; the dot grid stays on top. */
+  --canvas-sky: #dcf0fa;
+  --canvas-page: #eaf1f8;
+  --xy-background-color: var(--canvas-sky);
+  --xy-background-pattern-color: #a3d3ea;
+  --xy-background-pattern-dots-color-default: #a3d3ea;
+  background: var(--canvas-sky);
 }
 
 /* Widgets glide to their derived positions. The attribute is on only in the report modes and for a
@@ -68,7 +73,7 @@
   /* A light tone instead of white, so the white widget cards read as objects on it (the
      "iPhone widget" style, PROPOSED R-35; --widget-page in globals.css). The PDF copy uses its
      own white page (PrintReport), so the export is unchanged. */
-  background: var(--widget-page);
+  background: var(--canvas-page);
   border: 1px solid var(--border);
   border-radius: var(--canvas-radius-sheet);
   box-shadow: var(--canvas-shadow-sheet);
@@ -293,19 +298,21 @@
   z-index: 4;
 }
 
-/* A page selected as a whole (PROPOSED look, R-35): a ring-coloured border, a thicker outline and a
-   faint tint of the same colour, so it is not colour alone (the header button reads as pressed). */
-/* The bounding box of a page (PROPOSED, R-35): a dashed outline just outside the frame, so the page
-   reads as one selectable unit. Selected, it becomes the solid ring below. */
+/* The page as a soft panel that matches the bento widgets (owner request 2026-12-09, PROPOSED R-35):
+   a cool slate tone (#eaf1f8) with a white edge, a 32px radius and a deep soft shadow, so the
+   navy, blue, pale blue and white cards sit on one calm surface. Text on it: ink-heading 13.5:1,
+   ink-muted 5.9:1. Selected, the page takes a 2px #1d4ed8 border (5.9:1 against the page) and
+   the header pill turns navy and reads as pressed, so it is not colour alone (R-20). */
 .sheet {
-  outline: 1px dashed color-mix(in srgb, var(--foreground) 28%, transparent);
-  outline-offset: 6px;
+  border: 1px solid #ffffff;
+  box-shadow:
+    0 24px 48px -18px color-mix(in srgb, var(--navy) 26%, transparent),
+    0 2px 6px color-mix(in srgb, var(--navy) 6%, transparent);
 }
 
 .sheet[data-selected="true"] {
-  border-color: var(--primary);
-  outline: 2px solid var(--primary);
-  outline-offset: 2px;
-  background: color-mix(in srgb, var(--primary) 4%, var(--card));
-  box-shadow: 0 12px 32px color-mix(in srgb, var(--primary) 14%, transparent);
+  border: 2px solid #1d4ed8;
+  box-shadow:
+    0 24px 48px -16px color-mix(in srgb, #1d4ed8 30%, transparent),
+    0 2px 6px color-mix(in srgb, var(--navy) 8%, transparent);
 }

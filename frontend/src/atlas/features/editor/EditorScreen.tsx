@@ -116,6 +116,8 @@ export function EditorScreen() {
           onModeChange={screen.changeLayoutMode}
           canExport={flow.finalise.exportReady}
           onDownload={screen.downloadPdf}
+          readingView={screen.readingView}
+          onReadingViewChange={screen.setReadingView}
         />
         <EditorSubBar
           panelOpen={panes.right && !chatFull}
@@ -142,19 +144,6 @@ export function EditorScreen() {
               onToggleChat={() => {
                 if (chatFull) setChatFull(false);
                 else panes.toggleLeft();
-              }}
-              onToggleFull={() => setChatFull((full) => !full)}
-              panelOpen={panes.right}
-              panelTab={panelTab}
-              panelId={PANEL_ID}
-              onPanelTab={(tab) => {
-                setChatFull(false);
-                if (panes.right && panelTab === tab) {
-                  panes.toggleRight();
-                  return;
-                }
-                setPanelTab(tab);
-                if (!panes.right) panes.toggleRight();
               }}
             />
             <ChatSidebar

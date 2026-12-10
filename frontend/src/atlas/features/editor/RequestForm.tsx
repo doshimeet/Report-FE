@@ -1,7 +1,21 @@
 import { useRef, useState, type FormEvent } from "react";
 import { LoaderCircle } from "lucide-react";
 
-import { PERSONAS, REPORT_TYPES, type RequestFields } from "@/atlas/domain/request";
+import {
+  LENGTHS,
+  PERIOD_YEARS,
+  PERSONAS,
+  REPORT_TYPES,
+  TONES,
+  formatEconomies,
+  formatPeriod,
+  formatToneLength,
+  parseEconomies,
+  parsePeriod,
+  parseToneLength,
+  type RequestFields,
+} from "@/atlas/domain/request";
+import { economyNames } from "@/atlas/domain/tile-map";
 import { LIVE } from "@/atlas/live/mode";
 import { messages } from "@/atlas/platform/messages";
 import { Button } from "@/components/ui/button";
@@ -10,20 +24,49 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 
 import { ChoiceChips } from "./ChoiceChips";
+import { EconomyPicker } from "./EconomyPicker";
 
 const FOCUS =
   "focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-ring";
 
-type TextKey = "audience" | "toneLength" | "economies" | "indicators" | "period";
+const LABEL = "text-[0.8125rem] font-semibold text-ink-muted";
+const SELECT = `h-11 w-full rounded-md border border-input bg-card px-3 text-base text-ink ${FOCUS}`;
 
-const TEXT_FIELDS: { key: TextKey; label: string }[] = [
-  { key: "audience", label: messages.request.audience },
-  { key: "toneLength", label: messages.request.toneLength },
-  { key: "economies", label: messages.request.economies },
-  // Only the API reads the indicators (see atlas/live).
-  ...(LIVE ? [{ key: "indicators" as const, label: messages.request.indicators }] : []),
-  { key: "period", label: messages.request.period },
-];
+// A native select: the browser gives the list, keyboard use and the screen reader names (R-21).
+function Select({
+  id,
+  label,
+  value,
+  options,
+  onChange,
+}: {
+  id: string;
+  /** The accessible name, when no visible label names it. */
+  label?: string;
+  value: string;
+  options: readonly { value: string; label: string }[];
+  onChange: (value: string) => void;
+}) {
+  return (
+    <select
+      id={id}
+      aria-label={label}
+      value={value}
+      onChange={(event) => onChange(event.target.value)}
+      className={SELECT}
+    >
+      <option value="">{messages.request.choose}</option>
+      {options.map((option) => (
+        <option key={option.value} value={option.value}>
+          {option.label}
+        </option>
+      ))}
+    </select>
+  );
+}
+
+const asOptions = (items: readonly (string | number)[]) =>
+  items.map((item) => ({ value: String(item), label: String(item) }));
 
 // Presentational (R-27): the fields of the new-report form, inside the sheet. Values in, changes and
 // Continue out. The only local state is the validation message, which belongs to the form. Every control has a programmatic label (R-22). The
@@ -44,6 +87,8 @@ export function RequestForm({
   failure?: string | null;
 }) {
   const [error, setError] = useState(false);
+  const tone = parseToneLength(values.toneLength);
+  const period = parsePeriod(values.period);
   const requestRef = useRef<HTMLTextAreaElement>(null);
 
   function submit(event: FormEvent) {
@@ -109,19 +154,99 @@ export function RequestForm({
           value={values.personaId}
           onChange={(id) => onChange("personaId", id)}
         />
-        {TEXT_FIELDS.map(({ key, label }) => (
-          <div key={key} className="flex flex-col gap-1">
-            <Label htmlFor={`request-${key}`} className="text-[0.8125rem] font-semibold text-ink-muted">
-              {label}
-            </Label>
-            <Input
-              id={`request-${key}`}
-              value={values[key]}
-              onChange={(event) => onChange(key, event.target.value)}
-              className={`h-11 text-base ${FOCUS}`}
+        <TextField
+          id="request-audience"
+          label={messages.request.audience}
+          value={values.audience}
+          onChange={(v) => onChange("audience", v)}
+        />
+
+        <fieldset className="flex min-w-0 flex-col gap-1">
+          <legend className={`mb-1 ${LABEL}`}>
+            {messages.request.toneLength}
+          </legend>
+          <div className="grid grid-cols-2 gap-3">
+            <Select
+              id="request-tone"
+              label={messages.request.tone}
+              value={tone.tone}
+              options={asOptions(TONES)}
+              onChange={(next) =>
+                onChange("toneLength", formatToneLength(next, tone.length))
+              }
+            />
+            <Select
+              id="request-length"
+              label={messages.request.length}
+              value={tone.length}
+              options={asOptions(LENGTHS)}
+              onChange={(next) =>
+                onChange("toneLength", formatToneLength(tone.tone, next))
+              }
             />
           </div>
-        ))}
+        </fieldset>
+
+        <div className="flex flex-col gap-1">
+          <Label htmlFor="request-economies" className={LABEL}>
+            {messages.request.economies}
+          </Label>
+          <EconomyPicker
+            id="request-economies"
+            options={economyNames()}
+            value={parseEconomies(values.economies)}
+            onChange={(names) => onChange("economies", formatEconomies(names))}
+          />
+        </div>
+
+        {/* Only the API reads the indicators (see atlas/live). */}
+        {LIVE ? (
+          <TextField
+            id="request-indicators"
+            label={messages.request.indicators}
+            value={values.indicators}
+            onChange={(v) => onChange("indicators", v)}
+          />
+        ) : null}
+
+        <fieldset className="flex min-w-0 flex-col gap-1">
+          <legend className={`mb-1 ${LABEL}`}>{messages.request.period}</legend>
+          <div className="grid grid-cols-2 gap-3">
+            <Select
+              id="request-period-from"
+              label={messages.request.periodFromLabel}
+              value={period.from === null ? "" : String(period.from)}
+              // The from year cannot pass the to year, nor the to year come before the from year.
+              options={asOptions(
+                PERIOD_YEARS.filter(
+                  (y) => period.to === null || y <= period.to,
+                ),
+              )}
+              onChange={(next) =>
+                onChange(
+                  "period",
+                  formatPeriod(next ? Number(next) : null, period.to),
+                )
+              }
+            />
+            <Select
+              id="request-period-to"
+              label={messages.request.periodToLabel}
+              value={period.to === null ? "" : String(period.to)}
+              options={asOptions(
+                PERIOD_YEARS.filter(
+                  (y) => period.from === null || y >= period.from,
+                ),
+              )}
+              onChange={(next) =>
+                onChange(
+                  "period",
+                  formatPeriod(period.from, next ? Number(next) : null),
+                )
+              }
+            />
+          </div>
+        </fieldset>
       </div>
 
       {failure ? (
@@ -151,5 +276,31 @@ export function RequestForm({
         </Button>
       </div>
     </form>
+  );
+}
+
+function TextField({
+  id,
+  label,
+  value,
+  onChange,
+}: {
+  id: string;
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+}) {
+  return (
+    <div className="flex flex-col gap-1">
+      <Label htmlFor={id} className={LABEL}>
+        {label}
+      </Label>
+      <Input
+        id={id}
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+        className={`h-11 text-base ${FOCUS}`}
+      />
+    </div>
   );
 }

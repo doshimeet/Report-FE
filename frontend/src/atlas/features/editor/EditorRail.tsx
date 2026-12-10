@@ -1,10 +1,8 @@
 import type { ComponentType, SVGProps } from "react";
 import { cn } from "cn";
-import { ListTree, Maximize2, MessageSquare, Minimize2, Plus, SlidersHorizontal } from "lucide-react";
+import { MessageSquare } from "lucide-react";
 
 import { messages } from "@/atlas/platform/messages";
-
-import type { ReportPanelTab } from "./ReportPanel";
 
 const m = messages.editorRail;
 
@@ -58,74 +56,34 @@ function RailButton({
 
 // Presentational (R-27). A slim icon rail on the left edge of the editor, in place of the Chat
 // button in the sub-bar and the title of the chat sidebar (owner request 2026-12-09, after a
-// reference with icon-over-label items). Chat and Full view drive the chat; Add, Outline and
-// Properties open the report panel on that tab (pressed again, they close it). PROPOSED (R-35):
-// 72px wide, 32px by 44px icon pill, 12px labels (the FOUNDATIONS caption size).
+// reference with icon-over-label items). It holds only Chat, which shows or hides the chat
+// sidebar (owner request: "keep only the chat on the left"). The report panel keeps its own tabs.
+// PROPOSED (R-35): 72px wide, 32px by 44px icon pill, 12px label (the FOUNDATIONS caption size).
 export function EditorRail({
   chatOpen,
   chatFull,
   chatId,
   onToggleChat,
-  onToggleFull,
-  panelOpen,
-  panelTab,
-  panelId,
-  onPanelTab,
 }: {
   chatOpen: boolean;
   chatFull: boolean;
   chatId: string;
   onToggleChat: () => void;
-  onToggleFull: () => void;
-  panelOpen: boolean;
-  panelTab: ReportPanelTab;
-  panelId: string;
-  /** Opens the panel on this tab, or closes it when it already shows it. */
-  onPanelTab: (tab: ReportPanelTab) => void;
 }) {
-  const panelItems: { tab: ReportPanelTab; icon: Icon; label: string }[] = [
-    { tab: "add", icon: Plus, label: m.add },
-    { tab: "outline", icon: ListTree, label: m.outline },
-    { tab: "properties", icon: SlidersHorizontal, label: m.properties },
-  ];
   return (
     <nav
       aria-label={m.label}
-      className="z-30 flex w-[4.5rem] shrink-0 flex-col items-center gap-1 border-e border-border bg-card px-1.5 py-3"
+      className="chrome-sky z-30 flex w-[4.5rem] shrink-0 flex-col items-center px-1.5 py-3"
     >
       <RailButton
         icon={MessageSquare}
         label={m.chat}
         name={chatOpen ? m.chatClose : m.chatOpen}
-        on={chatOpen && !chatFull}
-        aria-expanded={chatOpen}
+        on={chatOpen || chatFull}
+        aria-expanded={chatOpen || chatFull}
         aria-controls={chatId}
         onClick={onToggleChat}
       />
-      <RailButton
-        icon={chatFull ? Minimize2 : Maximize2}
-        label={m.fullView}
-        name={chatFull ? m.fullViewClose : m.fullViewOpen}
-        on={chatFull}
-        aria-pressed={chatFull}
-        onClick={onToggleFull}
-      />
-      <span aria-hidden className="my-2 h-px w-8 bg-border" />
-      {panelItems.map(({ tab, icon, label }) => {
-        const on = panelOpen && !chatFull && panelTab === tab;
-        return (
-          <RailButton
-            key={tab}
-            icon={icon}
-            label={label}
-            name={m.panelLabel(label)}
-            on={on}
-            aria-pressed={on}
-            aria-controls={panelId}
-            onClick={() => onPanelTab(tab)}
-          />
-        );
-      })}
     </nav>
   );
 }

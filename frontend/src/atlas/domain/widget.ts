@@ -5,7 +5,7 @@ import type { ApiType, ApiWidget } from "@/atlas/services";
 import type { TextBlock } from "./rich-text";
 
 // The last four are the types of the API. They are made there, not in the browser.
-// "line", "area", "stat", "datatable" and "map" are sample-data kinds like bar and pie (no API type
+// "line", "area", "stat", "stats", "datatable" and "map" are sample-data kinds like bar and pie (no API type
 // yet). "map" is a country tile map: each row's label is an ISO3 (or ISO2) economy code.
 export const WIDGET_KINDS = [
   "text",
@@ -16,6 +16,7 @@ export const WIDGET_KINDS = [
   "scatter",
   "pie",
   "stat",
+  "stats",
   "datatable",
   "map",
   "narrative",
@@ -56,6 +57,8 @@ export type WidgetContent =
   | { kind: "area"; data: CategoryDatum[] }
   /** A key figure: the first row is the figure, its label the period. */
   | { kind: "stat"; data: CategoryDatum[] }
+  // A stats card: up to four key figures side by side, one per row (owner request 2026-12-09).
+  | { kind: "stats"; data: CategoryDatum[] }
   | { kind: "datatable"; data: CategoryDatum[] }
   /** A country tile map: label is an economy code (ISO3 or ISO2), value its figure. */
   | { kind: "map"; data: CategoryDatum[] }
@@ -171,8 +174,35 @@ export function dimensionsPatch(width: number, height: number): WidgetPatch {
 }
 
 /** The kinds whose content is a list of label and value rows (one shared data editor). */
-export const CATEGORY_KINDS = ["bar", "pie", "line", "area", "stat", "datatable", "map"] as const;
+export const CATEGORY_KINDS = [
+  "bar",
+  "pie",
+  "line",
+  "area",
+  "stat",
+  "stats",
+  "datatable",
+  "map",
+] as const;
 export type CategoryKind = (typeof CATEGORY_KINDS)[number];
+
+/** The look of a widget card on the canvas, chosen from its type alone (owner requests 2026-12-09:
+ *  automatic, no override; then "the colour combination of the stats card for every widget"). Every
+ *  card is white; "inset" puts the content on a pale blue panel with navy figures and series, the
+ *  same pairing as the stats card's tiles. The stats card and the table draw their own pale blue
+ *  (tiles, header row), so they stay "plain". The print copy ignores it: the PDF stays white. */
+export type CardTone = "plain" | "inset";
+
+export function cardToneFor(kind: WidgetKind): CardTone {
+  switch (kind) {
+    case "stats":
+    case "datatable":
+    case "table":
+      return "plain";
+    default:
+      return "inset";
+  }
+}
 
 export function isCategoryKind(kind: WidgetKind): kind is CategoryKind {
   return CATEGORY_KINDS.some((k) => k === kind);
@@ -201,4 +231,21 @@ export function isWidgetSize(value: unknown): value is WidgetSize {
 
 export function createWidgetId(): string {
   return crypto.randomUUID();
+}
+
+/** Kinds that need decoding (charts, maps, tables): left out of the At a glance view, which keeps
+ *  headlines, key figures and text only. */
+const DETAIL_KINDS: readonly WidgetKind[] = [
+  "bar",
+  "line",
+  "area",
+  "scatter",
+  "pie",
+  "chart",
+  "map",
+  "datatable",
+  "table",
+];
+export function isDetailKind(kind: WidgetKind): boolean {
+  return DETAIL_KINDS.includes(kind);
 }

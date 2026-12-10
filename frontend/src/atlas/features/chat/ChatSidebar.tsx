@@ -42,7 +42,7 @@ export function ChatSidebar({
       inert={!shown}
       data-open={shown}
       style={{ width: full ? "100%" : open ? "max(20%, 17rem)" : 0 }}
-      className="z-20 flex shrink-0 overflow-hidden border-border bg-card motion-safe:transition-[width] motion-safe:duration-300 data-[open=true]:border-e"
+      className="z-20 flex shrink-0 overflow-hidden border-border panel-sky motion-safe:transition-[width] motion-safe:duration-300 data-[open=true]:border-e"
     >
       {full ? (
         <div className="flex w-72 shrink-0 flex-col border-e border-border bg-page">

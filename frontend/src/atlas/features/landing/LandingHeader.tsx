@@ -2,6 +2,7 @@ import Link from "next/link";
 
 import { messages } from "@/atlas/platform/messages";
 import { Button } from "@/components/ui/button";
+import { ROUTES } from "@/atlas/platform/routes";
 
 // PROPOSED (R-35): 64px bar height, 1200px (75rem) max content width, 32px logo tile.
 // White surface is the PROPOSED --card colour (not in FOUNDATIONS).
@@ -10,7 +11,7 @@ export function LandingHeader() {
     <header className="border-b border-border bg-card">
       <div className="mx-auto flex h-16 max-w-[75rem] items-center justify-between gap-4 px-4 sm:px-6">
         <Link
-          href="/"
+          href={ROUTES.home}
           className="flex items-center gap-2 rounded-md text-base font-bold text-accent-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
         >
           <span
@@ -23,7 +24,7 @@ export function LandingHeader() {
         </Link>
         <nav aria-label={messages.landing.navLabel}>
           <Button asChild variant="ghost" size="lg">
-            <Link href="/canvas">{messages.landing.navCanvas}</Link>
+            <Link href={ROUTES.workspace}>{messages.landing.navCanvas}</Link>
           </Button>
         </nav>
       </div>

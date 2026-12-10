@@ -105,7 +105,7 @@ export function ChatThread({ chat, onShowSources, onNotice, compact = false }: P
                     <li key={p.title}>
                       <button
                         type="button"
-                        className={`w-full rounded-xl bg-page px-3 py-2.5 text-start text-sm font-semibold text-ink-heading transition-colors hover:bg-tint ${FOCUS}`}
+                        className={`w-full rounded-xl bg-card px-3 py-2.5 text-start text-sm font-semibold text-ink-heading transition-colors hover:bg-tint ${FOCUS}`}
                         onClick={() => {
                           setDraft(p.text);
                           input.current?.focus();

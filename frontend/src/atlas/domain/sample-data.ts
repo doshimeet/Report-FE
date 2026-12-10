@@ -42,6 +42,14 @@ export const sampleSeriesData: CategoryDatum[] = [
 /** The key figure: one value, labelled with its period. */
 export const sampleStatData: CategoryDatum[] = [{ label: "2023", value: 44 }];
 
+/** Invented values for a stats card (R-37: sample data): four figures, one per tile. */
+export const sampleStatsData: CategoryDatum[] = [
+  { label: "2020", value: 38 },
+  { label: "2021", value: 41 },
+  { label: "2022", value: 43 },
+  { label: "2023", value: 44 },
+];
+
 /** Invented values for the country tile map (R-37: sample data). Labels are ISO3 economy codes. */
 export const sampleMapData: CategoryDatum[] = [
   { label: "KEN", value: 5.6 },

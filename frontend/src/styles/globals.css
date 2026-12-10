@@ -5,75 +5,76 @@
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
-    --font-sans: "Open Sans", "Helvetica Neue", Arial, sans-serif;
-    --font-heading: var(--font-sans);
-    --font-mono: "Roboto Mono", Menlo, Consolas, monospace;
-    --color-page: var(--page);
-    --color-surface: var(--surface);
-    --color-surface-2: var(--surface-2);
-    --color-tint: var(--tint);
-    --color-tint-hover: var(--tint-hover);
-    --color-line: var(--line);
-    --color-line-strong: var(--line-strong);
-    --color-ink: var(--ink);
-    --color-ink-heading: var(--ink-heading);
-    --color-ink-muted: var(--ink-muted);
-    --color-primary-hover: var(--primary-hover);
-    --color-focus: var(--focus);
-    --color-focus-on-dark: var(--focus-on-dark);
-    --color-navy: var(--navy);
-    --color-navy-deep: var(--navy-deep);
-    --color-navy-2: var(--navy-2);
-    --color-accent-blue: var(--accent-blue);
-    --color-scrim: var(--scrim);
-    --color-info-bg: var(--info-bg);
-    --color-info: var(--info);
-    --color-info-icon: var(--info-icon);
-    --color-success-bg: var(--success-bg);
-    --color-warning-bg: var(--warning-bg);
-    --color-warning: var(--warning);
-    --color-warning-icon: var(--warning-icon);
-    --color-error-bg: var(--error-bg);
-    --color-error: var(--error);
-    --color-error-icon: var(--error-icon);
-    --color-neutral-bg: var(--neutral-bg);
-    --color-neutral: var(--neutral);
-    --spacing-bar: var(--bar-height);
-    --color-sidebar-ring: var(--sidebar-ring);
-    --color-sidebar-border: var(--sidebar-border);
-    --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
-    --color-sidebar-accent: var(--sidebar-accent);
-    --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
-    --color-sidebar-primary: var(--sidebar-primary);
-    --color-sidebar-foreground: var(--sidebar-foreground);
-    --color-sidebar: var(--sidebar);
-    --color-chart-7: var(--chart-7);
-    --color-chart-6: var(--chart-6);
-    --color-chart-5: var(--chart-5);
-    --color-chart-4: var(--chart-4);
-    --color-chart-3: var(--chart-3);
-    --color-chart-2: var(--chart-2);
-    --color-chart-1: var(--chart-1);
-    --color-success: var(--success);
-    --color-ring: var(--ring);
-    --color-input: var(--input);
-    --color-border: var(--border);
-    --color-destructive: var(--destructive);
-    --color-accent-foreground: var(--accent-foreground);
-    --color-accent: var(--accent);
-    --color-muted-foreground: var(--muted-foreground);
-    --color-muted: var(--muted);
-    --color-secondary-foreground: var(--secondary-foreground);
-    --color-secondary: var(--secondary);
-    --color-primary-foreground: var(--primary-foreground);
-    --color-primary: var(--primary);
-    --color-popover-foreground: var(--popover-foreground);
-    --color-popover: var(--popover);
-    --color-card-foreground: var(--card-foreground);
-    --color-card: var(--card);
-    --color-foreground: var(--foreground);
-    --color-background: var(--background);
-    /* PROPOSED radii by role, "compact with larger shapes": 8px small controls, 12px controls and
+  --font-sans: "Open Sans", "Helvetica Neue", Arial, sans-serif;
+  --font-heading: var(--font-sans);
+  --font-mono: "Roboto Mono", Menlo, Consolas, monospace;
+  --color-page: var(--page);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-tint: var(--tint);
+  --color-tint-hover: var(--tint-hover);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-ink: var(--ink);
+  --color-ink-heading: var(--ink-heading);
+  --color-ink-muted: var(--ink-muted);
+  --color-primary-hover: var(--primary-hover);
+  --color-focus: var(--focus);
+  --color-focus-on-dark: var(--focus-on-dark);
+  --color-navy: var(--navy);
+  --color-navy-deep: var(--navy-deep);
+  --color-navy-2: var(--navy-2);
+  --color-accent-blue: var(--accent-blue);
+  --color-splash: var(--splash);
+  --color-scrim: var(--scrim);
+  --color-info-bg: var(--info-bg);
+  --color-info: var(--info);
+  --color-info-icon: var(--info-icon);
+  --color-success-bg: var(--success-bg);
+  --color-warning-bg: var(--warning-bg);
+  --color-warning: var(--warning);
+  --color-warning-icon: var(--warning-icon);
+  --color-error-bg: var(--error-bg);
+  --color-error: var(--error);
+  --color-error-icon: var(--error-icon);
+  --color-neutral-bg: var(--neutral-bg);
+  --color-neutral: var(--neutral);
+  --spacing-bar: var(--bar-height);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar: var(--sidebar);
+  --color-chart-7: var(--chart-7);
+  --color-chart-6: var(--chart-6);
+  --color-chart-5: var(--chart-5);
+  --color-chart-4: var(--chart-4);
+  --color-chart-3: var(--chart-3);
+  --color-chart-2: var(--chart-2);
+  --color-chart-1: var(--chart-1);
+  --color-success: var(--success);
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+  --color-foreground: var(--foreground);
+  --color-background: var(--background);
+  /* PROPOSED radii by role, "compact with larger shapes": 8px small controls, 12px controls and
        containers, 16px panels, 22px cards. Pills use rounded-full. */
     --radius-sm: 8px;
     --radius-md: 12px;
@@ -109,23 +110,26 @@
     --navy: #002244;
     /* PROPOSED: a deeper navy for the bar and dark bands, a raised navy for cards on dark, and the
        data/2-cyan (FOUNDATIONS) reused as the display accent. Accent on navy-deep is 6.0:1. */
-    --navy-deep: #00152b;
-    --navy-2: #0a2d52;
-    --accent-blue: #009FDA;
-    --scrim: rgba(0, 13, 26, 0.57);
-    --info-bg: #f6fcff;
-    --info: #00538a;
-    --info-icon: #0071bc;
-    --success-bg: #f6fef0;
-    --warning-bg: #fef3d7;
-    --warning: #473201;
-    --warning-icon: #896001;
-    --error-bg: #fdf2f2;
-    --error: #9d161d;
-    --error-icon: #c91c25;
-    --neutral-bg: #e7edf3;
-    --neutral: #3d4c5c;
-    /* PROPOSED (R-35), owner choice 2026-12-09: the "iPhone widget" card style from
+  --navy-deep: #00152b;
+  --navy-2: #0a2d52;
+  --accent-blue: #009fda;
+  /* Owner request 2026-12-10: a bright cyan "splash". On navy surfaces only: 9.2:1 on --navy,
+       5.9:1 on the header #004370, navy text on it 9.2:1. Never on white or tint (1.75:1). */
+  --splash: #03d7f2;
+  --scrim: rgba(0, 13, 26, 0.57);
+  --info-bg: #f6fcff;
+  --info: #00538a;
+  --info-icon: #0071bc;
+  --success-bg: #f6fef0;
+  --warning-bg: #fef3d7;
+  --warning: #473201;
+  --warning-icon: #896001;
+  --error-bg: #fdf2f2;
+  --error: #9d161d;
+  --error-icon: #c91c25;
+  --neutral-bg: #e7edf3;
+  --neutral: #3d4c5c;
+  /* PROPOSED (R-35), owner choice 2026-12-09: the "iPhone widget" card style from
        docs/ui/designs/canvas-widgets (?frame=ios). No visible border; the card stands out by
        surface tone against a light page and a very soft navy-tinted shadow. Built from existing
        tokens only (R-34). Inner radius = card radius - 16px padding (WIDGET_LAYOUT W-03). */
@@ -242,6 +246,64 @@
    box size is the same as before. A hidden widget is flat, on the quiet surface, with a dashed
    line-strong border (R-11; dashes plus the Hidden chip, not colour alone, R-20). Unlayered, so it
    wins over Tailwind utilities; selection keeps its Tailwind outline, the strongest edge. */
+/* The editor's frame (owner requests 2026-12-09: the landing page's navy around a sky canvas, then
+   "less contrast without blending"). The header is the brand primary blue with a cyan seam under
+   it; the sub-bar and rail are a deeper sky (.chrome-sky), so the tones step down from header to
+   canvas. .chrome-navy re-maps the theme tokens inside the header, so the existing utilities
+   (bg-card, text-ink-muted, hover:bg-accent, border-border, bg-primary) paint it without new
+   classes. PROPOSED (R-35): #b9cbdc muted text (6.2:1 on #004370), white at 12% for hover, 16% for
+   the selected tint and 14% for lines, and the splash #03D7F2 for the focus ring and the seam (5.9:1 on
+   #004370). White text is 10.3:1. Primary turns white with navy text. */
+.chrome-navy {
+  --card: #004370; /* the brand primary, a step lighter than navy */
+  --page: var(--navy-2);
+  --ink: #ffffff;
+  --ink-heading: #ffffff;
+  --ink-muted: #b9cbdc;
+  --accent: color-mix(in srgb, #ffffff 12%, transparent);
+  --tint: color-mix(in srgb, #ffffff 16%, transparent);
+  --border: color-mix(in srgb, #ffffff 14%, transparent);
+  --input: color-mix(in srgb, #ffffff 24%, transparent);
+  --primary: #ffffff;
+  --primary-foreground: var(--navy);
+  --ring: var(--splash);
+  color: var(--ink);
+}
+/* The sub-bar and rail: a deeper sky between the header and the canvas. PROPOSED (R-35): #c9e3f2.
+   Text on it: ink 12.5:1, ink-heading 11.5:1, ink-muted 5.0:1; the focus ring 4.0:1 and the
+   selected primary pill 7.7:1. Chips on it (bg-card) stay white. */
+.chrome-sky {
+  --page: #c9e3f2;
+  --border: color-mix(in srgb, var(--navy) 14%, transparent);
+  background: var(--page);
+}
+/* Popovers opened from the navy chrome go back to the light theme (the same values as :root). */
+.chrome-navy .chrome-reset {
+  --card: var(--surface);
+  --page: #f5f7f9;
+  --ink: #181f25;
+  --ink-heading: #012740;
+  --ink-muted: #4b5e71;
+  --accent: #e9f7fd;
+  --tint: #e9f7fd;
+  --border: #dae3eb;
+  --input: #dae3eb;
+  --primary: #004370;
+  --primary-foreground: #ffffff;
+  --ring: var(--focus);
+  color: var(--ink);
+}
+
+/* The editor's side panels (chat sidebar, Outline/Add/Properties) take a light sky tint beside the
+   sky canvas (owner request 2026-12-09). PROPOSED (R-35): #eef7fc. Text on it: ink-heading 14.2:1,
+   ink-muted 6.2:1, primary 9.5:1, line-strong 4.9:1. Cards and fields inside stay white (bg-card);
+   --page follows the tint, so bands and sticky footers that use it blend in. */
+.panel-sky {
+  --page: #eef7fc;
+  --muted: #dcecf6;
+  background: var(--page);
+}
+
 .widget-card {
   background: var(--card);
   border: 1px solid transparent;
@@ -268,6 +330,23 @@
     border-radius: calc(var(--widget-radius) * 1.6);
     corner-shape: squircle;
   }
+}
+
+/* Card tones (owner requests 2026-12-09): every card is white, and an "inset" card shows its content
+   on a pale blue panel, the stats card's pairing (cardToneFor in domain/widget.ts). On the panel,
+   series and figures are navy: --chart-1 becomes the brand primary. PROPOSED (R-35), contrast on
+   --tint (#e9f7fd): primary 10:1, ink-heading 14.6:1, ink-muted 6.4:1. */
+.widget-card[data-tone="inset"]:not([data-hidden="true"]) {
+  --chart-1: var(--primary);
+}
+.widget-inset {
+  border-radius: 1rem;
+  background: var(--tint);
+  padding: 0.75rem;
+}
+.widget-card[data-hidden="true"] .widget-inset {
+  background: transparent;
+  padding: 0;
 }
 
 .widget-card[data-hidden="true"] {
@@ -361,4 +440,22 @@ html .react-flow {
 [data-on-dark] :focus-visible {
   outline: 2px solid var(--focus-on-dark);
   outline-offset: 2px;
+}
+
+/* The "Get started" journey's backdrop: the home page hero band (navy with a soft cyan glow, see
+   landing/hero/hero.module.css .band), so the journey reads as a continuation of the landing page. */
+.journey-band {
+  background:
+    radial-gradient(
+      60rem 30rem at 85% -10%,
+      color-mix(in srgb, var(--splash) 16%, transparent),
+      transparent 70%
+    ),
+    radial-gradient(
+      40rem 24rem at 0% 110%,
+      color-mix(in srgb, var(--splash) 10%, transparent),
+      transparent 70%
+    ),
+    var(--navy);
+  color: #fff;
 }

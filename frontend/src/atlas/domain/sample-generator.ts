@@ -231,6 +231,7 @@ function withNeighbours(
 }
 
 const PIE_COUNT = 5;
+const STATS_COUNT = 4;
 const MAP_COUNT = 24;
 const SCATTER_COUNT = 10;
 
@@ -254,7 +255,18 @@ export function sampleContentFor(kind: WidgetContent["kind"], context: SampleCon
     case "pie":
       return { kind, data: byEconomy(withNeighbours(context.economies, PIE_COUNT)) };
     case "stat":
-      return { kind, data: [{ label: String(lastYear), value: latest(first.code, context) }] };
+      return {
+        kind,
+        data: [{ label: String(lastYear), value: latest(first.code, context) }],
+      };
+    case "stats":
+      // Several economies: the latest value of each (up to four). One: its last four years.
+      return {
+        kind,
+        data: several
+          ? byEconomy(context.economies.slice(0, STATS_COUNT))
+          : series().slice(-STATS_COUNT),
+      };
     case "map":
       return {
         kind,

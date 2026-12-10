@@ -658,7 +658,13 @@ export function allVerified(widget: WidgetModel): boolean {
  * which every value of its sample data passed, matching the "Verified (sample)" badges and the
  * sample flow's version counts (use-flow). Text widgets carry no values and show none.
  */
-export function claimsSummary(widget: WidgetModel, done: boolean): { n: number; m: number } | null {
+/** How many rows a stats card shows; the rest are in its table view (Change visual). */
+export const STATS_SHOWN = 4;
+
+export function claimsSummary(
+  widget: WidgetModel,
+  done: boolean,
+): { n: number; m: number } | null {
   const content = widget.content;
   if ("api" in content) {
     const count = content.api.verified;
@@ -666,7 +672,14 @@ export function claimsSummary(widget: WidgetModel, done: boolean): { n: number; 
   }
   if (!done || !("data" in content)) return null;
   // A key figure shows only its first row.
-  const m = content.kind === "stat" ? Math.min(1, content.data.length) : content.data.length;
+  // A stats card shows its first four.
+  const shown =
+    content.kind === "stat"
+      ? 1
+      : content.kind === "stats"
+        ? STATS_SHOWN
+        : Infinity;
+  const m = Math.min(shown, content.data.length);
   return m > 0 ? { n: m, m } : null;
 }
 

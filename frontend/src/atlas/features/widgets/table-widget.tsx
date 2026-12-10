@@ -12,11 +12,17 @@ export function TableWidgetBody({ widget }: { widget: WidgetModel }) {
       <table className="w-full border-collapse text-sm">
         <caption className="sr-only">{messages.charts.tableCaption(label)}</caption>
         <thead>
-          <tr className="border-b border-border text-start text-xs text-ink-muted">
-            <th scope="col" className="py-1.5 pe-3 text-start font-semibold">
+          <tr className="bg-tint text-start text-xs text-ink-muted">
+            <th
+              scope="col"
+              className="rounded-s-xl py-2 ps-3 pe-3 text-start font-semibold"
+            >
               {messages.charts.categoryHeader}
             </th>
-            <th scope="col" className="py-1.5 text-end font-semibold">
+            <th
+              scope="col"
+              className="rounded-e-xl py-2 pe-3 text-end font-semibold"
+            >
               {messages.charts.valueHeader}
             </th>
           </tr>
@@ -24,10 +30,13 @@ export function TableWidgetBody({ widget }: { widget: WidgetModel }) {
         <tbody>
           {widget.content.data.map((row, index) => (
             <tr key={index} className="border-b border-border last:border-0">
-              <th scope="row" className="py-1.5 pe-3 text-start font-normal text-ink">
+              <th
+                scope="row"
+                className="py-1.5 ps-3 pe-3 text-start font-normal text-ink"
+              >
                 {row.label}
               </th>
-              <td className="py-1.5 text-end tabular-nums text-ink-heading">
+              <td className="py-1.5 pe-3 text-end font-semibold tabular-nums text-ink-heading">
                 <ClaimValue value={row.value} />
               </td>
             </tr>

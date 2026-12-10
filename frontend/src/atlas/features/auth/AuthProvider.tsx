@@ -10,6 +10,7 @@ import { useSessionStore } from "@/atlas/state/session-store";
 import { buildMsalConfig, isAuthBypassed, loginRequest } from "./auth-config";
 import { AccessGate } from "./AccessGate";
 import { SessionBridge } from "./SessionBridge";
+import { ROUTES } from "@/atlas/platform/routes";
 
 // Wraps the whole app in MSAL. MSAL needs `window`, so the instance is built after mount and
 // children render once it is initialised and any redirect sign-in has been completed.
@@ -45,7 +46,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         // A 401 after a token refresh means the session is over: clear it and go home.
         setUnauthorizedHandler(() => {
           useSessionStore.setState({ user: null });
-          if (window.location.pathname !== "/") window.location.assign("/");
+          if (window.location.pathname !== ROUTES.home)
+            window.location.assign(ROUTES.home);
         });
         if (!cancelled) setMsal(instance);
       });

@@ -14,6 +14,7 @@ import {
   Table,
   Type,
   type LucideIcon,
+  LayoutDashboard,
 } from "lucide-react";
 
 import {
@@ -24,6 +25,7 @@ import {
   sampleSeriesData,
   sampleMapData,
   sampleStatData,
+  sampleStatsData,
 } from "@/atlas/domain/sample-data";
 import type {
   CategoryDatum,
@@ -40,6 +42,7 @@ import { MapWidgetBody } from "@/atlas/features/widgets/map-widget";
 import { RichTextEditor, RichTextWidgetBody, starterBlocks } from "@/atlas/features/widgets/richtext-widget";
 import { PieWidgetBody } from "@/atlas/features/widgets/pie-widget";
 import { StatWidgetBody } from "@/atlas/features/widgets/stat-widget";
+import { StatsWidgetBody } from "@/atlas/features/widgets/stats-widget";
 import { TableWidgetBody } from "@/atlas/features/widgets/table-widget";
 import { ScatterWidgetBody } from "@/atlas/features/widgets/scatter-widget";
 import {
@@ -185,6 +188,7 @@ export const widgetRegistry: readonly WidgetDefinition[] = [
     Editor: CategoryDataEditor,
   },
   categoryEntry("stat", Hash, StatWidgetBody, sampleStatData),
+  categoryEntry("stats", LayoutDashboard, StatsWidgetBody, sampleStatsData),
   categoryEntry("datatable", Table, TableWidgetBody, sampleBarData),
   mapEntry(),
   // The types of the API. One is added through the API and comes back filled, so create is only

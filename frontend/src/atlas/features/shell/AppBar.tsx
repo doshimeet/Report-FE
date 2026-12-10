@@ -11,6 +11,7 @@ import { Sheet, SheetClose, SheetContent, SheetTitle, SheetTrigger } from "@/com
 
 import { NavLinks } from "./NavLinks";
 import { TopTabs } from "./TopTabs";
+import { ROUTES } from "@/atlas/platform/routes";
 
 // Top bar: navy, 56px, the logo and the wordmark (design.md section 5). `withNav` adds the Menu
 // button below 1024px, which opens the sidebar's items in a modal sheet.
@@ -56,7 +57,7 @@ export function AppBar({ withNav, children }: { withNav: boolean; children?: Rea
         </Sheet>
       ) : null}
       <Link
-        href="/"
+        href={ROUTES.home}
         className="flex items-center gap-3 rounded-sm text-white outline-none hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-on-dark"
       >
         <span className="grid size-11 shrink-0 place-items-center rounded-sm bg-surface">

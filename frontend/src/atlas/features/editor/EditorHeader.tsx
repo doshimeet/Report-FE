@@ -1,14 +1,26 @@
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowLeft, ChevronDown, Download, FileText, Files, LayoutGrid, type LucideIcon } from "lucide-react";
+import {
+  ArrowLeft,
+  ChevronDown,
+  Download,
+  FileText,
+  Files,
+  LayoutGrid,
+  BookOpenText,
+  Zap,
+  type LucideIcon,
+} from "lucide-react";
 
 import { LAYOUT_MODES, isLayoutMode, type LayoutMode } from "@/atlas/domain/layout";
 import { messages } from "@/atlas/platform/messages";
 import { Button } from "@/components/ui/button";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import type { JourneyView } from "@/atlas/domain/journey";
 
 import { usePopover } from "./use-popover";
 import { UserAvatar } from "@/atlas/features/auth/UserAvatar";
+import { ROUTES } from "@/atlas/platform/routes";
 
 const MODE_ICONS: Record<LayoutMode, LucideIcon> = {
   freeform: LayoutGrid,
@@ -35,6 +47,8 @@ export function EditorHeader({
   onModeChange,
   canExport,
   onDownload,
+  readingView,
+  onReadingViewChange,
 }: {
   /** A report exists: the title shows its request line. Otherwise it invites describing one. */
   created: boolean;
@@ -48,13 +62,15 @@ export function EditorHeader({
   /** The PDF can be exported only from a current finalised version. */
   canExport: boolean;
   onDownload: () => void;
+  readingView: JourneyView;
+  onReadingViewChange: (view: JourneyView) => void;
 }) {
   const [docRef, doc] = usePopover();
   return (
-    <header className="z-30 flex h-12 shrink-0 items-center justify-between gap-3 border-b border-border bg-card px-3 sm:px-5">
+    <header className="chrome-navy z-30 flex h-12 shrink-0 items-center justify-between gap-3 border-b-2 border-splash bg-card px-3 sm:px-5">
       <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-3">
         <Link
-          href="/reports"
+          href={ROUTES.reports}
           aria-label={messages.editorShell.backToReports}
           title={messages.editorShell.backToReports}
           className={`rounded-full p-1.5 text-ink-muted hover:bg-accent hover:text-ink ${FOCUS}`}
@@ -62,7 +78,7 @@ export function EditorHeader({
           <ArrowLeft aria-hidden className="size-4 rtl:rotate-180" />
         </Link>
         <Link
-          href="/"
+          href={ROUTES.home}
           aria-label={messages.editorShell.homeLabel}
           className={`flex shrink-0 items-center gap-2 rounded-lg ${FOCUS}`}
         >
@@ -72,7 +88,7 @@ export function EditorHeader({
             width={32}
             height={32}
             priority
-            className="size-8 object-contain"
+            className="size-8 rounded-full bg-white object-contain p-0.5"
           />
           <span className="hidden text-sm font-extrabold tracking-[-0.01em] text-ink-heading xl:inline">
             {messages.app.name}
@@ -99,7 +115,7 @@ export function EditorHeader({
             <div
               role="dialog"
               aria-label={messages.editorShell.paramsTitle}
-              className="absolute start-0 top-full z-50 mt-2 w-80 rounded-2xl border border-border bg-popover p-4 text-xs shadow-xl"
+              className="chrome-reset absolute start-0 top-full z-50 mt-2 w-80 rounded-2xl border border-border bg-popover p-4 text-xs shadow-xl"
             >
               <div className="mb-2.5 flex items-center justify-between border-b border-border pb-2.5">
                 <span className="text-sm font-semibold text-ink-heading">{messages.editorShell.paramsTitle}</span>
@@ -154,7 +170,7 @@ export function EditorHeader({
             <ToggleGroupItem
               key={item}
               value={item}
-              className={`h-auto gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold text-ink-muted hover:bg-transparent hover:text-ink data-[state=on]:bg-navy data-[state=on]:font-bold data-[state=on]:text-white data-[state=on]:shadow-sm ${FOCUS}`}
+              className={`h-auto gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold text-ink-muted hover:bg-transparent hover:text-ink data-[state=on]:bg-white data-[state=on]:font-bold data-[state=on]:text-navy data-[state=on]:shadow-sm ${FOCUS}`}
             >
               <Icon aria-hidden className="size-3.5" />
               {messages.layout.modes[item]}
@@ -164,6 +180,32 @@ export function EditorHeader({
       </ToggleGroup>
 
       <div className="flex flex-1 shrink-0 items-center justify-end gap-2 sm:gap-2.5">
+        {/* At a glance (headlines only) or In depth: the view chosen at the end of the journey. */}
+        <ToggleGroup
+          type="single"
+          spacing={0}
+          value={readingView}
+          aria-label={messages.readingView.groupLabel}
+          onValueChange={(value) => {
+            if (value === "glance" || value === "depth")
+              onReadingViewChange(value);
+          }}
+          className="hidden shrink-0 items-center rounded-full bg-page p-1 md:flex"
+        >
+          {(["glance", "depth"] as const).map((item) => {
+            const Icon = item === "glance" ? Zap : BookOpenText;
+            return (
+              <ToggleGroupItem
+                key={item}
+                value={item}
+                className={`h-auto gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold text-ink-muted hover:bg-transparent hover:text-ink data-[state=on]:bg-white data-[state=on]:font-bold data-[state=on]:text-navy data-[state=on]:shadow-sm ${FOCUS}`}
+              >
+                <Icon aria-hidden className="size-3.5" />
+                {messages.readingView[item]}
+              </ToggleGroupItem>
+            );
+          })}
+        </ToggleGroup>
         <Button
           type="button"
           size="sm"

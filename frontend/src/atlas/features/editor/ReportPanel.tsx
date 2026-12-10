@@ -62,7 +62,7 @@ export function ReportPanel({
       aria-label={messages.outline.paneLabel}
       inert={!open}
       style={{ width: open ? "20rem" : 0 }}
-      className="z-20 flex shrink-0 flex-col overflow-hidden border-border bg-card motion-safe:transition-[width] motion-safe:duration-300 data-[open=true]:border-s"
+      className="z-20 flex shrink-0 flex-col overflow-hidden border-border panel-sky motion-safe:transition-[width] motion-safe:duration-300 data-[open=true]:border-s"
       data-open={open}
     >
       <div className="flex min-h-0 w-[20rem] flex-1 flex-col">

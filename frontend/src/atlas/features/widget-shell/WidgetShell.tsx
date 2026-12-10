@@ -17,7 +17,14 @@ import {
 import { cn } from "cn";
 
 import { isBusy, type RunStage } from "@/atlas/domain/generation";
-import { WIDGET_SIZES, isWidgetSize, type WidgetKind, type WidgetModel, type WidgetSize } from "@/atlas/domain/widget";
+import {
+  WIDGET_SIZES,
+  isWidgetSize,
+  type CardTone,
+  type WidgetKind,
+  type WidgetModel,
+  type WidgetSize,
+} from "@/atlas/domain/widget";
 import { messages } from "@/atlas/platform/messages";
 import { Button } from "@/components/ui/button";
 import {
@@ -84,6 +91,7 @@ export function WidgetShell({
   onOpenEvidence,
   actions,
   verifiedCount,
+  tone = "plain",
   children,
 }: {
   widget: WidgetModel;
@@ -115,6 +123,9 @@ export function WidgetShell({
   /** "n of m values verified" (R-04), from the server's claims summary. Absent when there is none.
    *  Shown as plain text either way: fewer verified values get no warning mark (R-02). */
   verifiedCount?: { n: number; m: number } | null;
+  /** The card's look, chosen by the caller from the widget type (the shell knows no types, R-29).
+   *  "inset" puts the content on a pale blue panel with navy series (see globals.css). */
+  tone?: CardTone;
   children: ReactNode;
 }) {
   const busy = isBusy(runStage);
@@ -123,244 +134,303 @@ export function WidgetShell({
   const title = widget.title || messages.widget.untitled;
   const dim = widget.hidden ? "grayscale" : undefined;
   const showEditor = editing && editor !== undefined;
+  const citation = proposed ? "" : widget.citation;
+  const hasFooter =
+    proposed ||
+    (runStage === "done" && onOpenEvidence !== undefined) ||
+    runStage === "done" ||
+    widget.isSample;
   return (
-    <article
-      aria-label={title}
-      data-selected={selected}
-      data-hidden={widget.hidden}
-      data-editing={editing}
-      className={cn(
-        // Surface, border, radius and shadow come from `.widget-card` in globals.css (the
-        // "iPhone widget" style, PROPOSED R-35), including the hidden look via data-hidden.
-        "widget-card flex h-full w-full flex-col gap-3 p-4 text-card-foreground",
-        // A new widget pops in (a short fade and zoom); skipped under reduced motion (R-20).
-        "motion-safe:animate-in motion-safe:fade-in motion-safe:zoom-in-95 motion-safe:duration-300",
-        // Selection is a thick outline, not a colour change alone (R-20).
-        // (The same ring shows while the React Flow node wrapper has keyboard focus: see the
-        // `.react-flow__node:focus-visible` rule in globals.css, R-21.)
-        selected && "outline-[3px] outline-solid outline-offset-2 outline-ring"
-      )}
-    >
-      <header className="flex items-start justify-between gap-2">
-        {showEditor ? (
-          <p className="text-sm font-semibold">{messages.widget.editing}</p>
-        ) : (
-          <div className={cn("min-w-0", dim)}>
-            <h2 className="text-base leading-tight font-extrabold tracking-[-0.01em]">{title}</h2>
-            {verifiedCount && !busy ? (
-              <p className="mt-0.5 inline-flex items-center gap-1 text-xs text-muted-foreground">
-                {verifiedCount.n === verifiedCount.m ? (
-                  <Check aria-hidden className="size-3 text-success" strokeWidth={3} />
-                ) : null}
-                {messages.widget.verifiedCount(verifiedCount.n, verifiedCount.m)}
-              </p>
-            ) : null}
-            {widget.description ? (
-              <p className="mt-1 text-sm text-muted-foreground">{widget.description}</p>
-            ) : null}
-          </div>
+    // The source sits under the card, centred, as in the bento reference (owner request 2026-12-09);
+    // the card fills the rest of the node.
+    <div className="flex h-full w-full flex-col gap-1.5">
+      <article
+        aria-label={title}
+        data-tone={tone}
+        data-selected={selected}
+        data-hidden={widget.hidden}
+        data-editing={editing}
+        className={cn(
+          // Surface, border, radius and shadow come from `.widget-card` in globals.css (the
+          // "iPhone widget" style, PROPOSED R-35), including the hidden look via data-hidden.
+          "widget-card flex min-h-0 w-full flex-1 flex-col gap-3 p-4 text-card-foreground",
+          // A new widget pops in (a short fade and zoom); skipped under reduced motion (R-20).
+          "motion-safe:animate-in motion-safe:fade-in motion-safe:zoom-in-95 motion-safe:duration-300",
+          // Selection is a thick outline, not a colour change alone (R-20).
+          // (The same ring shows while the React Flow node wrapper has keyboard focus: see the
+          // `.react-flow__node:focus-visible` rule in globals.css, R-21.)
+          selected &&
+            "outline-[3px] outline-solid outline-offset-2 outline-ring",
         )}
-        <div className="flex shrink-0 items-center gap-1">
-          {widget.hidden ? (
-            <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-border bg-card px-1.5 py-0.5 text-xs font-medium text-foreground">
-              <EyeOff aria-hidden className="size-3" />
-              {messages.widget.hidden}
-            </span>
-          ) : null}
-          {/* nodrag: pressing a control never starts a canvas drag. */}
-          {onStartEdit ? (
-            <button
-              type="button"
-              data-edit-toggle={widget.id}
-              aria-label={messages.widget.edit(title)}
-              aria-pressed={editing}
-              disabled={(editLocked && !editing) || busy}
-              onClick={() => (editing ? onFocusEditor?.(widget.id) : onStartEdit(widget.id))}
-              className={cn(
-                "nodrag inline-flex size-8 shrink-0 items-center justify-center rounded-full border transition-colors disabled:pointer-events-none disabled:opacity-50",
-                editing
-                  ? "border-foreground bg-chart-7 text-foreground"
-                  : "border-border bg-card text-foreground hover:bg-accent",
-                FOCUS
-              )}
-            >
-              <Pencil aria-hidden className="size-4" />
-            </button>
-          ) : null}
-          {actions ? (
-            <DropdownMenu modal={false}>
-              <DropdownMenuTrigger asChild>
-                <button
-                  type="button"
-                  aria-label={messages.widget.actions.open(title)}
-                  data-widget-actions={widget.id}
-                  className={cn(
-                    "nodrag inline-flex size-8 shrink-0 items-center justify-center rounded-full border border-border bg-card text-foreground transition-colors hover:bg-accent data-[state=open]:bg-accent",
-                    FOCUS
+      >
+        <header className="flex items-start justify-between gap-2">
+          {showEditor ? (
+            <p className="text-sm font-semibold">{messages.widget.editing}</p>
+          ) : (
+            <div className={cn("min-w-0", dim)}>
+              <h2 className="text-sm leading-tight font-bold tracking-[-0.005em]">
+                {title}
+              </h2>
+              {verifiedCount && !busy ? (
+                <p className="mt-0.5 inline-flex items-center gap-1 text-xs text-muted-foreground">
+                  {verifiedCount.n === verifiedCount.m ? (
+                    <Check
+                      aria-hidden
+                      className="size-3 text-success"
+                      strokeWidth={3}
+                    />
+                  ) : null}
+                  {messages.widget.verifiedCount(
+                    verifiedCount.n,
+                    verifiedCount.m,
                   )}
-                >
-                  <MoreHorizontal aria-hidden className="size-4" />
-                </button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="nodrag nowheel">
-                <DropdownMenuItem onSelect={actions.onExpand}>
-                  <Maximize2 aria-hidden />
-                  {messages.widget.actions.expand}
-                </DropdownMenuItem>
-                <DropdownMenuSub>
-                  <DropdownMenuSubTrigger>
-                    <Columns2 aria-hidden />
-                    {messages.widget.actions.resize}
-                  </DropdownMenuSubTrigger>
-                  <DropdownMenuSubContent>
-                    <DropdownMenuRadioGroup
-                      value={widget.width === undefined ? widget.size : ""}
-                      onValueChange={(value) => {
-                        if (isWidgetSize(value)) actions.onResize(value);
-                      }}
-                    >
-                      {WIDGET_SIZES.map((size) => (
-                        <DropdownMenuRadioItem key={size} value={size}>
-                          {messages.properties.sizes[size]}
-                        </DropdownMenuRadioItem>
-                      ))}
-                    </DropdownMenuRadioGroup>
-                  </DropdownMenuSubContent>
-                </DropdownMenuSub>
-                <DropdownMenuSub>
-                  <DropdownMenuSubTrigger disabled={actions.visuals.length < 2 || busy || proposed}>
-                    <ChartColumn aria-hidden />
-                    {messages.widget.actions.changeVisual}
-                  </DropdownMenuSubTrigger>
-                  <DropdownMenuSubContent>
-                    <DropdownMenuRadioGroup
-                      value={widget.content.kind}
-                      onValueChange={(value) => {
-                        const next = actions.visuals.find((v) => v.kind === value);
-                        if (next) actions.onChangeVisual(next.kind);
-                      }}
-                    >
-                      {actions.visuals.map((v) => (
-                        <DropdownMenuRadioItem key={v.kind} value={v.kind}>
-                          {v.label}
-                        </DropdownMenuRadioItem>
-                      ))}
-                    </DropdownMenuRadioGroup>
-                  </DropdownMenuSubContent>
-                </DropdownMenuSub>
-                <DropdownMenuItem disabled={busy} onSelect={actions.onRefine}>
-                  <Sparkles aria-hidden />
-                  {messages.widget.actions.refine}
-                </DropdownMenuItem>
-                <DropdownMenuItem
-                  disabled={!onOpenEvidence}
-                  onSelect={() => onOpenEvidence?.(widget.id)}
-                >
-                  <FileSearch aria-hidden />
-                  {onOpenEvidence ? messages.widget.actions.evidence : messages.widget.actions.evidenceNone}
-                </DropdownMenuItem>
-                {/* R-10 lists history, but the front end has no widget versions yet (R-39). Shown,
-                    disabled, with the reason in its label, so the action is not silently missing. */}
-                <DropdownMenuItem disabled>
-                  <History aria-hidden />
-                  {messages.widget.actions.history}
-                </DropdownMenuItem>
-                <DropdownMenuSeparator />
-                <DropdownMenuItem onSelect={actions.onToggleHidden}>
-                  {widget.hidden ? <Eye aria-hidden /> : <EyeOff aria-hidden />}
-                  {widget.hidden ? messages.widget.actions.show : messages.widget.actions.hide}
-                </DropdownMenuItem>
-                {onRemove ? (
-                  <DropdownMenuItem variant="destructive" onSelect={() => onRemove(widget.id)}>
-                    <Trash2 aria-hidden />
-                    {messages.widget.actions.remove}
-                  </DropdownMenuItem>
-                ) : null}
-              </DropdownMenuContent>
-            </DropdownMenu>
-          ) : onRemove ? (
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-xs"
-              aria-label={messages.widget.remove(title)}
-              onClick={() => onRemove(widget.id)}
-              className={`nodrag size-7 ${FOCUS}`}
-            >
-              <X aria-hidden />
-            </Button>
-          ) : null}
-        </div>
-      </header>
-
-      {showEditor ? (
-        editor
-      ) : (
-        <>
-          {/* nodrag and nowheel: charts and scrolling text never start a canvas drag or zoom (R-17).
-              The scroll region is keyboard reachable and labelled (R-21). */}
-          <div
-            role="region"
-            aria-label={messages.widget.contentLabel}
-            aria-busy={busy}
-            tabIndex={0}
-            className={cn("nodrag nowheel min-h-0 flex-1 overflow-auto", dim)}
-          >
-            {runStage !== undefined && runStage !== "done" ? (
-              <WidgetStateBody
-                stage={runStage}
-                title={title}
-                claimCount={claimCount}
-                reason={failedReason}
-                onRetry={onRetry ? () => onRetry(widget.id) : undefined}
-              />
-            ) : proposed ? (
-              <WidgetProposedBody kind={widget.content.kind} />
-            ) : (
-              children
-            )}
-          </div>
-
-          <footer
-            className={cn(
-              "flex items-center justify-between gap-2 text-xs text-muted-foreground",
-              dim
-            )}
-          >
-            <span>{proposed ? "" : widget.citation}</span>
-            {proposed ? (
-              <span className="shrink-0 rounded-full border border-dashed border-border px-1.5 py-0.5">
-                {messages.widget.proposed}
+                </p>
+              ) : null}
+              {widget.description ? (
+                <p className="mt-1 text-sm text-muted-foreground">
+                  {widget.description}
+                </p>
+              ) : null}
+            </div>
+          )}
+          <div className="flex shrink-0 items-center gap-1">
+            {widget.hidden ? (
+              <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-border bg-card px-1.5 py-0.5 text-xs font-medium text-foreground">
+                <EyeOff aria-hidden className="size-3" />
+                {messages.widget.hidden}
               </span>
             ) : null}
-            {runStage === "done" && onOpenEvidence ? (
+            {/* nodrag: pressing a control never starts a canvas drag. */}
+            {onStartEdit ? (
               <button
                 type="button"
-                aria-label={messages.evidence.openBadge(title)}
-                onClick={() => onOpenEvidence(widget.id)}
+                data-edit-toggle={widget.id}
+                aria-label={messages.widget.edit(title)}
+                aria-pressed={editing}
+                disabled={(editLocked && !editing) || busy}
+                onClick={() =>
+                  editing ? onFocusEditor?.(widget.id) : onStartEdit(widget.id)
+                }
                 className={cn(
-                  "nodrag inline-flex shrink-0 items-center gap-1 rounded-full border border-success/40 bg-card px-2 py-0.5 font-semibold text-foreground hover:bg-accent",
-                  FOCUS
+                  "nodrag inline-flex size-8 shrink-0 items-center justify-center rounded-full border transition-colors disabled:pointer-events-none disabled:opacity-50",
+                  editing
+                    ? "border-foreground bg-chart-7 text-foreground"
+                    : "border-border bg-card text-foreground hover:bg-accent",
+                  FOCUS,
                 )}
               >
-                <Check aria-hidden className="size-3 text-success" strokeWidth={3} />
-                {messages.evidence.verified}
+                <Pencil aria-hidden className="size-4" />
               </button>
             ) : null}
-            {runStage === "done" ? (
-              <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-border px-1.5 py-0.5 text-foreground">
-                <Check aria-hidden className="size-3" />
-                {messages.generation.stage.done}
-              </span>
+            {actions ? (
+              <DropdownMenu modal={false}>
+                <DropdownMenuTrigger asChild>
+                  <button
+                    type="button"
+                    aria-label={messages.widget.actions.open(title)}
+                    data-widget-actions={widget.id}
+                    className={cn(
+                      "nodrag inline-flex size-8 shrink-0 items-center justify-center rounded-full border border-border bg-card text-foreground transition-colors hover:bg-accent data-[state=open]:bg-accent",
+                      FOCUS,
+                    )}
+                  >
+                    <MoreHorizontal aria-hidden className="size-4" />
+                  </button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="nodrag nowheel">
+                  <DropdownMenuItem onSelect={actions.onExpand}>
+                    <Maximize2 aria-hidden />
+                    {messages.widget.actions.expand}
+                  </DropdownMenuItem>
+                  <DropdownMenuSub>
+                    <DropdownMenuSubTrigger>
+                      <Columns2 aria-hidden />
+                      {messages.widget.actions.resize}
+                    </DropdownMenuSubTrigger>
+                    <DropdownMenuSubContent>
+                      <DropdownMenuRadioGroup
+                        value={widget.width === undefined ? widget.size : ""}
+                        onValueChange={(value) => {
+                          if (isWidgetSize(value)) actions.onResize(value);
+                        }}
+                      >
+                        {WIDGET_SIZES.map((size) => (
+                          <DropdownMenuRadioItem key={size} value={size}>
+                            {messages.properties.sizes[size]}
+                          </DropdownMenuRadioItem>
+                        ))}
+                      </DropdownMenuRadioGroup>
+                    </DropdownMenuSubContent>
+                  </DropdownMenuSub>
+                  <DropdownMenuSub>
+                    <DropdownMenuSubTrigger
+                      disabled={actions.visuals.length < 2 || busy || proposed}
+                    >
+                      <ChartColumn aria-hidden />
+                      {messages.widget.actions.changeVisual}
+                    </DropdownMenuSubTrigger>
+                    <DropdownMenuSubContent>
+                      <DropdownMenuRadioGroup
+                        value={widget.content.kind}
+                        onValueChange={(value) => {
+                          const next = actions.visuals.find(
+                            (v) => v.kind === value,
+                          );
+                          if (next) actions.onChangeVisual(next.kind);
+                        }}
+                      >
+                        {actions.visuals.map((v) => (
+                          <DropdownMenuRadioItem key={v.kind} value={v.kind}>
+                            {v.label}
+                          </DropdownMenuRadioItem>
+                        ))}
+                      </DropdownMenuRadioGroup>
+                    </DropdownMenuSubContent>
+                  </DropdownMenuSub>
+                  <DropdownMenuItem disabled={busy} onSelect={actions.onRefine}>
+                    <Sparkles aria-hidden />
+                    {messages.widget.actions.refine}
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    disabled={!onOpenEvidence}
+                    onSelect={() => onOpenEvidence?.(widget.id)}
+                  >
+                    <FileSearch aria-hidden />
+                    {onOpenEvidence
+                      ? messages.widget.actions.evidence
+                      : messages.widget.actions.evidenceNone}
+                  </DropdownMenuItem>
+                  {/* R-10 lists history, but the front end has no widget versions yet (R-39). Shown,
+                    disabled, with the reason in its label, so the action is not silently missing. */}
+                  <DropdownMenuItem disabled>
+                    <History aria-hidden />
+                    {messages.widget.actions.history}
+                  </DropdownMenuItem>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem onSelect={actions.onToggleHidden}>
+                    {widget.hidden ? (
+                      <Eye aria-hidden />
+                    ) : (
+                      <EyeOff aria-hidden />
+                    )}
+                    {widget.hidden
+                      ? messages.widget.actions.show
+                      : messages.widget.actions.hide}
+                  </DropdownMenuItem>
+                  {onRemove ? (
+                    <DropdownMenuItem
+                      variant="destructive"
+                      onSelect={() => onRemove(widget.id)}
+                    >
+                      <Trash2 aria-hidden />
+                      {messages.widget.actions.remove}
+                    </DropdownMenuItem>
+                  ) : null}
+                </DropdownMenuContent>
+              </DropdownMenu>
+            ) : onRemove ? (
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-xs"
+                aria-label={messages.widget.remove(title)}
+                onClick={() => onRemove(widget.id)}
+                className={`nodrag size-7 ${FOCUS}`}
+              >
+                <X aria-hidden />
+              </Button>
             ) : null}
-            {widget.isSample && !proposed ? (
-              <span className="shrink-0 rounded-full border border-border px-1.5 py-0.5">
-                {messages.widget.sampleData}
-              </span>
+          </div>
+        </header>
+
+        {showEditor ? (
+          editor
+        ) : (
+          <>
+            {/* nodrag and nowheel: charts and scrolling text never start a canvas drag or zoom (R-17).
+              The scroll region is keyboard reachable and labelled (R-21). */}
+            <div
+              role="region"
+              aria-label={messages.widget.contentLabel}
+              aria-busy={busy}
+              tabIndex={0}
+              className={cn(
+                "nodrag nowheel min-h-0 flex-1 overflow-auto",
+                tone === "inset" && "widget-inset",
+                dim,
+              )}
+            >
+              {runStage !== undefined && runStage !== "done" ? (
+                <WidgetStateBody
+                  stage={runStage}
+                  title={title}
+                  claimCount={claimCount}
+                  reason={failedReason}
+                  onRetry={onRetry ? () => onRetry(widget.id) : undefined}
+                />
+              ) : proposed ? (
+                <WidgetProposedBody kind={widget.content.kind} />
+              ) : (
+                children
+              )}
+            </div>
+
+            {hasFooter ? (
+              <footer
+                className={cn(
+                  "flex flex-wrap items-center justify-end gap-2 text-xs text-muted-foreground",
+                  dim,
+                )}
+              >
+                {proposed ? (
+                  <span className="shrink-0 rounded-full border border-dashed border-border px-1.5 py-0.5">
+                    {messages.widget.proposed}
+                  </span>
+                ) : null}
+                {runStage === "done" && onOpenEvidence ? (
+                  <button
+                    type="button"
+                    aria-label={messages.evidence.openBadge(title)}
+                    onClick={() => onOpenEvidence(widget.id)}
+                    className={cn(
+                      "nodrag inline-flex shrink-0 items-center gap-1 rounded-full border border-success/40 bg-card px-2 py-0.5 font-semibold text-foreground hover:bg-accent",
+                      FOCUS,
+                    )}
+                  >
+                    <Check
+                      aria-hidden
+                      className="size-3 text-success"
+                      strokeWidth={3}
+                    />
+                    {messages.evidence.verified}
+                  </button>
+                ) : null}
+                {runStage === "done" ? (
+                  <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-border px-1.5 py-0.5 text-foreground">
+                    <Check aria-hidden className="size-3" />
+                    {messages.generation.stage.done}
+                  </span>
+                ) : null}
+                {widget.isSample && !proposed ? (
+                  <span className="shrink-0 rounded-full border border-border px-1.5 py-0.5">
+                    {messages.widget.sampleData}
+                  </span>
+                ) : null}
+              </footer>
             ) : null}
-          </footer>
-        </>
-      )}
-    </article>
+          </>
+        )}
+      </article>
+      {citation ? (
+        <p
+          className={cn(
+            "truncate px-2 text-center text-xs font-medium text-ink-muted",
+            dim,
+          )}
+        >
+          {citation}
+        </p>
+      ) : null}
+    </div>
   );
 }

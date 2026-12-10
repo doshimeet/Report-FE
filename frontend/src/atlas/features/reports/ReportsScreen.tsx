@@ -15,6 +15,7 @@ import { useFinaliseStore, type FinalVersion } from "@/atlas/state/finalise-stor
 import { useGenerationStore } from "@/atlas/state/generation-store";
 import { useRequestStore } from "@/atlas/state/request-store";
 import { Button } from "@/components/ui/button";
+import { ROUTES } from "@/atlas/platform/routes";
 
 const m = messages.reports;
 const FOCUS =
@@ -57,7 +58,7 @@ export function ReportsScreen() {
     );
     create();
     clearStages();
-    void router.push("/canvas");
+    void router.push(ROUTES.workspace);
   }
 
   return (
@@ -95,7 +96,12 @@ export function ReportsScreen() {
                   <span className="rounded-sm bg-surface-2 px-2 py-0.5 text-xs font-medium text-ink-muted">
                     {m.draftBadge}
                   </span>
-                  <Button type="button" size="sm" className={FOCUS} onClick={() => void router.push("/canvas")}>
+                  <Button
+                    type="button"
+                    size="sm"
+                    className={FOCUS}
+                    onClick={() => void router.push(ROUTES.workspace)}
+                  >
                     {m.openDraft}
                   </Button>
                 </div>

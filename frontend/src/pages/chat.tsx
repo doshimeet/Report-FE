@@ -5,6 +5,7 @@ import { useEffect } from "react";
 import { ChatScreen } from "@/atlas/features/chat/ChatScreen";
 import { messages } from "@/atlas/platform/messages";
 import { useIsSignedIn, useSessionResolved } from "@/atlas/state/session-store";
+import { ROUTES } from "@/atlas/platform/routes";
 
 // UI-only guard, like the canvas: a signed-out visitor goes back to the home page.
 // Reached from the Full screen button of the editor's chat window.
@@ -13,7 +14,7 @@ export default function ChatPage() {
   const resolved = useSessionResolved();
   const signedIn = useIsSignedIn();
   useEffect(() => {
-    if (resolved && !signedIn) void router.replace("/");
+    if (resolved && !signedIn) void router.replace(ROUTES.home);
   }, [resolved, signedIn, router]);
 
   return (

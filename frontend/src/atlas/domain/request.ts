@@ -59,6 +59,75 @@ export const EMPTY_REQUEST: RequestFields = {
   period: "",
 };
 
-export function fieldLabelFor(options: readonly RequestOption[], id: string): string {
+// The dropdowns of the request form (owner request 2026-12-09). The form still stores plain text, in
+// the shapes the rest of the app reads: "Analytical, medium", "Kenya, Uganda" and "2019 to 2023".
+// FIXTURE (R-26): tones and lengths belong in /config; the year range is PROPOSED (R-35).
+
+export const TONES: readonly string[] = [
+  "Analytical",
+  "Plain language",
+  "Formal",
+  "Briefing",
+];
+export const LENGTHS: readonly string[] = ["Short", "Medium", "Long"];
+
+/** "Analytical, medium" split into its tone and length; either is "" when it is not on the lists. */
+export function parseToneLength(value: string): {
+  tone: string;
+  length: string;
+} {
+  const [tonePart = "", lengthPart = ""] = value
+    .split(",")
+    .map((part) => part.trim().toLowerCase());
+  return {
+    tone: TONES.find((t) => t.toLowerCase() === tonePart) ?? "",
+    length: LENGTHS.find((l) => l.toLowerCase() === lengthPart) ?? "",
+  };
+}
+
+export function formatToneLength(tone: string, length: string): string {
+  if (!tone) return length;
+  return length ? `${tone}, ${length.toLowerCase()}` : tone;
+}
+
+export const FIRST_YEAR = 1990;
+export const LAST_YEAR = 2025;
+/** Newest first, as people usually pick recent years. */
+export const PERIOD_YEARS: readonly number[] = Array.from(
+  { length: LAST_YEAR - FIRST_YEAR + 1 },
+  (_, i) => LAST_YEAR - i,
+);
+
+/** "2019 to 2023" (or "2019-2023", or one year) as from and to; null where a year is missing. */
+export function parsePeriod(value: string): {
+  from: number | null;
+  to: number | null;
+} {
+  const years = (value.match(/\b(19\d\d|20\d\d)\b/g) ?? []).map(Number);
+  return { from: years[0] ?? null, to: years[1] ?? years[0] ?? null };
+}
+
+export function formatPeriod(from: number | null, to: number | null): string {
+  if (from === null && to === null) return "";
+  if (from === null || to === null || from === to) return String(from ?? to);
+  return `${Math.min(from, to)} to ${Math.max(from, to)}`;
+}
+
+/** "Kenya, Uganda" as a list of names. */
+export function parseEconomies(value: string): string[] {
+  return value
+    .split(/,|;/)
+    .map((part) => part.trim())
+    .filter(Boolean);
+}
+
+export function formatEconomies(names: readonly string[]): string {
+  return names.join(", ");
+}
+
+export function fieldLabelFor(
+  options: readonly RequestOption[],
+  id: string,
+): string {
   return options.find((o) => o.id === id)?.label ?? "";
 }

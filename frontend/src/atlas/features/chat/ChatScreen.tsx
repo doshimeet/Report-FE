@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { ChatPanel, type PanelTab } from "./ChatPanel";
 import { ChatThread } from "./ChatThread";
 import { FOCUS } from "./styles";
+import { ROUTES } from "@/atlas/platform/routes";
 
 const m = messages.chatPage;
 
@@ -40,7 +41,7 @@ export function ChatScreen() {
         <section className={`${panelOpen ? "hidden lg:flex" : "flex"} min-h-0 min-w-0 flex-1 flex-col bg-card`}>
           <div className="flex justify-end px-4 pt-2">
             <Button asChild variant="outline" size="sm" className={FOCUS}>
-              <Link href="/canvas">
+              <Link href={ROUTES.workspace}>
                 <Minimize2 aria-hidden />
                 {m.exitFullScreen}
               </Link>
