@@ -80,7 +80,9 @@ export const useDraftStore = create<DraftState>()((set, get) => ({
   widgets: [],
   pageLayoutId: null,
   minPages: 0,
-  orientation: "landscape",
+  // A new report starts on vertical (portrait) pages (owner request 2026-12-09). The Horizontal /
+  // Vertical switch in the sub-bar still turns them.
+  orientation: "portrait",
   setOrientation: (orientation) =>
     set((state) =>
       state.orientation === orientation
