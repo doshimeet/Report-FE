@@ -12,6 +12,7 @@
 .DS_Store
 *.pem
 npm-debug.log*
+/setup-logs/
 
 # env files
 .env*

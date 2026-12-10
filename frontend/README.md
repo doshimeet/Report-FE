@@ -33,6 +33,19 @@ npm install
 npm run dev
 ```
 
+On Windows, run the setup script instead of `npm install`. It checks the machine (Node
+version, npm registry and proxy, network, OneDrive, antivirus, path length), installs with
+`npm ci`, stops if npm stalls, and writes the likely cause to `setup-logs\`:
+
+```powershell
+cd frontend
+powershell -ExecutionPolicy Bypass -File .\scripts\setup-windows.ps1
+npm run dev
+```
+
+Add `-CheckOnly` to run only the checks. Keep the repo in a short path outside OneDrive,
+such as `C:\dev\Report-FE`.
+
 Open <http://localhost:3000>. The landing page links to the editor at `/canvas`, which
 needs a signed-in user (see "Signing in" below). With no `.env.local`, the app runs on
 sample data and the sign-in uses placeholder Entra values.
