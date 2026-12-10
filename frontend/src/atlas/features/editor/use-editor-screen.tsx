@@ -42,6 +42,7 @@ import {
   createWidgetId,
   widgetHeight,
   type Point,
+  type WidgetContent,
   type WidgetKind,
   type WidgetModel,
   type WidgetPatch,
@@ -51,8 +52,15 @@ import { EmptySlot } from "./EmptySlot";
 import { usePanes } from "./use-panes";
 import { PageSheet } from "./PageSheet";
 import { WidgetEditForm } from "@/atlas/features/widget-shell/WidgetEditForm";
-import { WidgetShell } from "@/atlas/features/widget-shell/WidgetShell";
-import { LIVE, addWidget as addLiveWidget, allVerified, isApiType, retryable } from "@/atlas/live/backend";
+import { WidgetShell, type WidgetActions } from "@/atlas/features/widget-shell/WidgetShell";
+import {
+  LIVE,
+  addWidget as addLiveWidget,
+  allVerified,
+  claimsSummary,
+  isApiType,
+  retryable,
+} from "@/atlas/live/backend";
 import { useLiveFlow } from "@/atlas/live/use-live-flow";
 import { createTemplateWidgets } from "@/atlas/registries/page-template-registry";
 import {
@@ -61,6 +69,7 @@ import {
 } from "@/atlas/registries/widget-registry";
 import { messages } from "@/atlas/platform/messages";
 import { useDraftStore } from "@/atlas/state/draft-store";
+import { useChatStore } from "@/atlas/state/chat-store";
 import { useEvidenceStore } from "@/atlas/state/evidence-store";
 import { useViewStore } from "@/atlas/state/view-store";
 
@@ -74,6 +83,31 @@ function lowestFreeY(widgets: WidgetModel[]): number {
     (edge, w) => Math.max(edge, w.position.y + widgetHeight(w) + WIDGET_GAP),
     ADD_ORIGIN.y
   );
+}
+
+// "Change visual" (R-10): sample widgets whose content is label and value rows can switch between
+// these kinds with the same data. Key figure and map read the rows differently, and live API
+// widgets carry server content, so they are left out (PROPOSED set, R-35).
+const VISUAL_KINDS = ["bar", "line", "area", "pie", "datatable"] as const satisfies readonly WidgetKind[];
+type VisualKind = (typeof VISUAL_KINDS)[number];
+
+function isVisualKind(kind: WidgetKind): kind is VisualKind {
+  return VISUAL_KINDS.some((k) => k === kind);
+}
+
+function visualsFor(widget: WidgetModel): { kind: WidgetKind; label: string }[] {
+  if (!isVisualKind(widget.content.kind) || isApiType(widget.content.kind)) return [];
+  const own = widget.content.kind;
+  return [own, ...VISUAL_KINDS.filter((k) => k !== own)].map((kind) => ({
+    kind,
+    label: messages.kinds[kind].label,
+  }));
+}
+
+function switchVisual(widget: WidgetModel, kind: WidgetKind): WidgetContent | null {
+  const content = widget.content;
+  if (!isVisualKind(kind) || !isVisualKind(content.kind) || !("data" in content)) return null;
+  return { kind, data: content.data.map((d) => ({ ...d })) } as WidgetContent;
 }
 
 export function useEditorScreen() {
@@ -571,10 +605,11 @@ export function useEditorScreen() {
     []
   );
 
-  const updateSelected = useCallback(
-    (patch: WidgetPatch) => {
-      if (!selectedId) return;
-      const widget = widgets.find((w) => w.id === selectedId);
+  // A patch for any widget: a size patch goes through the same resize as a drag, so the
+  // neighbours move aside or reflow (used by Properties and by the actions menu).
+  const updateWidgetById = useCallback(
+    (id: string, patch: WidgetPatch) => {
+      const widget = widgets.find((w) => w.id === id);
       if (widget && (patch.size !== undefined || "width" in patch || "height" in patch)) {
         // A size patch carries the new width and height (absent means the preset width / default height).
         const width = patch.width ?? WIDGET_WIDTH[patch.size ?? widget.size];
@@ -584,15 +619,22 @@ export function useEditorScreen() {
         delete rest.size;
         delete rest.width;
         delete rest.height;
-        const result = applyResize(selectedId, width, height, rest);
+        const result = applyResize(id, width, height, rest);
         if (result.count > 0) {
           announceOutline(resizeNote(widget.title || messages.widget.untitled, result));
         }
         return;
       }
-      updateWidget(selectedId, patch);
+      updateWidget(id, patch);
     },
-    [selectedId, widgets, applyResize, resizeNote, updateWidget, announceOutline]
+    [widgets, applyResize, resizeNote, updateWidget, announceOutline]
+  );
+
+  const updateSelected = useCallback(
+    (patch: WidgetPatch) => {
+      if (selectedId) updateWidgetById(selectedId, patch);
+    },
+    [selectedId, updateWidgetById]
   );
 
   // Delete is undoable (R-10): the store keeps the last deleted widget. Used by the cross on a
@@ -846,6 +888,47 @@ export function useEditorScreen() {
   // No handle while the widget is edited in place (the form has its own Size control).
   const canResize = useCallback((widget: WidgetModel) => widget.id !== editingId, [editingId]);
 
+  // The widget's actions menu (R-10). Expand opens a larger read-only view; Refine opens the chat
+  // with a request about the widget, and nothing changes until a proposal is accepted (R-12).
+  const [expandedId, setExpandedId] = useState<string | null>(null);
+  const setLeftPane = panes.setLeft;
+  const widgetActions = useCallback(
+    (widget: WidgetModel): WidgetActions => {
+      const title = widget.title || messages.widget.untitled;
+      return {
+        onExpand: () => setExpandedId(widget.id),
+        onResize: (size) => {
+          updateWidgetById(widget.id, { size, width: undefined, height: undefined });
+          announceOutline(messages.widget.actions.announceResized(title, messages.properties.sizes[size]));
+        },
+        visuals: visualsFor(widget),
+        onChangeVisual: (kind) => {
+          const content = switchVisual(widget, kind);
+          if (!content) return;
+          updateWidget(widget.id, { content });
+          announceOutline(messages.widget.actions.announceVisual(title, messages.kinds[kind].label));
+        },
+        onRefine: () => {
+          useChatStore.getState().setDraft(messages.widget.actions.refineDraft(title));
+          setLeftPane(true);
+          // The chat input is drawn once the pane is open: focus it on the next frame.
+          requestAnimationFrame(() => {
+            document.querySelector<HTMLTextAreaElement>("[data-chat-input]")?.focus();
+          });
+        },
+        onToggleHidden: () => {
+          setWidgetHidden(widget.id, !widget.hidden);
+          announceOutline(
+            widget.hidden
+              ? messages.widget.actions.announceShown(title)
+              : messages.widget.actions.announceHidden(title)
+          );
+        },
+      };
+    },
+    [updateWidgetById, updateWidget, setWidgetHidden, setLeftPane, announceOutline]
+  );
+
   // Stable identity: the canvas memoises its nodes on this.
   const renderWidget = useCallback(
     (widget: WidgetModel, selected: boolean): ReactNode => {
@@ -866,6 +949,8 @@ export function useEditorScreen() {
           onRetry={retryable(widget) ? flow.retry : undefined}
           failedReason={retryable(widget) ? undefined : messages.live.failedFinal}
           onOpenEvidence={allVerified(widget) ? openEvidence : undefined}
+          actions={widgetActions(widget)}
+          verifiedCount={claimsSummary(widget, flow.stages[widget.id] === "done")}
           editor={
             editing ? (
               <WidgetEditForm
@@ -884,7 +969,7 @@ export function useEditorScreen() {
         </WidgetShell>
       );
     },
-    [editingId, startEdit, focusEditor, deleteWidget, saveEdit, cancelEdit, flow.stages, flow.claimCount, flow.retry, openEvidence]
+    [editingId, startEdit, focusEditor, deleteWidget, saveEdit, cancelEdit, flow.stages, flow.claimCount, flow.retry, openEvidence, widgetActions]
   );
 
   // The print copy has no controls.
@@ -981,6 +1066,12 @@ export function useEditorScreen() {
     downloadPdf,
     addWidget: addWidgetStaggered,
     updateSelected,
+    expandedWidget: widgets.find((w) => w.id === expandedId) ?? null,
+    closeExpanded: () => setExpandedId(null),
+    renderExpandedBody: (widget: WidgetModel): ReactNode => {
+      const { Body } = getWidgetDefinition(widget.content.kind);
+      return <Body widget={widget} />;
+    },
     pageContext,
     clearPageSelection: () => select(null),
   };

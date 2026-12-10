@@ -112,7 +112,7 @@ export function ReportPanel({
             aria-labelledby={`${baseId}-tab-${item}`}
             hidden={tab !== item}
             // Each time a panel is shown it fades and slides in a little, from the side of its tab.
-            className="min-h-0 flex-1 flex-col overflow-y-auto data-[shown=true]:flex motion-safe:data-[shown=true]:animate-in motion-safe:data-[shown=true]:fade-in-0 motion-safe:data-[shown=true]:duration-300 motion-safe:data-[dir=forward]:slide-in-from-right-3 motion-safe:data-[dir=back]:slide-in-from-left-3"
+            className="relative min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain data-[shown=true]:flex motion-safe:data-[shown=true]:animate-in motion-safe:data-[shown=true]:fade-in-0 motion-safe:data-[shown=true]:duration-300 motion-safe:data-[dir=forward]:slide-in-from-right-3 motion-safe:data-[dir=back]:slide-in-from-left-3"
             data-shown={tab === item}
             data-dir={direction}
           >

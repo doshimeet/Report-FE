@@ -31,7 +31,7 @@
   --hero-shadow-dock: 0 12px 30px -6px var(--hero-shade);
   --hero-radius-window: 22px;
   --hero-radius-sheet: 16px;
-  --hero-radius-widget: 14px;
+  --hero-radius-widget: 16px;
   --hero-radius-inset: 10px;
   --hero-radius-node: 24px;
   /* World map (decoration): retune colour, dot size and strength here. PROPOSED (R-35). */
@@ -217,7 +217,7 @@
 .glance {
   background: var(--navy-deep);
   border: 1px solid rgb(255 255 255 / 0.1);
-  border-radius: 22px;
+  border-radius: var(--widget-radius); /* the widget card corner (24px, continuous below) */
   padding: 24px;
   box-shadow: 0 30px 60px -20px rgb(0 0 0 / 0.45);
 }
@@ -519,7 +519,7 @@
   display: block;
   position: absolute;
   z-index: 2;
-  background: var(--card);
+  background: var(--widget-page); /* light tone, as on the canvas, so the white tiles stand out */
   border: 1px solid var(--border);
   border-radius: var(--hero-radius-sheet);
   box-shadow: var(--hero-shadow-sheet);
@@ -617,9 +617,11 @@
   inline-size: var(--w);
   block-size: var(--h);
   background: var(--card);
-  border: 1px solid var(--border);
+  /* The "iPhone widget" card, as on the canvas: no visible border (kept transparent so the box
+     does not change), a softer shadow and the continuous corner where supported. */
+  border: 1px solid transparent;
   border-radius: var(--hero-radius-widget);
-  box-shadow: var(--hero-shadow-widget);
+  box-shadow: var(--widget-shadow);
   overflow: hidden;
   animation: tileIn 0.6s var(--hero-ease) calc(0.25s + var(--i) * 70ms) backwards;
   transition:
@@ -635,8 +637,27 @@
 
 .stage[data-mode="single"] .widget,
 .stage[data-mode="multi"] .widget {
-  box-shadow: none;
+  box-shadow: var(--widget-shadow);
   border-radius: var(--hero-radius-inset);
+}
+
+@supports (corner-shape: squircle) {
+  .glance {
+    border-radius: calc(var(--widget-radius) * 1.6);
+    corner-shape: squircle;
+  }
+  .glanceRow {
+    corner-shape: squircle;
+    border-radius: calc(14px * 1.6);
+  }
+  .widget {
+    border-radius: calc(var(--hero-radius-widget) * 1.6);
+    corner-shape: squircle;
+  }
+  .stage[data-mode="single"] .widget,
+  .stage[data-mode="multi"] .widget {
+    border-radius: calc(var(--hero-radius-inset) * 1.6);
+  }
 }
 
 /* Selection box and eight handles on the bar tile in freeform mode. */

@@ -71,9 +71,10 @@ export const messages = {
       modeSingleShort: "Single page",
       modeMultiShort: "Multi-page",
       modeAnnouncement: (mode: string) => `${mode} layout`,
-      // "Knowledge Engine" is a demo control in the hero (owner decision, 2026-11-18). The specs
-      // do not define it, and it has no behaviour beyond cycling the layout mode (R-39).
-      knowledgeEngine: "Knowledge Engine",
+      // This hero control was called "Knowledge Engine" (owner decision, 2026-11-18) and is now
+      // labelled "Atlas Studio" (owner request). The specs do not define it, and it has no
+      // behaviour beyond cycling the layout mode (R-39).
+      knowledgeEngine: "Atlas Studio",
       replay: "Replay",
       replayLabel: "Replay the storyboard from scene 1",
       // Storyboard controller (the only place with visible scene names; the stage is textless).
@@ -85,7 +86,7 @@ export const messages = {
       scenesLabel: "Scenes",
       sceneNames: [
         "Sources",
-        "Knowledge Engine",
+        "Atlas Studio",
         "Widgets",
         "Pages",
         "Download",
@@ -366,6 +367,20 @@ export const messages = {
     inputLabel: "Your message",
     inputPlaceholder: "Not available yet",
     send: "Send message",
+  },
+  // The icon rail on the left of the editor (owner request 2026-12-09): icon over a short label.
+  editorRail: {
+    label: "Editor tools",
+    chat: "Chat",
+    chatOpen: "Show the chat",
+    chatClose: "Hide the chat",
+    fullView: "Full view",
+    fullViewOpen: "Open the chat in full view",
+    fullViewClose: "Back to the canvas",
+    add: "Add",
+    outline: "Outline",
+    properties: "Properties",
+    panelLabel: (name: string) => `Show ${name} in the side panel`,
   },
   // The full-screen document chat (/chat). Replies are simulated until there is a chat service.
   chatPage: {
@@ -799,6 +814,30 @@ export const messages = {
     announceCancelled: (title: string) => `Cancelled editing ${title}`,
     announceEditing: (title: string) => `Editing ${title}. Save or cancel when done.`,
     remove: (title: string) => `Delete: ${title}`,
+    // R-04: under the title, from the server's claims summary (a fixture in sample mode).
+    verifiedCount: (verified: number, total: number) => `${verified} of ${total} values verified`,
+    // The actions menu on each widget (R-10). PROPOSED copy (owner request 2026-12-09).
+    actions: {
+      open: (title: string) => `More actions: ${title}`,
+      expand: "Expand",
+      resize: "Resize",
+      changeVisual: "Change visual",
+      refine: "Refine with AI",
+      evidence: "View evidence",
+      evidenceNone: "View evidence (no verified values yet)",
+      history: "History (arrives with saved versions)",
+      hide: "Hide",
+      show: "Show",
+      remove: "Delete (undoable)",
+      refineDraft: (title: string) => `Refine the widget "${title}": `,
+      expandTitle: (title: string) => `Expanded: ${title}`,
+      expandClose: "Close the expanded view",
+      expandHint: "A larger view of this widget. Changes are made on the canvas.",
+      announceResized: (title: string, size: string) => `${title} is now ${size} width`,
+      announceVisual: (title: string, kind: string) => `${title} is now a ${kind}`,
+      announceHidden: (title: string) => `${title} is hidden and left out of the PDF`,
+      announceShown: (title: string) => `${title} is shown again`,
+    },
   },
   auth: {
     signIn: "Sign in",

@@ -24,7 +24,12 @@ const SPAN: Record<WidgetSize, string> = {
   full: "col-span-6",
 };
 
-// A mini diagram of the page, built from CSS. Each block holds a still, blurred preview shaped like
+// The "iPhone widget" card of the canvas (PROPOSED, R-35): white, no visible border, a soft shadow and
+// a 16px corner; a light tint on hover.
+const CARD = "rounded-2xl border-transparent bg-card shadow-[var(--widget-shadow)] hover:bg-tint-hover";
+
+// A mini diagram, drawn in the "iPhone widget" style of the canvas (PROPOSED, R-35): a grey page
+// with white, borderless, softly shadowed tiles. A mini diagram of the page, built from CSS. Each block holds a still, blurred preview shaped like
 // its widget kind (text lines, bars, a pie, dots), so the kind is not shown by colour alone (R-20).
 // Decorative: the visible name carries the meaning, so the whole diagram is aria-hidden. Tokens only
 // (R-34).
@@ -32,14 +37,14 @@ function Diagram({ template }: { template: PageTemplate }) {
   return (
     <span
       aria-hidden="true"
-      className="flex aspect-[8/7] w-full flex-col gap-1 rounded-sm border border-border bg-card p-1.5"
+      className="flex aspect-[8/7] w-full flex-col gap-1 rounded-lg bg-surface-2 p-1.5"
     >
       {template.rows.map((row, rowIndex) => (
         <span key={rowIndex} className="grid min-h-0 flex-1 grid-cols-6 gap-1">
           {row.map((slot, slotIndex) => (
             <span
               key={slotIndex}
-              className={`${SPAN[slot.size]} relative overflow-hidden rounded-xs border border-input bg-muted`}
+              className={`${SPAN[slot.size]} relative overflow-hidden rounded-[5px] bg-card shadow-[0_2px_5px_color-mix(in_srgb,var(--navy)_10%,transparent)]`}
             >
               <BlurredPreview variant={previewForKind(slot.kind)} />
             </span>
@@ -88,11 +93,11 @@ export function PageTemplatePanel({
         type="button"
         variant="outline"
         onClick={onBlankPage}
-        className={`h-auto w-full justify-start gap-2 p-2 text-start whitespace-normal ${FOCUS}`}
+        className={`h-auto w-full justify-start gap-2 p-2 text-start whitespace-normal ${CARD} ${FOCUS}`}
       >
         <span
           aria-hidden="true"
-          className="flex size-9 shrink-0 items-center justify-center rounded-xs border border-dashed border-input bg-muted text-muted-foreground"
+          className="flex size-9 shrink-0 items-center justify-center rounded-lg border border-dashed border-input bg-surface-2 text-muted-foreground"
         >
           <Plus className="size-4" />
         </span>
@@ -110,7 +115,7 @@ export function PageTemplatePanel({
               type="button"
               variant="outline"
               onClick={() => onApply(template.id)}
-              className={`h-auto w-full min-w-0 flex-col items-stretch justify-start gap-1.5 p-2 text-start whitespace-normal ${FOCUS}`}
+              className={`h-auto w-full min-w-0 flex-col items-stretch justify-start gap-1.5 p-2 text-start whitespace-normal ${CARD} ${FOCUS}`}
             >
               <Diagram template={template} />
               <span className="block text-xs leading-tight font-medium">

@@ -4,7 +4,8 @@ const m = messages.landing;
 
 // Numbered cards: the numbers 01 to 03 are decorative order marks, not data, so they are hidden
 // from assistive tech and the heading and text carry the meaning (R-20).
-// PROPOSED (R-35): 3 columns from 1024px, 16px gap, 22px card radius, 28px padding, 800-weight
+// PROPOSED (R-35): 3 columns from 1024px, 16px gap, the "iPhone widget" card (widget-card in
+// globals.css: no border, 24px continuous corner, soft shadow), 28px padding, 800-weight
 // display heading, uppercase accent eyebrow.
 export function ValueStatements() {
   return (
@@ -25,7 +26,7 @@ export function ValueStatements() {
         {m.values.map(({ title, body }, index) => (
           <li
             key={title}
-            className="rounded-[22px] border border-line bg-card p-7 transition-shadow hover:shadow-lg"
+            className="widget-card p-7"
           >
             <span
               aria-hidden

@@ -60,11 +60,13 @@ export function ChatThread({ chat, onShowSources, onNotice, compact = false }: P
 
   return (
     <>
-      <div className={`flex flex-wrap items-center gap-2 border-b border-border py-2 ${compact ? "px-3" : "px-4"}`}>
-        <h2 className={`flex-1 truncate text-base font-semibold text-ink-heading ${compact ? "min-w-0" : "min-w-40"}`}>
+      {/* The narrow editor sidebar has no title row (owner request 2026-12-09): its header already says
+          Chat, and the chat's name, download and clear are in the full view. */}
+      {compact ? null : (
+      <div className="flex flex-wrap items-center gap-2 border-b border-border px-4 py-2">
+        <h2 className="min-w-40 flex-1 truncate text-base font-semibold text-ink-heading">
           {chat.title || m.untitled}
         </h2>
-        {compact ? null : (
         <select
           aria-label={m.moveLabel}
           className={`${FIELD} max-w-60`}
@@ -78,7 +80,6 @@ export function ChatThread({ chat, onShowSources, onNotice, compact = false }: P
             </option>
           ))}
         </select>
-        )}
         <Button type="button" variant="ghost" size="icon" aria-label={m.download} title={m.download} className={FOCUS} onClick={() => download(chat)}>
           <Download aria-hidden />
         </Button>
@@ -86,12 +87,39 @@ export function ChatThread({ chat, onShowSources, onNotice, compact = false }: P
           <Eraser aria-hidden />
         </Button>
       </div>
+      )}
 
       <div className={`min-h-0 flex-1 overflow-y-auto ${compact ? "px-3 py-4" : "px-4 py-6"}`}>
         <div className="mx-auto flex max-w-3xl flex-col gap-6">
           {chat.messages.length === 0 ? (
+            compact ? (
+              // The narrow sidebar: a short heading and the starting points as a quiet list of cards,
+              // in the canvas card style (PROPOSED, R-35).
+              <div className="flex flex-col gap-3">
+                <div>
+                  <p className="text-base font-bold text-ink-heading">{m.welcome}</p>
+                  <p className="mt-1 text-sm text-ink-muted">{m.welcomeBody}</p>
+                </div>
+                <ul className="flex flex-col gap-2">
+                  {m.prompts.map((p) => (
+                    <li key={p.title}>
+                      <button
+                        type="button"
+                        className={`w-full rounded-xl bg-page px-3 py-2.5 text-start text-sm font-semibold text-ink-heading transition-colors hover:bg-tint ${FOCUS}`}
+                        onClick={() => {
+                          setDraft(p.text);
+                          input.current?.focus();
+                        }}
+                      >
+                        {p.title}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ) : (
             <div className="flex flex-col gap-3">
-              <p className={`${compact ? "text-xl" : "text-2xl"} font-light text-ink-heading`}>{m.welcome}</p>
+              <p className="text-2xl font-light text-ink-heading">{m.welcome}</p>
               <p className="text-sm text-ink-muted">{m.welcomeBody}</p>
               <div className="flex flex-wrap gap-2">
                 {m.prompts.map((p) => (
@@ -110,6 +138,7 @@ export function ChatThread({ chat, onShowSources, onNotice, compact = false }: P
                 ))}
               </div>
             </div>
+            )
           ) : null}
 
           {chat.messages.map((message) =>
@@ -176,6 +205,7 @@ export function ChatThread({ chat, onShowSources, onNotice, compact = false }: P
         <div className="flex items-end gap-2 rounded-[22px] border border-border bg-card p-1.5 shadow-sm focus-within:border-primary focus-within:ring-3 focus-within:ring-ring/30">
           <Textarea
             ref={input}
+            data-chat-input
             aria-label={m.inputLabel}
             aria-describedby="chat-hint"
             placeholder={m.inputPlaceholder}
@@ -217,7 +247,8 @@ export function ChatThread({ chat, onShowSources, onNotice, compact = false }: P
           )}
         </div>
         <p id="chat-hint" className="mt-1.5 px-2 text-xs text-ink-muted">
-          {m.inputHint} {m.sample}
+          <span className={compact ? "sr-only" : undefined}>{m.inputHint} </span>
+          {m.sample}
         </p>
       </form>
     </>

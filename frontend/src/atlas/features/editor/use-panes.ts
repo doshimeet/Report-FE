@@ -14,6 +14,8 @@ export function usePanes() {
     right,
     layout,
     toggleLeft: () => setLeft(!left),
+    /** Opens or closes the left pane (the chat) directly, e.g. for "Refine with AI". */
+    setLeft,
     toggleRight: () => setRight(!right),
     toggleLayout: () => setLayout(!layout),
     /** True when at least one pane is open, so the extra control will collapse them all. */

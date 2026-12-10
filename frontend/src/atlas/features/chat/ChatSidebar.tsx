@@ -1,13 +1,10 @@
-import { Maximize2, Minimize2, PanelLeftClose, SquarePen } from "lucide-react";
 import { useState } from "react";
 
 import { messages } from "@/atlas/platform/messages";
 import { useChatStore } from "@/atlas/state/chat-store";
-import { Button } from "@/components/ui/button";
 
 import { ChatPanel, type PanelTab } from "./ChatPanel";
 import { ChatThread } from "./ChatThread";
-import { FOCUS } from "./styles";
 
 const m = messages.chat;
 
@@ -17,21 +14,22 @@ const m = messages.chat;
 //   and the conversation in a centred column;
 // - closed: slid off to the left (width 0, `inert`), reopened from the Chat toggle in the sub-bar.
 // The width change is a transition only under `motion-safe`. PROPOSED sizes (R-35).
+// No header of its own (owner request 2026-12-09): the editor's icon rail (EditorRail) names it and
+// holds Chat (show or hide) and Full view. New chat, download and clear live in the full view, which
+// has the chat list.
 export function ChatSidebar({
   id,
   open,
   full,
-  onMinimize,
   onToggleFull,
 }: {
   id: string;
   open: boolean;
   full: boolean;
-  onMinimize: () => void;
+  /** Opens the full view (used by "Show sources"); the rail's Full view item does the same. */
   onToggleFull: () => void;
 }) {
   const chat = useChatStore((s) => s.chats.find((c) => c.id === s.activeId));
-  const documentId = chat?.documentId ?? null;
   const [tab, setTab] = useState<PanelTab>("chats");
   const [sourceId, setSourceId] = useState<string | null>(null);
   const [notice, setNotice] = useState("");
@@ -62,46 +60,6 @@ export function ChatSidebar({
       ) : null}
 
       <div className={`flex min-h-0 min-w-0 flex-1 flex-col ${full ? "" : "w-[max(20vw,17rem)]"}`}>
-        <div className="flex h-11 shrink-0 items-center gap-1 border-b border-border px-2">
-          <p className="flex-1 px-1 text-sm font-extrabold tracking-[-0.01em] text-ink-heading">{m.title}</p>
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-sm"
-            aria-label={m.newChat}
-            title={m.newChat}
-            className={FOCUS}
-            onClick={() => useChatStore.getState().newChat(documentId)}
-          >
-            <SquarePen aria-hidden />
-          </Button>
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            aria-pressed={full}
-            className={FOCUS}
-            onClick={onToggleFull}
-          >
-            {full ? <Minimize2 aria-hidden /> : <Maximize2 aria-hidden />}
-            {full ? m.exitFullView : m.fullView}
-          </Button>
-          {full ? null : (
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-sm"
-              aria-label={m.minimize}
-              title={m.minimize}
-              aria-controls={id}
-              aria-expanded={open}
-              className={FOCUS}
-              onClick={onMinimize}
-            >
-              <PanelLeftClose aria-hidden />
-            </Button>
-          )}
-        </div>
         {chat ? (
           <ChatThread
             chat={chat}

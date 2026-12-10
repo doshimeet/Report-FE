@@ -29,20 +29,21 @@ const SPAN: Record<WidgetSize, string> = {
   full: "col-span-6",
 };
 
-// A mini diagram of one page's grid, built from CSS. Decorative: the option's name carries the
+// A mini diagram, drawn in the "iPhone widget" style of the canvas (PROPOSED, R-35): a grey page
+// with white, borderless, softly shadowed tiles. A mini diagram of one page's grid, built from CSS. Decorative: the option's name carries the
 // meaning (R-20), so the whole diagram is aria-hidden. Tokens only (R-34).
 function Diagram({ preset }: { preset: PageLayoutPreset }) {
   return (
     <span
       aria-hidden="true"
-      className="flex aspect-[8/7] w-full flex-col gap-1 rounded-sm border border-border bg-card p-1.5"
+      className="flex aspect-[8/7] w-full flex-col gap-1 rounded-lg bg-surface-2 p-1.5"
     >
       {preset.rows.map((row, rowIndex) => (
         <span key={rowIndex} className="grid min-h-0 flex-1 grid-cols-6 gap-1">
           {row.map((size, slotIndex) => (
             <span
               key={slotIndex}
-              className={`${SPAN[size]} relative overflow-hidden rounded-xs border border-input bg-muted`}
+              className={`${SPAN[size]} relative overflow-hidden rounded-[5px] bg-card shadow-[0_2px_5px_color-mix(in_srgb,var(--navy)_10%,transparent)]`}
             >
               <BlurredPreview variant={PREVIEW_CYCLE[(rowIndex * 3 + slotIndex) % PREVIEW_CYCLE.length]} />
             </span>
@@ -56,7 +57,9 @@ function Diagram({ preset }: { preset: PageLayoutPreset }) {
 // The active option shows by more than colour (R-20): a thicker border plus a check mark. The padding
 // shrinks as the border grows, so the thumbnail does not shift.
 const OPTION =
-  `relative h-auto min-w-0 w-full whitespace-normal border border-input p-2 text-start ` +
+  // The "iPhone widget" card (PROPOSED, R-35): no visible border until selected, soft shadow.
+  `relative h-auto min-w-0 w-full whitespace-normal rounded-2xl border border-transparent bg-card ` +
+  `shadow-[var(--widget-shadow)] hover:bg-tint-hover p-2 text-start ` +
   `data-[state=on]:border-2 data-[state=on]:border-ring data-[state=on]:bg-accent data-[state=on]:p-1.75 ${FOCUS}`;
 
 function CheckMark() {

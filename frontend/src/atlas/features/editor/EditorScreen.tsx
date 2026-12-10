@@ -21,7 +21,9 @@ import { AddTarget, PagePanel } from "./PageContext";
 import { PageLayoutPanel } from "./PageLayoutPanel";
 import { PageTemplatePanel } from "./PageTemplatePanel";
 import { PrintReport } from "./PrintReport";
+import { EditorRail } from "./EditorRail";
 import { PropertiesPanel } from "./PropertiesPanel";
+import { WidgetExpandDialog } from "./WidgetExpandDialog";
 import { ReportPanel, type ReportPanelTab } from "./ReportPanel";
 import { useEditorScreen } from "./use-editor-screen";
 import { WidgetPalette } from "./WidgetPalette";
@@ -93,7 +95,10 @@ export function EditorScreen() {
   return (
     <>
       {/* data-print-hide: the editor UI is hidden when printing (see the end of globals.css). */}
-      <div data-print-hide className="flex h-dvh flex-col overflow-hidden bg-page text-foreground">
+      {/* relative: absolutely positioned screen-reader text (sr-only) anywhere inside is clipped here,
+          so it can never stretch the document and let the whole screen scroll (it did past the
+          end of the side panel). */}
+      <div data-print-hide className="relative flex h-dvh flex-col overflow-hidden bg-page text-foreground">
         <a
           href="#main"
           className="sr-only rounded-sm bg-card px-4 py-2 font-semibold text-primary focus:not-sr-only focus:absolute focus:start-2 focus:top-16 focus:z-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
@@ -113,12 +118,6 @@ export function EditorScreen() {
           onDownload={screen.downloadPdf}
         />
         <EditorSubBar
-          sidebarOpen={panes.left || chatFull}
-          onToggleSidebar={() => {
-            if (chatFull) setChatFull(false);
-            else panes.toggleLeft();
-          }}
-          sidebarId={CHAT_ID}
           panelOpen={panes.right && !chatFull}
           onTogglePanel={() => {
             setChatFull(false);
@@ -136,11 +135,32 @@ export function EditorScreen() {
 
         <CanvasProvider>
           <div className="flex min-h-0 min-w-0 flex-1">
+            <EditorRail
+              chatOpen={panes.left || chatFull}
+              chatFull={chatFull}
+              chatId={CHAT_ID}
+              onToggleChat={() => {
+                if (chatFull) setChatFull(false);
+                else panes.toggleLeft();
+              }}
+              onToggleFull={() => setChatFull((full) => !full)}
+              panelOpen={panes.right}
+              panelTab={panelTab}
+              panelId={PANEL_ID}
+              onPanelTab={(tab) => {
+                setChatFull(false);
+                if (panes.right && panelTab === tab) {
+                  panes.toggleRight();
+                  return;
+                }
+                setPanelTab(tab);
+                if (!panes.right) panes.toggleRight();
+              }}
+            />
             <ChatSidebar
               id={CHAT_ID}
               open={panes.left}
               full={chatFull}
-              onMinimize={panes.toggleLeft}
               onToggleFull={() => setChatFull((full) => !full)}
             />
 
@@ -396,6 +416,11 @@ export function EditorScreen() {
         failure={flow.form.failure}
       />
       <EvidencePanel />
+      <WidgetExpandDialog
+        widget={screen.expandedWidget}
+        onClose={screen.closeExpanded}
+        renderBody={screen.renderExpandedBody}
+      />
       {/* Left out while the form is open: the form is modal and shows its own failure. */}
       {flow.form.open ? null : <LiveNotice />}
       <PrintReport

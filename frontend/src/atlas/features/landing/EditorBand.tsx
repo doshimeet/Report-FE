@@ -3,7 +3,8 @@ import { messages } from "@/atlas/platform/messages";
 const m = messages.landing.band;
 
 // A dark band about the editor, under the numbered cards. Static copy only (R-27).
-// PROPOSED (R-35): navy-deep band, 64px block padding, raised navy-2 cards at 22px radius.
+// PROPOSED (R-35): navy-deep band, 64px block padding, raised navy-2 cards with the
+// widget card corner (soft-corners in globals.css, 24px continuous).
 // Text on navy-2: white 13.9:1, white/75 8.1:1, accent-blue 4.9:1 (large, bold).
 export function EditorBand() {
   return (
@@ -23,7 +24,7 @@ export function EditorBand() {
         </div>
         <ul className="grid gap-3 sm:grid-cols-3">
           {m.items.map(({ title, body }) => (
-            <li key={title} className="rounded-[22px] bg-navy-2 p-6">
+            <li key={title} className="soft-corners bg-navy-2 p-6">
               <h3 className="text-base leading-snug font-bold">{title}</h3>
               <p className="mt-2 text-sm leading-6 text-white/75">{body}</p>
             </li>

@@ -35,7 +35,7 @@ export function WidgetStateBody({
 }) {
   if (stage === "failed") {
     return (
-      <div className="flex h-full flex-col justify-center gap-3 rounded-lg border border-error-icon bg-error-bg p-4">
+      <div className="flex h-full flex-col justify-center gap-3 rounded-[var(--widget-radius-inner)] border border-error-icon bg-error-bg p-4">
         <p className="flex items-start gap-2 text-base font-semibold text-error">
           <CircleAlert aria-hidden className="mt-0.5 size-5 shrink-0" />
           <span>
@@ -69,7 +69,7 @@ export function WidgetStateBody({
         : messages.generation.loadingBody;
 
   return (
-    <div className="flex h-full flex-col gap-4 rounded-lg border border-line bg-tint-hover p-4">
+    <div className="flex h-full flex-col gap-4 rounded-[var(--widget-radius-inner)] border border-line bg-tint-hover p-4">
       <p className="flex items-center gap-2 text-base font-semibold text-info">
         <Icon
           aria-hidden

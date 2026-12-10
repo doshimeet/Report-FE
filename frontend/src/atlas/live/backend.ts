@@ -651,6 +651,25 @@ export function allVerified(widget: WidgetModel): boolean {
   return count !== null && count.m > 0 && count.n === count.m;
 }
 
+/**
+ * The "n of m values verified" summary of a widget's header (R-04), or null when there is none to show.
+ * A live widget takes the server's own claims summary as it is; the browser never counts verdicts.
+ * A sample widget has no server: once its sample run is done it stands in with a FIXTURE summary in
+ * which every value of its sample data passed, matching the "Verified (sample)" badges and the
+ * sample flow's version counts (use-flow). Text widgets carry no values and show none.
+ */
+export function claimsSummary(widget: WidgetModel, done: boolean): { n: number; m: number } | null {
+  const content = widget.content;
+  if ("api" in content) {
+    const count = content.api.verified;
+    return count !== null && count.m > 0 ? { n: count.n, m: count.m } : null;
+  }
+  if (!done || !("data" in content)) return null;
+  // A key figure shows only its first row.
+  const m = content.kind === "stat" ? Math.min(1, content.data.length) : content.data.length;
+  return m > 0 ? { n: m, m } : null;
+}
+
 /** False for a widget whose failure another try would not change. A widget the API did not make has none. */
 export function retryable(widget: WidgetModel): boolean {
   return !("api" in widget.content) || widget.content.api.failure?.retryable !== false;

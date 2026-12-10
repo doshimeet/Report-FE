@@ -125,6 +125,14 @@
     --error-icon: #c91c25;
     --neutral-bg: #e7edf3;
     --neutral: #3d4c5c;
+    /* PROPOSED (R-35), owner choice 2026-12-09: the "iPhone widget" card style from
+       docs/ui/designs/canvas-widgets (?frame=ios). No visible border; the card stands out by
+       surface tone against a light page and a very soft navy-tinted shadow. Built from existing
+       tokens only (R-34). Inner radius = card radius - 16px padding (WIDGET_LAYOUT W-03). */
+    --widget-radius: 24px;
+    --widget-radius-inner: 8px;
+    --widget-shadow: 0 10px 30px color-mix(in srgb, var(--navy) 6%, transparent);
+    --widget-page: var(--page); /* #f5f7f9; the canvas around pages is one step darker, surface-2 */
     --bar-height: 3.5rem; /* PROPOSED, 56px (design.md section 4) */
     --rail-width: 4rem; /* 64px */
     --side-width: 14rem; /* 224px */
@@ -230,6 +238,45 @@
    they selected it. Show the same ring as the selected state on the widget while the node wrapper
    has keyboard focus. Lives here, not in a Tailwind variant, because the class name contains a
    double underscore that Tailwind arbitrary variants turn into a space. */
+/* The widget card, "iPhone widget" style (tokens in :root). The border stays, transparent, so the
+   box size is the same as before. A hidden widget is flat, on the quiet surface, with a dashed
+   line-strong border (R-11; dashes plus the Hidden chip, not colour alone, R-20). Unlayered, so it
+   wins over Tailwind utilities; selection keeps its Tailwind outline, the strongest edge. */
+.widget-card {
+  background: var(--card);
+  border: 1px solid transparent;
+  border-radius: var(--widget-radius);
+  box-shadow: var(--widget-shadow);
+}
+
+/* The smoother iOS-like corner where the browser supports it; a squircle needs a larger radius to
+   look as round as the circular one. Other browsers keep the 24px circular corner. */
+@supports (corner-shape: squircle) {
+  .widget-card {
+    border-radius: calc(var(--widget-radius) * 1.6);
+    corner-shape: squircle;
+  }
+}
+
+/* The same continuous corner on other surfaces (landing cards), without the card's surface. */
+.soft-corners {
+  border-radius: var(--widget-radius);
+}
+
+@supports (corner-shape: squircle) {
+  .soft-corners {
+    border-radius: calc(var(--widget-radius) * 1.6);
+    corner-shape: squircle;
+  }
+}
+
+.widget-card[data-hidden="true"] {
+  background: var(--surface-2);
+  border-style: dashed;
+  border-color: var(--line-strong);
+  box-shadow: none;
+}
+
 .react-flow__node:focus-visible > article {
   outline: 3px solid var(--ring);
   outline-offset: 2px;
@@ -281,6 +328,12 @@
     print-color-adjust: exact;
     -webkit-print-color-adjust: exact;
     box-shadow: none !important;
+  }
+
+  /* The PDF stays flat and white: no shadow (above) and the plain hairline instead of the
+     transparent screen border, so cards keep an edge on the white page. */
+  [data-print-report] .widget-card {
+    border-color: var(--border);
   }
 
   [data-print-page] {

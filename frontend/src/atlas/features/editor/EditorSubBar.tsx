@@ -1,4 +1,4 @@
-import { MessageSquare, PanelRight, RectangleHorizontal, RectangleVertical } from "lucide-react";
+import { PanelRight, RectangleHorizontal, RectangleVertical } from "lucide-react";
 
 import {
   LAYOUT_MODES,
@@ -17,14 +17,11 @@ import { PDF_HINT_ID } from "./EditorHeader";
 const FOCUS =
   "focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-ring";
 
-// Presentational (R-27). Tier 2: a slim 38px bar under the header. On the left the chat toggle (and
-// the layout mode select below 1024px), in the centre the live count of pages and widgets, on the
+// Presentational (R-27). Tier 2: a slim 38px bar under the header. On the left the layout mode
+// select below 1024px (the chat toggle moved to the icon rail, EditorRail), in the centre the live count of pages and widgets, on the
 // right the PDF hint and the report panel toggle. The polite live region announces a mode change
 // once (R-19).
 export function EditorSubBar({
-  sidebarOpen,
-  onToggleSidebar,
-  sidebarId,
   panelOpen,
   onTogglePanel,
   panelId,
@@ -36,10 +33,6 @@ export function EditorSubBar({
   orientation,
   onOrientationChange,
 }: {
-  sidebarOpen: boolean;
-  onToggleSidebar: () => void;
-  /** The id of the chat sidebar the toggle controls. */
-  sidebarId: string;
   panelOpen: boolean;
   onTogglePanel: () => void;
   /** The id of the report panel (Outline, Add, Properties) on the right. */
@@ -61,19 +54,6 @@ export function EditorSubBar({
       className="z-20 flex h-[38px] shrink-0 items-center justify-between gap-3 border-b border-border bg-page px-3 text-xs sm:px-5"
     >
       <div className="flex items-center gap-2">
-        <button
-          type="button"
-          aria-expanded={sidebarOpen}
-          aria-controls={sidebarId}
-          aria-label={messages.editorShell.sidebarLabel}
-          onClick={onToggleSidebar}
-          className={`flex items-center gap-1.5 rounded-full px-3 py-1 font-semibold hover:bg-accent ${FOCUS} ${
-            sidebarOpen ? "text-ink-muted hover:text-ink" : "bg-tint text-ink-heading"
-          }`}
-        >
-          <MessageSquare aria-hidden className="size-3.5" />
-          <span>{messages.editorShell.sidebar}</span>
-        </button>
         <select
           aria-label={messages.editorShell.modeSelect}
           value={mode}

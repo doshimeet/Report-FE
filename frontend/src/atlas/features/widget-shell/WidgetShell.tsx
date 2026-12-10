@@ -1,11 +1,37 @@
 import type { ReactNode } from "react";
-import { Check, EyeOff, Pencil, X } from "lucide-react";
+import {
+  ChartColumn,
+  Check,
+  Columns2,
+  Eye,
+  EyeOff,
+  FileSearch,
+  History,
+  Maximize2,
+  MoreHorizontal,
+  Pencil,
+  Sparkles,
+  Trash2,
+  X,
+} from "lucide-react";
 import { cn } from "cn";
 
 import { isBusy, type RunStage } from "@/atlas/domain/generation";
-import { type WidgetModel } from "@/atlas/domain/widget";
+import { WIDGET_SIZES, isWidgetSize, type WidgetKind, type WidgetModel, type WidgetSize } from "@/atlas/domain/widget";
 import { messages } from "@/atlas/platform/messages";
 import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuSeparator,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 
 import { WidgetProposedBody } from "./WidgetProposedBody";
 import { WidgetStateBody } from "./WidgetStateBody";
@@ -27,6 +53,21 @@ const FOCUS =
 // `data/7-yellow` token, chart-7; PROPOSED use, R-34), the button reads as pressed, and the header
 // says "Editing", so the state is never colour alone (R-20). The edit form itself comes in as
 // `editor`, built by the caller, because the shell knows no widget types (R-29).
+/** The actions menu of a widget on the canvas (R-10). Built by the caller, which owns the store;
+ *  the shell only draws it (R-27). Evidence and delete reuse `onOpenEvidence` and `onRemove`. */
+export interface WidgetActions {
+  /** Opens a larger read-only view of the widget. */
+  onExpand: () => void;
+  /** Sets a preset width (third, half, full) and drops any custom size. */
+  onResize: (size: WidgetSize) => void;
+  /** The visuals this widget's data can switch to, its own kind first. Empty when none. */
+  visuals: readonly { kind: WidgetKind; label: string }[];
+  onChangeVisual: (kind: WidgetKind) => void;
+  /** Opens the chat with a request about this widget (R-12: nothing changes until accepted). */
+  onRefine: () => void;
+  onToggleHidden: () => void;
+}
+
 export function WidgetShell({
   widget,
   selected,
@@ -41,6 +82,8 @@ export function WidgetShell({
   onRetry,
   failedReason,
   onOpenEvidence,
+  actions,
+  verifiedCount,
   children,
 }: {
   widget: WidgetModel;
@@ -67,6 +110,11 @@ export function WidgetShell({
   failedReason?: string;
   /** The evidence badge on a finished widget. Absent in the print copy. */
   onOpenEvidence?: (id: string) => void;
+  /** The actions menu. Absent in the print copy; then the cross alone deletes (if given). */
+  actions?: WidgetActions;
+  /** "n of m values verified" (R-04), from the server's claims summary. Absent when there is none.
+   *  Shown as plain text either way: fewer verified values get no warning mark (R-02). */
+  verifiedCount?: { n: number; m: number } | null;
   children: ReactNode;
 }) {
   const busy = isBusy(runStage);
@@ -82,10 +130,11 @@ export function WidgetShell({
       data-hidden={widget.hidden}
       data-editing={editing}
       className={cn(
-        "flex h-full w-full flex-col gap-3 rounded-2xl border border-border p-4 text-card-foreground shadow-sm",
+        // Surface, border, radius and shadow come from `.widget-card` in globals.css (the
+        // "iPhone widget" style, PROPOSED R-35), including the hidden look via data-hidden.
+        "widget-card flex h-full w-full flex-col gap-3 p-4 text-card-foreground",
         // A new widget pops in (a short fade and zoom); skipped under reduced motion (R-20).
         "motion-safe:animate-in motion-safe:fade-in motion-safe:zoom-in-95 motion-safe:duration-300",
-        widget.hidden ? "border-dashed bg-muted" : "bg-card",
         // Selection is a thick outline, not a colour change alone (R-20).
         // (The same ring shows while the React Flow node wrapper has keyboard focus: see the
         // `.react-flow__node:focus-visible` rule in globals.css, R-21.)
@@ -98,6 +147,14 @@ export function WidgetShell({
         ) : (
           <div className={cn("min-w-0", dim)}>
             <h2 className="text-base leading-tight font-extrabold tracking-[-0.01em]">{title}</h2>
+            {verifiedCount && !busy ? (
+              <p className="mt-0.5 inline-flex items-center gap-1 text-xs text-muted-foreground">
+                {verifiedCount.n === verifiedCount.m ? (
+                  <Check aria-hidden className="size-3 text-success" strokeWidth={3} />
+                ) : null}
+                {messages.widget.verifiedCount(verifiedCount.n, verifiedCount.m)}
+              </p>
+            ) : null}
             {widget.description ? (
               <p className="mt-1 text-sm text-muted-foreground">{widget.description}</p>
             ) : null}
@@ -130,7 +187,98 @@ export function WidgetShell({
               <Pencil aria-hidden className="size-4" />
             </button>
           ) : null}
-          {onRemove ? (
+          {actions ? (
+            <DropdownMenu modal={false}>
+              <DropdownMenuTrigger asChild>
+                <button
+                  type="button"
+                  aria-label={messages.widget.actions.open(title)}
+                  data-widget-actions={widget.id}
+                  className={cn(
+                    "nodrag inline-flex size-8 shrink-0 items-center justify-center rounded-full border border-border bg-card text-foreground transition-colors hover:bg-accent data-[state=open]:bg-accent",
+                    FOCUS
+                  )}
+                >
+                  <MoreHorizontal aria-hidden className="size-4" />
+                </button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="nodrag nowheel">
+                <DropdownMenuItem onSelect={actions.onExpand}>
+                  <Maximize2 aria-hidden />
+                  {messages.widget.actions.expand}
+                </DropdownMenuItem>
+                <DropdownMenuSub>
+                  <DropdownMenuSubTrigger>
+                    <Columns2 aria-hidden />
+                    {messages.widget.actions.resize}
+                  </DropdownMenuSubTrigger>
+                  <DropdownMenuSubContent>
+                    <DropdownMenuRadioGroup
+                      value={widget.width === undefined ? widget.size : ""}
+                      onValueChange={(value) => {
+                        if (isWidgetSize(value)) actions.onResize(value);
+                      }}
+                    >
+                      {WIDGET_SIZES.map((size) => (
+                        <DropdownMenuRadioItem key={size} value={size}>
+                          {messages.properties.sizes[size]}
+                        </DropdownMenuRadioItem>
+                      ))}
+                    </DropdownMenuRadioGroup>
+                  </DropdownMenuSubContent>
+                </DropdownMenuSub>
+                <DropdownMenuSub>
+                  <DropdownMenuSubTrigger disabled={actions.visuals.length < 2 || busy || proposed}>
+                    <ChartColumn aria-hidden />
+                    {messages.widget.actions.changeVisual}
+                  </DropdownMenuSubTrigger>
+                  <DropdownMenuSubContent>
+                    <DropdownMenuRadioGroup
+                      value={widget.content.kind}
+                      onValueChange={(value) => {
+                        const next = actions.visuals.find((v) => v.kind === value);
+                        if (next) actions.onChangeVisual(next.kind);
+                      }}
+                    >
+                      {actions.visuals.map((v) => (
+                        <DropdownMenuRadioItem key={v.kind} value={v.kind}>
+                          {v.label}
+                        </DropdownMenuRadioItem>
+                      ))}
+                    </DropdownMenuRadioGroup>
+                  </DropdownMenuSubContent>
+                </DropdownMenuSub>
+                <DropdownMenuItem disabled={busy} onSelect={actions.onRefine}>
+                  <Sparkles aria-hidden />
+                  {messages.widget.actions.refine}
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  disabled={!onOpenEvidence}
+                  onSelect={() => onOpenEvidence?.(widget.id)}
+                >
+                  <FileSearch aria-hidden />
+                  {onOpenEvidence ? messages.widget.actions.evidence : messages.widget.actions.evidenceNone}
+                </DropdownMenuItem>
+                {/* R-10 lists history, but the front end has no widget versions yet (R-39). Shown,
+                    disabled, with the reason in its label, so the action is not silently missing. */}
+                <DropdownMenuItem disabled>
+                  <History aria-hidden />
+                  {messages.widget.actions.history}
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem onSelect={actions.onToggleHidden}>
+                  {widget.hidden ? <Eye aria-hidden /> : <EyeOff aria-hidden />}
+                  {widget.hidden ? messages.widget.actions.show : messages.widget.actions.hide}
+                </DropdownMenuItem>
+                {onRemove ? (
+                  <DropdownMenuItem variant="destructive" onSelect={() => onRemove(widget.id)}>
+                    <Trash2 aria-hidden />
+                    {messages.widget.actions.remove}
+                  </DropdownMenuItem>
+                ) : null}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          ) : onRemove ? (
             <Button
               type="button"
               variant="ghost"
