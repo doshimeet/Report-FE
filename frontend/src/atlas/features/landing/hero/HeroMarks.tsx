@@ -10,15 +10,16 @@ import { messages } from "@/atlas/platform/messages";
 const svgProps = { "aria-hidden": true, focusable: false, className: "block size-full" } as const;
 
 /**
- * The World Bank Group logo (transparent PNG), placed directly on the stage with no card behind it. This is the one non-decorative part of the stage: the alt text names it. The logo is a
- * third-party trademark supplied by the owner (permission to be confirmed by the owner).
+ * The Entity Bank Troop proxy logo (an original SVG, owner request 2026-12-10: proxy names in place of
+ * the real institutions), placed directly on the stage with no card behind it. This is the one
+ * non-decorative part of the stage: the alt text names it.
  * `unoptimized`: a static file, so the Image Optimization API (see CONTEXT 2026-11-18) is not used.
  */
-export function WorldBankLogo() {
+export function EntityLogo() {
   return (
     <>
       <Image
-        src="/brand/world-bank-group-logo.png"
+        src="/brand/entity-bank-troop-logo.svg"
         alt={messages.landing.hero.logoAlt}
         width={500}
         height={500}

@@ -89,7 +89,7 @@
    deviation from FOUNDATIONS.md, which is not edited). shadcn variables are mapped onto the
    design.md tokens below so nothing is hardcoded in components (R-34). Radii, fonts and
    dimensions are PROPOSED (R-35). Chart series colours stay on FOUNDATIONS data/1-7 until the
-   owner chooses between them and the World Bank chart palette. */
+   owner chooses between them and the Entity Bank chart palette. */
 :root {
     /* design.md tokens, under their own names */
     --page: #f5f7f9;

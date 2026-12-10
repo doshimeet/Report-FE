@@ -61,7 +61,7 @@ function Section({
 
 // Step 3: the lens. Regions and country groups as chips, economies as tags (the represented country
 // first, removable, more can be added, Clear empties them), outcome areas as removable tags with
-// "Add more", the WBG institution, and a description that can suggest filters. Suggestions are a
+// "Add more", the EBT institution, and a description that can suggest filters. Suggestions are a
 // proposal: they change nothing until "Add these" (R-12). SIMULATED: keyword matching, no AI yet.
 export function StepLens() {
   const answers = useJourneyStore((state) => state.answers);

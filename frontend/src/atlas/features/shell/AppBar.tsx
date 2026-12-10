@@ -62,7 +62,8 @@ export function AppBar({ withNav, children }: { withNav: boolean; children?: Rea
       >
         <span className="grid size-11 shrink-0 place-items-center rounded-sm bg-surface">
           <Image
-            src="/brand/world-bank-group-logo.png"
+            src="/brand/entity-bank-troop-logo.svg"
+            unoptimized
             alt={messages.shell.logoAlt}
             width={40}
             height={40}

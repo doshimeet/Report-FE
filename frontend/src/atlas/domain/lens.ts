@@ -3,7 +3,7 @@
 // The lens the story is read through (owner request 2026-12-10), switched in the workspace bar:
 // - "mine": what the person chose in the journey.
 // - "jobs": their economies, through the outcome areas that most directly create jobs.
-// - "full": every client economy and every outcome area, for the whole World Bank Group.
+// - "full": every client economy and every outcome area, for the whole Entity Bank Troop.
 // PROPOSED (R-35): the jobs outcome areas below are a first reading, to confirm with the owner.
 
 import { OUTCOME_AREAS, type JourneyAnswers } from "./journey";

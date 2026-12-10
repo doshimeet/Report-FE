@@ -1,7 +1,7 @@
 import type { CSSProperties, ReactNode } from "react";
 
 import { BarChart, DonutChart, LineChart, TextLines } from "./HeroCharts";
-import { DatasetMark, EngineMark, PdfIcon, WorldBankLogo } from "./HeroMarks";
+import { DatasetMark, EngineMark, PdfIcon, EntityLogo } from "./HeroMarks";
 import styles from "./hero.module.css";
 
 // The four storyboard scenes that have their own layer: sources, engine, download, result. (The
@@ -64,7 +64,7 @@ export function SourcesScene(props: SceneProps) {
     <Layer {...props} className={styles.layerSources}>
       <SourcePulses />
       <div className={`${styles.bare} ${styles.s1Left}`}>
-        <WorldBankLogo />
+        <EntityLogo />
       </div>
       <div aria-hidden className={`${styles.node} ${styles.s1Right}`}>
         <div className="size-full p-[14%]">

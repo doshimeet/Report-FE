@@ -2,7 +2,7 @@
 //
 // Colour themes (owner request 2026-12-10), switched from the workspace bar. Each theme re-maps the
 // brand tokens (navy, primary, splash, tint) in globals.css under html[data-theme]; "ocean" is the
-// default World Bank blue and sets no attribute. PROPOSED (R-35).
+// default Entity Bank blue and sets no attribute. PROPOSED (R-35).
 
 export const THEMES = ["ocean", "forest", "plum"] as const;
 export type ThemeId = (typeof THEMES)[number];

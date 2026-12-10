@@ -15,7 +15,7 @@ export const messages = {
   // Shell strings (owner review: the disclaimer is design.md section 8 with the product name
   // substituted).
   shell: {
-    logoAlt: "World Bank Group logo",
+    logoAlt: "Entity Bank Troop logo",
     skipToMain: "Skip to main content",
     menu: "Menu",
     closeMenu: "Close the menu",
@@ -27,7 +27,7 @@ export const messages = {
     navReportGenerator: "Report generator",
     navReports: "Reports",
     disclaimer:
-      "Atlas Studio is an independent demo built on World Bank open data. It is not a World Bank product, and the World Bank has not reviewed or endorsed it.",
+      "Atlas Studio is an independent demo built on Entity Bank open data. It is not an Entity Bank product, and Entity Bank has not reviewed or endorsed it.",
   },
   landing: {
     pageTitle: "Atlas Studio: reports that explain the world",
@@ -98,7 +98,7 @@ export const messages = {
       sceneAnnouncement: (name: string, number: number, total: number) =>
         `Scene ${number} of ${total}: ${name}`,
       // Alt text of the third-party logo shown in scene 1.
-      logoAlt: "World Bank Group",
+      logoAlt: "Entity Bank Troop",
       sheetSingleTitle: "Poverty & Prosperity Brief",
       sheetSinglePage: "Page 1 of 1",
       sheetOneTitle: "Page 1 · Overview",
@@ -126,7 +126,7 @@ export const messages = {
       summaryF: ".",
       chartDescription:
         "Bars compare the poverty headcount ratio for Kenya and Uganda in three survey years. Both fall over time, and Uganda stays higher.",
-      sourceMeta: "World Bank PIP · 2021 PPP · Verified policy v1.2",
+      sourceMeta: "Entity Bank Poverty Platform · 2021 PPP · Verified policy v1.2",
       retrievedOn: (date: string) => `Retrieved ${date}`,
       openEvidence: (value: string) => `Open evidence for ${value}, verified`,
       evidenceTitle: "Evidence",
@@ -427,7 +427,7 @@ export const messages = {
     outcomesHint: "Remove any you don't need.",
     outcomesAddMore: "Add more",
     outcomeAdd: (name: string) => `Add ${name}`,
-    institution: "WBG institution",
+    institution: "EBT institution",
     describeLabel: "Or describe what you are looking for",
     describePlaceholder:
       "For example: women's access to digital services in East Africa since 2019",
@@ -473,11 +473,11 @@ export const messages = {
     lensHints: {
       mine: "What you chose in Get started",
       jobs: "Your economies, through the outcome areas that create jobs",
-      full: "Every client economy and outcome area, World Bank Group",
+      full: "Every client economy and outcome area, Entity Bank Troop",
     },
     reportBuilder: "Report builder",
     theme: "Colour theme",
-    themes: { ocean: "Ocean (World Bank blue)", forest: "Forest", plum: "Plum" },
+    themes: { ocean: "Ocean (Entity Bank blue)", forest: "Forest", plum: "Plum" },
   },
   // The In depth view's left menu and its full-screen sections (owner request 2026-12-10).
   depth: {
@@ -512,7 +512,7 @@ export const messages = {
       },
       knowledgeStories: {
         label: "Our knowledge and stories",
-        description: "Research, evaluations and lessons from across the World Bank Group.",
+        description: "Research, evaluations and lessons from across the Entity Bank Troop.",
       },
       dashboard: {
         label: "Create your own dashboard",
@@ -535,7 +535,7 @@ export const messages = {
     toTop: "Jump to the top of In depth",
     toTopShort: "Top",
     sampleNote: "Sample data for the demo: placeholders until the results data is connected.",
-    lensHero: (place: string) => `What the World Bank Group delivers in ${place}.`,
+    lensHero: (place: string) => `What the Entity Bank Troop delivers in ${place}.`,
     lensSubtext: (institution: string, outcomes: number, from: number, to: number) =>
       `${institution} results across ${outcomes} outcome ${outcomes === 1 ? "area" : "areas"}, FY${from} to FY${to}. Switch between My lens, Jobs lens and Full lens in the top bar.`,
     lensPlace: (names: string[], all: number) =>
@@ -558,7 +558,7 @@ export const messages = {
     title: "Your Scorecard in five minutes.",
     bottomLineLabel: "The bottom line",
     bottomLine:
-      "In all client economies, World Bank Group is building the path to more and better paid jobs, with results achieved by 2,138 operations. But 39% of people in fragile and conflict-affected economies here still live in extreme poverty. The job is not done.",
+      "In all client economies, Entity Bank Troop is building the path to more and better paid jobs, with results achieved by 2,138 operations. But 39% of people in fragile and conflict-affected economies here still live in extreme poverty. The job is not done.",
     lensLabel: "Your lens",
     allEconomies: (count: number) => `${count} economies`,
     cardsLabel: "Five things to know",

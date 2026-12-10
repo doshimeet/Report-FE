@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" role="img" aria-label="Entity Bank Troop">
+  <!-- A proxy mark for the demo (owner request 2026-12-10): an original globe of rings, no real brand. -->
+  <circle cx="60" cy="60" r="56" fill="#002244"/>
+  <circle cx="60" cy="60" r="38" fill="none" stroke="#03d7f2" stroke-width="6"/>
+  <ellipse cx="60" cy="60" rx="16" ry="38" fill="none" stroke="#ffffff" stroke-width="5"/>
+  <path d="M24 48h72M24 72h72" stroke="#ffffff" stroke-width="5" stroke-linecap="round"/>
+</svg>

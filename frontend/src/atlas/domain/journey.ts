@@ -18,28 +18,28 @@ export interface JourneyOption {
 export const ROLES = [
   {
     id: "ida-deputy",
-    label: "IDA Deputy or donor representative",
-    description: "I represent a government that contributes to IDA.",
+    label: "EGF Deputy or donor representative",
+    description: "I represent a government that contributes to the Entity Grant Fund (EGF).",
     persona: "policy-specialist",
   },
   {
     id: "client-government",
     label: "Client government",
     description:
-      "I work for a government that borrows from or partners with the World Bank Group.",
+      "I work for a government that borrows from or partners with the Entity Bank Troop.",
     persona: "policy-specialist",
   },
   {
     id: "wbg-board",
-    label: "WBG Board",
+    label: "EBT Board",
     description:
-      "I sit on, or advise, the World Bank Group's Board of Executive Directors.",
+      "I sit on, or advise, the Entity Bank Troop's Board of Executive Directors.",
     persona: "policy-specialist",
   },
   {
     id: "co-financier",
     label: "Co-financier",
-    description: "I fund development projects alongside the World Bank Group.",
+    description: "I fund development projects alongside the Entity Bank Troop.",
     persona: "economist",
   },
   {
@@ -50,8 +50,8 @@ export const ROLES = [
   },
   {
     id: "wbg-staff",
-    label: "WBG staff",
-    description: "I work at the World Bank Group.",
+    label: "EBT staff",
+    description: "I work at the Entity Bank Troop.",
     persona: "economist",
   },
 ] as const satisfies readonly (JourneyOption & { persona: string })[];
@@ -90,10 +90,10 @@ export const OUTCOME_AREAS: readonly string[] = [
 export const DEFAULT_OUTCOMES: readonly string[] = OUTCOME_AREAS.slice(0, 7);
 
 export const INSTITUTIONS: readonly JourneyOption[] = [
-  { id: "wbg", label: "World Bank Group" },
-  { id: "wb", label: "World Bank" },
-  { id: "ifc", label: "IFC" },
-  { id: "miga", label: "MIGA" },
+  { id: "wbg", label: "Entity Bank Troop" },
+  { id: "wb", label: "Entity Bank" },
+  { id: "ifc", label: "Entity Finance Arm" },
+  { id: "miga", label: "Entity Guarantee Arm" },
 ];
 
 export const VIEWS = ["glance", "depth"] as const;
