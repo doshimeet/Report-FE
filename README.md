@@ -1,22 +1,25 @@
-# Atlas Studio frontend
+# Atlas Studio
 
-The report-building interface for Atlas Studio: a single canvas where a user requests a
-report, arranges widgets on pages, generates the content and prints it to PDF.
+Use the guided form to create a report outline. Use the canvas to edit the outline and generate the report.
 
-**Status:** Phase 1 prototype.
+## Run locally
 
-## Where things are
+Install Python 3.13 or later and Node.js 20.9 or later. Run these commands from the repository root.
 
-The application lives in the [`frontend/`](frontend/) folder. It is a self-contained Next.js
-app with its own `package.json`, so install and run it from inside that folder.
+| Command | Action |
+| --- | --- |
+| `python3 run.py` | Create the virtual environment, install dependencies, and start the frontend, API, and worker. |
+| `python3 run.py up --follow` | Start the stack and show live logs. |
+| `python3 run.py status` | Check which services are running. |
+| `python3 run.py logs --follow` | Show live logs from all three services. |
+| `python3 run.py logs api --follow` | Show live logs from one service. Use `api`, `worker`, or `web`. |
+| `python3 run.py down` | Stop the stack. |
 
-```bash
-cd frontend
-npm install
-npm run dev
-```
+Open the URL that the launcher prints. Press Ctrl+C to exit the log view. The services run in the background.
 
-Then open <http://localhost:3000>.
+The launcher creates `backend/.env.local` if it is missing. It uses SQLite, a local job queue, and the public Data360 endpoint. Remove the `DATA360_URL` value to use saved replies. To try the saved data, choose Kenya, 2019 to 2023, and **GDP per capita (constant 2015 US$)**.
+
+The launcher starts at ports 3000 for the frontend and 8000 for the API. If a port is busy, it uses the next free port. Set `ATLAS_WEB_PORT` or `ATLAS_API_PORT` to change the defaults.
 
 | Read this | For |
 | --- | --- |
@@ -27,4 +30,5 @@ Then open <http://localhost:3000>.
 
 | Path | What it is |
 | --- | --- |
-| `frontend/` | The application |
+| `frontend/` | The Next.js app |
+| `backend/` | The FastAPI app and worker |
