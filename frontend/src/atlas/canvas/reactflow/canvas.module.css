@@ -303,11 +303,22 @@
    navy, blue, pale blue and white cards sit on one calm surface. Text on it: ink-heading 13.5:1,
    ink-muted 5.9:1. Selected, the page takes a 2px #1d4ed8 border (5.9:1 against the page) and
    the header pill turns navy and reads as pressed, so it is not colour alone (R-20). */
+/* Every page shows the selected page's boundary, softened (owner request 2026-12-10): the same 2px
+   edge in a pale tint of --canvas-selected and a lightly tinted shadow, so selecting a page only
+   deepens it (nothing shifts). Hover is a step deeper. Selected stays full strength with the navy
+   header pill, so selection is not colour alone (R-20). PROPOSED (R-35). */
 .sheet {
-  border: 1px solid #ffffff;
+  border: 2px solid color-mix(in srgb, var(--canvas-selected) 22%, #ffffff);
   box-shadow:
-    0 24px 48px -18px color-mix(in srgb, var(--navy) 26%, transparent),
+    0 24px 48px -18px color-mix(in srgb, var(--canvas-selected) 16%, transparent),
     0 2px 6px color-mix(in srgb, var(--navy) 6%, transparent);
+  transition:
+    border-color 0.2s ease,
+    box-shadow 0.2s ease;
+}
+
+.sheet:hover {
+  border-color: color-mix(in srgb, var(--canvas-selected) 45%, #ffffff);
 }
 
 .sheet[data-selected="true"] {

@@ -43,13 +43,21 @@ function SheetContent({
   className,
   children,
   side = "start",
+  overlayClassName,
   ...props
-}: React.ComponentProps<typeof DialogPrimitive.Content> & { side?: keyof typeof SIDES }) {
+}: React.ComponentProps<typeof DialogPrimitive.Content> & {
+  side?: keyof typeof SIDES
+  /** PATCH: extra overlay classes, such as a blur behind the workspace's start modal. */
+  overlayClassName?: string
+}) {
   return (
     <DialogPrimitive.Portal>
       <DialogPrimitive.Overlay
         data-slot="sheet-overlay"
-        className="fixed inset-0 z-40 bg-scrim data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:animate-in data-[state=open]:fade-in-0 motion-reduce:animate-none"
+        className={cn(
+          "fixed inset-0 z-40 bg-scrim data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:animate-in data-[state=open]:fade-in-0 motion-reduce:animate-none",
+          overlayClassName
+        )}
       />
       <DialogPrimitive.Content
         data-slot="sheet-content"

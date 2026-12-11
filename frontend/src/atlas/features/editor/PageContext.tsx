@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { Plus, Trash2, X, type LucideIcon } from "lucide-react";
 
 import { messages } from "@/atlas/platform/messages";
@@ -62,88 +63,36 @@ export function AddTarget({
   );
 }
 
-// Presentational (R-27). The Properties tab while a page is selected as a whole: its widgets (each
-// selects that widget), its details and its actions.
+// Presentational (R-27). The properties while a page is selected as a whole (owner request
+// 2026-12-10): the number of pages and widgets and the orientation (`facts`), the document outline
+// (`outline`), and the page's actions.
 export function PagePanel({
   page,
-  onSelectWidget,
+  facts,
+  outline,
   onAddHere,
   onDelete,
-  onClear,
 }: {
   page: PageContextModel;
-  onSelectWidget: (id: string) => void;
+  facts: ReactNode;
+  outline: ReactNode;
   onAddHere: () => void;
   onDelete: () => void;
-  onClear: () => void;
 }) {
-  const details: [string, string][] = [
-    [messages.pageContext.widgetCount, String(page.widgets.length)],
-    [messages.pageContext.room, page.room ?? messages.pageContext.roomNone],
-    [messages.pageContext.layout, page.layoutName ?? messages.pageContext.layoutNone],
-    [messages.pageContext.orientation, page.orientation],
-  ];
   return (
     <aside className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto p-4">
       <div className="flex items-start gap-2">
-        <div className="min-w-0 flex-1">
+        <div className="min-w-0 flex-1 pe-8">
           <p className="text-[11px] font-bold tracking-[0.12em] text-primary uppercase">
             {messages.pageContext.ofPages(page.index + 1, page.total)}
           </p>
           <h2 className="text-xl font-extrabold text-ink-heading">{messages.pageContext.title(page.index + 1)}</h2>
         </div>
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon-sm"
-          aria-label={messages.pageContext.clear}
-          onClick={onClear}
-          className={FOCUS}
-        >
-          <X aria-hidden />
-        </Button>
       </div>
 
-      <section aria-labelledby="page-panel-widgets" className="grid gap-2">
-        <h3 id="page-panel-widgets" className="text-[11px] font-bold tracking-[0.12em] text-primary uppercase">
-          {messages.pageContext.widgetsHeading}
-        </h3>
-        {page.widgets.length === 0 ? (
-          <p className="text-sm text-ink-muted">{messages.pageContext.noWidgets}</p>
-        ) : (
-          <ul className="grid gap-1">
-            {page.widgets.map(({ id, title, icon: Icon }) => (
-              <li key={id}>
-                <button
-                  type="button"
-                  aria-label={messages.pageContext.selectWidget(title)}
-                  onClick={() => onSelectWidget(id)}
-                  className={`flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-start text-sm text-ink transition-colors hover:bg-tint-hover ${FOCUS}`}
-                >
-                  <span className="grid size-6 shrink-0 place-items-center rounded-md bg-tint text-primary">
-                    <Icon aria-hidden className="size-3.5" />
-                  </span>
-                  <span className="min-w-0 flex-1 truncate">{title}</span>
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
+      {facts}
 
-      <section aria-labelledby="page-panel-details" className="grid gap-2">
-        <h3 id="page-panel-details" className="text-[11px] font-bold tracking-[0.12em] text-primary uppercase">
-          {messages.pageContext.detailsHeading}
-        </h3>
-        <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-sm">
-          {details.map(([term, value]) => (
-            <div key={term} className="contents">
-              <dt className="text-ink-muted">{term}</dt>
-              <dd className="text-end font-semibold text-ink">{value}</dd>
-            </div>
-          ))}
-        </dl>
-      </section>
+      <div className="-mx-3.5">{outline}</div>
 
       <div className="grid gap-2">
         <Button type="button" onClick={onAddHere} disabled={page.room === null} className={FOCUS}>

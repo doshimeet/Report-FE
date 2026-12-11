@@ -33,7 +33,7 @@ const CARD = "rounded-2xl border-transparent bg-card shadow-[var(--widget-shadow
 // its widget kind (text lines, bars, a pie, dots), so the kind is not shown by colour alone (R-20).
 // Decorative: the visible name carries the meaning, so the whole diagram is aria-hidden. Tokens only
 // (R-34).
-function Diagram({ template }: { template: PageTemplate }) {
+export function TemplateDiagram({ template }: { template: PageTemplate }) {
   return (
     <span
       aria-hidden="true"
@@ -66,6 +66,7 @@ export function PageTemplatePanel({
   pageSelected = false,
   open,
   onToggle,
+  bare = false,
 }: {
   templates: readonly PageTemplate[];
   /** Text for the polite live region. One new text per action (R-19). */
@@ -77,6 +78,8 @@ export function PageTemplatePanel({
   pageSelected?: boolean;
   open: boolean;
   onToggle: () => void;
+  /** Shown in the left sidebar, which names it: no heading or folding. */
+  bare?: boolean;
 }) {
   return (
     <PaneSection
@@ -84,6 +87,7 @@ export function PageTemplatePanel({
       open={open}
       onToggle={onToggle}
       announcement={announcement}
+      bare={bare}
     >
       <p className="text-xs text-muted-foreground">{messages.pageTemplate.hint}</p>
       {pageSelected ? (
@@ -117,7 +121,7 @@ export function PageTemplatePanel({
               onClick={() => onApply(template.id)}
               className={`h-auto w-full min-w-0 flex-col items-stretch justify-start gap-1.5 p-2 text-start whitespace-normal ${CARD} ${FOCUS}`}
             >
-              <Diagram template={template} />
+              <TemplateDiagram template={template} />
               <span className="block text-xs leading-tight font-medium">
                 {messages.pageTemplate.names[template.id]}
               </span>

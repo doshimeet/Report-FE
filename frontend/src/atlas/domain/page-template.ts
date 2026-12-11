@@ -1,8 +1,8 @@
 // Pure TypeScript: no React, no strings (R-28, R-23).
 //
-// A PAGE TEMPLATE is a ready-made PAGE: rows of widgets (kind and size), at most 2 rows, using the
+// A PAGE TEMPLATE is a ready-made PAGE: rows of widgets (kind and size), at most 3 rows, using the
 // existing kinds and sizes only. It carries no content: titles and sample copy come from the message
-// catalogue and the widget defaults from the registry, in the feature layer (R-29). The four
+// catalogue and the widget defaults from the registry, in the feature layer (R-29). The
 // templates are PROPOSED (R-35). Applying one appends its widgets to the end of the report.
 
 import {
@@ -14,8 +14,20 @@ import {
   type WidgetSize,
 } from "./widget";
 
-export const PAGE_TEMPLATE_IDS = ["text", "chart", "text-chart", "text-diagram"] as const;
+export const PAGE_TEMPLATE_IDS = [
+  "header-charts",
+  "key-figures",
+  "data-table",
+  "text",
+  "chart",
+  "text-chart",
+  "text-diagram",
+] as const;
 export type PageTemplateId = (typeof PAGE_TEMPLATE_IDS)[number];
+
+/** What a template is mostly made of, for the gallery's filter chips (owner request 2026-12-10). */
+export const TEMPLATE_CATEGORIES = ["text", "charts", "data"] as const;
+export type TemplateCategory = (typeof TEMPLATE_CATEGORIES)[number];
 
 export interface TemplateSlot {
   kind: WidgetKind;
@@ -24,21 +36,54 @@ export interface TemplateSlot {
 
 export interface PageTemplate {
   id: PageTemplateId;
+  category: TemplateCategory;
   /** Rows of slots, top to bottom, left to right. Each row is one page row (they add up to a page). */
   rows: readonly (readonly TemplateSlot[])[];
 }
 
+// The first three (owner request 2026-12-10, after "a header, 2 charts and text") have three rows: a
+// vertical page holds three, so on a horizontal page they run onto a second page.
 export const PAGE_TEMPLATES: readonly PageTemplate[] = [
   {
+    id: "header-charts",
+    category: "charts",
+    rows: [
+      [{ kind: "text", size: "full" }],
+      [{ kind: "bar", size: "half" }, { kind: "line", size: "half" }],
+      [{ kind: "text", size: "full" }],
+    ],
+  },
+  {
+    id: "key-figures",
+    category: "data",
+    rows: [
+      [{ kind: "text", size: "full" }],
+      [{ kind: "stat", size: "third" }, { kind: "stat", size: "third" }, { kind: "stat", size: "third" }],
+      [{ kind: "area", size: "full" }],
+    ],
+  },
+  {
+    id: "data-table",
+    category: "data",
+    rows: [
+      [{ kind: "text", size: "full" }],
+      [{ kind: "datatable", size: "full" }],
+      [{ kind: "text", size: "half" }, { kind: "pie", size: "half" }],
+    ],
+  },
+  {
     id: "text",
+    category: "text",
     rows: [[{ kind: "text", size: "full" }], [{ kind: "text", size: "half" }, { kind: "text", size: "half" }]],
   },
   {
     id: "chart",
+    category: "charts",
     rows: [[{ kind: "bar", size: "full" }], [{ kind: "text", size: "half" }, { kind: "text", size: "half" }]],
   },
   {
     id: "text-chart",
+    category: "charts",
     rows: [
       [{ kind: "text", size: "half" }, { kind: "bar", size: "half" }],
       [{ kind: "scatter", size: "half" }, { kind: "text", size: "half" }],
@@ -46,6 +91,7 @@ export const PAGE_TEMPLATES: readonly PageTemplate[] = [
   },
   {
     id: "text-diagram",
+    category: "charts",
     rows: [[{ kind: "text", size: "half" }, { kind: "pie", size: "half" }], [{ kind: "text", size: "full" }]],
   },
 ];

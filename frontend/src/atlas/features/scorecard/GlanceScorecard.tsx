@@ -1,10 +1,11 @@
 import { ArrowDown, Globe2, Landmark } from "lucide-react";
 import { cn } from "cn";
 
-import { SCORECARD_CARDS, scorecardWidgets, type ScorecardCardId } from "@/atlas/domain/scorecard";
-import { cardToneFor, type WidgetModel } from "@/atlas/domain/widget";
+import { cardToneFor, type WidgetContent, type WidgetModel } from "@/atlas/domain/widget";
 import { messages } from "@/atlas/platform/messages";
 import { getWidgetDefinition } from "@/atlas/registries/widget-registry";
+
+import { IndicatorDeck } from "./IndicatorDeck";
 
 const m = messages.scorecard;
 
@@ -19,16 +20,35 @@ const SLOT_HEIGHT: Partial<Record<WidgetModel["content"]["kind"], string>> = {
   area: "h-80 lg:h-96",
 };
 
+/** One full screen of the story: its words and the widget its slot draws. */
+export interface StoryCard {
+  id: string;
+  title: string;
+  body: string;
+  widgetTitle: string;
+  content: WidgetContent;
+}
+
+/** The story the page tells: the scorecard (My lens, Full lens) or the jobs story (Jobs lens). */
+export interface GlanceStory {
+  eyebrow: string;
+  title: string;
+  bottomLineLabel: string;
+  bottomLine: string;
+  cardsLabel: string;
+  cards: StoryCard[];
+}
+
 // The read-only widget model each slot draws (R-37: sample data, labelled on the page).
-function slotWidget(id: ScorecardCardId, year: number): WidgetModel {
+function slotWidget(card: StoryCard): WidgetModel {
   return {
-    id: `scorecard-${id}`,
+    id: `scorecard-${card.id}`,
     position: { x: 0, y: 0 },
     size: "full",
-    title: m.cards[id].widget,
+    title: card.widgetTitle,
     description: "",
     citation: "",
-    content: scorecardWidgets(year)[id],
+    content: card.content,
     isSample: true,
     hidden: false,
   };
@@ -38,18 +58,20 @@ function slotWidget(id: ScorecardCardId, year: number): WidgetModel {
 // Screen one is the navy hero (eyebrow, title, bottom line, lens); then one screen per thing to
 // know, full-bleed and alternating white and pale blue, with the words on one side and the card's
 // widget slot (its own div, data-slot) on the other. The slot draws an editor widget body, so the
-// same widgets serve the canvas and this page. Presentational (R-27).
+// same widgets serve the canvas and this page. The words and widgets come in as `story`, so the
+// jobs lens tells its own story in the same six screens. Presentational (R-27).
 // Contrast: splash on navy 9.2:1, white 16:1; ink-heading on the sky band (#eef7fc) 14.2:1, ink-muted 6.2:1.
 export function GlanceScorecard({
-  institutionShort,
+  story,
   institution,
-  year,
   economies,
   allEconomies,
+  indicatorsYear,
 }: {
-  institutionShort: string;
+  story: GlanceStory;
+  /** Set in the Full lens: a last screen of stat cards for all 22 Scorecard indicators. */
+  indicatorsYear?: number;
   institution: string;
-  year: number;
   economies: string[];
   allEconomies: number;
 }) {
@@ -58,17 +80,17 @@ export function GlanceScorecard({
       <section aria-labelledby="scorecard-title" className={cn("journey-band flex flex-col", SCREEN)}>
         <div className="mx-auto flex w-full max-w-6xl flex-1 flex-col justify-center gap-6 px-6 py-12 sm:px-10">
           <p className="text-xs font-bold tracking-[0.14em] text-splash uppercase">
-            {m.eyebrow(institutionShort, year)}
+            {story.eyebrow}
           </p>
           <h1
             id="scorecard-title"
             className="max-w-4xl text-5xl leading-[1.02] font-extrabold tracking-[-0.035em] text-white sm:text-7xl"
           >
-            {m.title}
+            {story.title}
           </h1>
           <div className="flex max-w-3xl flex-col gap-2">
-            <h2 className="text-xs font-bold tracking-[0.14em] text-splash uppercase">{m.bottomLineLabel}</h2>
-            <p className="text-xl leading-relaxed text-white/90">{m.bottomLine}</p>
+            <h2 className="text-xs font-bold tracking-[0.14em] text-splash uppercase">{story.bottomLineLabel}</h2>
+            <p className="text-xl leading-relaxed text-white/90">{story.bottomLine}</p>
           </div>
           <div className="flex flex-wrap items-center gap-2 border-t border-white/15 pt-6">
             <span className="me-1 text-xs font-bold tracking-[0.14em] text-white/80 uppercase">{m.lensLabel}</span>
@@ -90,17 +112,19 @@ export function GlanceScorecard({
           </div>
         </div>
         <p className="flex items-center justify-center gap-2 pb-6 text-xs font-bold tracking-[0.14em] text-white/80 uppercase">
-          {m.cardsLabel}
+          {story.cardsLabel}
           <ArrowDown aria-hidden className="size-4 animate-bounce text-splash motion-reduce:animate-none" />
         </p>
       </section>
 
-      <h2 className="sr-only">{m.cardsLabel}</h2>
-      {SCORECARD_CARDS.map((id, index) => {
-        const widget = slotWidget(id, year);
+      <h2 className="sr-only">{story.cardsLabel}</h2>
+      {story.cards.map((card, index) => {
+        const { id } = card;
+        const widget = slotWidget(card);
         const { Body } = getWidgetDefinition(widget.content.kind);
         const tinted = index % 2 === 1;
-        const last = index === SCORECARD_CARDS.length - 1;
+        // The sample note closes the page: under the last card, or under the indicators when shown.
+        const last = indicatorsYear === undefined && index === story.cards.length - 1;
         const headingId = `scorecard-${id}`;
         return (
           <section
@@ -112,17 +136,17 @@ export function GlanceScorecard({
               <div className="flex flex-col gap-5">
                 <p className="flex items-center gap-3 text-sm font-bold tracking-[0.14em] text-ink-muted uppercase">
                   <span className="rounded-full bg-splash px-3 py-1 text-base text-navy">{m.cardNumber(index + 1)}</span>
-                  <span id={headingId}>{m.cards[id].title}</span>
+                  <span id={headingId}>{card.title}</span>
                 </p>
                 <h3 className="text-3xl leading-tight font-extrabold tracking-[-0.02em] text-ink-heading sm:text-4xl">
-                  {m.cards[id].body}
+                  {card.body}
                 </h3>
               </div>
               {/* The section's widget slot: one editor widget, drawn read-only. */}
               <div
                 data-slot={id}
                 role="group"
-                aria-label={m.cards[id].widget}
+                aria-label={card.widgetTitle}
                 className={cn(
                   "min-w-0 rounded-3xl p-5",
                   tinted ? "bg-card shadow-[var(--widget-shadow)]" : "bg-tint",
@@ -145,6 +169,35 @@ export function GlanceScorecard({
           </section>
         );
       })}
+
+      {indicatorsYear !== undefined ? (
+        <section
+          aria-labelledby="scorecard-indicators"
+          className={cn("flex flex-col", SCREEN, story.cards.length % 2 === 1 ? "bg-[var(--sky)]" : "bg-card")}
+        >
+          <div className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-8 px-6 py-12 sm:px-10">
+            <div className="flex max-w-3xl flex-col gap-3">
+              <p className="text-sm font-bold tracking-[0.14em] text-ink-muted uppercase">{messages.indicators.eyebrow}</p>
+              <h2
+                id="scorecard-indicators"
+                className="text-3xl leading-tight font-extrabold tracking-[-0.02em] text-ink-heading sm:text-4xl"
+              >
+                {messages.indicators.title}
+              </h2>
+              <p className="text-lg leading-relaxed text-ink-muted">
+                {messages.indicators.intro(indicatorsYear - 4, indicatorsYear)}
+              </p>
+            </div>
+            <IndicatorDeck year={indicatorsYear} tinted={story.cards.length % 2 === 1} />
+          </div>
+          <p className="flex flex-wrap items-center justify-center gap-2 px-6 pb-8 text-center text-sm text-ink-muted">
+            <span className="rounded-full bg-neutral-bg px-2.5 py-0.5 text-xs font-semibold text-neutral">
+              {m.sampleBadge}
+            </span>
+            {messages.indicators.sampleNote}
+          </p>
+        </section>
+      ) : null}
     </div>
   );
 }

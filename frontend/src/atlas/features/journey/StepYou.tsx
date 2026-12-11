@@ -15,7 +15,7 @@ import { ROLES, type RoleId } from "@/atlas/domain/journey";
 import { messages } from "@/atlas/platform/messages";
 import { useJourneyStore } from "@/atlas/state/journey-store";
 
-import { JourneyFooter, JourneyHeading } from "./JourneyParts";
+import { JourneyFooter, JourneyForm, JourneyHeading } from "./JourneyParts";
 
 const m = messages.journey;
 
@@ -54,7 +54,24 @@ export function StepYou() {
   }
 
   return (
-    <form noValidate onSubmit={submit} className="flex flex-col gap-8">
+    <JourneyForm
+      onSubmit={submit}
+      className="gap-4 sm:gap-5"
+      footer={
+        // Only after "Change my lens" in step 4: go straight back with every answer kept.
+        <JourneyFooter
+          secondary={
+            revisiting
+              ? {
+                  label: m.keepLens,
+                  onClick: keepLens,
+                  icon: <Undo2 aria-hidden />,
+                }
+              : undefined
+          }
+        />
+      }
+    >
       <div className="flex flex-col gap-3">
         <JourneyHeading>
           <label htmlFor="journey-name">{m.nameLabel}</label>
@@ -92,12 +109,12 @@ export function StepYou() {
       <fieldset
         ref={roleRef}
         aria-describedby={errors.role ? "journey-role-error" : undefined}
-        className="flex min-w-0 flex-col gap-3"
+        className="flex min-w-0 flex-col gap-2"
       >
-        <legend className="mb-3 text-xs font-semibold tracking-[0.08em] text-ink-muted uppercase">
+        <legend className="mb-2 text-xs font-semibold tracking-[0.08em] text-ink-muted uppercase">
           {m.roleLegend}
         </legend>
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid gap-2 sm:grid-cols-2 sm:gap-3 lg:grid-cols-3">
           {ROLES.map((role) => {
             const Icon = ROLE_ICONS[role.id];
             const checked = answers.roleId === role.id;
@@ -116,40 +133,40 @@ export function StepYou() {
                 />
                 <span
                   className={cn(
-                    "flex w-full cursor-pointer flex-col gap-3 rounded-2xl border-2 p-4 transition-colors",
+                    "flex w-full cursor-pointer items-start gap-3 rounded-2xl border-2 p-3 transition-colors sm:p-4",
                     "peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ring peer-focus-visible:outline-solid",
                     checked
                       ? "border-navy bg-card"
                       : "border-transparent bg-tint hover:border-line-strong/40",
                   )}
                 >
-                  <span className="flex items-start justify-between gap-2">
-                    <span
-                      aria-hidden
-                      className={cn(
-                        "grid size-11 place-items-center rounded-xl",
-                        checked ? "bg-navy text-white" : "bg-card text-primary",
-                      )}
-                    >
-                      <Icon className="size-5" />
+                  <span
+                    aria-hidden
+                    className={cn(
+                      "grid size-10 shrink-0 place-items-center rounded-xl",
+                      checked ? "bg-navy text-white" : "bg-card text-primary",
+                    )}
+                  >
+                    <Icon className="size-5" />
+                  </span>
+                  <span className="flex min-w-0 flex-1 flex-col gap-1">
+                    <span className="text-base leading-snug font-extrabold tracking-[-0.01em] text-ink-heading">
+                      {role.label}
                     </span>
-                    <span
-                      aria-hidden
-                      className={cn(
-                        "grid size-5 place-items-center rounded-full border-2",
-                        checked ? "border-navy bg-navy" : "border-line-strong",
-                      )}
-                    >
-                      {checked ? (
-                        <span className="size-2 rounded-full bg-white" />
-                      ) : null}
+                    <span className="text-sm leading-snug text-ink-muted">
+                      {role.description}
                     </span>
                   </span>
-                  <span className="text-base leading-snug font-extrabold tracking-[-0.01em] text-ink-heading">
-                    {role.label}
-                  </span>
-                  <span className="text-sm leading-snug text-ink-muted">
-                    {role.description}
+                  <span
+                    aria-hidden
+                    className={cn(
+                      "mt-0.5 grid size-5 shrink-0 place-items-center rounded-full border-2",
+                      checked ? "border-navy bg-navy" : "border-line-strong",
+                    )}
+                  >
+                    {checked ? (
+                      <span className="size-2 rounded-full bg-white" />
+                    ) : null}
                   </span>
                 </span>
               </label>
@@ -165,19 +182,6 @@ export function StepYou() {
           </p>
         ) : null}
       </fieldset>
-
-      {/* Only after "Change my lens" in step 4: go straight back with every answer kept. */}
-      <JourneyFooter
-        secondary={
-          revisiting
-            ? {
-                label: m.keepLens,
-                onClick: keepLens,
-                icon: <Undo2 aria-hidden />,
-              }
-            : undefined
-        }
-      />
-    </form>
+    </JourneyForm>
   );
 }

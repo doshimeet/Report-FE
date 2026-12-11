@@ -1,14 +1,22 @@
 import { useRef } from "react";
+import Link from "next/link";
+import { MessagesSquare } from "lucide-react";
 
 import type { RequestFields } from "@/atlas/domain/request";
 import { messages } from "@/atlas/platform/messages";
+import { ROUTES } from "@/atlas/platform/routes";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 
 import { ClarifyStep } from "./ClarifyStep";
 import { RequestForm } from "./RequestForm";
 
-// Presentational (R-27). The new-report flow in a centred modal: the request form, then the clarifying questions (Radix Dialog:
-// focus trap, Escape, R-21). Focus returns to whatever opened it, also after Continue.
+const FOCUS =
+  "focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-ring";
+
+// Presentational (R-27). The new-report flow in a centred modal: the request, then the clarifying
+// questions (Radix Dialog: focus trap, Escape, R-21). Focus returns to whatever opened it, also after
+// Continue. The guided report is a flow of its own (/guided, owner request 2026-12-10): a link here
+// opens it, and both fill in the same request values.
 export function NewReportSheet({
   open,
   onOpenChange,
@@ -54,9 +62,20 @@ export function NewReportSheet({
           if (opener.current?.isConnected) opener.current.focus();
         }}
       >
-        <SheetTitle className="text-2xl leading-8 font-bold">
-          {step === "request" ? messages.request.heading : messages.clarify.heading}
-        </SheetTitle>
+        <div className="flex flex-wrap items-center justify-between gap-3 pe-8">
+          <SheetTitle className="text-2xl leading-8 font-bold">
+            {step === "request" ? messages.request.heading : messages.clarify.heading}
+          </SheetTitle>
+          {step === "request" ? (
+            <Link
+              href={ROUTES.guided}
+              className={`inline-flex min-h-9 items-center gap-1.5 rounded-full border border-line bg-page px-3 text-sm font-semibold text-ink-heading hover:bg-tint-hover ${FOCUS}`}
+            >
+              <MessagesSquare aria-hidden className="size-4" />
+              {messages.guidedFlow.openFlow}
+            </Link>
+          ) : null}
+        </div>
         {step === "request" ? (
           <RequestForm
             values={values}

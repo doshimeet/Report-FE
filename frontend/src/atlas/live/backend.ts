@@ -8,6 +8,7 @@ import type { EvidenceRecord } from "@/atlas/domain/evidence";
 import type { RunStage } from "@/atlas/domain/generation";
 import type { RequestFields } from "@/atlas/domain/request";
 import { WIDGET_GAP, WIDGET_HEIGHT, type WidgetModel } from "@/atlas/domain/widget";
+import { EMPTY_TAGS, newAnatomy } from "@/atlas/domain/widget-anatomy";
 import { messages } from "@/atlas/platform/messages";
 import {
   ApiError,
@@ -194,6 +195,17 @@ function toModel(api: ApiWidget, index: number, startsPage: boolean): WidgetMode
     hidden: api.state === "hidden",
     // No data yet: the editor shows it as a proposed widget.
     proposed: api.content === null,
+    // The anatomy (design 6.3). The API returns no widget version, creator, reviewer or data
+    // version yet, so those stay null (R-39). A widget with a plan was generated from a source; one
+    // without is a text written by hand.
+    anatomy: newAnatomy({
+      authorship: plan ? "generated" : "user-authored",
+      createdBy: null,
+      createdAt: null,
+      tags: plan
+        ? { topics: [], economies: plan.economies, indicators: [plan.indicator.name ?? plan.indicator.id] }
+        : EMPTY_TAGS,
+    }),
     ...(startsPage ? { pageBreakBefore: true } : {}),
   };
 }
@@ -503,6 +515,10 @@ export async function resume(): Promise<boolean> {
         economies: intake.economies.join(", "),
         indicators: intake.indicators.map((indicator) => names.get(indicator.id) ?? indicator.id).join("; "),
         period: `${intake.period.from} to ${intake.period.to}`,
+        // The intake has no sources or external flag yet (not in the contract), so the choices
+        // made in this browser are kept.
+        sources: useRequestStore.getState().fields.sources ?? [],
+        externalPublishing: useRequestStore.getState().fields.externalPublishing ?? false,
       },
     });
     show(report);

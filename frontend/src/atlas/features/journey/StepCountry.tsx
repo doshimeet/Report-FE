@@ -6,7 +6,7 @@ import { messages } from "@/atlas/platform/messages";
 import { useJourneyStore } from "@/atlas/state/journey-store";
 
 import { CountryCombobox } from "./CountryCombobox";
-import { JourneyFooter, JourneyHeading } from "./JourneyParts";
+import { JourneyFooter, JourneyForm, JourneyHeading } from "./JourneyParts";
 
 const m = messages.journey;
 
@@ -32,7 +32,10 @@ export function StepCountry() {
   }
 
   return (
-    <form noValidate onSubmit={submit} className="flex flex-col gap-8">
+    <JourneyForm
+      onSubmit={submit}
+      footer={<JourneyFooter onBack={() => setStep(1)} />}
+    >
       <div className="flex max-w-xl flex-col gap-3">
         <JourneyHeading>
           <label htmlFor="journey-country">{m.countryLabel}</label>
@@ -65,7 +68,6 @@ export function StepCountry() {
           </p>
         ) : null}
       </div>
-      <JourneyFooter onBack={() => setStep(1)} />
-    </form>
+    </JourneyForm>
   );
 }

@@ -2,9 +2,10 @@
 //
 // The lens the story is read through (owner request 2026-12-10), switched in the workspace bar:
 // - "mine": what the person chose in the journey.
-// - "jobs": their economies, through the outcome areas that most directly create jobs.
+// - "jobs": the same lens as "mine" (owner, 2026-12-10: "use the rest of context from my lens"),
+//   told as Level 1, the jobs story: jobs are the North Star, and the other Scorecard results are
+//   the steps toward them, in three groups, with five sectors that can create jobs at scale.
 // - "full": every client economy and every outcome area, for the whole Entity Bank Troop.
-// PROPOSED (R-35): the jobs outcome areas below are a first reading, to confirm with the owner.
 
 import { OUTCOME_AREAS, type JourneyAnswers } from "./journey";
 
@@ -15,19 +16,17 @@ export function isLensScope(value: string): value is LensScope {
   return (LENS_SCOPES as readonly string[]).includes(value);
 }
 
-export const JOBS_OUTCOMES: readonly string[] = [
-  "More Private Investment",
-  "Sustainable Food Systems",
-  "Affordable, Reliable and Sustainable Energy for All",
-  "Digital Connectivity",
-  "Connected Communities",
-];
+/** The steps toward jobs (owner copy): foundations that make people able to work, an enabling
+ *  environment where firms start and grow, and private capital that turns opportunity into payrolls. */
+export const JOBS_STEPS = ["foundations", "enabling", "capital"] as const;
+export type JobsStep = (typeof JOBS_STEPS)[number];
 
-/** The journey's answers as the chosen lens reads them. */
+/** The five sectors with the most potential to create jobs at scale (owner copy). */
+export const JOBS_SECTORS = ["agribusiness", "manufacturing", "health", "tourism", "energy"] as const;
+export type JobsSector = (typeof JOBS_SECTORS)[number];
+
+/** The journey's answers as the chosen lens reads them. The jobs lens reads them as they are. */
 export function scopedAnswers(answers: JourneyAnswers, scope: LensScope): JourneyAnswers {
-  if (scope === "jobs") {
-    return { ...answers, outcomes: OUTCOME_AREAS.filter((area) => JOBS_OUTCOMES.includes(area)) };
-  }
   if (scope === "full") {
     return { ...answers, regions: [], groups: [], economies: [], outcomes: [...OUTCOME_AREAS], institution: "wbg" };
   }

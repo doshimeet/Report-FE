@@ -1,36 +1,44 @@
-import { useEffect, useState } from "react";
-import { X } from "lucide-react";
+import { useState } from "react";
+import { useRouter } from "next/router";
+import { Sparkles, X } from "lucide-react";
+import { Sheet, SheetClose, SheetContent, SheetTitle } from "@/components/ui/sheet";
 
 import { CanvasProvider } from "@/atlas/canvas/reactflow/CanvasControls";
 import { ReactFlowCanvas } from "@/atlas/canvas/reactflow/ReactFlowCanvas";
-import { ChatSidebar } from "@/atlas/features/chat/ChatSidebar";
 import { EvidencePanel } from "@/atlas/features/evidence/EvidencePanel";
 import { LiveNotice } from "@/atlas/live/LiveWidget";
+import { formatUsd, widgetCostUsd } from "@/atlas/domain/cost";
 import { messages } from "@/atlas/platform/messages";
+import { ROUTES } from "@/atlas/platform/routes";
 import { Button } from "@/components/ui/button";
 
 import { CanvasDock } from "./CanvasDock";
-import { ScorecardScreen } from "@/atlas/features/scorecard/ScorecardScreen";
-import { DepthScreen } from "@/atlas/features/depth/DepthScreen";
+import type { SidebarView } from "@/atlas/features/chat/WorkspaceSidebar";
+import { useViewStore } from "@/atlas/state/view-store";
+import { useFinaliseStore } from "@/atlas/state/finalise-store";
 import { EditorHeader } from "./EditorHeader";
-import { EditorSubBar } from "./EditorSubBar";
+import { PDF_HINT_ID } from "./EditorHeader";
+import { ReportFacts } from "./ReportFacts";
+import { WorkspaceLayout } from "./WorkspaceLayout";
 import { GenerateDrawer } from "./GenerateDrawer";
 import { GeneratePanel } from "./GeneratePanel";
 import { InfoPopover } from "./InfoPopover";
 import { NewReportSheet } from "./NewReportSheet";
 import { OutlinePanel } from "./OutlinePanel";
+import { OutlineReview } from "./OutlineReview";
+import { ProposalDialogs } from "./ProposalDialogs";
 import { AddTarget, PagePanel } from "./PageContext";
 import { PageLayoutPanel } from "./PageLayoutPanel";
-import { PageTemplatePanel } from "./PageTemplatePanel";
+import { TemplateGallery } from "./TemplateGallery";
 import { PrintReport } from "./PrintReport";
-import { EditorRail } from "./EditorRail";
 import { PropertiesPanel } from "./PropertiesPanel";
 import { WidgetExpandDialog } from "./WidgetExpandDialog";
-import { ReportPanel, type ReportPanelTab } from "./ReportPanel";
+import { ReportPanel } from "./ReportPanel";
 import { useEditorScreen } from "./use-editor-screen";
+import { JsonPanel } from "./JsonPanel";
+import { useUiTree } from "./use-ui-tree";
 import { WidgetPalette } from "./WidgetPalette";
 
-const CHAT_ID = "editor-chat";
 const PANEL_ID = "editor-report-panel";
 
 // The editor, laid out as: a 56px header (back, home, the request as the document title, the layout
@@ -41,32 +49,25 @@ const PANEL_ID = "editor-report-panel";
 // Properties). PROPOSED sizes (R-35): header 56px, sub-bar 38px, chat 20% (at least 17rem), panel 20rem.
 export function EditorScreen() {
   const screen = useEditorScreen();
+  // The report as live JSON: route, page, section (a row of widgets), widget (owner request 2026-12-11).
+  const uiTree = useUiTree(screen.widgets, screen.layout);
   const { flow, panes } = screen;
-  const [chatFull, setChatFull] = useState(false);
-  const [panelTab, setPanelTab] = useState<ReportPanelTab>("outline");
-  // Selecting a widget brings its properties forward (and opens the panel if it was closed). Only
-  // when the selection changes, not when the panel is toggled by hand, and not on the Add tab: a
-  // widget added from there is selected too, and the palette stays for the next one.
+  const [sidebarView, setSidebarView] = useState<SidebarView>("menu");
+  // The guided report is a flow of its own (/guided, owner request 2026-12-10); the request sheet
+  // is the form.
+  const router = useRouter();
+  const openGuided = () => void router.push(ROUTES.guided);
+  const sidebarCollapsed = useViewStore((state) => state.depthMenuCollapsed);
+  const toggleSidebar = useViewStore((state) => state.toggleDepthMenu);
+  // The right panel shows only while a widget or a page is selected; Close clears the selection
+  // (owner request 2026-12-10).
   const selectedId = screen.selectedWidget?.id ?? null;
-  const [seenSelected, setSeenSelected] = useState(selectedId);
-  if (selectedId !== seenSelected) {
-    setSeenSelected(selectedId);
-    if (selectedId !== null && panelTab !== "add") setPanelTab("properties");
-  }
-  // Selecting a page brings its context forward the same way: Properties shows the page, and the
-  // Add tab (left as it is) says new widgets go onto it.
   const selectedPage = screen.selectedPage;
-  const [seenPage, setSeenPage] = useState(selectedPage);
-  if (selectedPage !== seenPage) {
-    setSeenPage(selectedPage);
-    if (selectedPage !== null && panelTab === "outline") setPanelTab("properties");
-  }
-  const { right: panelOpen, toggleRight } = panes;
-  useEffect(() => {
-    if (selectedId !== null && !panelOpen) toggleRight();
-    // The pane preference is an external store: only a new selection opens it.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedId]);
+  const panelOpen = selectedId !== null || selectedPage !== null;
+  const openWidgets = () => {
+    setSidebarView("widgets");
+    if (sidebarCollapsed) toggleSidebar();
+  };
   const hasWidgets = screen.widgets.length > 0;
   const { run } = flow.generate;
   const generateBlocked = flow.generate.running || flow.finalise.killed;
@@ -83,14 +84,54 @@ export function EditorScreen() {
         : run.total > 0
           ? "ready"
           : "idle";
+  // J1 step 4: a run starts only after the outline and its cost are reviewed and confirmed. The
+  // page panel closes meanwhile, so the outline is drawn once (in the review).
+  const [reviewOpen, setReviewOpen] = useState(false);
+  // The start modal shows on arrival at an empty canvas, until closed or a way in is chosen.
+  const [startOpen, setStartOpen] = useState(true);
+  // J1 step 7: a review of the finalised version (SIMULATED, kept in this browser).
+  const requestReview = useFinaliseStore((state) => state.requestReview);
+  const openReview = () => {
+    screen.clearPageSelection();
+    setReviewOpen(true);
+  };
+  const reviewWidgets = screen.widgets.filter((w) => !w.hidden);
+  const reviewPages = Math.max(
+    1,
+    screen.outline.filter((group) => group.items.some((item) => !item.hidden)).length
+  );
+  const reviewCost = formatUsd(reviewWidgets.reduce((sum, w) => sum + widgetCostUsd(w.content.kind), 0));
+  const confirmReview = () => {
+    setReviewOpen(false);
+    flow.startRun();
+    setDrawerOpen(true);
+  };
   const onDockGenerate = () => {
     if (run.total === 0 && !flow.finalise.killed) {
-      flow.startRun();
-      setDrawerOpen(true);
+      openReview();
     } else {
       setDrawerOpen((open) => !open);
     }
   };
+  const outlinePanel = (
+    <OutlinePanel
+      groups={screen.outline}
+      selectedId={screen.selectedId}
+      announcement={screen.outlineAnnouncement}
+      iconFor={screen.iconFor}
+      onSelect={screen.outlineSelect}
+      onMove={screen.outlineMove}
+      onToggleHidden={screen.outlineToggleHidden}
+      onDelete={screen.deleteWidget}
+      removedNotice={screen.removedNotice}
+      onDeletePage={screen.deletePage}
+      selectedPage={screen.selectedPage}
+      onSelectPage={screen.togglePage}
+      onMovePage={screen.movePage}
+      onAddPage={screen.addBlankPage}
+      onUndo={screen.undoDelete}
+    />
+  );
   const generateLabel =
     run.total > 0 && !flow.generate.running ? messages.flow.generateAgain : messages.flow.generate;
 
@@ -115,85 +156,132 @@ export function EditorScreen() {
           onEditRequest={() => flow.form.setOpen(true)}
           newReport={flow.form.newReport}
           canExport={flow.finalise.exportReady}
-          onDownload={screen.downloadPdf}
-          readingView={screen.readingView}
-          onReadingViewChange={screen.setReadingView}
+          onDownload={screen.reportExport.download}
+          exportBusy={screen.reportExport.busy}
+          onOpenJson={() => uiTree.setOpen(!uiTree.open)}
+          jsonOpen={uiTree.open}
         />
-        {/* At a glance shows the scorecard in place of the canvas; In depth shows the canvas. The
-            top-bar switch moves between them, and the draft stays in its stores either way. */}
-        {screen.readingView === "glance" ? (
-          <main id="main" tabIndex={-1} className="min-h-0 flex-1 snap-y snap-proximity overflow-y-auto outline-none">
-            <ScorecardScreen />
-          </main>
-        ) : (
-          <DepthScreen
+        <JsonPanel state={uiTree} />
+        {/* The workspace is the left sidebar and the canvas only (owner request 2026-12-10). */}
+          <WorkspaceLayout
+            sidebarView={sidebarView}
+            onSidebarView={setSidebarView}
+            onGuided={openGuided}
+            tools={{
+              widgets: (
+                <>
+
+                    <AddTarget
+                      page={screen.pageContext}
+                      reportMode={screen.layoutMode !== "freeform"}
+                      onClear={screen.clearPageSelection}
+                    />
+                    <WidgetPalette items={screen.paletteItems} onAdd={screen.addWidget} />
+</>
+              ),
+              templates: (
+                <TemplateGallery
+                  templates={screen.pageTemplates}
+                  announcement={screen.pageTemplateAnnouncement}
+                  onApply={screen.applyPageTemplate}
+                  onBlankPage={screen.addBlankPage}
+                  pageSelected={screen.selectedPage !== null}
+                />
+              ),
+              layouts: (
+                <PageLayoutPanel
+                      layouts={screen.pageLayouts}
+                      activeId={screen.pageLayoutActive}
+                      scopeNote={screen.pageLayoutScope}
+                      announcement={screen.pageLayoutAnnouncement}
+                      onChange={screen.changePageLayout}
+                      open={screen.sectionOpen.pageLayouts}
+                      onToggle={() => screen.toggleSection("pageLayouts")}
+ bare
+                    />
+              ),
+            }}
             builder={
           <>
-        <EditorSubBar
-          panelOpen={panes.right && !chatFull}
-          onTogglePanel={() => {
-            setChatFull(false);
-            panes.toggleRight();
-          }}
-          panelId={PANEL_ID}
-          mode={screen.layoutMode}
-          status={screen.status || messages.layout.widgets(screen.widgets.length)}
-          announcement={screen.announcement}
-          canExport={flow.finalise.exportReady}
-          orientation={screen.orientation}
-          onOrientationChange={screen.changeOrientation}
-        />
 
         <CanvasProvider>
           <div className="flex min-h-0 min-w-0 flex-1">
-            <EditorRail
-              chatOpen={panes.left || chatFull}
-              chatFull={chatFull}
-              chatId={CHAT_ID}
-              onToggleChat={() => {
-                if (chatFull) setChatFull(false);
-                else panes.toggleLeft();
-              }}
-            />
-            <ChatSidebar
-              id={CHAT_ID}
-              open={panes.left}
-              full={chatFull}
-              onToggleFull={() => setChatFull((full) => !full)}
-            />
-
             <div
               id="canvas-main"
               role="region"
+              tabIndex={-1}
               aria-label={messages.depth.sections.reportBuilder.label}
-              inert={chatFull}
-              aria-hidden={chatFull || undefined}
               className="relative flex h-full min-h-0 min-w-0 flex-1 flex-col outline-none"
             >
               <div className="relative min-h-0 flex-1">
-                {!hasWidgets ? (
-                  // The empty state does not take pointer events (the canvas keeps working
-                  // underneath), except for its own button.
-                  <div className="pointer-events-none absolute inset-0 z-[1] grid place-items-center p-6">
-                    <div className="max-w-sm rounded-2xl border border-border bg-card/90 p-6 text-center shadow-sm backdrop-blur-sm">
-                      <p className="text-lg font-semibold text-ink-heading">
-                        {flow.created ? messages.newReport.canvasEmpty : messages.newReport.emptyTitle}
-                      </p>
-                      {flow.created ? null : (
-                        <>
-                          <p className="mt-1 text-base text-ink-muted">{messages.newReport.emptyBody}</p>
-                          <Button
-                            type="button"
-                            onClick={() => flow.form.setOpen(true)}
-                            className="pointer-events-auto mt-4 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-ring"
-                          >
-                            {messages.editorShell.describeReport}
-                          </Button>
-                        </>
-                      )}
+                {/* The layout announcer and the Download button's description stay outside the
+                    panel, which is closed (inert) when nothing is selected (R-19). */}
+                <div role="status" aria-live="polite" className="sr-only">
+                  {screen.announcement}
+                </div>
+                <span id={PDF_HINT_ID} className="sr-only">
+                  {flow.finalise.exportReady ? messages.print.hint : messages.print.needsFinal}
+                </span>
+                {/* The blank canvas's start (owner request 2026-12-10, after Canva's template
+                    home), as a modal over the blurred workspace: the templates as tiles and the
+                    guided request. Close it to work on the blank canvas; the sidebar keeps
+                    Templates and Guided report. It shows only while the canvas is empty, so a
+                    draft opens straight to its canvas. Radix gives the focus trap and Escape (R-21). */}
+                <Sheet open={!hasWidgets && startOpen} onOpenChange={setStartOpen}>
+                  <SheetContent
+                    side="center"
+                    aria-describedby="canvas-start-text"
+                    overlayClassName="bg-background/40 backdrop-blur-md"
+                    className="w-[min(56rem,calc(100vw-2rem))] gap-0 rounded-[28px] p-6 sm:p-8"
+                    onCloseAutoFocus={(event) => {
+                      // Opened on arrival, it has no trigger: focus goes to the canvas region.
+                      event.preventDefault();
+                      document.getElementById("canvas-main")?.focus();
+                    }}
+                  >
+                    <SheetClose asChild>
+                      <button
+                        type="button"
+                        aria-label={messages.pageTemplate.startClose}
+                        title={messages.pageTemplate.startClose}
+                        className="absolute end-4 top-4 inline-flex size-10 items-center justify-center rounded-full text-ink-muted hover:bg-tint-hover hover:text-ink-heading focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-ring"
+                      >
+                        <X aria-hidden className="size-5" />
+                      </button>
+                    </SheetClose>
+                    <SheetTitle className="px-10 text-center text-3xl leading-tight font-extrabold tracking-[-0.02em] text-ink-heading sm:text-4xl">
+                      {messages.pageTemplate.startTitle}
+                    </SheetTitle>
+                    <p id="canvas-start-text" className="mx-auto mt-2 max-w-xl text-center text-ink-muted">
+                      {messages.pageTemplate.startText}
+                    </p>
+                    <div className="mt-4 flex justify-center">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          // The guided report is a flow of its own (/guided).
+                          setStartOpen(false);
+                          openGuided();
+                        }}
+                        className="inline-flex h-10 items-center gap-2 rounded-full border border-line bg-card px-4 text-sm font-semibold text-ink-heading hover:bg-tint-hover focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-ring"
+                      >
+                        <Sparkles aria-hidden className="size-4 text-primary" />
+                        {messages.pageTemplate.guided}
+                        <span className="font-normal text-ink-muted">· {messages.pageTemplate.guidedHint}</span>
+                      </button>
                     </div>
-                  </div>
-                ) : null}
+                    <h3 className="mt-6 mb-3 text-lg font-bold text-ink-heading">{messages.pageTemplate.startTemplates}</h3>
+                    <TemplateGallery
+                      templates={screen.pageTemplates}
+                      onApply={(id) => {
+                        setStartOpen(false);
+                        screen.applyPageTemplate(id);
+                      }}
+                      columns={3}
+                      showBlank={false}
+                    />
+                  </SheetContent>
+                </Sheet>
                 <ReactFlowCanvas
                   widgets={screen.canvasWidgets}
                   selectedId={screen.selectedId}
@@ -217,7 +305,7 @@ export function EditorScreen() {
                   placeholders={screen.canvasLayout.placeholders}
                   renderPlaceholder={screen.renderPlaceholder}
                   reveal={screen.revealRequest}
-                  refitKey={`${panes.key}${chatFull ? 1 : 0}${screen.layout.pages.length}`}
+                  refitKey={`${panes.key}${screen.layout.pages.length}`}
                 />
               </div>
 
@@ -311,9 +399,14 @@ export function EditorScreen() {
                         failedNote={flow.generate.failedNote}
                         running={flow.generate.running}
                         simulated={flow.generate.simulated}
-                        onGenerate={flow.generate.canGenerate ? flow.startRun : undefined}
+                        onGenerate={flow.generate.canGenerate ? openReview : undefined}
                         generateLabel={generateLabel}
-                        finalise={{ ...flow.finalise, onDownload: screen.downloadPdf }}
+                        finalise={{
+                          ...flow.finalise,
+                          onDownload: screen.reportExport.download,
+                          exportBusy: screen.reportExport.busy,
+                          onRequestReview: requestReview,
+                        }}
                       />
                     </GenerateDrawer>
                   ),
@@ -328,83 +421,36 @@ export function EditorScreen() {
 
             </div>
 
-            {chatFull ? null : (
-              <ReportPanel
-                id={PANEL_ID}
-                open={panes.right}
-                tab={panelTab}
-                onTab={setPanelTab}
-                outline={
-                  <OutlinePanel
-                    groups={screen.outline}
-                    selectedId={screen.selectedId}
-                    announcement={screen.outlineAnnouncement}
-                    iconFor={screen.iconFor}
-                    onSelect={screen.outlineSelect}
-                    onMove={screen.outlineMove}
-                    onToggleHidden={screen.outlineToggleHidden}
-                    onDelete={screen.deleteWidget}
-                    removedNotice={screen.removedNotice}
-                    onDeletePage={screen.deletePage}
-                    selectedPage={screen.selectedPage}
-                    onSelectPage={screen.togglePage}
-                    onMovePage={screen.movePage}
-                    onAddPage={screen.addBlankPage}
-                    onUndo={screen.undoDelete}
+              <ReportPanel id={PANEL_ID} open={panelOpen} onClose={screen.clearPageSelection}>
+                {/* By selection (owner request 2026-12-10): a widget shows its own properties; a
+                    page shows the report's pages, widgets and orientation, and the outline. */}
+                {screen.pageContext && !screen.selectedWidget ? (
+                  <PagePanel
+                    page={screen.pageContext}
+                    facts={
+                      <ReportFacts
+                        mode={screen.layoutMode}
+                        status={screen.status || messages.layout.widgets(screen.widgets.length)}
+                        orientation={screen.orientation}
+                        onOrientationChange={screen.changeOrientation}
+                      />
+                    }
+                    outline={outlinePanel}
+                    onAddHere={openWidgets}
+                    onDelete={() => {
+                      const page = selectedPage === null ? undefined : screen.layout.pages[selectedPage];
+                      if (page) screen.deletePage(page.index + 1, page.widgetIds);
+                    }}
                   />
-                }
-                add={
-                  <>
-                    <AddTarget
-                      page={screen.pageContext}
-                      reportMode={screen.layoutMode !== "freeform"}
-                      onClear={screen.clearPageSelection}
-                    />
-                    <WidgetPalette items={screen.paletteItems} onAdd={screen.addWidget} />
-                    <PageLayoutPanel
-                      layouts={screen.pageLayouts}
-                      activeId={screen.pageLayoutActive}
-                      scopeNote={screen.pageLayoutScope}
-                      announcement={screen.pageLayoutAnnouncement}
-                      onChange={screen.changePageLayout}
-                      open={screen.sectionOpen.pageLayouts}
-                      onToggle={() => screen.toggleSection("pageLayouts")}
-                    />
-                    <PageTemplatePanel
-                      templates={screen.pageTemplates}
-                      announcement={screen.pageTemplateAnnouncement}
-                      onApply={screen.applyPageTemplate}
-                      onBlankPage={screen.addBlankPage}
-                      pageSelected={screen.selectedPage !== null}
-                      open={screen.sectionOpen.pageTemplates}
-                      onToggle={() => screen.toggleSection("pageTemplates")}
-                    />
-                  </>
-                }
-                properties={
-                  screen.pageContext && !screen.selectedWidget ? (
-                    <PagePanel
-                      page={screen.pageContext}
-                      onSelectWidget={screen.outlineSelect}
-                      onAddHere={() => setPanelTab("add")}
-                      onDelete={() => {
-                        const page = selectedPage === null ? undefined : screen.layout.pages[selectedPage];
-                        if (page) screen.deletePage(page.index + 1, page.widgetIds);
-                      }}
-                      onClear={screen.clearPageSelection}
-                    />
-                  ) : (
-                    <PropertiesPanel widget={screen.selectedWidget} onChange={screen.updateSelected} />
-                  )
-                }
-              />
-            )}
+                ) : (
+                  <PropertiesPanel widget={screen.selectedWidget} onChange={screen.updateSelected} />
+                )}
+              </ReportPanel>
           </div>
         </CanvasProvider>
           </>
             }
           />
-        )}
       </div>
       <NewReportSheet
         open={flow.form.open}
@@ -418,7 +464,18 @@ export function EditorScreen() {
         pending={flow.form.pending}
         failure={flow.form.failure}
       />
+      <OutlineReview
+        open={reviewOpen}
+        onOpenChange={setReviewOpen}
+        outline={reviewOpen ? outlinePanel : null}
+        widgets={reviewWidgets.length}
+        pages={reviewPages}
+        cost={reviewCost}
+        again={run.total > 0}
+        onConfirm={confirmReview}
+      />
       <EvidencePanel />
+      <ProposalDialogs />
       <WidgetExpandDialog
         widget={screen.expandedWidget}
         onClose={screen.closeExpanded}
@@ -431,7 +488,12 @@ export function EditorScreen() {
         layout={screen.printLayout}
         renderWidget={screen.renderPrintWidget}
         emptyMessage={screen.printEmptyMessage}
+        doc={screen.reportExport.doc}
       />
+      {/* Word and PowerPoint are made in the browser: their progress and result, said politely. */}
+      <div role="status" aria-live="polite" className="sr-only">
+        {screen.reportExport.status}
+      </div>
     </>
   );
 }

@@ -1,9 +1,12 @@
 import { memo, type ReactNode } from "react";
 
 import type { LayoutResult, PageFrame } from "@/atlas/domain/layout";
+import { FRONT_PAGES, type ExportDocument } from "@/atlas/domain/report-export";
 import { widgetHeight, widgetWidth, type WidgetModel } from "@/atlas/domain/widget";
 
-import { PageSheet } from "./PageSheet";
+import { StaticChartsContext } from "@/components/ui/charts/static-charts";
+
+import { PrintContents, PrintCover, PrintFooter, PrintHeader } from "./PrintChrome";
 
 // CLIENT-SIDE STOPGAP for the PDF export. The real export is a server job (Spec F9; the contract is
 // open, R-39). Until it exists, this renders the whole report as multi-page sheets, always, whatever
@@ -17,7 +20,10 @@ import { PageSheet } from "./PageSheet";
 // R-11: a hidden widget is excluded from outputs. The caller passes the VISIBLE widgets only and
 // computes the layout from them, so hidden widgets leave no gap. If none is visible, one empty page
 // is printed with `emptyMessage`.
-// TODO (R-36): export is PDF only. Do not add other formats here.
+// Owner request 2026-12-10 (overrides R-36 "Export is PDF only"): the printed PDF starts with a cover
+// and a contents page and has a header and footer on every report page (PrintChrome), the same
+// structure as the Word file. Word and PowerPoint capture each widget from this copy as a picture
+// (`data-print-widget`, see export/capture.ts), so all three show the same widgets.
 
 type RenderWidget = (widget: WidgetModel, selected: boolean) => ReactNode;
 
@@ -38,6 +44,7 @@ const PrintWidget = memo(
   }) {
     return (
       <div
+        data-print-widget={widget.id}
         style={{
           position: "absolute",
           insetInlineStart: left,
@@ -61,19 +68,21 @@ const PrintWidget = memo(
     a.widget.description === b.widget.description &&
     a.widget.citation === b.widget.citation &&
     a.widget.isSample === b.widget.isSample &&
+    // Generate clears `proposed` and may keep the same content object, so it is compared too.
+    a.widget.proposed === b.widget.proposed &&
     a.widget.content === b.widget.content
 );
 
 function PrintPage({
   page,
-  pageCount,
+  doc,
   widgets,
   layout,
   renderWidget,
   emptyMessage,
 }: {
   page: PageFrame;
-  pageCount: number;
+  doc: ExportDocument;
   emptyMessage: string;
   widgets: Map<string, WidgetModel>;
   layout: LayoutResult;
@@ -90,7 +99,12 @@ function PrintPage({
       }}
       className="border border-border bg-card"
     >
-      <PageSheet page={page} pageCount={pageCount} emptyText={emptyMessage} />
+      <PrintHeader doc={doc} />
+      {page.widgetIds.length === 0 ? (
+        <p className="absolute inset-0 grid place-items-center p-16 text-center text-lg text-ink-muted">
+          {emptyMessage}
+        </p>
+      ) : null}
       {page.widgetIds.map((id) => {
         const widget = widgets.get(id);
         const position = layout.positions[id];
@@ -106,6 +120,7 @@ function PrintPage({
           />
         );
       })}
+      <PrintFooter doc={doc} number={page.index + 1 + FRONT_PAGES} />
     </section>
   );
 }
@@ -115,7 +130,10 @@ export function PrintReport({
   layout,
   renderWidget,
   emptyMessage,
+  doc,
 }: {
+  /** The cover, contents and page chrome, shared with the Word and PowerPoint files. */
+  doc: ExportDocument;
   /** The visible widgets only (R-11). */
   widgets: WidgetModel[];
   /** Must be `computeLayout(widgets, "multi")` for those same visible widgets. */
@@ -132,19 +150,24 @@ export function PrintReport({
     ? `@page { size: ${first.size.width}px ${first.size.height}px; margin: 0; }`
     : "";
   return (
-    <div data-print-report aria-hidden="true" inert>
-      <style>{pageRule}</style>
-      {layout.pages.map((page) => (
-        <PrintPage
-          key={page.id}
-          page={page}
-          pageCount={layout.pageCount}
-          widgets={byId}
-          layout={layout}
-          renderWidget={renderWidget}
-          emptyMessage={emptyMessage}
-        />
-      ))}
-    </div>
+    // Charts here draw without animation: off-screen, it never runs and they stayed empty.
+    <StaticChartsContext.Provider value={true}>
+      <div data-print-report aria-hidden="true" inert>
+        <style>{pageRule}</style>
+        {first ? <PrintCover doc={doc} size={first.size} /> : null}
+        {first ? <PrintContents doc={doc} size={first.size} /> : null}
+        {layout.pages.map((page) => (
+          <PrintPage
+            key={page.id}
+            page={page}
+            doc={doc}
+            widgets={byId}
+            layout={layout}
+            renderWidget={renderWidget}
+            emptyMessage={emptyMessage}
+          />
+        ))}
+      </div>
+    </StaticChartsContext.Provider>
   );
 }

@@ -3,7 +3,7 @@
 // SIMULATION: no backend exists, so the generation run is played by
 // timers.
 //
-// The draft starts empty. The new-report modal opens first: step 1 is the request and persona
+// The draft starts as one blank page. The new-report modal, opened from the Guided report item: step 1 is the request and persona
 // preset, step 2 the clarifying questions. Confirming step 2 creates the report context and loads
 // the sample report onto the canvas.
 
@@ -23,9 +23,11 @@ import {
 import {
   PERSONAS,
   REPORT_TYPES,
+  SOURCES,
   fieldLabelFor,
 } from "@/atlas/domain/request";
 import type { WidgetModel } from "@/atlas/domain/widget";
+import { anatomyAfterGeneration, anatomyOf } from "@/atlas/domain/widget-anatomy";
 import { messages } from "@/atlas/platform/messages";
 import { useGenerationStore } from "@/atlas/state/generation-store";
 import { useRequestStore } from "@/atlas/state/request-store";
@@ -51,6 +53,8 @@ export function useFlow(widgets: WidgetModel[]) {
   const loadReport = useCallback(() => {
     if (loaded.current) return;
     loaded.current = true;
+    // Pages already built from templates or widgets are kept: the request is made, nothing replaced.
+    if (useDraftStore.getState().widgets.length > 0) return;
     loadWidgets(createProposal(fields.reportTypeId));
     setLayoutMode("multi");
   }, [loadWidgets, setLayoutMode, fields.reportTypeId]);
@@ -63,13 +67,8 @@ export function useFlow(widgets: WidgetModel[]) {
     setFormOpenState(open);
   }, []);
 
-  // The modal opens by itself the first time, so the request comes before the canvas.
-  const autoOpened = useRef(false);
-  useEffect(() => {
-    if (autoOpened.current || created) return;
-    autoOpened.current = true;
-    setFormOpen(true);
-  }, [created, setFormOpen]);
+  // The modal no longer opens by itself (owner request 2026-12-10): the workspace starts on a blank
+  // canvas, and the request is the Guided report in the left menu (or the header's Request button).
 
   // The "Get started" journey already made the request: load its proposed pages once, with no form.
   useEffect(() => {
@@ -100,6 +99,16 @@ export function useFlow(widgets: WidgetModel[]) {
         { label: messages.request.toneLength, value: fields.toneLength },
         { label: messages.request.economies, value: fields.economies },
         { label: messages.request.period, value: fields.period },
+        {
+          label: messages.request.sources,
+          value: SOURCES.filter((s) => (fields.sources ?? []).includes(s.id))
+            .map((s) => s.label)
+            .join(", "),
+        },
+        {
+          label: messages.request.external,
+          value: fields.externalPublishing ? messages.request.externalYes : messages.request.externalNo,
+        },
       ],
     };
   }, [fields]);
@@ -125,7 +134,8 @@ export function useFlow(widgets: WidgetModel[]) {
     (id: string) => {
       const widget = useDraftStore.getState().widgets.find((w) => w.id === id);
       if (!widget) return;
-      const context = sampleContext(useRequestStore.getState().fields);
+      const fields = useRequestStore.getState().fields;
+      const context = sampleContext(fields);
       // Only a widget that has no data yet is filled, so a later run never replaces numbers the user
       // has edited (R-13: never overwrite silently).
       const content =
@@ -137,6 +147,20 @@ export function useFlow(widgets: WidgetModel[]) {
       updateWidget(id, {
         proposed: false,
         content,
+        // A filled widget is generated content at a new version (R-14: generation complete), with
+        // fresh data and tags from the request. SIMULATED version id until the server mints them.
+        anatomy: anatomyAfterGeneration(anatomyOf(widget), {
+          versionId: crypto.randomUUID(),
+          at: new Date().toISOString(),
+          tags: {
+            topics: [],
+            economies: context.economies.map((e) => e.name),
+            indicators: fields.indicators
+              .split(",")
+              .map((name) => name.trim())
+              .filter((name) => name !== ""),
+          },
+        }),
         ...(widget.description.trim()
           ? {}
           : {

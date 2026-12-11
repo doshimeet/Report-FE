@@ -1,3 +1,4 @@
+import { Check, Plus } from "lucide-react";
 import { cn } from "cn";
 
 import type { DepthWidget } from "@/atlas/domain/depth-widgets";
@@ -21,8 +22,20 @@ function model(widget: DepthWidget): WidgetModel {
 
 // The widgets of an In depth section, drawn read-only with the editor's widget bodies, in a grid
 // that fills the section (two columns from 1024px; a wide widget takes both). The figures are
-// sample data and say so under the grid (R-37). Presentational (R-27).
-export function DepthWidgetGrid({ widgets, className }: { widgets: DepthWidget[]; className?: string }) {
+// sample data and say so under the grid (R-37). Each card can be added to the report (`onAdd`); one
+// that is in the report says so with a tick and the words, not colour alone (R-20). Presentational
+// (R-27): what is added comes from the caller.
+export function DepthWidgetGrid({
+  widgets,
+  className,
+  added,
+  onAdd,
+}: {
+  widgets: DepthWidget[];
+  className?: string;
+  added?: ReadonlySet<string>;
+  onAdd?: (widget: DepthWidget) => void;
+}) {
   return (
     <div className={cn("flex min-h-0 flex-1 flex-col gap-3", className)}>
       <div className="grid min-h-0 flex-1 auto-rows-fr gap-5 lg:grid-cols-2">
@@ -36,7 +49,16 @@ export function DepthWidgetGrid({ widgets, className }: { widgets: DepthWidget[]
               data-tone={cardToneFor(data.content.kind)}
               className={cn("widget-card flex min-h-0 flex-col gap-3 p-5", widget.wide && "lg:col-span-2")}
             >
-              <h3 className="text-sm font-bold text-ink-heading">{widget.title}</h3>
+              <div className="flex items-start justify-between gap-3">
+                <h3 className="pt-1.5 text-sm font-bold text-ink-heading">{widget.title}</h3>
+                {onAdd ? (
+                  <AddButton
+                    title={widget.title}
+                    inReport={added?.has(widget.id) ?? false}
+                    onAdd={() => onAdd(widget)}
+                  />
+                ) : null}
+              </div>
               <div className="min-h-[12rem] min-w-0 flex-1">
                 <Body widget={data} />
               </div>
@@ -51,5 +73,29 @@ export function DepthWidgetGrid({ widgets, className }: { widgets: DepthWidget[]
         {messages.depth.sampleNote}
       </p>
     </div>
+  );
+}
+
+// Once the widget is in the report the button stays focusable but does nothing (aria-disabled), so
+// focus is not lost from under a keyboard user who has just pressed it.
+function AddButton({ title, inReport, onAdd }: { title: string; inReport: boolean; onAdd: () => void }) {
+  const m = messages.depth;
+  return (
+    <button
+      type="button"
+      aria-disabled={inReport || undefined}
+      aria-label={inReport ? m.addedToReportLabel(title) : m.addToReportLabel(title)}
+      onClick={inReport ? undefined : onAdd}
+      className={cn(
+        "inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full px-3 text-xs font-bold whitespace-nowrap transition-colors",
+        "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring focus-visible:outline-solid",
+        inReport
+          ? "cursor-default border border-navy/30 bg-card text-ink-heading"
+          : "bg-navy text-white hover:bg-navy-2"
+      )}
+    >
+      {inReport ? <Check aria-hidden className="size-3.5" strokeWidth={3} /> : <Plus aria-hidden className="size-3.5" />}
+      {inReport ? m.addedToReport : m.addToReport}
+    </button>
   );
 }

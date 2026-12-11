@@ -6,7 +6,7 @@
 // FIXTURE (R-26): roles, regions, groups, outcome areas and institutions belong in /config. The
 // lists are the owner's, with the spelling of names corrected (see the final report of the change).
 
-import { PERSONAS, type RequestFields } from "./request";
+import { DEFAULT_SOURCES, PERSONAS, type RequestFields } from "./request";
 
 export interface JourneyOption {
   id: string;
@@ -266,5 +266,7 @@ export function requestFromJourney(answers: JourneyAnswers): RequestFields {
     economies: answers.economies.join(", ") || answers.country,
     indicators: "",
     period: "2019 to 2023",
+    sources: [...DEFAULT_SOURCES],
+    externalPublishing: false,
   };
 }

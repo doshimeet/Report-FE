@@ -7,7 +7,7 @@
 
 import type { DepthSectionId } from "./depth";
 import { tileForName } from "./tile-map";
-import type { WidgetContent } from "./widget";
+import { ADD_ORIGIN, lowestFreeY, type WidgetContent, type WidgetDraft, type WidgetModel, type WidgetSize } from "./widget";
 
 export interface DepthWidget {
   id: string;
@@ -195,4 +195,37 @@ export function depthWidgets({ economies, outcomes, year }: DepthWidgetInput): P
       },
     ],
   };
+}
+
+// "Add to report" (owner request 2026-12-10): an In depth widget is copied to the end of the report
+// with its content as it is (still sample data, R-37). Its id starts with the depth widget's id, so
+// the section can tell it is already in the report, and stops telling once it is deleted there.
+const REPORT_PREFIX = "depth:";
+
+export function reportWidgetFrom(
+  widget: DepthWidget,
+  base: WidgetDraft & { height?: number },
+  size: WidgetSize,
+  existing: WidgetModel[],
+  unique: string
+): WidgetModel {
+  return {
+    ...base,
+    id: `${REPORT_PREFIX}${widget.id}:${unique}`,
+    position: { x: ADD_ORIGIN.x, y: lowestFreeY(existing) },
+    size: widget.wide ? "full" : size,
+    title: widget.title,
+    content: widget.content,
+    isSample: true,
+    hidden: false,
+  };
+}
+
+/** The ids of the In depth widgets that are in the report now. */
+export function depthIdsInReport(widgets: WidgetModel[]): Set<string> {
+  const ids = new Set<string>();
+  for (const w of widgets) {
+    if (w.id.startsWith(REPORT_PREFIX)) ids.add(w.id.slice(REPORT_PREFIX.length).split(":")[0] ?? "");
+  }
+  return ids;
 }

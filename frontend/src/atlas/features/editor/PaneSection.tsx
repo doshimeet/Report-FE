@@ -20,6 +20,7 @@ export function PaneSection({
   onToggle,
   announcement,
   children,
+  bare = false,
 }: {
   title: string;
   /** Current state shown next to the title (visible, and part of the button's name). */
@@ -29,8 +30,22 @@ export function PaneSection({
   /** Text for the polite live region. One new text per action (R-19). */
   announcement?: string;
   children: ReactNode;
+  /** No heading, border or folding: the content alone, for a place that names it already (the
+   *  left sidebar's Templates and Layouts views). */
+  bare?: boolean;
 }) {
   const baseId = useId();
+  if (bare)
+    return (
+      <div className="flex min-w-0 flex-col gap-3 px-1">
+        {children}
+        {announcement !== undefined ? (
+          <div role="status" aria-live="polite" className="sr-only">
+            {announcement}
+          </div>
+        ) : null}
+      </div>
+    );
   const buttonId = `${baseId}-button`;
   const regionId = `${baseId}-region`;
 

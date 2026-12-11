@@ -6,6 +6,8 @@ export const ROUTES = {
   /** The workspace: the report canvas editor. */
   workspace: "/workspace",
   start: "/start",
+  /** The guided report, one step at a time (owner request 2026-12-10). */
+  guided: "/guided",
   reports: "/reports",
   chat: "/chat",
 } as const;

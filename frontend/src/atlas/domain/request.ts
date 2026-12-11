@@ -24,6 +24,28 @@ export const PERSONAS: readonly RequestOption[] = [
   { id: "custom", label: "Custom" },
 ];
 
+/** A data source the report may draw on. `access` says whether its content can leave the
+ *  organisation: an internal source keeps the report on the internal route. */
+export interface SourceOption extends RequestOption {
+  access: "public" | "internal";
+}
+
+/** FIXTURE for /config sources (R-26): the server will list the enabled sources. */
+export const SOURCES: readonly SourceOption[] = [
+  { id: "data360", label: "Data360", access: "public" },
+  { id: "wdi", label: "World Development Indicators", access: "public" },
+  { id: "uploads", label: "Your uploaded documents", access: "internal" },
+];
+
+export const DEFAULT_SOURCES: readonly string[] = ["data360", "wdi"];
+
+/** The chosen sources that cannot go on the external route (J1 step 2). Empty when the report is
+ *  not meant for external publishing, or every chosen source is public. */
+export function sourcesBlockingExternal(fields: Pick<RequestFields, "sources" | "externalPublishing">): SourceOption[] {
+  if (!fields.externalPublishing) return [];
+  return SOURCES.filter((s) => s.access === "internal" && (fields.sources ?? []).includes(s.id));
+}
+
 export interface RequestFields {
   request: string;
   reportTypeId: string;
@@ -33,6 +55,11 @@ export interface RequestFields {
   economies: string;
   indicators: string;
   period: string;
+  /** Ids of the enabled sources (J1 step 2). Absent in requests saved before it existed. */
+  sources: string[];
+  /** "Intended for external publishing" (J1 step 2). Marks intent only: the route is computed by
+   *  the server from the sources. */
+  externalPublishing: boolean;
 }
 
 /** SAMPLE request, taken from the owner's reference screen so the flow can be demonstrated. */
@@ -45,6 +72,8 @@ export const SAMPLE_REQUEST: RequestFields = {
   economies: "Kenya",
   indicators: "",
   period: "2019 to 2023",
+  sources: [...DEFAULT_SOURCES],
+  externalPublishing: false,
 };
 
 /** An empty request, with the first report type and persona chosen. */
@@ -57,6 +86,8 @@ export const EMPTY_REQUEST: RequestFields = {
   economies: "",
   indicators: "",
   period: "",
+  sources: [...DEFAULT_SOURCES],
+  externalPublishing: false,
 };
 
 // The dropdowns of the request form (owner request 2026-12-09). The form still stores plain text, in

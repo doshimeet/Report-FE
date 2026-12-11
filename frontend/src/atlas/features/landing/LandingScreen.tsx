@@ -8,6 +8,7 @@ import { AppBar } from "@/atlas/features/shell/AppBar";
 import { AppFooter } from "@/atlas/features/shell/AppFooter";
 
 import { EditorBand } from "./EditorBand";
+import { GuidedBand } from "./GuidedBand";
 import { LandingHero } from "./LandingHero";
 import { ValueStatements } from "./ValueStatements";
 
@@ -33,6 +34,7 @@ export function LandingScreen() {
       </AppBar>
       <main id="main" className="flex-1">
         <LandingHero />
+        {signedIn ? <GuidedBand /> : null}
         <ValueStatements />
         <EditorBand />
       </main>

@@ -6,6 +6,7 @@ import {
   YAxis,
   ZAxis,
 } from "recharts"
+import { useChartAnimation } from "./static-charts"
 
 import {
   ChartContainer,
@@ -31,6 +32,7 @@ export function ScatterChartView({
   yLabel: string
   ariaLabel: string
 }) {
+  const animate = useChartAnimation()
   const config = {
     points: { label: ariaLabel, color: "var(--chart-1)" },
   } satisfies ChartConfig
@@ -64,7 +66,7 @@ export function ScatterChartView({
           cursor={{ strokeDasharray: "3 3" }}
           content={<ChartTooltipContent hideLabel />}
         />
-        <Scatter data={data} fill="var(--color-points)" />
+        <Scatter isAnimationActive={animate} data={data} fill="var(--color-points)" />
       </ScatterChart>
     </ChartContainer>
   )

@@ -69,7 +69,7 @@ export function WidgetStateBody({
         : messages.generation.loadingBody;
 
   return (
-    <div className="flex h-full flex-col gap-4 rounded-[var(--widget-radius-inner)] border border-line bg-tint-hover p-4">
+    <div className="flex h-full flex-col gap-2.5 rounded-[var(--widget-radius-inner)] border border-line bg-tint-hover p-2">
       <p className="flex items-center gap-2 text-base font-semibold text-info">
         <Icon
           aria-hidden

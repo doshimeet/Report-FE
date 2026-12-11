@@ -7,10 +7,14 @@ import { messages } from "@/atlas/platform/messages";
 // report and what it will hold, never a value (R-09, R-37). Text and an icon, not colour alone (R-20).
 export function WidgetProposedBody({ kind }: { kind: WidgetKind }) {
   return (
-    <div className="flex h-full flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-line bg-tint-hover p-4 text-center">
+    <div className="flex h-full flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-line bg-tint-hover p-2 text-center">
       <CircleDashed aria-hidden className="size-6 text-ink-muted" />
-      <p className="text-base font-semibold text-ink">{messages.widget.proposedTitle(messages.kinds[kind].label)}</p>
-      <p className="text-sm text-ink-muted">{messages.widget.proposedBody}</p>
+      {/* One short line (owner request 2026-12-10). The kind stays for screen readers, and the
+          footer's Proposed pill still marks the widget (R-37). */}
+      <p className="text-sm font-medium text-ink-muted">
+        <span className="sr-only">{messages.widget.proposedTitle(messages.kinds[kind].label)}. </span>
+        {messages.widget.proposedEmpty}
+      </p>
     </div>
   );
 }

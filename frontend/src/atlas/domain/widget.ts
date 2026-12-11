@@ -3,6 +3,7 @@
 import type { ApiType, ApiWidget } from "@/atlas/services";
 
 import type { TextBlock } from "./rich-text";
+import type { WidgetAnatomy } from "./widget-anatomy";
 
 // The last four are the types of the API. They are made there, not in the browser.
 // "line", "area", "stat", "stats", "datatable" and "map" are sample-data kinds like bar and pie (no API type
@@ -97,11 +98,16 @@ export interface WidgetModel {
    *  no two widgets overlap. Ignored in freeform, which has its own `position`. A layout change,
    *  never a widget version (R-14). */
   placement?: Point;
+  /** The widget anatomy (design section 6.3): version, authorship, who created and verified it,
+   *  freshness, classification, quality, tags and analytics. See widget-anatomy.ts. The draft store
+   *  sets it on every widget it receives; it is absent only on fixtures and data saved before it
+   *  existed, which `anatomyOf` reads safely. */
+  anatomy?: WidgetAnatomy;
 }
 
 /** The fields a user can edit from the properties panel. */
 export type WidgetPatch = Partial<
-  Pick<WidgetModel, "title" | "description" | "citation" | "size" | "content" | "proposed" | "width" | "height" | "placement">
+  Pick<WidgetModel, "title" | "description" | "citation" | "size" | "content" | "proposed" | "width" | "height" | "placement" | "anatomy">
 >;
 
 /** What a registry entry supplies when a widget is created. */
@@ -139,6 +145,18 @@ export function widgetWidth(widget: Pick<WidgetModel, "size" | "width">): number
 /** The height a widget is drawn at: its custom height, else the default. */
 export function widgetHeight(widget: Pick<WidgetModel, "height">): number {
   return widget.height ?? WIDGET_HEIGHT;
+}
+
+// PROPOSED (R-35): a widget added with a button instead of dropped lands in the left column,
+// below the lowest existing widget, so it never covers another one.
+export const ADD_ORIGIN: Point = { x: 40, y: 40 };
+
+/** The first free y below every existing widget (the Add button, page templates and In depth). */
+export function lowestFreeY(widgets: WidgetModel[]): number {
+  return widgets.reduce(
+    (edge, w) => Math.max(edge, w.position.y + widgetHeight(w) + WIDGET_GAP),
+    ADD_ORIGIN.y
+  );
 }
 
 function nearestSize(width: number): WidgetSize {
@@ -201,6 +219,32 @@ export function cardToneFor(kind: WidgetKind): CardTone {
       return "plain";
     default:
       return "inset";
+  }
+}
+
+/** The soft background family of a widget card on the canvas (owner request 2026-12-10), the same
+ *  five hues as the template gallery tiles: text blue, charts lilac, parts and places rose, figures
+ *  peach, tables mint. The print copy ignores it. */
+export type WidgetHue = "sky" | "lilac" | "peach" | "mint" | "rose";
+
+export function widgetHueFor(kind: WidgetKind): WidgetHue {
+  switch (kind) {
+    case "text":
+    case "richtext":
+    case "narrative":
+      return "sky";
+    case "pie":
+    case "map":
+      return "rose";
+    case "stat":
+    case "stats":
+    case "kpi":
+      return "peach";
+    case "datatable":
+    case "table":
+      return "mint";
+    default:
+      return "lilac";
   }
 }
 

@@ -1,4 +1,5 @@
 import { Area, AreaChart, CartesianGrid, Line, LineChart, XAxis, YAxis } from "recharts"
+import { useChartAnimation } from "./static-charts"
 
 import {
   ChartContainer,
@@ -25,6 +26,7 @@ export function LineChartView({
   ariaLabel: string
   filled?: boolean
 }) {
+  const animate = useChartAnimation()
   const config = {
     value: { label: valueLabel, color: "var(--chart-1)" },
   } satisfies ChartConfig
@@ -49,6 +51,7 @@ export function LineChartView({
         <AreaChart data={data} accessibilityLayer>
           {axes}
           <Area
+            isAnimationActive={animate}
             dataKey="value"
             type="monotone"
             stroke="var(--color-value)"
@@ -61,6 +64,7 @@ export function LineChartView({
         <LineChart data={data} accessibilityLayer>
           {axes}
           <Line
+            isAnimationActive={animate}
             dataKey="value"
             type="monotone"
             stroke="var(--color-value)"

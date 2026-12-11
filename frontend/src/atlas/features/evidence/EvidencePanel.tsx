@@ -3,6 +3,7 @@
 import { Check, ExternalLink, X } from "lucide-react";
 
 import { buildEvidence } from "@/atlas/domain/evidence";
+import { anatomyOf } from "@/atlas/domain/widget-anatomy";
 import { formatDateTime } from "@/atlas/features/evidence/format";
 import { useLiveEvidence } from "@/atlas/live/LiveWidget";
 import { messages } from "@/atlas/platform/messages";
@@ -32,6 +33,27 @@ export function EvidencePanel() {
         [m.fieldSource, record.source],
         [m.fieldRetrieved, formatDateTime(record.retrievedAt)],
         [m.fieldMethodology, record.methodology],
+      ]
+    : [];
+
+  // Who made the widget and how fresh it is (design 6.3). Fields the server has not sent say so.
+  const anatomy = widget ? anatomyOf(widget) : null;
+  const provenance: [string, string][] = anatomy
+    ? [
+        [m.fieldAuthorship, m.authorship[anatomy.authorship]],
+        [
+          m.fieldCreatedBy,
+          anatomy.createdBy
+            ? m.createdBy(anatomy.createdBy.name, anatomy.createdAt ? formatDateTime(anatomy.createdAt) : "")
+            : m.unknownPerson,
+        ],
+        [m.fieldVerifiedBy, anatomy.verifiedBy?.name ?? m.notReviewed],
+        [
+          m.fieldRefreshed,
+          anatomy.lastRefreshedAt ? formatDateTime(anatomy.lastRefreshedAt) : m.notRefreshed,
+        ],
+        // A short form of the id: enough to tell versions apart.
+        [m.fieldVersion, anatomy.versionId ? anatomy.versionId.slice(0, 8) : m.noVersion],
       ]
     : [];
 
@@ -81,6 +103,22 @@ export function EvidencePanel() {
               </div>
             </dl>
             {record.isFixture ? <p className="text-xs text-muted-foreground">{m.fixtureNote}</p> : null}
+            {provenance.length > 0 ? (
+              <section aria-labelledby="evidence-provenance" className="flex flex-col gap-2 border-t border-border pt-4">
+                <h3 id="evidence-provenance" className="text-sm font-semibold">
+                  {m.provenanceTitle}
+                </h3>
+                <dl className="grid grid-cols-[7rem_1fr] gap-x-3 gap-y-2 text-sm">
+                  {provenance.map(([label, value]) => (
+                    <div key={label} className="contents">
+                      <dt className="font-medium text-muted-foreground uppercase">{label}</dt>
+                      <dd className="font-medium">{value}</dd>
+                    </div>
+                  ))}
+                </dl>
+                {anatomy?.versionId ? <p className="text-xs text-muted-foreground">{m.versionNote}</p> : null}
+              </section>
+            ) : null}
             <p className="text-xs text-muted-foreground">{m.meaning}</p>
           </div>
         ) : null}

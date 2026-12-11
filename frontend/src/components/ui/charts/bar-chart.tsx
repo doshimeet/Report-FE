@@ -1,4 +1,5 @@
 import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from "recharts"
+import { useChartAnimation } from "./static-charts"
 
 import {
   ChartContainer,
@@ -21,6 +22,7 @@ export function BarChartView({
   valueLabel: string
   ariaLabel: string
 }) {
+  const animate = useChartAnimation()
   const config = {
     value: { label: valueLabel, color: "var(--chart-1)" },
   } satisfies ChartConfig
@@ -37,7 +39,7 @@ export function BarChartView({
         <XAxis dataKey="label" tickLine={false} axisLine={false} tickMargin={8} />
         <YAxis tickLine={false} axisLine={false} width={36} />
         <ChartTooltip cursor={false} content={<ChartTooltipContent />} />
-        <Bar dataKey="value" fill="var(--color-value)" radius={4} />
+        <Bar isAnimationActive={animate} dataKey="value" fill="var(--color-value)" radius={4} />
       </BarChart>
     </ChartContainer>
   )

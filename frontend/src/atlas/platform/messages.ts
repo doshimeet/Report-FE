@@ -23,8 +23,8 @@ export const messages = {
     expandSidebar: "Expand the sidebar",
     collapseSidebar: "Collapse the sidebar",
     navHome: "Home",
-    navEditor: "Report generator",
-    navReportGenerator: "Report generator",
+    navEditor: "Workspace",
+    navReportGenerator: "Workspace",
     navReports: "Reports",
     disclaimer:
       "Atlas Studio is an independent demo built on Entity Bank open data. It is not an Entity Bank product, and Entity Bank has not reviewed or endorsed it.",
@@ -187,6 +187,21 @@ export const messages = {
     generating: "Generating",
     minimize: "Minimize the generate panel",
     expand: "Expand the generate panel",
+    // J1 step 4: the outline is reviewed, with what it will cost, before a run starts.
+    review: {
+      title: "Review the outline",
+      intro:
+        "These are the pages and widgets that will be generated. Reorder, hide or remove them here, or close this to change the canvas first.",
+      summary: (widgets: number, pages: number) =>
+        `${widgets === 1 ? "1 widget" : `${widgets} widgets`} on ${pages === 1 ? "1 page" : `${pages} pages`}`,
+      cost: (amount: string) => `Estimated cost: ${amount}`,
+      costNote: "Sample rates, not metered spend. Hidden widgets are not generated.",
+      againNote: "Widgets that already have data keep it. Only widgets without data are filled.",
+      cancel: "Back to the canvas",
+      confirm: (widgets: number, amount: string) =>
+        `Generate ${widgets === 1 ? "1 widget" : `${widgets} widgets`} · ${amount}`,
+      empty: "Nothing to generate: every widget is hidden.",
+    },
   },
   finalise: {
     action: "Finalise report",
@@ -201,10 +216,23 @@ export const messages = {
     stale: (version: number) =>
       `The report changed after version ${version}. Finalise again to export it.`,
     sampleNote: "Simulated: the checks are a demonstration, not verifier output.",
-    download: "Download PDF",
-    downloadLabel: (version: number) => `Download PDF of version ${version}`,
+    download: "Download",
+    downloadLabel: (version: number) => `Download version ${version} as PDF, Word, PowerPoint or a web page`,
     cost: (amount: string) => `Cost of this report: ${amount}`,
     costNote: "Sample rates, not metered spend.",
+    // J1 step 7: ask for a review of the finalised version. SIMULATED: nobody is notified.
+    review: {
+      heading: "Review",
+      intro: "Ask a reviewer to approve this version before you share it.",
+      reviewer: "Reviewer",
+      choose: "Choose a reviewer",
+      note: "Note to the reviewer (optional)",
+      send: "Request review",
+      error: "Choose a reviewer.",
+      requested: (name: string, when: string) => `Review requested from ${name} on ${when}. Waiting for their decision.`,
+      staleNote: "Finalise again before asking for a review: the report changed after this version.",
+      simulated: "Simulated: the request is kept in this browser and nobody is notified.",
+    },
     killOn: "Stop all generation",
     killOff: "Switch generation back on",
     killedNote: "Generation is switched off. Nothing new can start until it is switched back on.",
@@ -252,6 +280,7 @@ export const messages = {
     tabOutline: "Outline",
     tabAdd: "+ Add",
     tabProperties: "Properties",
+    closePanel: "Close the panel and clear the selection",
     orientationLabel: "Page orientation",
     orientations: { landscape: "Horizontal", portrait: "Vertical" } as const,
     announceOrientation: (name: string) => `Pages are now ${name.toLowerCase()}`,
@@ -260,7 +289,7 @@ export const messages = {
     panel: "Outline",
     panelLabel: "Show or hide the outline, add and properties panel",
     modeSelect: "Layout mode",
-    layersTitle: "Document tree",
+    layersTitle: "Document outline",
     layersHelp: "More about the outline",
     addPage: "Add New Page",
     addPageLabel: "Add a new blank page",
@@ -345,6 +374,33 @@ export const messages = {
     economyRemove: (name: string) => `Remove ${name}`,
     nothingFetched: "Nothing is fetched yet",
     continue: "Continue",
+    // J1 step 2: the data context. FIXTURE source names until /config lists them (R-26).
+    sources: "Sources",
+    sourcesHint: "The report draws only on the sources that are on.",
+    sourceAccess: { public: "Public", internal: "Internal" },
+    sourcesNone: "No sources",
+    sourcesError: "Turn on at least one source.",
+    external: "Intended for external publishing",
+    externalHint: "Marks the report for publishing outside the organisation. The route is checked from its sources.",
+    externalYes: "Yes, for external publishing",
+    externalNo: "Internal use",
+    externalBlocked: (names: string, count: number) =>
+      count === 1
+        ? `Internal source on: ${names}. The report cannot be published externally until it is turned off.`
+        : `Internal sources on: ${names}. The report cannot be published externally until they are turned off.`,
+    // The guided report flow's questions (features/guided), one label per field.
+    guided: {
+      questions: {
+        request: "What should the report explain?",
+        reportType: "What kind of report is it?",
+        persona: "Who are you writing as?",
+        audience: "Who will read it?",
+        toneLength: "What tone and length suit them?",
+        economies: "Which economies should it cover?",
+        period: "Which years should it cover?",
+        sources: "Which sources may it use, and is it for external publishing?",
+      },
+    },
   },
   // Clarify step of the new-report modal (demo step 3). FIXTURE questions, no backend.
   clarify: {
@@ -381,8 +437,62 @@ export const messages = {
     inputLabel: "Your message",
     inputPlaceholder: "Not available yet",
     send: "Send message",
+    // The workspace's left sidebar (owner request 2026-12-10: chat, then the report tools).
+    sidebarLabel: "Workspace sidebar",
+    sidebarTitle: "Atlas Studio",
+    searchChats: "Search chats",
+    searchPlaceholder: "Search chats",
+    widgets: "Widgets",
+    templates: "Templates",
+    layouts: "Layouts",
+    chatPage: "Chat page",
+    recents: "Recents",
+    back: "Back",
+    backLabel: "Back to the sidebar menu",
+    noMatch: "No chat matches",
+    threads: "Chats",
+    threadsLabel: "Chat threads",
+    expand: "Expand",
+    expandLabel: "Open the chat page",
+    collapse: "Collapse the chat",
+    open2: "Open the chat",
+    noThreads: "No chats yet.",
+    messageCount: (n: number) => (n === 1 ? "1 message" : `${n} messages`),
   },
   // The "Get started" journey (owner request 2026-12-10): four steps from the landing page to a report.
+  // The guided report as a flow of its own (owner request 2026-12-10): the Get started journey's
+  // flow (tracker, one card per step, Back and Continue) with the request's questions in four steps.
+  // At /guided and embedded on the home page.
+  guidedFlow: {
+    pageTitle: "Guided report · Atlas Studio",
+    eyebrow: "Guided report",
+    trackerLabel: "Guided report progress",
+    stepNames: ["Report", "Reader", "Scope", "Sources"] as const,
+    steps: {
+      report: {
+        title: "Start with the report",
+        intro: "Say what the report should explain and what kind of report it is.",
+      },
+      reader: {
+        title: "Who it is for",
+        intro: "Choose who you write as, who will read it, and the tone that suits them.",
+      },
+      scope: {
+        title: "What it covers",
+        intro: "Pick the economies and the years. With no economy chosen, it covers all of them.",
+      },
+      sources: {
+        title: "Where it draws from",
+        intro: "Turn on the sources the report may use. Then build it: its proposed pages open on the canvas.",
+      },
+    },
+    finish: "Build the report",
+    // The home page's section around the embedded flow.
+    homeTitle: "Build a report step by step",
+    homeIntro: "Answer four short steps here, and the report's proposed pages open on the canvas.",
+    // In the New report form: the way to the flow.
+    openFlow: "Answer step by step",
+  },
   journey: {
     pageTitle: "Get started: Atlas Studio",
     eyebrow: "Get started",
@@ -472,10 +582,10 @@ export const messages = {
     lenses: { mine: "My lens", jobs: "Jobs lens", full: "Full lens" },
     lensHints: {
       mine: "What you chose in Get started",
-      jobs: "Your economies, through the outcome areas that create jobs",
+      jobs: "Your lens, told as the jobs story: jobs are the North Star",
       full: "Every client economy and outcome area, Entity Bank Troop",
     },
-    reportBuilder: "Report builder",
+    reportBuilder: "Workspace",
     theme: "Colour theme",
     themes: { ocean: "Ocean (Entity Bank blue)", forest: "Forest", plum: "Plum" },
   },
@@ -523,7 +633,7 @@ export const messages = {
         description: "Turn the numbers of your lens into a picture to share.",
       },
       reportBuilder: {
-        label: "Report builder",
+        label: "Workspace",
         description: "Build a report on the canvas, widget by widget.",
       },
       shareKnowledge: {
@@ -534,10 +644,15 @@ export const messages = {
     slotNote: "Widgets for this section come next. This space is held for them.",
     toTop: "Jump to the top of In depth",
     toTopShort: "Top",
+    addToReport: "Add to report",
+    addToReportLabel: (title: string) => `Add ${title} to the report`,
+    addedToReport: "Added to report",
+    addedToReportLabel: (title: string) => `${title} is in the report`,
+    addedStatus: (title: string) => `${title} was added to the end of the report in the Workspace.`,
     sampleNote: "Sample data for the demo: placeholders until the results data is connected.",
     lensHero: (place: string) => `What the Entity Bank Troop delivers in ${place}.`,
     lensSubtext: (institution: string, outcomes: number, from: number, to: number) =>
-      `${institution} results across ${outcomes} outcome ${outcomes === 1 ? "area" : "areas"}, FY${from} to FY${to}. Switch between My lens, Jobs lens and Full lens in the top bar.`,
+      `${institution} results across ${outcomes} outcome ${outcomes === 1 ? "area" : "areas"}, FY${from} to FY${to}.`,
     lensPlace: (names: string[], all: number) =>
       names.length === 0
         ? `${all} client economies`
@@ -550,7 +665,7 @@ export const messages = {
     lensEconomies: "Countries and economies",
     lensOutcomes: "Outcome areas",
     lensInstitution: "Institution",
-    changeLens: "Change my lens",
+    changeLens: "Edit the request",
   },
   // The At a glance scorecard (owner request 2026-12-10): what "Show my story" opens in At a glance.
   scorecard: {
@@ -593,6 +708,119 @@ export const messages = {
     sampleNote:
       "Sample data: the figures and headlines are placeholders until the scorecard data is connected.",
     sampleBadge: "Sample data",
+  },
+  // The jobs lens: Level 1, the jobs story (owner copy 2026-12-10, with the proxy institution name).
+  jobsStory: {
+    level: "Level 1 · The jobs story",
+    eyebrow: (institution: string, year: number) => `${institution} Scorecard FY${year} · Jobs lens`,
+    title: "Jobs are the North Star.",
+    bottomLineLabel: "Level 1 · The jobs story",
+    bottomLine:
+      "Jobs are the Entity Bank Troop's North Star. The other twenty-one Scorecard results are the steps toward them: foundations that make people able to work, an enabling environment where firms start and grow, and private capital that turns opportunity into payrolls.",
+    cardsLabel: "The jobs story",
+    cards: {
+      northStar: {
+        title: "The North Star",
+        body: "A job is the surest way out of poverty, and what gives a day its dignity.",
+        widget: "Operations on the path to jobs",
+      },
+      foundations: {
+        title: "Step one: foundations",
+        body: "Foundations that make people able to work.",
+        widget: "Foundations for work",
+      },
+      enabling: {
+        title: "Step two: an enabling environment",
+        body: "An enabling environment where firms start and grow.",
+        widget: "Where firms start and grow",
+      },
+      capital: {
+        title: "Step three: private capital",
+        body: "Private capital that turns opportunity into payrolls.",
+        widget: "Private capital for jobs",
+      },
+      sectors: {
+        title: "Five sectors",
+        body: "Agribusiness, manufacturing, health, tourism, and energy with infrastructure have the most potential to create jobs at scale.",
+        widget: "Jobs potential by sector, index",
+      },
+    },
+    steps: {
+      foundations: "Foundations",
+      enabling: "Enabling environment",
+      capital: "Private capital",
+    },
+    sectors: {
+      agribusiness: "Agribusiness",
+      manufacturing: "Manufacturing",
+      health: "Health",
+      tourism: "Tourism",
+      energy: "Energy and infrastructure",
+    },
+    // Shorter names for the sectors chart's axis, where the full names would not all fit.
+    sectorAxis: {
+      agribusiness: "Agribusiness",
+      manufacturing: "Manufacturing",
+      health: "Health",
+      tourism: "Tourism",
+      energy: "Energy & infra",
+    },
+    // In depth, Your lens.
+    depthHero: (place: string) => `Jobs are the North Star in ${place}.`,
+    depthText: (institution: string, outcomes: number, from: number, to: number) =>
+      `A job is the surest way out of poverty. ${institution} results across ${outcomes} outcome ${outcomes === 1 ? "area" : "areas"}, FY${from} to FY${to}, read as steps toward jobs: foundations, an enabling environment and private capital.`,
+    stepsRow: "Steps toward jobs",
+    sectorsRow: "Sectors with the most jobs potential",
+  },
+  // The Scorecard's 22 indicators as stat cards, in the Full lens (owner request 2026-12-10).
+  indicators: {
+    eyebrow: "Full lens · Every indicator",
+    title: "All 22 Scorecard indicators.",
+    intro: (from: number, to: number) =>
+      `Jobs, the North Star, and the twenty-one results that are the steps toward it, for every client economy. Each card shows FY${to} and where it stood in FY${from}.`,
+    groupLabel: "Indicator group",
+    groups: {
+      jobs: "The North Star",
+      foundations: "Foundations",
+      enabling: "Enabling environment",
+      capital: "Private capital",
+    },
+    count: (n: number) => `${n} ${n === 1 ? "indicator" : "indicators"}`,
+    number: (n: number) => String(n).padStart(2, "0"),
+    units: {
+      millionPeople: "million people",
+      thousandFirms: "thousand firms",
+      usdBillion: "US$ billion",
+      gigawatts: "gigawatts",
+      megatonnes: "Mt CO₂e a year",
+    },
+    year: (year: number) => `FY${year}`,
+    change: (baseline: string, from: number) => `Up from ${baseline} in FY${from}`,
+    names: {
+      jobs: "Jobs supported",
+      health: "People receiving quality health, nutrition and population services",
+      education: "Students supported with better education",
+      socialProtection: "People covered by social protection",
+      water: "People with safe water and sanitation",
+      foodSecurity: "People with better food and nutrition security",
+      farmers: "Farmers reached with agricultural assets and services",
+      gender: "Women and girls with more economic opportunity",
+      fragility: "People in fragile and conflict-affected economies reached",
+      resilience: "People with greater resilience to climate risks",
+      electricity: "People with access to electricity",
+      renewables: "Renewable energy capacity enabled",
+      broadband: "People using broadband internet",
+      digitalServices: "People using digital public services",
+      transport: "People with better access to sustainable transport",
+      urban: "People in more liveable urban areas",
+      emissions: "Greenhouse gas emissions reduced",
+      capitalMobilised: "Private capital mobilised",
+      capitalEnabled: "Private capital enabled",
+      financialServices: "People and businesses using financial services",
+      smallFirms: "Small and medium firms financed",
+      guarantees: "Investment guaranteed against political risk",
+    } as Record<string, string>,
+    sampleNote: "Sample data: the indicator figures are placeholders until the scorecard data is connected.",
   },
   // The At a glance / In depth switch in the editor's top bar (labels shared with the journey).
   readingView: {
@@ -790,6 +1018,7 @@ export const messages = {
     widgetsWithHidden: (widgets: string, hidden: number) => `${widgets} (${hidden} hidden)`,
   },
   pageLayout: {
+    selectPageHint: "Select a page on the canvas to change only its layout. With no page selected, a layout applies to every page.",
     onPageHint: (page: number) => `Applies to page ${page} only.`,
     title: "Page layouts",
     description: "Arranges your widgets into this grid. You can still resize any widget.",
@@ -816,6 +1045,20 @@ export const messages = {
     emptySlot: "Empty slot",
   },
   pageTemplate: {
+    // The Canva-like galleries (owner request 2026-12-10).
+    search: "Search templates",
+    searchLabel: "Search the page templates",
+    filterLabel: "Filter templates",
+    all: "All",
+    categories: { text: "Text", charts: "Charts", data: "Data" },
+    noMatch: "No template matches.",
+    startTitle: "What will you build today?",
+    startText: "Start from a template, or add widgets from the sidebar. Every widget is a proposal until you generate the report.",
+    startTemplates: "Start with a template",
+    // The start modal's close button (owner request 2026-12-10). The sidebar keeps both ways in.
+    startClose: "Close and go to the blank canvas",
+    guided: "Guided report",
+    guidedHint: "Answer a few questions instead",
     blankPage: "Blank page",
     blankPageHint: "Adds one empty page at the end and selects it.",
     onPageHint: "A template goes onto the selected page when that page is empty.",
@@ -823,6 +1066,9 @@ export const messages = {
     hint: "Adds a ready-made page at the end. Switches off the page layout.",
     // The template names are PROPOSED (R-35).
     names: {
+      "header-charts": "Header, two charts and text",
+      "key-figures": "Key figures",
+      "data-table": "Data table",
       text: "Text page",
       chart: "Chart page",
       "text-chart": "Text and chart",
@@ -833,6 +1079,25 @@ export const messages = {
     announceLayoutOff: "Page layout switched off.",
     // Titles and obvious placeholder copy, one entry per widget in reading order. No figures (R-37).
     content: {
+      "header-charts": [
+        { title: "Header", body: "Placeholder text. Replace it with the page title and a one-line summary." },
+        { title: "Bar chart" },
+        { title: "Line chart" },
+        { title: "Notes", body: "Placeholder text. Replace it with what the two charts show." },
+      ],
+      "key-figures": [
+        { title: "Header", body: "Placeholder text. Replace it with the page title and a one-line summary." },
+        { title: "Key figure" },
+        { title: "Key figure" },
+        { title: "Key figure" },
+        { title: "Trend" },
+      ],
+      "data-table": [
+        { title: "Header", body: "Placeholder text. Replace it with the page title and a one-line summary." },
+        { title: "Data table" },
+        { title: "Notes", body: "Placeholder text. Replace it with notes on the table." },
+        { title: "Share" },
+      ],
       text: [
         { title: "Introduction", body: "Placeholder text. Replace it with an introduction to this report." },
         { title: "Key findings", body: "Placeholder text. Replace it with a key finding." },
@@ -861,16 +1126,71 @@ export const messages = {
     // With the API, the PDF is made by its export job and kept in blob storage (see atlas/live).
     hint: LIVE
       ? "Downloads the PDF of the finalised version, made by the API."
-      : "Opens your browser's print dialog. Choose Save as PDF.",
-    needsFinal: "Finalise the report to export the PDF.",
+      : "PDF opens your browser's print dialog: choose Save as PDF. Word and PowerPoint download straight away.",
+    needsFinal: "Finalise the report to download it as PDF, Word, PowerPoint or a web page.",
     // Hidden widgets are excluded from the PDF (R-11).
     allHidden:
       "Every widget is hidden, so there is nothing to print. Show a widget in the outline to include it.",
     noWidgets: "No widgets yet. Add one from the palette to start the report.",
   },
+  // Download as PDF, Word or PowerPoint (owner request 2026-12-10, overrides R-36 "PDF only").
+  // The report as nested JSON, route → page → section → widget (owner request 2026-12-11). It
+  // follows every widget change; a section on a report page is one row of widgets.
+  uiTree: {
+    open: "JSON",
+    openLabel: "View the report as JSON",
+    title: "Report JSON",
+    description:
+      "The report as route, page, section and widget. It updates as soon as a widget changes.",
+    counts: (pages: number, sections: number, widgets: number) =>
+      `${pages} ${pages === 1 ? "page" : "pages"} · ${sections} ${sections === 1 ? "section" : "sections"} · ${widgets} ${widgets === 1 ? "widget" : "widgets"}`,
+    copy: "Copy",
+    copied: "JSON copied to the clipboard.",
+    copyFailed: "Could not copy. Select the text and copy it instead.",
+    download: "Download .json",
+    downloaded: (name: string) => `Downloaded ${name}.`,
+    close: "Close the report JSON",
+    codeLabel: "Report JSON",
+    empty: "No widgets yet. The JSON fills in as you add them.",
+    routeTitle: "Workspace",
+    page: (n: number) => `Page ${n}`,
+    canvas: "Canvas",
+    row: (n: number) => `Row ${n}`,
+    untitledReport: "Untitled report",
+  },
+  export: {
+    download: "Download",
+    menuLabel: "Download the report as",
+    formats: {
+      pdf: { label: "PDF", hint: "Print-ready, with cover, contents, header and footer" },
+      docx: { label: "Word (.docx)", hint: "Editable document, same cover, contents, header and footer" },
+      pptx: { label: "PowerPoint (.pptx)", hint: "Title slide, contents, one slide per widget" },
+      html: { label: "Web page (.html)", hint: "One self-contained page with contents links, for sharing or a website" },
+    },
+    working: (format: string) => `Preparing the ${format} file…`,
+    done: (file: string) => `${file} is downloaded.`,
+    failed: (format: string) => `The ${format} file could not be made. Try again.`,
+    // The document itself.
+    untitled: "Untitled report",
+    brand: "Entity Bank Troop · Atlas Studio",
+    economies: "Economies",
+    period: "Period",
+    version: "Version",
+    versionValue: (n: number) => `Finalised version ${n}`,
+    date: "Date",
+    untitledWidget: "Untitled widget",
+    contents: "Contents",
+    page: "Page",
+    pageOf: (n: number, total: number) => `Page ${n} of ${total}`,
+    sampleNote: "Contains sample data for the demo: placeholders until the results data is connected.",
+    sampleFooter: "Sample data",
+    source: (citation: string) => `Source: ${citation}`,
+    titleSlideNote: "Prepared with Atlas Studio",
+    emptyReport: "This report has no visible widgets yet.",
+  },
   outline: {
-    paneLabel: "Widgets and outline",
-    title: "Outline",
+    paneLabel: "Properties",
+    title: "Document outline",
     instructions:
       "Select a widget to bring it into view. With a widget focused, press Alt plus Arrow Up or Alt plus Arrow Down to move it. The buttons also move it, hide or show it, and delete it (Undo brings the last one back). Hidden widgets are left out of the PDF.",
     empty: "No widgets yet. Add one from the palette.",
@@ -1030,6 +1350,8 @@ export const messages = {
     proposed: "Proposed",
     proposedTitle: (kind: string) => `Proposed: ${kind}`,
     proposedBody: "No data yet. Select Generate to fill it in. You can still move, resize or delete it.",
+    // The one line an empty widget shows (owner request 2026-12-10).
+    proposedEmpty: "No data selected",
     edit: (title: string) => `Edit: ${title}`,
     editing: "Editing",
     editBusy: "Another widget is being edited. Save or cancel it first.",
@@ -1049,13 +1371,13 @@ export const messages = {
       resize: "Resize",
       changeVisual: "Change visual",
       refine: "Refine with AI",
+      reviewProposal: "Review proposed change",
       evidence: "View evidence",
       evidenceNone: "View evidence (no verified values yet)",
       history: "History (arrives with saved versions)",
       hide: "Hide",
       show: "Show",
       remove: "Delete (undoable)",
-      refineDraft: (title: string) => `Refine the widget "${title}": `,
       expandTitle: (title: string) => `Expanded: ${title}`,
       expandClose: "Close the expanded view",
       expandHint: "A larger view of this widget. Changes are made on the canvas.",
@@ -1063,6 +1385,35 @@ export const messages = {
       announceVisual: (title: string, kind: string) => `${title} is now a ${kind}`,
       announceHidden: (title: string) => `${title} is hidden and left out of the PDF`,
       announceShown: (title: string) => `${title} is shown again`,
+    },
+    // J1 step 6: Refine makes a proposal for this one widget; nothing changes until it is accepted.
+    proposal: {
+      requestTitle: (title: string) => `Refine "${title}"`,
+      requestLabel: "What should change?",
+      requestHint:
+        "Only this widget is sent. You will see the change before anything is replaced. Try: \"show it as a line chart\", \"make it shorter\", or title \"Income since 2019\".",
+      requestError: "Say what should change.",
+      cancel: "Cancel",
+      propose: "Propose a change",
+      reviewTitle: (title: string) => `Proposed change to "${title}"`,
+      instruction: (text: string) => `You asked: ${text}`,
+      current: "Current",
+      proposed: "Proposed",
+      changes: {
+        visual: (kind: string) => `Shown as a ${kind}, with the same data.`,
+        title: "New title.",
+        shorter: "Shorter text, cut from the existing text.",
+        noted:
+          "The simulation could not act on this request, so nothing in the widget changes. A real assistant will rewrite the content.",
+      },
+      simulated: "Simulated proposal: made in the browser from keywords, not by an assistant.",
+      accept: "Accept",
+      reject: "Reject",
+      stale: "The widget changed after this proposal was made, so it was not applied. Reject it and ask again.",
+      pendingChip: "Proposal pending",
+      pendingLabel: (title: string) => `Review the proposed change to ${title}`,
+      announceAccepted: (title: string) => `Accepted the proposed change to ${title}. A new version was made.`,
+      announceRejected: (title: string) => `Rejected the proposed change to ${title}. The widget is unchanged.`,
     },
   },
   auth: {
@@ -1095,6 +1446,24 @@ export const messages = {
     fieldLink: "Link",
     linkLabel: (title: string) => `Open the source page for ${title} (opens in a new tab)`,
     fixtureNote: "Sample evidence. These values are a fixture, not verifier output.",
+    // The widget's provenance (design 6.3 anatomy).
+    provenanceTitle: "About this widget",
+    fieldAuthorship: "Made by",
+    fieldCreatedBy: "Created by",
+    fieldVerifiedBy: "Verified by",
+    fieldRefreshed: "Last refreshed",
+    fieldVersion: "Version",
+    authorship: {
+      generated: "Generated",
+      "user-edited": "Generated, then edited",
+      "user-authored": "Written by hand",
+    },
+    createdBy: (name: string, when: string) => (when ? `${name}, ${when}` : name),
+    unknownPerson: "Not recorded",
+    notReviewed: "Not reviewed yet",
+    notRefreshed: "Not refreshed yet",
+    noVersion: "Not recorded",
+    versionNote: "The version is a sample identifier until the server records widget versions.",
     meaning:
       "A badge means the displayed number matches the value of its claim under the stated policy. It does not mean the indicator is the right one, or that the sentence interprets the number correctly.",
   },

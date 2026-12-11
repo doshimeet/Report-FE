@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import type { LucideIcon } from "lucide-react";
 import {
   ChartColumn,
   Check,
@@ -23,6 +24,7 @@ import {
   type CardTone,
   type WidgetKind,
   type WidgetModel,
+  type WidgetHue,
   type WidgetSize,
 } from "@/atlas/domain/widget";
 import { messages } from "@/atlas/platform/messages";
@@ -70,8 +72,11 @@ export interface WidgetActions {
   /** The visuals this widget's data can switch to, its own kind first. Empty when none. */
   visuals: readonly { kind: WidgetKind; label: string }[];
   onChangeVisual: (kind: WidgetKind) => void;
-  /** Opens the chat with a request about this widget (R-12: nothing changes until accepted). */
+  /** Asks the assistant to change this widget: a proposal to accept or reject (J1 step 6). With a
+   *  proposal pending, it opens that proposal instead. */
   onRefine: () => void;
+  /** A proposal for this widget is waiting for a decision. */
+  hasPendingProposal?: boolean;
   onToggleHidden: () => void;
 }
 
@@ -92,6 +97,8 @@ export function WidgetShell({
   actions,
   verifiedCount,
   tone = "plain",
+  hue,
+  icon: Icon,
   children,
 }: {
   widget: WidgetModel;
@@ -126,6 +133,10 @@ export function WidgetShell({
   /** The card's look, chosen by the caller from the widget type (the shell knows no types, R-29).
    *  "inset" puts the content on a pale blue panel with navy series (see globals.css). */
   tone?: CardTone;
+  /** The card's soft background, chosen by the caller from the type. Absent in the print copy. */
+  hue?: WidgetHue;
+  /** The type's icon, shown in a chip before the title. Absent in the print copy. */
+  icon?: LucideIcon;
   children: ReactNode;
 }) {
   const busy = isBusy(runStage);
@@ -135,7 +146,9 @@ export function WidgetShell({
   const dim = widget.hidden ? "grayscale" : undefined;
   const showEditor = editing && editor !== undefined;
   const citation = proposed ? "" : widget.citation;
+  const pendingProposal = actions?.hasPendingProposal === true;
   const hasFooter =
+    pendingProposal ||
     proposed ||
     (runStage === "done" && onOpenEvidence !== undefined) ||
     runStage === "done" ||
@@ -147,13 +160,14 @@ export function WidgetShell({
       <article
         aria-label={title}
         data-tone={tone}
+        data-hue={hue}
         data-selected={selected}
         data-hidden={widget.hidden}
         data-editing={editing}
         className={cn(
           // Surface, border, radius and shadow come from `.widget-card` in globals.css (the
           // "iPhone widget" style, PROPOSED R-35), including the hidden look via data-hidden.
-          "widget-card flex min-h-0 w-full flex-1 flex-col gap-3 p-4 text-card-foreground",
+          "widget-card flex min-h-0 w-full flex-1 flex-col gap-1.5 px-2.5 py-2 text-card-foreground",
           // A new widget pops in (a short fade and zoom); skipped under reduced motion (R-20).
           "motion-safe:animate-in motion-safe:fade-in motion-safe:zoom-in-95 motion-safe:duration-300",
           // Selection is a thick outline, not a colour change alone (R-20).
@@ -167,30 +181,40 @@ export function WidgetShell({
           {showEditor ? (
             <p className="text-sm font-semibold">{messages.widget.editing}</p>
           ) : (
-            <div className={cn("min-w-0", dim)}>
-              <h2 className="text-sm leading-tight font-bold tracking-[-0.005em]">
-                {title}
-              </h2>
-              {verifiedCount && !busy ? (
-                <p className="mt-0.5 inline-flex items-center gap-1 text-xs text-muted-foreground">
-                  {verifiedCount.n === verifiedCount.m ? (
-                    <Check
-                      aria-hidden
-                      className="size-3 text-success"
-                      strokeWidth={3}
-                    />
-                  ) : null}
-                  {messages.widget.verifiedCount(
-                    verifiedCount.n,
-                    verifiedCount.m,
-                  )}
-                </p>
+            <div className={cn("flex min-w-0 items-start gap-2", dim)}>
+              {Icon ? (
+                <span
+                  aria-hidden
+                  className="widget-hue-chip inline-flex size-7 shrink-0 items-center justify-center rounded-lg text-ink-heading"
+                >
+                  <Icon className="size-4" strokeWidth={2.25} />
+                </span>
               ) : null}
-              {widget.description ? (
-                <p className="mt-1 text-sm text-muted-foreground">
-                  {widget.description}
-                </p>
-              ) : null}
+              <div className="min-w-0 self-center">
+                <h2 className="text-sm leading-tight font-bold tracking-[-0.005em]">
+                  {title}
+                </h2>
+                {verifiedCount && !busy ? (
+                  <p className="mt-0.5 inline-flex items-center gap-1 text-xs text-muted-foreground">
+                    {verifiedCount.n === verifiedCount.m ? (
+                      <Check
+                        aria-hidden
+                        className="size-3 text-success"
+                        strokeWidth={3}
+                      />
+                    ) : null}
+                    {messages.widget.verifiedCount(
+                      verifiedCount.n,
+                      verifiedCount.m,
+                    )}
+                  </p>
+                ) : null}
+                {widget.description ? (
+                  <p className="mt-1 text-sm text-muted-foreground">
+                    {widget.description}
+                  </p>
+                ) : null}
+              </div>
             </div>
           )}
           <div className="flex shrink-0 items-center gap-1">
@@ -287,9 +311,9 @@ export function WidgetShell({
                       </DropdownMenuRadioGroup>
                     </DropdownMenuSubContent>
                   </DropdownMenuSub>
-                  <DropdownMenuItem disabled={busy} onSelect={actions.onRefine}>
+                  <DropdownMenuItem disabled={busy || proposed} onSelect={actions.onRefine}>
                     <Sparkles aria-hidden />
-                    {messages.widget.actions.refine}
+                    {pendingProposal ? messages.widget.actions.reviewProposal : messages.widget.actions.refine}
                   </DropdownMenuItem>
                   <DropdownMenuItem
                     disabled={!onOpenEvidence}
@@ -382,6 +406,21 @@ export function WidgetShell({
                   dim,
                 )}
               >
+                {pendingProposal && actions ? (
+                  // Opens the proposal to accept or reject. Says it in words, not colour (R-20).
+                  <button
+                    type="button"
+                    aria-label={messages.widget.proposal.pendingLabel(title)}
+                    onClick={actions.onRefine}
+                    className={cn(
+                      "nodrag inline-flex shrink-0 items-center gap-1 rounded-full border-2 border-primary bg-card px-2 py-0.5 font-semibold text-foreground hover:bg-accent",
+                      FOCUS,
+                    )}
+                  >
+                    <Sparkles aria-hidden className="size-3" />
+                    {messages.widget.proposal.pendingChip}
+                  </button>
+                ) : null}
                 {proposed ? (
                   <span className="shrink-0 rounded-full border border-dashed border-border px-1.5 py-0.5">
                     {messages.widget.proposed}

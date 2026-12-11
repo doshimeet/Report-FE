@@ -1,8 +1,7 @@
-import { ArrowRight, Play, Sparkles } from "lucide-react";
+import { ArrowRight, Sparkles } from "lucide-react";
 import Link from "next/link";
 
 import { messages } from "@/atlas/platform/messages";
-import { useJourneyStore } from "@/atlas/state/journey-store";
 import { useIsSignedIn } from "@/atlas/state/session-store";
 import { Button } from "@/components/ui/button";
 
@@ -25,7 +24,6 @@ export function HeroFocalCard({
 }) {
   // The canvas links show only once the person is signed in.
   const signedIn = useIsSignedIn();
-  const resetJourney = useJourneyStore((state) => state.reset);
   const [before, accent, after] = m.heroTitleParts;
   return (
     <div className={styles.focal}>
@@ -52,18 +50,6 @@ export function HeroFocalCard({
           </Button>
           {signedIn ? (
             <>
-              <Button
-                asChild
-                size="lg"
-                variant="ghost"
-                className={styles.ghostPill}
-              >
-                {/* "Get started" opens the four-step journey (owner request 2026-12-10), fresh each time. */}
-                <Link href={ROUTES.start} onClick={() => resetJourney()}>
-                  <Play aria-hidden />
-                  {m.ctaStart}
-                </Link>
-              </Button>
               <Button
                 asChild
                 size="lg"

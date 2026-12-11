@@ -12,6 +12,7 @@ import { messages } from "@/atlas/platform/messages";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 
 import { BlurredPreview, PREVIEW_CYCLE } from "./BlurredPreview";
+import { GalleryTileBody, tileClass, toneAt } from "./GalleryTile";
 import { PaneSection } from "./PaneSection";
 
 // Visible focus (R-21). shadcn's own ring is a 50% tint, so add a solid outline. `outline-none` in
@@ -32,7 +33,7 @@ const SPAN: Record<WidgetSize, string> = {
 // A mini diagram, drawn in the "iPhone widget" style of the canvas (PROPOSED, R-35): a grey page
 // with white, borderless, softly shadowed tiles. A mini diagram of one page's grid, built from CSS. Decorative: the option's name carries the
 // meaning (R-20), so the whole diagram is aria-hidden. Tokens only (R-34).
-function Diagram({ preset }: { preset: PageLayoutPreset }) {
+export function LayoutDiagram({ preset }: { preset: PageLayoutPreset }) {
   return (
     <span
       aria-hidden="true"
@@ -62,6 +63,19 @@ const OPTION =
   `shadow-[var(--widget-shadow)] hover:bg-tint-hover p-2 text-start ` +
   `data-[state=on]:border-2 data-[state=on]:border-ring data-[state=on]:bg-accent data-[state=on]:p-1.75 ${FOCUS}`;
 
+// In the sidebar gallery (owner request 2026-12-10) a layout is a Canva-like tile; the chosen one has
+// a 3px navy ring and a check before its name (R-20). The toggle item's own look is reset.
+const TILE_ITEM =
+  "h-24 border-0 p-0 shadow-none hover:bg-transparent data-[state=on]:bg-transparent data-[state=on]:ring-[3px] data-[state=on]:ring-navy";
+
+function TileCheck() {
+  return (
+    <span aria-hidden className="grid size-4 shrink-0 place-items-center rounded-full bg-navy text-white">
+      <Check className="size-3" />
+    </span>
+  );
+}
+
 function CheckMark() {
   return (
     <span
@@ -84,6 +98,7 @@ export function PageLayoutPanel({
   open,
   onToggle,
   scopeNote = null,
+  bare = false,
 }: {
   layouts: readonly PageLayoutPreset[];
   /** Null means "No layout". */
@@ -95,6 +110,8 @@ export function PageLayoutPanel({
   onToggle: () => void;
   /** Shown when a page is selected: the layout then applies to that page only. */
   scopeNote?: string | null;
+  /** Shown in the left sidebar, which names it: no heading or folding. */
+  bare?: boolean;
 }) {
   const baseId = useId();
   const helpId = `${baseId}-help`;
@@ -110,11 +127,16 @@ export function PageLayoutPanel({
       open={open}
       onToggle={onToggle}
       announcement={announcement}
+      bare={bare}
     >
       <p id={helpId} className="text-xs text-muted-foreground">
         {messages.pageLayout.description}
       </p>
-      {scopeNote ? <p className="text-xs font-semibold text-primary">{scopeNote}</p> : null}
+      {scopeNote ? (
+        <p className="text-xs font-semibold text-primary">{scopeNote}</p>
+      ) : bare ? (
+        <p className="rounded-xl bg-tint px-3 py-2 text-xs text-ink-heading">{messages.pageLayout.selectPageHint}</p>
+      ) : null}
 
       <ToggleGroup
         type="single"
@@ -124,7 +146,11 @@ export function PageLayoutPanel({
         aria-describedby={helpId}
         // `grid-cols-1`-style discipline: a grid with minmax(0, 1fr) columns never grows to its
         // widest child, so the pane does not overflow sideways.
-        className="grid w-full grid-cols-[repeat(2,minmax(0,1fr))] items-stretch gap-2"
+        className={
+          bare
+            ? "grid w-full grid-cols-1 items-stretch gap-3"
+            : "grid w-full grid-cols-[repeat(2,minmax(0,1fr))] items-stretch gap-2"
+        }
         // An empty value (choosing the active item again) must not deselect: ignore it.
         onValueChange={(value) => {
           // For a selected page, pressing the active layout again applies it again (the widgets may
@@ -137,6 +163,7 @@ export function PageLayoutPanel({
           else if (isPageLayoutId(value)) onChange(value);
         }}
       >
+        {bare ? null : (
         <ToggleGroupItem
           value={NONE}
           className={`${OPTION} col-span-2 justify-start gap-2`}
@@ -145,17 +172,33 @@ export function PageLayoutPanel({
           <span className="text-xs font-medium">{messages.pageLayout.none}</span>
           {activeId === null ? <CheckMark /> : null}
         </ToggleGroupItem>
+        )}
 
         {layouts.map((preset) => {
           const name = messages.pageLayout.presets[preset.id];
           const slots = messages.pageLayout.slots(slotCount(preset));
+          if (bare)
+            return (
+              <ToggleGroupItem
+                key={preset.id}
+                value={preset.id}
+                className={tileClass(toneAt(layouts.indexOf(preset) + 2), TILE_ITEM)}
+              >
+                <GalleryTileBody
+                  name={name}
+                  meta={slots}
+                  thumbnail={<LayoutDiagram preset={preset} />}
+                  badge={activeId === preset.id ? <TileCheck /> : undefined}
+                />
+              </ToggleGroupItem>
+            );
           return (
             <ToggleGroupItem
               key={preset.id}
               value={preset.id}
               className={`${OPTION} flex-col items-stretch gap-1.5`}
             >
-              <Diagram preset={preset} />
+              <LayoutDiagram preset={preset} />
               {/* The accessible name comes from the visible text (WCAG 2.5.3, Label in Name); the
                   sr-only comma keeps it reading "Three across, 3 slots". */}
               <span className="block text-xs leading-tight font-medium">{name}</span>
@@ -166,6 +209,16 @@ export function PageLayoutPanel({
           );
         })}
       </ToggleGroup>
+      {bare && activeId !== null ? (
+        <button
+          type="button"
+          onClick={() => onChange(null)}
+          className={`inline-flex items-center gap-2 self-start rounded-full px-3 py-1.5 text-sm font-semibold text-primary hover:bg-tint-hover ${FOCUS}`}
+        >
+          <SquareDashed aria-hidden className="size-4" />
+          {messages.pageLayout.none}
+        </button>
+      ) : null}
     </PaneSection>
   );
 }

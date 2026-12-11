@@ -6,6 +6,7 @@ import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 
 import type { RequestFields } from "@/atlas/domain/request";
+import type { Reviewer, ReviewRequest } from "@/atlas/domain/review";
 import type { WidgetModel } from "@/atlas/domain/widget";
 
 export interface FinalVersion {
@@ -27,6 +28,8 @@ export interface FinalVersion {
   signature: string;
   /** ISO time. */
   at: string;
+  /** The review asked for on this version (J1 step 7), or absent. SIMULATED: nobody is notified. */
+  review?: ReviewRequest;
 }
 
 interface FinaliseState {
@@ -37,6 +40,8 @@ interface FinaliseState {
   count: number;
   finalise: (snapshot: Omit<FinalVersion, "number" | "at">) => void;
   reset: () => void;
+  /** Asks a reviewer to approve the latest version. */
+  requestReview: (reviewer: Reviewer, note: string) => void;
   /** True once the stored versions have been read (client only). */
   ready: boolean;
 }
@@ -58,6 +63,21 @@ export const useFinaliseStore = create<FinaliseState>()(
       return { count: next.number, version: next, versions: [...state.versions, next] };
     }),
   reset: () => set({ version: null, versions: [], count: 0 }),
+  requestReview: (reviewer, note) =>
+    set((state) => {
+      if (!state.version) return {};
+      const review: ReviewRequest = {
+        reviewer,
+        note: note.trim(),
+        requestedAt: new Date().toISOString(),
+        status: "requested",
+      };
+      const version = { ...state.version, review };
+      return {
+        version,
+        versions: state.versions.map((v) => (v.number === version.number ? version : v)),
+      };
+    }),
 }),
     {
       name: "atlas.finalised",

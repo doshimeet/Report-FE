@@ -2,7 +2,7 @@
 // through props and intents go out through callbacks. This hook is the only thing that reads the
 // stores.
 
-import { useCallback, useMemo, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
 import { buildOutline } from "@/atlas/domain/outline";
 import {
@@ -22,6 +22,7 @@ import {
   applyResizeChanges,
   pageContentHeight,
   pageStride,
+  rowsForOrientation,
   freeSpotOnPage,
   reorderPages,
   resizeChanges,
@@ -40,8 +41,10 @@ import {
   WIDGET_SIZES,
   WIDGET_WIDTH,
   cardToneFor,
+  widgetHueFor,
   createWidgetId,
-  widgetHeight,
+  ADD_ORIGIN,
+  lowestFreeY,
   type Point,
   type WidgetContent,
   type WidgetKind,
@@ -51,6 +54,7 @@ import {
 } from "@/atlas/domain/widget";
 import { EmptySlot } from "./EmptySlot";
 import { usePanes } from "./use-panes";
+import { useReportExport } from "./export/use-report-export";
 import { PageSheet } from "./PageSheet";
 import { WidgetEditForm } from "@/atlas/features/widget-shell/WidgetEditForm";
 import { WidgetShell, type WidgetActions } from "@/atlas/features/widget-shell/WidgetShell";
@@ -68,40 +72,12 @@ import {
   getWidgetDefinition,
   widgetRegistry,
 } from "@/atlas/registries/widget-registry";
+import { VISUAL_KINDS, isVisualKind, switchVisualContent } from "@/atlas/domain/visual";
 import { messages } from "@/atlas/platform/messages";
+import { pendingFor, useProposalStore } from "@/atlas/state/proposal-store";
 import { useDraftStore } from "@/atlas/state/draft-store";
-import { useChatStore } from "@/atlas/state/chat-store";
 import { useEvidenceStore } from "@/atlas/state/evidence-store";
 import { useViewStore } from "@/atlas/state/view-store";
-
-// PROPOSED (R-35): a widget added with the button instead of dropped lands in the left column,
-// below the lowest existing widget, so it never covers another one.
-const ADD_ORIGIN: Point = { x: 40, y: 40 };
-
-// The first free y below every existing widget (same rule for the Add button and page templates).
-function lowestFreeY(widgets: WidgetModel[]): number {
-  return widgets.reduce(
-    (edge, w) => Math.max(edge, w.position.y + widgetHeight(w) + WIDGET_GAP),
-    ADD_ORIGIN.y
-  );
-}
-
-// "Change visual" (R-10): sample widgets whose content is label and value rows can switch between
-// these kinds with the same data. Key figure and map read the rows differently, and live API
-// widgets carry server content, so they are left out (PROPOSED set, R-35).
-const VISUAL_KINDS = [
-  "bar",
-  "line",
-  "area",
-  "pie",
-  "stats",
-  "datatable",
-] as const satisfies readonly WidgetKind[];
-type VisualKind = (typeof VISUAL_KINDS)[number];
-
-function isVisualKind(kind: WidgetKind): kind is VisualKind {
-  return VISUAL_KINDS.some((k) => k === kind);
-}
 
 function visualsFor(widget: WidgetModel): { kind: WidgetKind; label: string }[] {
   if (!isVisualKind(widget.content.kind) || isApiType(widget.content.kind)) return [];
@@ -113,14 +89,13 @@ function visualsFor(widget: WidgetModel): { kind: WidgetKind; label: string }[] 
 }
 
 function switchVisual(widget: WidgetModel, kind: WidgetKind): WidgetContent | null {
-  const content = widget.content;
-  if (!isVisualKind(kind) || !isVisualKind(content.kind) || !("data" in content)) return null;
-  return { kind, data: content.data.map((d) => ({ ...d })) } as WidgetContent;
+  return switchVisualContent(widget.content, kind);
 }
 
 export function useEditorScreen() {
   const openEvidence = useEvidenceStore((state) => state.open);
   const widgets = useDraftStore((state) => state.widgets);
+  const proposals = useProposalStore((state) => state.proposals);
   const addWidget = useDraftStore((state) => state.addWidget);
   const updateWidget = useDraftStore((state) => state.updateWidget);
   const moveWidget = useDraftStore((state) => state.moveWidget);
@@ -452,7 +427,8 @@ export function useEditorScreen() {
       // in its place in the grid (nothing overlaps). The page stays selected.
       const frame =
         selectedPage !== null && layoutMode !== "freeform" ? layout.pages[selectedPage] : undefined;
-      if (frame && frame.widgetIds.length === 0) {
+      // A template taller than the page (three rows on a horizontal page) is appended instead.
+      if (frame && frame.widgetIds.length === 0 && template.rows.length <= rowsForOrientation(orientation)) {
         const baseY = layoutMode === "multi" ? frame.index * pageStride(orientation) : 0;
         const placements: Point[] = [];
         template.rows.forEach((row, rowIndex) => {
@@ -523,6 +499,14 @@ export function useEditorScreen() {
 
   // The PDF of the API when it is switched on, the print of the browser otherwise.
   const { downloadPdf } = flow;
+  // Download as PDF, Word or PowerPoint, from the same document structure as the printed PDF.
+  const reportExport = useReportExport({
+    widgets: printWidgets,
+    layout: printLayout,
+    orientation,
+    versionNumber: flow.finalise.version?.number ?? null,
+    downloadPdf,
+  });
 
   // The count covers every widget in the layout. The hidden count is added only when there is one.
   const widgetCountText = messages.layout.widgets(layout.widgetCount);
@@ -720,6 +704,17 @@ export function useEditorScreen() {
     [widgets, layout, setPages, selectPage, announceOutline]
   );
 
+  // The workspace starts on a blank canvas (owner request 2026-12-10): one empty page in the
+  // multi-page view, ready for a template, a layout or widgets. Once, and only on an empty draft.
+  const startedBlank = useRef(false);
+  useEffect(() => {
+    if (startedBlank.current) return;
+    startedBlank.current = true;
+    if (widgets.length > 0 || minPages > 0) return;
+    setMinPages(1);
+    setLayoutMode("multi");
+  }, [widgets.length, minPages, setMinPages, setLayoutMode]);
+
   // One blank page at the end, selected, so a template or a layout picked next goes onto it. From
   // another mode it switches to the multi-page report, where pages are shown.
   const addBlankPage = useCallback(() => {
@@ -898,10 +893,9 @@ export function useEditorScreen() {
   // No handle while the widget is edited in place (the form has its own Size control).
   const canResize = useCallback((widget: WidgetModel) => widget.id !== editingId, [editingId]);
 
-  // The widget's actions menu (R-10). Expand opens a larger read-only view; Refine opens the chat
-  // with a request about the widget, and nothing changes until a proposal is accepted (R-12).
+  // The widget's actions menu (R-10). Expand opens a larger read-only view; Refine asks for a
+  // proposal for this widget, and nothing changes until it is accepted (R-12).
   const [expandedId, setExpandedId] = useState<string | null>(null);
-  const setLeftPane = panes.setLeft;
   const widgetActions = useCallback(
     (widget: WidgetModel): WidgetActions => {
       const title = widget.title || messages.widget.untitled;
@@ -918,14 +912,10 @@ export function useEditorScreen() {
           updateWidget(widget.id, { content });
           announceOutline(messages.widget.actions.announceVisual(title, messages.kinds[kind].label));
         },
-        onRefine: () => {
-          useChatStore.getState().setDraft(messages.widget.actions.refineDraft(title));
-          setLeftPane(true);
-          // The chat input is drawn once the pane is open: focus it on the next frame.
-          requestAnimationFrame(() => {
-            document.querySelector<HTMLTextAreaElement>("[data-chat-input]")?.focus();
-          });
-        },
+        // J1 step 6: a proposal for this widget only, accepted or rejected in a dialog. With one
+        // pending, Refine opens it instead of asking again.
+        onRefine: () => useProposalStore.getState().openRequest(widget.id),
+        hasPendingProposal: pendingFor(proposals, widget.id) !== undefined,
         onToggleHidden: () => {
           setWidgetHidden(widget.id, !widget.hidden);
           announceOutline(
@@ -936,7 +926,7 @@ export function useEditorScreen() {
         },
       };
     },
-    [updateWidgetById, updateWidget, setWidgetHidden, setLeftPane, announceOutline]
+    [updateWidgetById, updateWidget, setWidgetHidden, announceOutline, proposals]
   );
 
   // Stable identity: the canvas memoises its nodes on this.
@@ -948,6 +938,8 @@ export function useEditorScreen() {
       return (
         <WidgetShell
           tone={cardToneFor(widget.content.kind)}
+          hue={widgetHueFor(widget.content.kind)}
+          icon={definition.icon}
           widget={widget}
           selected={selected}
           editing={editing}
@@ -1089,6 +1081,7 @@ export function useEditorScreen() {
       templateNote.tick % 2 === 0 ? templateNote.text : `${templateNote.text}\u200b`,
     applyPageTemplate,
     downloadPdf,
+    reportExport,
     addWidget: addWidgetStaggered,
     updateSelected,
     expandedWidget: widgets.find((w) => w.id === expandedId) ?? null,

@@ -25,6 +25,7 @@ import { Textarea } from "@/components/ui/textarea";
 
 import { ChoiceChips } from "./ChoiceChips";
 import { EconomyPicker } from "./EconomyPicker";
+import { SourcesField } from "./SourcesField";
 
 const FOCUS =
   "focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-ring";
@@ -87,6 +88,7 @@ export function RequestForm({
   failure?: string | null;
 }) {
   const [error, setError] = useState(false);
+  const [sourcesError, setSourcesError] = useState(false);
   const tone = parseToneLength(values.toneLength);
   const period = parsePeriod(values.period);
   const requestRef = useRef<HTMLTextAreaElement>(null);
@@ -100,6 +102,12 @@ export function RequestForm({
       return;
     }
     setError(false);
+    if ((values.sources ?? []).length === 0) {
+      setSourcesError(true);
+      document.getElementById("request-source-data360")?.focus();
+      return;
+    }
+    setSourcesError(false);
     onContinue();
   }
 
@@ -247,6 +255,16 @@ export function RequestForm({
             />
           </div>
         </fieldset>
+
+        <SourcesField
+          idPrefix="request"
+          values={values}
+          error={sourcesError}
+          onChange={(key, value) => {
+            onChange(key, value);
+            if (key === "sources" && Array.isArray(value) && value.length > 0) setSourcesError(false);
+          }}
+        />
       </div>
 
       {failure ? (

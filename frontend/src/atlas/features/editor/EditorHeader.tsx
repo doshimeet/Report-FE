@@ -1,22 +1,15 @@
 import Image from "next/image";
 import Link from "next/link";
-import {
-  ArrowLeft,
-  ChevronDown,
-  Download,
-  BookOpenText,
-  Zap,
-} from "lucide-react";
+import { ArrowLeft, Braces, ChevronDown } from "lucide-react";
 
 import { messages } from "@/atlas/platform/messages";
 import { Button } from "@/components/ui/button";
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
-import { LensSwitch } from "@/atlas/features/shell/LensSwitch";
 import { ReportGeneratorLink } from "@/atlas/features/shell/ReportGeneratorLink";
 import { ThemeMenu } from "@/atlas/features/shell/ThemeMenu";
-import type { JourneyView } from "@/atlas/domain/journey";
 
 import { usePopover } from "./use-popover";
+import { DownloadMenu } from "./DownloadMenu";
+import type { ExportFormat } from "@/atlas/domain/report-export";
 import { UserAvatar } from "@/atlas/features/auth/UserAvatar";
 import { ROUTES } from "@/atlas/platform/routes";
 
@@ -27,7 +20,7 @@ export const PDF_HINT_ID = "editor-pdf-hint";
 
 // Presentational (R-27). Tier 1 of the editor's top: one 56px header with, on the left, the way back
 // to the reports list, the home link and the request as the document title (a popover with the full
-// parameters); in the centre the lens, Report builder and theme controls; on the right the PDF button and the
+// parameters); in the centre the Workspace link and the theme menu; on the right the Download menu and the
 // account menu. Sections of the app are reached from the account menu and the home link.
 export function EditorHeader({
   created,
@@ -37,8 +30,9 @@ export function EditorHeader({
   newReport = false,
   canExport,
   onDownload,
-  readingView,
-  onReadingViewChange,
+  exportBusy,
+  onOpenJson,
+  jsonOpen = false,
 }: {
   /** A report exists: the title shows its request line. Otherwise it invites describing one. */
   created: boolean;
@@ -49,9 +43,12 @@ export function EditorHeader({
   newReport?: boolean;
   /** The PDF can be exported only from a current finalised version. */
   canExport: boolean;
-  onDownload: () => void;
-  readingView: JourneyView;
-  onReadingViewChange: (view: JourneyView) => void;
+  onDownload: (format: ExportFormat) => void;
+  /** The format being made, or null. */
+  exportBusy: ExportFormat | null;
+  /** Opens the report JSON panel (route, page, section, widget). */
+  onOpenJson?: () => void;
+  jsonOpen?: boolean;
 }) {
   const [docRef, doc] = usePopover();
   return (
@@ -141,57 +138,38 @@ export function EditorHeader({
         </div>
       </div>
 
-      {/* The workspace navigation (owner request 2026-12-10): edit the lens, choose My, Jobs or
-          Full lens | Report builder | colour theme. Below 1280px the bar is too full for it. */}
+      {/* The workspace navigation: the Workspace link and the colour theme (owner request 2026-12-10;
+          the lens switch and the At a glance / In depth switch are out for now). Below 1280px the
+          bar is too full for it. */}
       <nav aria-label={messages.landing.navLabel} className="hidden shrink-0 items-center gap-2 xl:flex">
-        <LensSwitch />
-        <span aria-hidden className="h-5 w-px bg-white/25" />
         <ReportGeneratorLink label={messages.workspaceBar.reportBuilder} />
         <span aria-hidden className="h-5 w-px bg-white/25" />
         <ThemeMenu />
       </nav>
 
       <div className="flex flex-1 shrink-0 items-center justify-end gap-2 sm:gap-2.5">
-        {/* At a glance (headlines only) or In depth: the view chosen at the end of the journey. */}
-        <ToggleGroup
-          type="single"
-          spacing={0}
-          value={readingView}
-          aria-label={messages.readingView.groupLabel}
-          onValueChange={(value) => {
-            if (value === "glance" || value === "depth")
-              onReadingViewChange(value);
-          }}
-          className="hidden shrink-0 items-center rounded-full bg-page p-1 md:flex"
-        >
-          {(["glance", "depth"] as const).map((item) => {
-            const Icon = item === "glance" ? Zap : BookOpenText;
-            return (
-              <ToggleGroupItem
-                key={item}
-                value={item}
-                className={`h-auto gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold text-ink-muted hover:bg-transparent hover:text-ink data-[state=on]:bg-white data-[state=on]:font-bold data-[state=on]:text-navy data-[state=on]:shadow-sm ${FOCUS}`}
-              >
-                <Icon aria-hidden className="size-3.5" />
-                {messages.readingView[item]}
-              </ToggleGroupItem>
-            );
-          })}
-        </ToggleGroup>
-        <Button
-          type="button"
-          size="sm"
-          aria-disabled={!canExport}
-          aria-describedby={PDF_HINT_ID}
-          title={canExport ? messages.print.hint : messages.print.needsFinal}
-          className={`${FOCUS} ${canExport ? "" : "opacity-60"}`}
-          onClick={() => {
-            if (canExport) onDownload();
-          }}
-        >
-          <Download aria-hidden />
-          {messages.print.download}
-        </Button>
+        {onOpenJson ? (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            aria-label={messages.uiTree.openLabel}
+            title={messages.uiTree.openLabel}
+            aria-expanded={jsonOpen}
+            onClick={onOpenJson}
+            className={FOCUS}
+          >
+            <Braces aria-hidden />
+            <span className="hidden sm:inline">{messages.uiTree.open}</span>
+          </Button>
+        ) : null}
+        <DownloadMenu
+          canExport={canExport}
+          lockedHint={messages.print.needsFinal}
+          busy={exportBusy}
+          onDownload={onDownload}
+          describedBy={PDF_HINT_ID}
+        />
         <UserAvatar />
       </div>
     </header>

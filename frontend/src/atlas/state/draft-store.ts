@@ -5,6 +5,7 @@ import { create } from "zustand";
 
 import { applyPresetSizes, getPageLayout, type PageLayoutId } from "@/atlas/domain/page-layout";
 import { convertOrientation, type PageOrientation } from "@/atlas/domain/layout";
+import { anatomyAfterEdit, withAnatomy } from "@/atlas/domain/widget-anatomy";
 import {
   PAGE_WIDTH,
   WIDGET_GAP,
@@ -14,6 +15,17 @@ import {
   type WidgetModel,
   type WidgetPatch,
 } from "@/atlas/domain/widget";
+import { useSessionStore } from "@/atlas/state/session-store";
+
+// Every widget that enters the draft gets its anatomy (design 6.3): created by the signed-in person,
+// now, at a first version. A widget that already has one keeps it. The version id is SIMULATED in
+// the browser until the server mints widget versions.
+function stamp(widgets: WidgetModel[]): WidgetModel[] {
+  const user = useSessionStore.getState().user;
+  const createdBy = user ? { id: user.id, name: user.name } : null;
+  const now = new Date().toISOString();
+  return widgets.map((w) => withAnatomy(w, createdBy, now, crypto.randomUUID()));
+}
 
 interface DraftState {
   widgets: WidgetModel[];
@@ -90,7 +102,7 @@ export const useDraftStore = create<DraftState>()((set, get) => ({
         : { orientation, widgets: convertOrientation(state.widgets, state.orientation, orientation) }
     ),
   setMinPages: (count) => set({ minPages: Math.max(0, count) }),
-  setPages: (widgets, minPages) => set({ widgets, minPages: Math.max(0, minPages) }),
+  setPages: (widgets, minPages) => set({ widgets: stamp(widgets), minPages: Math.max(0, minPages) }),
   applyLayoutToWidgets: (ids, id, baseY, contentHeight) =>
     set((state) => {
       const preset = getPageLayout(id);
@@ -125,15 +137,18 @@ export const useDraftStore = create<DraftState>()((set, get) => ({
         ? { pageLayoutId: preset.id, widgets: applyPresetSizes(state.widgets, preset) }
         : { pageLayoutId: null };
     }),
-  loadWidgets: (widgets) => set({ widgets, pageLayoutId: null, minPages: 0 }),
-  addWidget: (widget) => set((state) => ({ widgets: [...state.widgets, widget] })),
+  loadWidgets: (widgets) => set({ widgets: stamp(widgets), pageLayoutId: null, minPages: 0 }),
+  addWidget: (widget) => set((state) => ({ widgets: [...state.widgets, ...stamp([widget])] })),
   addPageWidgets: (added) =>
-    set((state) => ({ widgets: [...state.widgets, ...added], pageLayoutId: null })),
+    set((state) => ({ widgets: [...state.widgets, ...stamp(added)], pageLayoutId: null })),
   updateWidget: (id, patch) =>
     set((state) => ({
       widgets: state.widgets.map((w) => {
         if (w.id !== id) return w;
         const next = { ...w, ...patch };
+        // A content edit by the person turns generated content into user-edited. A patch that sets
+        // the anatomy itself (a generation run) says what it is.
+        if (!("anatomy" in patch) && w.anatomy) next.anatomy = anatomyAfterEdit(w.anatomy, patch);
         // Picking a preset size clears a custom width and height (a patch that sets them keeps them).
         if ("size" in patch && !("width" in patch) && !("height" in patch)) {
           next.width = undefined;

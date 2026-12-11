@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useRef, type FormEvent, type ReactNode } from "react";
 import { ArrowLeft, ArrowRight } from "lucide-react";
 
 import { messages } from "@/atlas/platform/messages";
@@ -11,30 +11,62 @@ const FOCUS =
 
 // The step's one h1. It takes focus when the step opens, so a screen reader hears the new question
 // and keyboard users start from the top of the step (R-21).
+// Embedded in a page that has its own h1 (the home page), the heading is an h2 and takes focus only
+// after Back or Continue, so loading the page never moves focus into it.
 export function JourneyHeading({
   children,
   intro,
+  level = 1,
+  focusOnMount = true,
 }: {
   children: ReactNode;
   intro?: ReactNode;
+  level?: 1 | 2;
+  focusOnMount?: boolean;
 }) {
   const ref = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
-    ref.current?.focus({ preventScroll: false });
-  }, []);
+    if (focusOnMount) ref.current?.focus({ preventScroll: false });
+  }, [focusOnMount]);
+  const Heading = level === 1 ? "h1" : "h2";
   return (
     <div className="flex flex-col gap-2">
-      <h1
+      <Heading
         ref={ref}
         tabIndex={-1}
         className="text-2xl leading-tight font-extrabold tracking-[-0.01em] text-ink-heading outline-none sm:text-3xl"
       >
         {children}
-      </h1>
+      </Heading>
       {intro ? (
         <p className="max-w-2xl text-base text-ink-muted">{intro}</p>
       ) : null}
     </div>
+  );
+}
+
+// A step's frame: the form fills the card, its questions scroll inside it when the screen is short
+// and the footer stays in view, so a step never runs past one screen (owner request 2026-12-10).
+export function JourneyForm({
+  onSubmit,
+  footer,
+  className,
+  children,
+}: {
+  onSubmit: (event: FormEvent) => void;
+  footer: ReactNode;
+  className?: string;
+  children: ReactNode;
+}) {
+  return (
+    <form noValidate onSubmit={onSubmit} className="flex min-h-0 flex-1 flex-col">
+      <div
+        className={`flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain px-5 pt-5 pb-4 sm:px-8 sm:pt-6 lg:px-10 ${className ?? "gap-6 sm:gap-8"}`}
+      >
+        {children}
+      </div>
+      {footer}
+    </form>
   );
 }
 
@@ -50,7 +82,7 @@ export function JourneyFooter({
   secondary?: { label: string; onClick: () => void; icon?: ReactNode };
 }) {
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-6">
+    <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-border px-5 py-3 sm:px-8 sm:py-4 lg:px-10">
       <div className="flex flex-wrap items-center gap-3">
         {onBack ? (
           <Button

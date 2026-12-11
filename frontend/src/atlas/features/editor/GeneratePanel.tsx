@@ -1,4 +1,4 @@
-import { Check, CircleAlert, Download, LoaderCircle, Lock, OctagonX, Play } from "lucide-react";
+import { Check, CircleAlert, LoaderCircle, Lock, OctagonX, Play } from "lucide-react";
 
 import type { RunCounts } from "@/atlas/domain/generation";
 import { messages } from "@/atlas/platform/messages";
@@ -6,6 +6,11 @@ import { Button } from "@/components/ui/button";
 import { formatUsd } from "@/atlas/domain/cost";
 import type { FinalVersion } from "@/atlas/state/finalise-store";
 import { cn } from "cn";
+import type { ExportFormat } from "@/atlas/domain/report-export";
+import type { Reviewer } from "@/atlas/domain/review";
+
+import { DownloadMenu } from "./DownloadMenu";
+import { ReviewRequestCard } from "./ReviewRequestCard";
 
 const FOCUS =
   "focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-ring";
@@ -49,7 +54,11 @@ export function GeneratePanel({
     exportReady: boolean;
     killed: boolean;
     onToggleKill: () => void;
-    onDownload: () => void;
+    onDownload: (format: ExportFormat) => void;
+    /** The format being made, or null. */
+    exportBusy: ExportFormat | null;
+    /** Asks a reviewer to approve the current version (J1 step 7). */
+    onRequestReview: (reviewer: Reviewer, note: string) => void;
   };
 }) {
   const { version, stale } = finalise;
@@ -187,19 +196,23 @@ export function GeneratePanel({
               </p>
             </div>
           ) : null}
-          <Button
-            type="button"
-            size="sm"
-            aria-label={messages.finalise.downloadLabel(version.number)}
-            aria-disabled={!finalise.exportReady}
-            onClick={() => {
-              if (finalise.exportReady) finalise.onDownload();
-            }}
-            className={cn("w-full", FOCUS, !finalise.exportReady && "opacity-60")}
-          >
-            <Download aria-hidden />
-            {messages.finalise.download}
-          </Button>
+          <ReviewRequestCard
+            // A new version starts with a fresh form.
+            key={version.number}
+            request={version.review ?? null}
+            stale={stale}
+            simulated={simulated}
+            onRequest={finalise.onRequestReview}
+          />
+          <DownloadMenu
+            canExport={finalise.exportReady}
+            lockedHint={messages.print.needsFinal}
+            busy={finalise.exportBusy}
+            onDownload={finalise.onDownload}
+            label={messages.finalise.download}
+            ariaLabel={messages.finalise.downloadLabel(version.number)}
+            align="start"
+          />
         </section>
       ) : null}
 

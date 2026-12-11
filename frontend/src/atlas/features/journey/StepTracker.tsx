@@ -9,12 +9,21 @@ const m = messages.journey;
 // LENS, VIEW). Done steps show a tick, the current one a ring and a bold name, and each says its
 // number, name and state to screen readers (aria-current and hidden text), so it is never colour
 // alone (R-20). A fixed 4rem column per step keeps the names centred without bending the lines.
-export function StepTracker({ step }: { step: number }) {
-  const total = m.stepNames.length;
+// The guided report's flow passes its own step names and label.
+export function StepTracker({
+  step,
+  names = m.stepNames,
+  label = m.trackerLabel,
+}: {
+  step: number;
+  names?: readonly string[];
+  label?: string;
+}) {
+  const total = names.length;
   return (
-    <nav aria-label={m.trackerLabel} className="flex w-full justify-center">
+    <nav aria-label={label} className="flex w-full justify-center">
       <ol className="flex w-full max-w-lg items-start">
-        {m.stepNames.map((name, index) => {
+        {names.map((name, index) => {
           const n = index + 1;
           const done = n < step;
           const current = n === step;

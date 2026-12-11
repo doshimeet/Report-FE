@@ -103,8 +103,10 @@
     --sky-line: #cfe3ee;
     --sky-deep: #c9e3f2; /* sub-bar and rail */
     --sky-muted: #dcecf6; /* muted fills in the side panels */
-    --canvas-pane: #dcf0fa; /* the canvas behind the pages */
-    --canvas-dots: #a3d3ea;
+    /* The canvas behind the pages follows design.md's grey frame (owner request 2026-12-10), the
+       same in every theme; the pages keep their pale theme tone. */
+    --canvas-pane: #f5f7f9; /* page */
+    --canvas-dots: #d3dce6;
     --canvas-sheet: #eaf1f8; /* a report page on the canvas */
     --canvas-selected: #1d4ed8; /* a selected page's border */
     --tint: var(--brand-tint);
@@ -145,7 +147,7 @@
        docs/ui/designs/canvas-widgets (?frame=ios). No visible border; the card stands out by
        surface tone against a light page and a very soft navy-tinted shadow. Built from existing
        tokens only (R-34). Inner radius = card radius - 16px padding (WIDGET_LAYOUT W-03). */
-    --widget-radius: 24px;
+    --widget-radius: 20px;
     --widget-radius-inner: 8px;
     --widget-shadow: 0 10px 30px color-mix(in srgb, var(--navy) 6%, transparent);
     --widget-page: var(--page); /* #f5f7f9; the canvas around pages is one step darker, surface-2 */
@@ -351,11 +353,45 @@
 .widget-card[data-tone="inset"]:not([data-hidden="true"]) {
   --chart-1: var(--primary);
 }
+/* Slim padding (owner request 2026-12-10): 6px inside the inset panel, a 10px corner. */
 .widget-inset {
-  border-radius: 1rem;
+  border-radius: 0.625rem;
   background: var(--tint);
-  padding: 0.75rem;
+  padding: 0.375rem;
 }
+/* Widget hues (owner request 2026-12-10: "the way templates have a coloured background"): on the
+   canvas each card takes a soft gradient by type family (widgetHueFor in domain/widget.ts), paler
+   than the gallery tiles so the content stays calm, and its icon chip a deeper step of the same
+   hue. The inset panel turns near-white on a tinted card so charts keep a clean ground. The print
+   copy passes no hue and stays white. Text contrast on the deepest stop: ink-heading 12:1 or more,
+   ink-muted 5:1 or more. PROPOSED (R-35). */
+.widget-card[data-hue="sky"]:not([data-hidden="true"]) {
+  --hue-chip: #cde8f8;
+  background: linear-gradient(160deg, #f7fcff 0%, #e6f3fb 100%);
+}
+.widget-card[data-hue="lilac"]:not([data-hidden="true"]) {
+  --hue-chip: #e0d6f8;
+  background: linear-gradient(160deg, #fbf9ff 0%, #efe9fb 100%);
+}
+.widget-card[data-hue="peach"]:not([data-hidden="true"]) {
+  --hue-chip: #f9dcc8;
+  background: linear-gradient(160deg, #fffaf6 0%, #fcece1 100%);
+}
+.widget-card[data-hue="mint"]:not([data-hidden="true"]) {
+  --hue-chip: #cfeedd;
+  background: linear-gradient(160deg, #f8fdfa 0%, #e5f6ec 100%);
+}
+.widget-card[data-hue="rose"]:not([data-hidden="true"]) {
+  --hue-chip: #f6d3df;
+  background: linear-gradient(160deg, #fffafb 0%, #fbe9ef 100%);
+}
+.widget-card[data-hue]:not([data-hidden="true"]) .widget-inset {
+  background: rgb(255 255 255 / 0.82);
+}
+.widget-hue-chip {
+  background: var(--hue-chip, var(--tint));
+}
+
 .widget-card[data-hidden="true"] .widget-inset {
   background: transparent;
   padding: 0;
@@ -491,8 +527,6 @@ html[data-theme="forest"] {
   --sky-line: #cfe9db;
   --sky-deep: #c6e6d5;
   --sky-muted: #d9efe3;
-  --canvas-pane: #dcf3e7;
-  --canvas-dots: #9fd6b9;
   --canvas-sheet: #e8f3ee;
   --canvas-selected: #0b5c3f;
   --primary-hover: #0e7350;
@@ -516,8 +550,6 @@ html[data-theme="plum"] {
   --sky-line: #e6d6f2;
   --sky-deep: #e3d5f0;
   --sky-muted: #ebe0f5;
-  --canvas-pane: #ece0f6;
-  --canvas-dots: #cdb2e4;
   --canvas-sheet: #f1eaf7;
   --canvas-selected: #5b2a86;
   --primary-hover: #6d34a0;
@@ -528,4 +560,26 @@ html[data-theme="plum"] {
   --splash: #f0a8ff;
   --chart-1: #5b2a86;
   --chart-2: #a35fd6;
+}
+
+/* Gallery tiles for page templates and layouts, after Canva's template cards (owner request
+   2026-12-10): a soft pastel gradient, dark text, a tilted page thumbnail. PROPOSED (R-35). Text on
+   every tone: ink-heading over 12:1, ink-muted over 5:1. */
+.tile-tone-sky {
+  background: linear-gradient(100deg, #eaf6fd 0%, #cde8f8 100%);
+}
+.tile-tone-lilac {
+  background: linear-gradient(100deg, #f3effd 0%, #e0d6f8 100%);
+}
+.tile-tone-peach {
+  background: linear-gradient(100deg, #fdf3ec 0%, #f9dcc8 100%);
+}
+.tile-tone-mint {
+  background: linear-gradient(100deg, #eefaf4 0%, #cfeedd 100%);
+}
+.tile-tone-rose {
+  background: linear-gradient(100deg, #fdf0f4 0%, #f6d3df 100%);
+}
+.tile-tone-plain {
+  background: var(--surface-2);
 }

@@ -19,7 +19,7 @@ import { useJourneyStore } from "@/atlas/state/journey-store";
 import { useRequestStore } from "@/atlas/state/request-store";
 import { useViewStore } from "@/atlas/state/view-store";
 
-import { JourneyFooter, JourneyHeading } from "./JourneyParts";
+import { JourneyFooter, JourneyForm, JourneyHeading } from "./JourneyParts";
 import { ROUTES } from "@/atlas/platform/routes";
 
 const m = messages.journey;
@@ -55,7 +55,20 @@ export function StepView() {
   }
 
   return (
-    <form noValidate onSubmit={submit} className="flex flex-col gap-8">
+    <JourneyForm
+      onSubmit={submit}
+      footer={
+        <JourneyFooter
+          onBack={() => setStep(3)}
+          action={m.finish}
+          secondary={{
+            label: m.changeLens,
+            onClick: changeLens,
+            icon: <SlidersHorizontal aria-hidden />,
+          }}
+        />
+      }
+    >
       <JourneyHeading intro={m.viewIntro}>{m.viewTitle}</JourneyHeading>
       <fieldset
         ref={groupRef}
@@ -82,7 +95,7 @@ export function StepView() {
                 />
                 <span
                   className={cn(
-                    "flex w-full cursor-pointer flex-col gap-4 rounded-2xl border-2 p-6 transition-colors",
+                    "flex w-full cursor-pointer flex-col gap-3 rounded-2xl border-2 p-5 transition-colors sm:gap-4 sm:p-6",
                     "peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ring peer-focus-visible:outline-solid",
                     checked
                       ? "border-navy bg-card"
@@ -113,7 +126,7 @@ export function StepView() {
                       />
                     )}
                   </span>
-                  <span className="text-2xl font-extrabold tracking-[-0.02em] text-ink-heading">
+                  <span className="text-xl font-extrabold sm:text-2xl tracking-[-0.02em] text-ink-heading">
                     {m.views[view].label}
                   </span>
                   <span className="text-base leading-relaxed text-ink-muted">
@@ -133,15 +146,6 @@ export function StepView() {
           </p>
         ) : null}
       </fieldset>
-      <JourneyFooter
-        onBack={() => setStep(3)}
-        action={m.finish}
-        secondary={{
-          label: m.changeLens,
-          onClick: changeLens,
-          icon: <SlidersHorizontal aria-hidden />,
-        }}
-      />
-    </form>
+    </JourneyForm>
   );
 }

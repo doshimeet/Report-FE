@@ -7,8 +7,8 @@ const m = messages.depth;
 
 export type LensRow = { label: string; values: string[] };
 
-// The "Your lens" section's content: what the journey chose, row by row, and a way back to change
-// it. Presentational (R-27).
+// The "Your lens" section's content: what the lens covers, row by row, and a way to change it (the
+// New report card). Presentational (R-27).
 export function LensSummary({ rows, onChangeLens }: { rows: LensRow[]; onChangeLens: () => void }) {
   const filled = rows.filter((row) => row.values.length > 0);
   return (

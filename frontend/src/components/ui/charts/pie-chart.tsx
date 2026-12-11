@@ -1,4 +1,5 @@
 import { Pie, PieChart } from "recharts"
+import { useChartAnimation } from "./static-charts"
 
 import {
   ChartContainer,
@@ -24,6 +25,7 @@ export function PieChartView({
   data: PieChartDatum[]
   ariaLabel: string
 }) {
+  const animate = useChartAnimation()
   // Slices get stable keys so labels with spaces never become CSS variable names.
   const slices = data.map((datum, index) => ({
     ...datum,
@@ -51,7 +53,7 @@ export function PieChartView({
         <ChartTooltip
           content={<ChartTooltipContent hideLabel nameKey="slice" />}
         />
-        <Pie data={slices} dataKey="value" nameKey="slice" innerRadius="45%" />
+        <Pie isAnimationActive={animate} data={slices} dataKey="value" nameKey="slice" innerRadius="45%" />
         <ChartLegend content={<ChartLegendContent nameKey="slice" />} />
       </PieChart>
     </ChartContainer>
