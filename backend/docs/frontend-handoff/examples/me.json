@@ -1,0 +1,9 @@
+{
+  "id": "usr_dev",
+  "name": "Dev Author",
+  "email": "dev.author@example.org",
+  "roles": [
+    "author",
+    "product_owner"
+  ]
+}

@@ -75,10 +75,12 @@ export function JourneyForm({
 export function JourneyFooter({
   onBack,
   action = m.continue,
+  pending = false,
   secondary,
 }: {
   onBack?: () => void;
   action?: string;
+  pending?: boolean;
   secondary?: { label: string; onClick: () => void; icon?: ReactNode };
 }) {
   return (
@@ -90,6 +92,7 @@ export function JourneyFooter({
             variant="outline"
             size="lg"
             onClick={onBack}
+            disabled={pending}
             className={`h-11 rounded-full px-5 ${FOCUS}`}
           >
             <ArrowLeft aria-hidden className="rtl:rotate-180" />
@@ -111,6 +114,7 @@ export function JourneyFooter({
       </div>
       <Button
         type="submit"
+        disabled={pending}
         size="lg"
         className={`h-11 rounded-full px-6 text-base font-semibold ${FOCUS}`}
       >

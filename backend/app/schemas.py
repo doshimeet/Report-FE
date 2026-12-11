@@ -1,0 +1,519 @@
+"""The payload models: the API contract in code."""
+from datetime import date, datetime
+from typing import Annotated, Literal
+
+from pydantic import BaseModel, ConfigDict, Field, PlainSerializer, StringConstraints, field_validator
+from pydantic_core import PydanticCustomError
+
+Timestamp = Annotated[datetime, PlainSerializer(lambda t: t.strftime("%Y-%m-%dT%H:%M:%SZ"), return_type=str)]
+ReportStatus = Literal["intake", "planning", "outline", "generating", "draft", "finalised"]
+
+
+class Model(BaseModel):
+    """A field that is not in the contract is an error, in a request and in a config file."""
+    model_config = ConfigDict(extra="forbid")
+
+
+class User(Model):
+    id: str
+    name: str
+    email: str
+    roles: list[str]
+
+
+class WidgetRecipe(Model):
+    type: Literal["kpi", "narrative", "chart", "table"]
+    width: Literal["full", "half", "third"]
+
+
+class PageRecipe(Model):
+    title: Annotated[str, StringConstraints(min_length=1, max_length=200)]
+    columns: int = Field(ge=1, le=3)
+    widgets: list[WidgetRecipe]
+
+
+class ReportType(Model):
+    """A kind of report and the pages a report of that kind starts with. A page with no widget starts empty."""
+    id: str
+    name: str
+    enabled: bool
+    min_economies: int = Field(1, ge=1)
+    pages: list[PageRecipe] = Field(min_length=1)
+
+
+class Source(Model):
+    """A data source, and the module that speaks to it."""
+    id: str
+    name: str
+    module: str
+    enabled: bool
+
+
+class Persona(Model):
+    id: str
+    version: int
+    name: str
+    audience: str
+    tone: str
+    length: str
+    outline: list[str]
+
+
+class PersonaRef(Model):
+    id: str
+    version: int
+
+
+class IndicatorRef(Model):
+    source: str = "data360"
+    database: str
+    id: str
+
+
+class Period(Model):
+    from_: int = Field(alias="from")
+    to: int
+
+    @field_validator("to")
+    @classmethod
+    def not_before_the_first_year(cls, to, info):
+        if "from_" in info.data and to < info.data["from_"]:
+            raise PydanticCustomError("period_order", "The last year cannot be before the first year.")
+        return to
+
+
+class Intake(Model):
+    request: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=2000)]
+    report_type: str
+    persona: PersonaRef
+    audience: str
+    tone: str
+    length: str
+    economies: list[str] = Field(max_length=50)
+    indicators: list[IndicatorRef] = Field(max_length=50)
+    period: Period
+
+    @field_validator("economies")
+    @classmethod
+    def at_least_one_economy(cls, economies):
+        if not economies:
+            raise PydanticCustomError("no_economy", "Pick at least one economy.")
+        if len(set(economies)) < len(economies):
+            raise PydanticCustomError("economy_twice", "Name each economy once.")
+        return economies
+
+    @field_validator("indicators")
+    @classmethod
+    def each_indicator_once(cls, indicators):
+        # The plan makes a key figure, a chart and a table for each indicator, so one named twice would show twice.
+        named = [(one.source, one.database, one.id) for one in indicators]
+        if len(set(named)) < len(named):
+            raise PydanticCustomError("indicator_twice", "Name each indicator once.")
+        return indicators
+
+
+class CreateReport(Model):
+    title: Annotated[str, StringConstraints(strip_whitespace=True, max_length=200)] | None = None
+    intake: Intake
+
+
+class Owner(Model):
+    id: str
+    name: str
+
+
+class Verified(Model):
+    n: int
+    m: int
+
+
+class VersionRef(Model):
+    id: str
+    number: int
+    event: str
+
+
+class CheckSummary(Model):
+    run_id: str
+    decision: Literal["pass", "fail"]
+    blocking: int
+    warn: int
+    info: int
+
+
+class Version(VersionRef):
+    created_at: Timestamp
+    verified: Verified | None
+    checks: CheckSummary | None = None
+
+
+class Finding(Model):
+    rule: str
+    severity: Literal["info", "warn", "blocking"]
+    message: str
+    widget_id: str | None
+    claim_id: str | None
+
+
+class CheckRun(Model):
+    id: str
+    version_id: str
+    rules_version: int
+    enforced: bool
+    decision: Literal["pass", "fail"]
+    created_at: Timestamp
+    counts: dict[str, int]
+    findings: list[Finding]
+
+
+class Rule(Model):
+    id: str
+    severity: Literal["info", "warn", "blocking"]
+    title: str
+
+
+class Checks(Model):
+    version: int
+    # Off: the checks report. On: a blocking finding stops the export of the version.
+    enforce: bool
+    rules: list[Rule]
+
+
+class Proposal(Model):
+    """What the AI model made of a widget on request. title, content and insight are null where nothing would change."""
+    id: str
+    widget_id: str
+    instruction: str
+    status: Literal["pending", "accepted", "rejected"]
+    title: str | None
+    content: dict | None
+    insight: dict | None
+    verified: Verified | None
+    created_at: Timestamp
+    decided_at: Timestamp | None
+
+
+class IndicatorPlan(IndicatorRef):
+    name: str
+
+
+class WidgetPlan(Model):
+    indicator: IndicatorPlan
+    economies: list[str]
+    period: Period
+
+
+class Widget(Model):
+    id: str
+    type: Literal["kpi", "narrative", "chart", "table"]
+    title: str
+    state: Literal["planned", "generating", "failed", "draft", "finalised", "hidden"]
+    width: Literal["full", "half", "third"]
+    row_version: int
+    schema_version: int
+    source_line: str | None = None
+    verified: Verified | None = None
+    failure: dict | None = None
+    plan: WidgetPlan | None = None
+    content: dict | None = None
+    insight: dict | None = None
+    proposal: Proposal | None = None
+
+
+class Page(Model):
+    id: str
+    title: str
+    columns: int
+    widgets: list[Widget]
+
+
+class ReportSummary(Model):
+    id: str
+    title: str
+    status: ReportStatus
+    updated_at: Timestamp
+    verified: Verified | None = None
+
+
+class Report(Model):
+    id: str
+    title: str
+    status: ReportStatus
+    row_version: int
+    created_at: Timestamp
+    updated_at: Timestamp
+    owner: Owner
+    intake: Intake
+    verified: Verified | None = None
+    current_version: VersionRef | None = None
+    pages: list[Page] = []
+    claims: dict = {}
+
+
+class Named(Model):
+    id: str
+    name: str
+
+
+class Coded(Model):
+    code: str
+    name: str
+
+
+class EconomyMatch(Coded):
+    is_group: bool
+    score: int
+
+
+class IndicatorMatch(Model):
+    database: Named
+    id: str
+    name: str
+    periodicity: str | None
+    # The first and the last year with values, as Data360 writes them: "1960-2024".
+    years: str | None
+    # Whether the economy asked about has values. null when no economy was named.
+    available: bool | None
+
+
+class ClaimSource(Named):
+    version: str | None
+    source_row_id: str
+
+
+class Verdict(Model):
+    status: str
+    policy: dict
+    verifier: dict
+    checked_at: Timestamp
+
+
+class Claim(Model):
+    """One value with what is needed to say where it came from."""
+    id: str
+    origin: str
+    kind: str
+    value: str
+    unit: Coded
+    multiplier: int
+    observation_status: str | None
+    indicator: Named
+    database: Named
+    economy: Coded
+    period: str
+    disaggregations: dict
+    source: ClaimSource
+    retrieved_at: Timestamp
+    fingerprint: str
+    evidence_url: str
+    methodology: str | None
+    license: str | None
+    verdict: Verdict | None = None
+
+
+class Sent(BaseModel):
+    """A request that sends a whole object back. Only the fields named here are read."""
+    model_config = ConfigDict(extra="ignore")
+
+
+class WidgetRef(Sent):
+    id: str
+
+
+class PageRef(Sent):
+    id: str
+    widgets: list[WidgetRef] = Field(max_length=200)
+
+
+class NewPage(Sent):
+    title: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)] = "New page"
+    columns: int = Field(2, ge=1, le=3)
+
+
+class Placed(Sent):
+    id: str
+    width: Literal["full", "half", "third"] | None = None
+
+
+class LayoutEdit(Sent):
+    title: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)] | None = None
+    columns: int | None = Field(None, ge=1, le=3)
+    widgets: list[Placed] | None = Field(None, max_length=200)
+
+
+class OutlineEdit(Sent):
+    row_version: int
+    pages: list[PageRef] = Field(max_length=50)
+
+
+class Text(Model):
+    text: Annotated[str, StringConstraints(max_length=5000)]
+
+
+class Number(Model):
+    """A number in text. It names its claim. The server decides verified, whatever is sent."""
+    claim: Annotated[str, StringConstraints(max_length=40)]
+    display: Annotated[str, StringConstraints(max_length=40)]
+    verified: bool = False
+
+
+class Block(Model):
+    type: Literal["paragraph", "heading"]
+    children: list[Number | Text] = Field(max_length=500)
+
+
+class TextContent(Model):
+    blocks: list[Block] = Field(max_length=200)
+
+
+class ChartEdit(Model):
+    chart_type: str
+
+
+class Insight(Model):
+    children: list[Number | Text] = Field(max_length=100)
+
+
+class DraftEdit(Model):
+    """What the author changed in one widget. A field that is left out stays as it is."""
+    row_version: int
+    title: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)] | None = None
+    state: Literal["draft", "hidden"] | None = None
+    # Text: {"blocks": [...]}. Chart: {"chart_type": ...}. Checked against the type of the widget.
+    content: dict | None = None
+    # null removes the insight.
+    insight: Insight | None = None
+
+
+Instruction = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=1000)]
+
+
+class Assist(Model):
+    instruction: Instruction
+
+
+class NewWidget(Model):
+    """A widget to add at the end of a page. by_hand makes an empty text for the author to write in."""
+    page_id: str
+    type: Literal["kpi", "narrative", "chart", "table"]
+    title: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)] | None = None
+    width: Literal["full", "half", "third"] = "half"
+    by_hand: bool = False
+    # One of the report's indicators. Left out, the first one is used.
+    indicator: IndicatorRef | None = None
+    # What the AI model should make of it. Needs a model.
+    instruction: Instruction | None = None
+
+
+class Created(Model):
+    widget: Widget
+    job_id: str | None
+
+
+class JobAccepted(Model):
+    job_id: str
+
+
+Color = Annotated[str, StringConstraints(pattern=r"^#[0-9a-fA-F]{6}$")]
+
+
+class BrandFonts(Model):
+    # Paths under config/. A file that is not there leaves the PDF in Helvetica.
+    regular: str
+    bold: str
+
+
+class BrandColors(Model):
+    bar: Color
+    heading: Color
+    text: Color
+    muted: Color
+    table_head: Color
+    line: Color
+    note_fill: Color
+    note_line: Color
+    chart_grid: Color
+    chart_text: Color
+    # One per series of a chart, in order.
+    chart: list[Color] = Field(min_length=1)
+
+
+class Brand(Model):
+    """How an exported file looks."""
+    name: Annotated[str, StringConstraints(min_length=1)]
+    # A path under config/, or empty for no logo.
+    logo: str
+    # A line at the foot of every page, such as a classification. Empty prints the title and the version there.
+    footer: str
+    fonts: BrandFonts
+    colors: BrandColors
+
+
+class Limits(Model):
+    version: int
+    tokens_per_person_per_day: int = Field(gt=0)
+
+
+class Spent(Model):
+    calls: int
+    tokens: int
+
+
+class UsageToday(Spent):
+    day: date
+    cap: int
+    ai_work_stopped: bool
+
+
+class AiWork(Model):
+    stopped: bool
+    reason: str | None
+    changed_by: str | None
+    changed_at: Timestamp | None
+
+
+class SwitchChange(Model):
+    stopped: bool
+    reason: str | None = Field(None, max_length=300)
+
+
+class ExportAccepted(JobAccepted):
+    export_id: str
+
+
+class Progress(Model):
+    done: int
+    total: int
+
+
+class JobWidget(Model):
+    widget_id: str
+    state: str
+    stage: str | None
+
+
+class JobError(Model):
+    code: str
+    message: str
+
+
+class Suggestion(Model):
+    """A widget the AI model suggests adding, and why. type and indicator go to POST /widgets as they are."""
+    type: Literal["kpi", "chart", "table"]
+    indicator: IndicatorRef
+    name: str
+    reason: str
+
+
+class Job(Model):
+    id: str
+    kind: Literal["plan", "generate", "assist", "suggest", "export"]
+    status: Literal["queued", "running", "succeeded", "failed", "cancelled"]
+    report_id: str
+    widget_id: str | None = None
+    export_id: str | None = None
+    progress: Progress
+    widgets: list[JobWidget] = []
+    error: JobError | None = None
+    created_at: Timestamp
+    updated_at: Timestamp

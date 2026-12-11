@@ -532,6 +532,10 @@ export const messages = {
       },
     },
     finish: "Build the report",
+    liveScope: "Choose the economies, years, and indicators for the report.",
+    indicatorsHint: "Enter an indicator such as GDP per capita (constant 2015 US$). Separate multiple indicators with semicolons.",
+    liveSourcesIntro: "Build the report outline to review its pages and widgets on the canvas.",
+    liveSource: "This report uses Data360, which includes World Development Indicators.",
     // The home page's section around the embedded flow.
     homeTitle: "Build a report step by step",
     homeIntro: "Answer four short steps here, and the report's proposed pages open on the canvas.",
