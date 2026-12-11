@@ -238,3 +238,8 @@ ai-context/
 
 # Claude Code local settings and agents
 .claude/
+
+# Local stack launcher
+/.atlas-local.lock
+/.run/
+/backend/exports/
