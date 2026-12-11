@@ -20,6 +20,7 @@ import { EconomyPicker } from "@/atlas/features/editor/EconomyPicker";
 import { SourcesField } from "@/atlas/features/editor/SourcesField";
 import { JourneyFooter, JourneyForm, JourneyHeading } from "@/atlas/features/journey/JourneyParts";
 import { StepTracker } from "@/atlas/features/journey/StepTracker";
+import { LIVE } from "@/atlas/live/mode";
 import { messages } from "@/atlas/platform/messages";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -45,18 +46,17 @@ const asChips = (items: readonly string[]) => items.map((item) => ({ id: item, l
 // (R-21). Labels on every field (R-22); the tracker says each step's state in words (R-20).
 export function GuidedFlow({ variant = "page" }: { variant?: "page" | "embedded" }) {
   const flow = useGuidedFlow();
-  const { step, values, onChange, error } = flow;
+  const { step, values, onChange, error, pending, failure, scopeError } = flow;
   const embedded = variant === "embedded";
   const tone = parseToneLength(values.toneLength);
   const period = parsePeriod(values.period);
   const copy = g.steps[step];
+  const intro = LIVE && step === "scope" ? g.liveScope : LIVE && step === "sources" ? g.liveSourcesIntro : copy.intro;
 
   function submit(event: FormEvent) {
     event.preventDefault();
-    if (flow.next()) return;
-    // The missing answer: its field takes focus, with its error tied to it.
-    const id = step === "report" ? "guided-request" : "guided-source-data360";
-    document.getElementById(id)?.focus();
+    const id = flow.next();
+    if (id) document.getElementById(id)?.focus();
   }
 
   return (
@@ -80,12 +80,13 @@ export function GuidedFlow({ variant = "page" }: { variant?: "page" | "embedded"
           footer={
             <JourneyFooter
               onBack={flow.index > 0 ? flow.back : undefined}
+              pending={pending}
               action={flow.index === flow.total - 1 ? g.finish : messages.journey.continue}
             />
           }
         >
           <JourneyHeading
-            intro={copy.intro}
+            intro={intro}
             level={embedded ? 2 : 1}
             focusOnMount={!embedded || flow.moved}
           >
@@ -179,6 +180,7 @@ export function GuidedFlow({ variant = "page" }: { variant?: "page" | "embedded"
                 <legend className={`${LABEL} mb-2`}>{q.period}</legend>
                 <div className="grid max-w-md grid-cols-2 gap-3">
                   <select
+                    id="guided-period-from"
                     aria-label={r.periodFromLabel}
                     value={period.from === null ? "" : String(period.from)}
                     onChange={(event) =>
@@ -210,17 +212,41 @@ export function GuidedFlow({ variant = "page" }: { variant?: "page" | "embedded"
                   </select>
                 </div>
               </fieldset>
+              {LIVE && values.reportTypeId !== "from-scratch" ? (
+                <div className="flex flex-col gap-2">
+                  <label htmlFor="guided-indicators" className={LABEL}>{r.indicators}</label>
+                  <Input
+                    id="guided-indicators"
+                    value={values.indicators}
+                    aria-required="true"
+                    aria-describedby="guided-indicators-hint"
+                    onChange={(event) => onChange("indicators", event.target.value)}
+                    className={`h-11 text-base ${FOCUS}`}
+                  />
+                  <p id="guided-indicators-hint" className="text-sm text-ink-muted">{g.indicatorsHint}</p>
+                </div>
+              ) : null}
+              {scopeError ? <p role="alert" className="text-sm font-semibold text-error">{scopeError}</p> : null}
             </>
           ) : null}
 
           {step === "sources" ? (
-            <SourcesField
-              idPrefix="guided"
-              values={values}
-              error={error === "sources"}
-              legendClassName={LABEL}
-              onChange={onChange}
-            />
+            LIVE ? (
+              <div className="flex flex-col gap-2">
+                <h2 className={LABEL}>{r.sources}</h2>
+                <p>{g.liveSource}</p>
+                {pending ? <p role="status">{messages.live.working}</p> : null}
+                {failure ? <p role="alert" className="text-sm font-semibold text-error">{failure}</p> : null}
+              </div>
+            ) : (
+              <SourcesField
+                idPrefix="guided"
+                values={values}
+                error={error === "sources"}
+                legendClassName={LABEL}
+                onChange={onChange}
+              />
+            )
           ) : null}
         </JourneyForm>
       </div>
