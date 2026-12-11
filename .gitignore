@@ -235,3 +235,6 @@ ai-context/
 *.pptx
 *.ppt
 /Prototype-Proposal*.html
+
+# Claude Code local settings and agents
+.claude/
