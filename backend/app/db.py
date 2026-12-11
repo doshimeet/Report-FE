@@ -1,0 +1,307 @@
+"""The database: one engine for the process, a session per request, and the tables."""
+import secrets
+from datetime import UTC, datetime
+from typing import Annotated
+
+from fastapi import Depends
+from sqlalchemy import JSON, ForeignKey, String, create_engine, inspect, update
+from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column, relationship, sessionmaker
+
+from app.settings import settings
+
+# A connection the database closed while it sat idle is replaced before use.
+engine = create_engine(settings.database_url, pool_pre_ping=True)
+# Changes reach the database once, at commit, so one request adds exactly one to a report's row_version.
+open_session = sessionmaker(engine, autoflush=False)
+
+
+def now() -> datetime:
+    # UTC with no zone attached, which SQLite and SQL Server store the same way.
+    return datetime.now(UTC).replace(tzinfo=None)
+
+
+def new_id(prefix: str) -> str:
+    return f"{prefix}_{secrets.token_hex(6)}"
+
+
+def session():
+    with open_session() as request_session:
+        yield request_session
+
+
+Db = Annotated[Session, Depends(session)]
+
+
+def check(engine) -> None:
+    """Stops the start when a table was made by older code. Tables are created at start and never altered."""
+    found = inspect(engine)
+    for table in Base.metadata.sorted_tables:
+        if found.has_table(table.name):
+            missing = {column.name for column in table.columns} - {column["name"] for column in found.get_columns(table.name)}
+            if missing:
+                raise SystemExit(f"Table {table.name} lacks {sorted(missing)}. The database was made by older code. "
+                                 "Move it aside and start again.")
+
+
+class Base(DeclarativeBase):
+    pass
+
+
+def touch(session, report: "Report", **changed) -> None:
+    """A job's own write to the row of its report: the time, and the status when it changes.
+
+    It leaves row_version alone. An edit the author saves while a job runs does not make the job fail, and a job
+    does not make the author's next save stale.
+    """
+    session.execute(update(Report).where(Report.id == report.id).values(updated_at=now(), **changed))
+
+
+class Report(Base):
+    __tablename__ = "reports"
+
+    id: Mapped[str] = mapped_column(String(40), primary_key=True)
+    owner_id: Mapped[str] = mapped_column(String(100), index=True)
+    owner_name: Mapped[str] = mapped_column(String(200))
+    title: Mapped[str] = mapped_column(String(200))
+    status: Mapped[str] = mapped_column(String(20))
+    row_version: Mapped[int] = mapped_column()
+    created_at: Mapped[datetime]
+    updated_at: Mapped[datetime]
+    intake: Mapped[dict] = mapped_column(JSON)
+    pages: Mapped[list["Page"]] = relationship(order_by="Page.position", cascade="all, delete-orphan")
+    claim_rows: Mapped[list["Claim"]] = relationship(cascade="all, delete-orphan")
+    versions: Mapped[list["Version"]] = relationship(order_by="Version.number", cascade="all, delete-orphan")
+
+    # Every update adds one to row_version and fails if another writer changed the row in between.
+    __mapper_args__ = {"version_id_col": row_version}
+
+    @property
+    def owner(self):
+        return {"id": self.owner_id, "name": self.owner_name}
+
+    @property
+    def verified(self):
+        """How many of the numbers in the widgets on show passed the check. None before anything is filled."""
+        counts = [widget.verified for page in self.pages for widget in page.widgets
+                  if widget.verified and widget.state != "hidden"]
+        return {key: sum(count[key] for count in counts) for key in ("n", "m")} if counts else None
+
+    @property
+    def claims(self):
+        """Each claim in short, enough to label a number without another call."""
+        return {row.id: {"id": row.id, "value": claim["value"], "unit": claim["unit"]["name"],
+                         "indicator": claim["indicator"]["name"], "economy": claim["economy"]["name"],
+                         "period": claim["period"], "source": claim["source"]["name"]}
+                for row in self.claim_rows for claim in [row.data]}
+
+    @property
+    def current_version(self):
+        return self.versions[-1] if self.versions else None
+
+
+class Page(Base):
+    __tablename__ = "pages"
+
+    id: Mapped[str] = mapped_column(String(40), primary_key=True)
+    report_id: Mapped[str] = mapped_column(ForeignKey("reports.id"), index=True)
+    position: Mapped[int]
+    title: Mapped[str] = mapped_column(String(200))
+    columns: Mapped[int]
+    widgets: Mapped[list["Widget"]] = relationship(order_by="Widget.position", cascade="all, delete-orphan")
+
+
+class Widget(Base):
+    __tablename__ = "widgets"
+
+    id: Mapped[str] = mapped_column(String(40), primary_key=True)
+    page_id: Mapped[str] = mapped_column(ForeignKey("pages.id"), index=True)
+    position: Mapped[int]
+    type: Mapped[str] = mapped_column(String(20))
+    title: Mapped[str] = mapped_column(String(200))
+    state: Mapped[str] = mapped_column(String(20))
+    width: Mapped[str] = mapped_column(String(10))
+    row_version: Mapped[int]
+    schema_version: Mapped[int]
+    plan: Mapped[dict | None] = mapped_column(JSON)
+    # The three below are filled by the generate job.
+    content: Mapped[dict | None] = mapped_column(JSON)
+    source_line: Mapped[str | None] = mapped_column(String(300))
+    failure: Mapped[dict | None] = mapped_column(JSON)
+    # What the generate job is doing with the widget right now: "claims", "write" or nothing.
+    stage: Mapped[str | None] = mapped_column(String(20))
+    # Set by the verifier: {"n": numbers that match their claim, "m": numbers shown}.
+    verified: Mapped[dict | None] = mapped_column(JSON)
+    # What stands out, in a sentence or two: {"children": text and numbers, "origin": who wrote it}.
+    insight: Mapped[dict | None] = mapped_column(JSON)
+    proposals: Mapped[list["Proposal"]] = relationship(order_by="Proposal.created_at", cascade="all, delete-orphan")
+
+    @property
+    def proposal(self):
+        """The proposal that waits for a yes or a no, if there is one."""
+        return next((proposal for proposal in self.proposals if proposal.status == "pending"), None)
+
+
+class Proposal(Base):
+    """What the AI model made of one widget when the author asked for a change. Kept whether accepted or not."""
+    __tablename__ = "proposals"
+
+    id: Mapped[str] = mapped_column(String(40), primary_key=True)
+    widget_id: Mapped[str] = mapped_column(ForeignKey("widgets.id"), index=True)
+    report_id: Mapped[str] = mapped_column(ForeignKey("reports.id"), index=True)
+    instruction: Mapped[str] = mapped_column(String(1000))
+    status: Mapped[str] = mapped_column(String(20))
+    # The row_version of the widget the proposal was made from. Accepting fails once the widget has moved on.
+    based_on: Mapped[int]
+    # Each of the three is what would replace the widget's own. None leaves that part as it is.
+    title: Mapped[str | None] = mapped_column(String(200))
+    content: Mapped[dict | None] = mapped_column(JSON)
+    insight: Mapped[dict | None] = mapped_column(JSON)
+    verified: Mapped[dict | None] = mapped_column(JSON)
+    created_at: Mapped[datetime]
+    decided_at: Mapped[datetime | None]
+
+
+class Claim(Base):
+    __tablename__ = "claims"
+
+    id: Mapped[str] = mapped_column(String(40), primary_key=True)
+    report_id: Mapped[str] = mapped_column(ForeignKey("reports.id"), index=True)
+    # The claim as the API returns it. It does not change once it is stored.
+    data: Mapped[dict] = mapped_column(JSON)
+    # Set by the verifier once a widget shows the claim.
+    verdict: Mapped[dict | None] = mapped_column(JSON)
+
+
+class Version(Base):
+    """The report as it was at one moment. It is written once and never changed."""
+    __tablename__ = "versions"
+
+    id: Mapped[str] = mapped_column(String(40), primary_key=True)
+    report_id: Mapped[str] = mapped_column(ForeignKey("reports.id"), index=True)
+    number: Mapped[int]
+    event: Mapped[str] = mapped_column(String(40))
+    created_at: Mapped[datetime]
+    verified: Mapped[dict | None] = mapped_column(JSON)
+    # {"report": the report as the API returned it, "claims": every claim in full}
+    snapshot: Mapped[dict] = mapped_column(JSON)
+    check_runs: Mapped[list["CheckRun"]] = relationship(order_by="CheckRun.created_at", cascade="all, delete-orphan")
+
+    @property
+    def checks(self):
+        """The last run of the governance checks in short. None when none was run."""
+        if not self.check_runs:
+            return None
+        last = self.check_runs[-1]
+        return {"run_id": last.id, "decision": last.decision, **last.counts}
+
+
+class CheckRun(Base):
+    """One run of the governance checks on one version: the rules in force and what they found."""
+    __tablename__ = "check_runs"
+
+    id: Mapped[str] = mapped_column(String(40), primary_key=True)
+    version_id: Mapped[str] = mapped_column(ForeignKey("versions.id"), index=True)
+    report_id: Mapped[str] = mapped_column(ForeignKey("reports.id"), index=True)
+    rules_version: Mapped[int]
+    # Whether a blocking finding stopped exports when the run was made.
+    enforced: Mapped[bool]
+    # pass, or fail when a finding is blocking
+    decision: Mapped[str] = mapped_column(String(10))
+    findings: Mapped[list] = mapped_column(JSON)
+    created_at: Mapped[datetime]
+
+    @property
+    def counts(self):
+        return {severity: sum(found["severity"] == severity for found in self.findings)
+                for severity in ("blocking", "warn", "info")}
+
+
+class Suggestion(Base):
+    """What the AI model suggested adding to a report in one run. Each run adds a row, and the last one is shown."""
+    __tablename__ = "suggestions"
+
+    id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
+    report_id: Mapped[str] = mapped_column(ForeignKey("reports.id"), index=True)
+    job_id: Mapped[str] = mapped_column(String(40))
+    items: Mapped[list] = mapped_column(JSON)
+    created_at: Mapped[datetime]
+
+
+class Usage(Base):
+    """The ledger: one row for each call to the AI model. Rows are added and never changed."""
+    __tablename__ = "usage_ledger"
+
+    id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
+    user_id: Mapped[str] = mapped_column(String(100), index=True)
+    report_id: Mapped[str] = mapped_column(String(40), index=True)
+    job_id: Mapped[str] = mapped_column(String(40))
+    # Set when the job worked on one widget.
+    widget_id: Mapped[str | None] = mapped_column(String(40))
+    model: Mapped[str] = mapped_column(String(100))
+    tokens_in: Mapped[int]
+    tokens_out: Mapped[int]
+    seconds: Mapped[float]
+    created_at: Mapped[datetime]
+
+
+class Switch(Base):
+    """Every change to the switch that stops new AI work. The last row is the state now."""
+    __tablename__ = "ai_switch"
+
+    id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
+    stopped: Mapped[bool]
+    reason: Mapped[str | None] = mapped_column(String(300))
+    changed_by: Mapped[str] = mapped_column(String(100))
+    changed_at: Mapped[datetime]
+
+
+class Export(Base):
+    """One version made into a file."""
+    __tablename__ = "exports"
+
+    id: Mapped[str] = mapped_column(String(40), primary_key=True)
+    report_id: Mapped[str] = mapped_column(ForeignKey("reports.id"), index=True)
+    version_id: Mapped[str] = mapped_column(ForeignKey("versions.id"))
+    # queued, ready or failed
+    status: Mapped[str] = mapped_column(String(20))
+    # The name in the file store, and the name the download carries.
+    name: Mapped[str] = mapped_column(String(100))
+    file_name: Mapped[str] = mapped_column(String(250))
+    size: Mapped[int | None]
+    created_at: Mapped[datetime]
+
+
+class Job(Base):
+    __tablename__ = "jobs"
+
+    id: Mapped[str] = mapped_column(String(40), primary_key=True)
+    report_id: Mapped[str] = mapped_column(ForeignKey("reports.id"), index=True)
+    owner_id: Mapped[str] = mapped_column(String(100))
+    kind: Mapped[str] = mapped_column(String(20))
+    status: Mapped[str] = mapped_column(String(20))
+    done: Mapped[int]
+    total: Mapped[int]
+    error: Mapped[dict | None] = mapped_column(JSON)
+    # False until the job's message is on the queue. The worker sends what is still waiting.
+    sent: Mapped[bool]
+    # Of the request that started the job, so the worker's log lines can be found from the reply the caller got.
+    correlation_id: Mapped[str] = mapped_column(String(40))
+    # Set when the job works on one widget and not on the whole report.
+    widget_id: Mapped[str | None] = mapped_column(String(40))
+    # What the author asked the AI model for, if anything.
+    instruction: Mapped[str | None] = mapped_column(String(1000))
+    # Set when the job makes a file.
+    export_id: Mapped[str | None] = mapped_column(String(40))
+    created_at: Mapped[datetime]
+    updated_at: Mapped[datetime]
+    report: Mapped[Report] = relationship()
+
+    @property
+    def progress(self):
+        return {"done": self.done, "total": self.total}
+
+    @property
+    def widgets(self):
+        """The state of each widget of the report, for the progress view."""
+        return [{"widget_id": widget.id, "state": widget.state, "stage": widget.stage}
+                for page in self.report.pages for widget in page.widgets]
