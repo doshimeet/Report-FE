@@ -1,5 +1,6 @@
 // Pure TypeScript: no React in the domain layer (R-28).
 
+import type { WidgetSections } from "./widget-sections";
 import type { ApiType, ApiWidget } from "@/atlas/services";
 
 import type { TextBlock } from "./rich-text";
@@ -103,11 +104,14 @@ export interface WidgetModel {
    *  sets it on every widget it receives; it is absent only on fixtures and data saved before it
    *  existed, which `anatomyOf` reads safely. */
   anatomy?: WidgetAnatomy;
+  /** The order, removal and formatting of the widget's sections (title, description, content,
+   *  source): see widget-sections.ts. Presentation only, never the data. Absent: the defaults. */
+  sections?: WidgetSections;
 }
 
 /** The fields a user can edit from the properties panel. */
 export type WidgetPatch = Partial<
-  Pick<WidgetModel, "title" | "description" | "citation" | "size" | "content" | "proposed" | "width" | "height" | "placement" | "anatomy">
+  Pick<WidgetModel, "title" | "description" | "citation" | "size" | "content" | "proposed" | "width" | "height" | "placement" | "anatomy" | "sections">
 >;
 
 /** What a registry entry supplies when a widget is created. */

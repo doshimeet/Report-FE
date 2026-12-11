@@ -13,7 +13,7 @@ import { NavLinks } from "./NavLinks";
 import { TopTabs } from "./TopTabs";
 import { ROUTES } from "@/atlas/platform/routes";
 
-// Top bar: navy, 56px, the logo and the wordmark (design.md section 5). `withNav` adds the Menu
+// Top bar: navy (--navy, the theme's navy; design refresh 2026-12-11), 56px, the logo and the wordmark (design.md section 5). `withNav` adds the Menu
 // button below 1024px, which opens the sidebar's items in a modal sheet.
 // STOPGAP (flag for the owner): the logo file is the existing public/brand PNG. It is altered
 // (white background made transparent) and its lettering is dark navy, so it would vanish on the
@@ -26,7 +26,7 @@ export function AppBar({ withNav, children }: { withNav: boolean; children?: Rea
   return (
     <header
       data-on-dark
-      className="sticky top-0 z-20 flex h-(--bar-height) shrink-0 items-center gap-4 bg-navy-deep px-4 text-white lg:px-6"
+      className="sticky top-0 z-20 flex h-(--bar-height) shrink-0 items-center gap-4 bg-navy px-4 text-white lg:px-6"
     >
       {withNav ? (
         <Sheet open={sheetOpen} onOpenChange={setSheetOpen}>

@@ -34,6 +34,7 @@ import { WIDGET_DRAG_MIME, type CanvasProps } from "@/atlas/canvas/types";
 
 import styles from "./canvas.module.css";
 import { ResizeHandle, type ResizeDimensions, type ResizePreview } from "./ResizeHandle";
+import { FIT_PADDING } from "./fit";
 
 // `resize` is absent when the widget has no handle (no `onResize`, or it is being edited).
 interface WidgetNodeData extends Record<string, unknown> {
@@ -111,7 +112,6 @@ const nodeTypes = { widget: WidgetNode, page: PageNode, slot: SlotNode };
 const TRANSITION_WINDOW_MS = 900;
 const FIT_DELAY_MS = 60;
 const FIT_DURATION_MS = 500;
-const FIT_PADDING = 0.12;
 // PROPOSED (R-35): wait for the side panes' width transition (300ms) before fitting.
 const REFIT_DELAY_MS = 340;
 const REVEAL_DURATION_MS = 300;

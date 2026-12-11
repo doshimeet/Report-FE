@@ -1,5 +1,5 @@
 import { useId, type ReactNode } from "react";
-import { ChevronUp, LoaderCircle, Maximize2, Minimize2, Minus, Plus, Trash2 } from "lucide-react";
+import { ChevronUp, LayoutGrid, LoaderCircle, Maximize2, Minimize2, Minus, Plus, Trash2 } from "lucide-react";
 import { cn } from "cn";
 
 import { useCanvasControls } from "@/atlas/canvas/reactflow/CanvasControls";
@@ -16,12 +16,15 @@ const GHOST =
   "inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-medium text-ink-muted transition-colors hover:bg-accent hover:text-ink";
 
 // Presentational (R-27). The floating action dock at the bottom centre of the canvas: Add widget (a
-// small menu of the widget kinds), Focus, Clear, the zoom controls and the Generate button, in one
+// small menu of the widget kinds), Freeform (on: place widgets anywhere; off: they flow onto report
+// pages that adjust on their own), Focus, Clear, the zoom controls and the Generate button, in one
 // glassy pill. It must sit inside `CanvasProvider`, since the zoom controls drive the canvas.
 // aria-disabled (not disabled) keeps focus on a button that is inactive, and the reason is read out.
 export function CanvasDock({
   items,
   onAdd,
+  freeform,
+  onFreeform,
   anyPaneOpen,
   onFocus,
   focusLabel,
@@ -34,6 +37,9 @@ export function CanvasDock({
 }: {
   items: readonly WidgetDefinition[];
   onAdd: (kind: WidgetKind) => void;
+  /** Freeform canvas is on (otherwise the widgets are on report pages). */
+  freeform: boolean;
+  onFreeform: () => void;
   /** At least one pane is open, so Focus will collapse them (and otherwise show them again). */
   anyPaneOpen: boolean;
   onFocus: () => void;
@@ -64,6 +70,7 @@ export function CanvasDock({
   return (
     <div
       role="group"
+      data-enter="up"
       aria-label={messages.editorShell.dockLabel}
       className="absolute bottom-5 left-1/2 z-30 max-w-[95%] -translate-x-1/2"
     >
@@ -113,6 +120,18 @@ export function CanvasDock({
             </ul>
           ) : null}
         </div>
+
+        <button
+          type="button"
+          aria-pressed={freeform}
+          aria-label={messages.editorShell.freeformLabel}
+          title={messages.editorShell.freeformLabel}
+          onClick={onFreeform}
+          className={cn(GHOST, FOCUS, freeform && "bg-tint text-ink-heading ring-1 ring-primary/40")}
+        >
+          <LayoutGrid aria-hidden className="size-3.5" />
+          <span className="hidden sm:inline">{messages.editorShell.freeform}</span>
+        </button>
 
         <button
           type="button"

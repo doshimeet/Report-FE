@@ -62,7 +62,7 @@ export function LandingHero() {
       <div
         className={`${styles.content} mx-auto max-w-[75rem] px-4 pb-6 sm:px-6 sm:pb-14`}
       >
-        <div className={styles.windowWrap}>
+        <div className={`${styles.windowWrap} enter-zoom [animation-delay:0.2s]`}>
           <div className={styles.window}>
             <HeroChrome />
             <div

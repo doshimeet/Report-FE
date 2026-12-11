@@ -141,18 +141,18 @@
   background:
     radial-gradient(
       60rem 30rem at 85% -10%,
-      color-mix(in srgb, var(--splash) 16%, transparent),
+      color-mix(in srgb, var(--accent-blue) 10%, transparent),
       transparent 70%
     ),
-    var(--navy);
-  color: #fff;
-  padding-block: 56px 120px;
+    linear-gradient(180deg, var(--tint) 0%, var(--tint-hover) 55%, var(--page) 100%);
+  color: var(--ink);
+  padding-block: 64px 48px;
   margin-block-start: -16px; /* the root's top padding belongs to the window area */
 }
 
 .focal {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 22rem;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: 48px;
   align-items: center;
 }
@@ -162,7 +162,9 @@
 }
 
 .eyebrow {
-  color: var(--splash);
+  color: var(--ink-muted);
+  font-size: 0.875rem;
+  font-weight: 600;
   margin-block-end: 14px;
 }
 
@@ -171,12 +173,18 @@
   font-weight: 800;
   line-height: 1.02;
   letter-spacing: -0.035em;
-  color: #fff;
+  color: var(--ink-heading);
   max-inline-size: 14ch;
 }
 
+/* The key word in a solid primary pill (white on primary 10.3:1). */
 .accent {
-  color: var(--splash);
+  display: inline-block;
+  margin-block: 6px;
+  padding: 0 0.22em 0.06em;
+  border-radius: 0.24em;
+  background: var(--primary);
+  color: var(--primary-foreground);
 }
 
 .sub {
@@ -184,7 +192,7 @@
   max-inline-size: 46ch;
   font-size: 1.0625rem;
   line-height: 1.6;
-  color: rgb(255 255 255 / 0.78);
+  color: var(--ink-muted);
 }
 
 .search {
@@ -209,12 +217,13 @@
   border-radius: 9999px;
   padding-inline: 20px;
   font-weight: 700;
-  color: #fff;
-  border: 1.5px solid rgb(255 255 255 / 0.35);
+  color: var(--ink-heading);
+  background: var(--card);
+  border: 1px solid var(--line);
 }
 .ghostPill:hover {
-  background: rgb(255 255 255 / 0.1);
-  color: #fff;
+  background: var(--tint-hover);
+  color: var(--ink-heading);
 }
 
 /* The side panel: a raised navy card. */
@@ -256,9 +265,104 @@
   background: color-mix(in srgb, var(--accent-blue) 14%, transparent);
 }
 
-/* The window rises into the band. */
+/* The storyboard window sits under the hero. */
 .windowWrap {
-  margin-block-start: -88px;
+  margin-block-start: 8px;
+}
+
+/* ---- Hero preview (design refresh 2026-12-11): flat widgets left, a 3D bar chart right ----
+   A two-column grid gives every piece its own slot, so nothing overlaps, and nothing is tilted
+   (owner requests). The 3D chart is a three.js canvas (HeroBars3D); its flat SVG stands in while it
+   loads. */
+.preview {
+  position: relative;
+  min-inline-size: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+/* The one 3D scene of the product fills the column (owner request 2026-12-11). */
+.stack3d {
+  inline-size: 100%;
+  aspect-ratio: 1 / 1.02;
+  max-block-size: 36rem;
+}
+.stack3d > * {
+  inline-size: 100%;
+  block-size: 100%;
+}
+.scene {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 28px;
+  align-items: center;
+}
+.cards,
+.visual {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  min-inline-size: 0;
+}
+.visual {
+  align-items: center;
+  gap: 8px;
+}
+/* The 3D canvas (or its SVG stand-in) fills a square slot. */
+.bars3d {
+  inline-size: 100%;
+  aspect-ratio: 1;
+}
+.bars3d > * {
+  inline-size: 100%;
+  block-size: 100%;
+}
+.iso {
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .isoBar {
+    transform-box: fill-box;
+    transform-origin: 50% 100%;
+    animation: isoRise 0.7s ease-in-out both;
+  }
+}
+@keyframes isoRise {
+  from {
+    opacity: 0;
+    transform: scaleY(0.2);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+/* The two widgets stand straight; a stepped edge and a soft shadow give them some thickness. */
+.card3d {
+  padding: 12px;
+  border-radius: 16px;
+  box-shadow:
+    0 1px 0 color-mix(in srgb, var(--navy) 8%, white),
+    0 2px 0 color-mix(in srgb, var(--navy) 10%, white),
+    0 3px 0 color-mix(in srgb, var(--navy) 12%, white),
+    0 14px 30px -8px color-mix(in srgb, var(--navy) 22%, transparent);
+}
+.floatChip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  border-radius: 9999px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  box-shadow: 0 8px 20px color-mix(in srgb, var(--navy) 12%, transparent);
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--ink-heading);
+  max-inline-size: 100%;
 }
 
 @media (max-width: 960px) {
@@ -269,9 +373,15 @@
     grid-template-columns: minmax(0, 1fr);
     gap: 28px;
   }
-  .glance {
-    display: none; /* the phone keeps the search near the top */
+  /* One column on narrow screens: the widgets, then the bar chart and its chips. */
+  .scene {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 20px;
   }
+  .stack3d {
+    inline-size: 92%;
+  }
+
 }
 
 /* ---- Stage: shared look ---- */

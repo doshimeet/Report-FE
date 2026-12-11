@@ -4,10 +4,10 @@
 
 import type { ReactNode } from "react";
 import { ReactFlowProvider, useReactFlow, useViewport } from "@xyflow/react";
+import { FIT_PADDING } from "./fit";
 
 const ZOOM_DURATION_MS = 150;
 const FIT_DURATION_MS = 300;
-const FIT_PADDING = 0.12;
 
 export function CanvasProvider({ children }: { children: ReactNode }) {
   return <ReactFlowProvider>{children}</ReactFlowProvider>;

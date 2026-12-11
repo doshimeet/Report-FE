@@ -5,7 +5,8 @@
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
-  --font-sans: "Open Sans", "Helvetica Neue", Arial, sans-serif;
+  /* Urbanist for the interface (owner choice, design refresh 2026-12-11). */
+  --font-sans: "Urbanist", "Open Sans", "Helvetica Neue", Arial, sans-serif;
   --font-heading: var(--font-sans);
   --font-mono: "Roboto Mono", Menlo, Consolas, monospace;
   --color-page: var(--page);
@@ -247,6 +248,9 @@
     }
   html {
     @apply font-sans;
+    /* Urbanist sets words close together; a little extra space between words reads more easily
+       (owner request 2026-12-11). Headings keep their tight letter spacing. */
+    word-spacing: 0.08em;
     scroll-padding-top: calc(var(--bar-height) + 1rem);
     }
   /* design.md: tabular numerals for data. Applied where components opt in with tabular-nums. */
@@ -269,7 +273,7 @@
    the selected tint and 14% for lines, and the splash #03D7F2 for the focus ring and the seam (5.9:1 on
    #004370). White text is 10.3:1. Primary turns white with navy text. */
 .chrome-navy {
-  --card: var(--brand); /* the brand primary, a step lighter than navy */
+  --card: var(--navy); /* navy, the same bar as the landing page (design refresh 2026-12-11) */
   --page: var(--navy-2);
   --ink: #ffffff;
   --ink-heading: #ffffff;
@@ -582,4 +586,80 @@ html[data-theme="plum"] {
 }
 .tile-tone-plain {
   background: var(--surface-2);
+}
+
+/* Motion (design refresh 2026-12-11, after the owner's reference page): one speed (0.6s, ease-in-out),
+   five effects (fade up, from the left, from the right, a gentle zoom, count-up), each played once.
+   .enter-seq staggers its children on load; [data-reveal] is set by <Reveal> and shows an element
+   the first time it scrolls into view. All of it is off under prefers-reduced-motion, where every
+   element is simply there. */
+@keyframes enter-up {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes enter-left {
+  from { opacity: 0; transform: translateX(-20px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes enter-right {
+  from { opacity: 0; transform: translateX(20px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes enter-node {
+  from { opacity: 0; translate: 0 12px; }
+  to { opacity: 1; translate: 0 0; }
+}
+@keyframes enter-zoom {
+  from { opacity: 0; transform: scale(0.98); }
+  to { opacity: 1; transform: none; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .enter-seq > * { animation: enter-up 0.6s ease-in-out both; }
+  .enter-seq > :nth-child(2) { animation-delay: 0.08s; }
+  .enter-seq > :nth-child(3) { animation-delay: 0.16s; }
+  .enter-seq > :nth-child(4) { animation-delay: 0.24s; }
+  .enter-seq > :nth-child(5) { animation-delay: 0.32s; }
+  .enter-up { animation: enter-up 0.6s ease-in-out both; }
+  .enter-left { animation: enter-left 0.6s ease-in-out both; }
+  .enter-right { animation: enter-right 0.6s ease-in-out both; }
+  .enter-zoom { animation: enter-zoom 0.7s ease-in-out both; }
+
+  [data-reveal] { transition: opacity 0.6s ease-in-out, transform 0.6s ease-in-out; }
+  [data-reveal="pending"] { opacity: 0; transform: translateY(16px); }
+  [data-reveal="pending"][data-reveal-from="left"] { transform: translateX(-20px); }
+  [data-reveal="pending"][data-reveal-from="right"] { transform: translateX(20px); }
+
+  .lift { transition: transform 0.2s ease, box-shadow 0.2s ease; }
+  .lift:hover { transform: translateY(-3px); box-shadow: 0 12px 32px color-mix(in srgb, var(--navy) 12%, transparent); }
+}
+
+/* The workspace's entrance (design refresh 2026-12-11): while [data-entering] is on the editor root
+   (its first 1.8 s), the side panels slide in, the canvas settles, the widgets fade up one after
+   another (the cards' own fade-in still plays inside) and the dock rises in last. Reopening a panel later does not replay it. */
+@media (prefers-reduced-motion: no-preference) {
+  [data-entering] [data-enter="left"] { animation: enter-left 0.6s ease-in-out both; }
+  [data-entering] [data-enter="right"] { animation: enter-right 0.6s ease-in-out 0.12s both; }
+  [data-entering] [data-enter="zoom"] { animation: enter-zoom 0.7s ease-in-out 0.16s both; }
+  [data-entering] [data-enter="up"] { animation: enter-up 0.6s ease-in-out 0.7s both; }
+  /* On the node wrapper, not the card: the card has its own fade-in, and React Flow places the node
+     with transform, so this one moves it with the separate translate property. */
+  [data-entering] .react-flow__node:has(.widget-card) { animation: enter-node 0.6s ease-in-out 0.29s both; }
+  [data-entering] .react-flow__node:nth-child(3):has(.widget-card) { animation-delay: 0.36s; }
+  [data-entering] .react-flow__node:nth-child(4):has(.widget-card) { animation-delay: 0.43s; }
+  [data-entering] .react-flow__node:nth-child(5):has(.widget-card) { animation-delay: 0.5s; }
+  [data-entering] .react-flow__node:nth-child(6):has(.widget-card) { animation-delay: 0.57s; }
+  [data-entering] .react-flow__node:nth-child(7):has(.widget-card) { animation-delay: 0.64s; }
+  [data-entering] .react-flow__node:nth-child(n + 8):has(.widget-card) { animation-delay: 0.71s; }
+}
+
+/* The workspace frame (owner request 2026-12-11): the canvas is a bounded box. While the pointer or
+   keyboard focus is inside it, the frame turns primary and gains a soft ring, so it is clear which
+   area is active; the extra ring width means it is not shown by colour alone (R-20). */
+.workspace-frame {
+  transition: border-color 0.18s ease, box-shadow 0.18s ease;
+}
+.workspace-frame:hover,
+.workspace-frame:focus-within {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 18%, transparent);
 }

@@ -1,14 +1,49 @@
 import { useId } from "react";
 
 import type { WidgetModel, WidgetPatch } from "@/atlas/domain/widget";
+import { cn } from "cn";
+
+import { resolvedSectionStyle } from "@/atlas/domain/widget-sections";
+import { InlineText } from "@/atlas/features/widget-shell/InlineText";
+import {
+  sectionTextClass,
+  sectionTextStyle,
+} from "@/atlas/features/widget-shell/section-style";
 import { messages } from "@/atlas/platform/messages";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 
-export function TextWidgetBody({ widget }: { widget: WidgetModel }) {
+// In edit mode the text is typed straight into the card (owner request 2026-12-11).
+export function TextWidgetBody({
+  widget,
+  editing = false,
+  onChange,
+  onDone,
+}: {
+  widget: WidgetModel;
+  editing?: boolean;
+  onChange?: (patch: WidgetPatch) => void;
+  onDone?: () => void;
+}) {
   if (widget.content.kind !== "text") return null;
+  // The body takes the content section's formatting from the format bar (owner request 2026-12-11).
+  const look = resolvedSectionStyle(widget.sections, "content");
   return (
-    <p className="text-base whitespace-pre-wrap">{widget.content.body}</p>
+    <InlineText
+      value={widget.content.body}
+      editing={editing && onChange !== undefined}
+      multiline
+      label={messages.sections.bodyLabel}
+      placeholder={messages.sections.bodyLabel}
+      onCommit={(body) => onChange?.({ content: { kind: "text", body } })}
+      onDone={onDone}
+      className={cn(
+        "whitespace-pre-wrap",
+        sectionTextClass(look),
+        editing && "min-h-full",
+      )}
+      style={sectionTextStyle("content", look)}
+    />
   );
 }
 

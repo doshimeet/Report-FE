@@ -1,6 +1,8 @@
 import type { ReactNode } from "react";
 import type { LucideIcon } from "lucide-react";
 import {
+  ArrowDown,
+  ArrowUp,
   ChartColumn,
   Check,
   Columns2,
@@ -27,6 +29,11 @@ import {
   type WidgetHue,
   type WidgetSize,
 } from "@/atlas/domain/widget";
+import {
+  resolvedSectionStyle,
+  visibleSections,
+  type SectionId,
+} from "@/atlas/domain/widget-sections";
 import { messages } from "@/atlas/platform/messages";
 import { Button } from "@/components/ui/button";
 import {
@@ -43,7 +50,9 @@ import {
 } from "@/components/ui/dropdown-menu";
 
 import { WidgetProposedBody } from "./WidgetProposedBody";
+import { InlineText } from "./InlineText";
 import { WidgetStateBody } from "./WidgetStateBody";
+import { sectionTextClass, sectionTextStyle } from "./section-style";
 
 // Visible focus (R-21): `outline-none` in the shadcn base clears the width, so restate it.
 const FOCUS =
@@ -60,8 +69,11 @@ const FOCUS =
 // One edit control per widget: a pencil in a circle (the print copy has none). Off, it is a plain
 // outlined circle. On, the widget is being edited in place: the circle turns yellow (the
 // `data/7-yellow` token, chart-7; PROPOSED use, R-34), the button reads as pressed, and the header
-// says "Editing", so the state is never colour alone (R-20). The edit form itself comes in as
-// `editor`, built by the caller, because the shell knows no widget types (R-29).
+// says "Editing", so the state is never colour alone (R-20). Edit mode types straight into the card
+// (owner request 2026-12-11, Canva-style): the title, description and source become fields, and a
+// text widget's own text too (its body, given by the caller as `children`, R-29). Size and data stay
+// in Properties; formatting is the format bar over the canvas. No Save: each field applies when it
+// loses focus, and the pressed pencil or Escape leaves edit mode.
 /** The actions menu of a widget on the canvas (R-10). Built by the caller, which owns the store;
  *  the shell only draws it (R-27). Evidence and delete reuse `onOpenEvidence` and `onRemove`. */
 export interface WidgetActions {
@@ -85,9 +97,11 @@ export function WidgetShell({
   selected,
   editing = false,
   editLocked = false,
-  editor,
+  apiText = false,
+  typeableContent = false,
   onStartEdit,
-  onFocusEditor,
+  onDoneEdit,
+  onEditText,
   onRemove,
   runStage,
   claimCount = 0,
@@ -99,19 +113,32 @@ export function WidgetShell({
   tone = "plain",
   hue,
   icon: Icon,
+  selectedSection = null,
+  onSelectSection,
+  move,
   children,
 }: {
   widget: WidgetModel;
   selected: boolean;
-  /** This widget is being edited in place: `editor` replaces the content and footer. */
+  /** This widget is in edit mode: its title, description and source (and a text widget's text,
+   *  through `children`) are typed into in place. */
   editing?: boolean;
   /** Another widget is being edited, so this one cannot start editing yet. */
   editLocked?: boolean;
-  editor?: ReactNode;
-  /** The pencil. Absent in the print copy. */
+  /** The description and the source come from the API: they are not typed into. */
+  apiText?: boolean;
+  /** The content is the person's own text (a text widget): in edit mode it shows for typing even
+   *  while the widget is still proposed. Chosen by the caller (R-29). */
+  typeableContent?: boolean;
+  /** The pencil, and a double click on a section. Absent in the print copy. */
   onStartEdit?: (id: string) => void;
-  /** Pressing the pencil while editing sends focus back into the form. */
-  onFocusEditor?: (id: string) => void;
+  /** The pressed pencil, or Escape in a field: leave edit mode. */
+  onDoneEdit?: (id: string) => void;
+  /** A typed title, description or source, applied when its field loses focus. */
+  onEditText?: (
+    id: string,
+    patch: { title?: string; description?: string; citation?: string },
+  ) => void;
   /** The cross: delete the widget (undoable, R-10). Absent in the print copy. */
   onRemove?: (id: string) => void;
   /** The generation stage of this widget, absent when no run covers it. Until it is "done" the
@@ -137,6 +164,18 @@ export function WidgetShell({
   hue?: WidgetHue;
   /** The type's icon, shown in a chip before the title. Absent in the print copy. */
   icon?: LucideIcon;
+  /** The section being formatted (Canva-style), drawn with a dashed outline while selected. */
+  selectedSection?: SectionId | null;
+  /** Clicking a section picks it for the format bar. Absent in the print copy. */
+  onSelectSection?: (id: SectionId) => void;
+  /** The arrows beside the pencil, shown while selected: one place earlier or later in the report.
+   *  At an end the arrow is aria-disabled but still says so when pressed. Absent in the print copy. */
+  move?: {
+    earlier: () => void;
+    later: () => void;
+    atStart: boolean;
+    atEnd: boolean;
+  };
   children: ReactNode;
 }) {
   const busy = isBusy(runStage);
@@ -144,7 +183,9 @@ export function WidgetShell({
   const proposed = widget.proposed === true && runStage === undefined;
   const title = widget.title || messages.widget.untitled;
   const dim = widget.hidden ? "grayscale" : undefined;
-  const showEditor = editing && editor !== undefined;
+  // Edit mode types into the card itself (owner request 2026-12-11): no form.
+  const typing = editing && onEditText !== undefined && !busy;
+  const done = onDoneEdit ? () => onDoneEdit(widget.id) : undefined;
   const citation = proposed ? "" : widget.citation;
   const pendingProposal = actions?.hasPendingProposal === true;
   const hasFooter =
@@ -153,10 +194,155 @@ export function WidgetShell({
     (runStage === "done" && onOpenEvidence !== undefined) ||
     runStage === "done" ||
     widget.isSample;
+
+  // Sections (owner request 2026-12-11): title, description, content and source, in the widget's
+  // order, each with its own formatting, any but the content removable (domain/widget-sections).
+  // The leading title and description stay in the header beside the type chip; the source keeps
+  // its place under the card while it is last; everything else flows inside the card.
+  const sections = widget.sections;
+  const order = visibleSections(sections);
+  const lead: SectionId[] = [];
+  for (const id of order) {
+    if (id !== "title" && id !== "description") break;
+    lead.push(id);
+  }
+  const rest = order.slice(lead.length);
+  const sourceOutside = rest[rest.length - 1] === "source";
+  const flow = sourceOutside ? rest.slice(0, -1) : rest;
+
+  function sectionText(id: Exclude<SectionId, "content">, outside = false) {
+    const style = resolvedSectionStyle(sections, id);
+    const look = sectionTextClass(style);
+    const css = sectionTextStyle(id, style);
+    const name = messages.sections.names[id];
+    if (id === "title") {
+      return (
+        <InlineText
+          as="h2"
+          value={typing ? widget.title : title}
+          editing={typing}
+          label={name}
+          placeholder={messages.widget.untitled}
+          onCommit={(text) => onEditText?.(widget.id, { title: text })}
+          onDone={done}
+          className={cn("leading-tight tracking-[-0.005em]", look)}
+          style={css}
+        />
+      );
+    }
+    if (id === "description") {
+      const canType = typing && !apiText;
+      return widget.description || canType ? (
+        <InlineText
+          value={widget.description}
+          editing={canType}
+          multiline
+          label={name}
+          placeholder={messages.sections.addDescription}
+          onCommit={(text) => onEditText?.(widget.id, { description: text })}
+          onDone={done}
+          className={cn("leading-snug", look)}
+          style={css}
+        />
+      ) : null;
+    }
+    const canType = typing && !apiText && !proposed;
+    return citation || canType ? (
+      <InlineText
+        value={citation}
+        editing={canType}
+        multiline
+        label={name}
+        placeholder={messages.sections.addSource}
+        onCommit={(text) => onEditText?.(widget.id, { citation: text })}
+        onDone={done}
+        className={cn(
+          "leading-snug",
+          outside && !canType && "truncate px-2",
+          outside && canType && "px-2",
+          look,
+        )}
+        style={css}
+      />
+    ) : null;
+  }
+
+  // A section's frame: a click picks it for the format bar (the keyboard way is the section list
+  // in Properties and the bar's own section picker). The picked one has a dashed outline, so the
+  // state is not colour alone (R-20).
+  function frame(id: SectionId, child: ReactNode, className?: string) {
+    if (child === null) return null;
+    const active = selected && selectedSection === id;
+    return (
+      <div
+        key={id}
+        data-section={id}
+        data-section-selected={active || undefined}
+        onClick={
+          onSelectSection && selected ? () => onSelectSection(id) : undefined
+        }
+        // A double click starts typing into the section, as in Canva (the pencil is the keyboard way).
+        onDoubleClick={
+          onStartEdit && !editing && !editLocked && !busy
+            ? () => {
+                onSelectSection?.(id);
+                onStartEdit(widget.id);
+              }
+            : undefined
+        }
+        className={cn(
+          "rounded-md",
+          onSelectSection &&
+            selected &&
+            "cursor-pointer hover:outline-1 hover:outline-offset-2 hover:outline-dashed hover:outline-primary/50",
+          active && "outline-2 outline-offset-2 outline-dashed outline-primary",
+          className,
+        )}
+      >
+        {child}
+      </div>
+    );
+  }
+
+  const contentRegion = (
+    <>
+      {/* nodrag and nowheel: charts and scrolling text never start a canvas drag or zoom (R-17).
+        The scroll region is keyboard reachable and labelled (R-21). */}
+      <div
+        role="region"
+        aria-label={messages.widget.contentLabel}
+        aria-busy={busy}
+        tabIndex={0}
+        className={cn(
+          "nodrag nowheel min-h-0 flex-1 overflow-auto",
+          tone === "inset" && "widget-inset",
+          dim,
+        )}
+      >
+        {runStage !== undefined && runStage !== "done" ? (
+          <WidgetStateBody
+            stage={runStage}
+            title={title}
+            claimCount={claimCount}
+            reason={failedReason}
+            onRetry={onRetry ? () => onRetry(widget.id) : undefined}
+          />
+        ) : proposed && !(typing && typeableContent) ? (
+          <WidgetProposedBody kind={widget.content.kind} />
+        ) : (
+          children
+        )}
+      </div>
+    </>
+  );
+
   return (
     // The source sits under the card, centred, as in the bento reference (owner request 2026-12-09);
     // the card fills the rest of the node.
-    <div className="flex h-full w-full flex-col gap-1.5">
+    <div
+      className="flex h-full w-full flex-col gap-1.5"
+      data-editing-widget={editing ? widget.id : undefined}
+    >
       <article
         aria-label={title}
         data-tone={tone}
@@ -178,10 +364,8 @@ export function WidgetShell({
         )}
       >
         <header className="flex items-start justify-between gap-2">
-          {showEditor ? (
-            <p className="text-sm font-semibold">{messages.widget.editing}</p>
-          ) : (
-            <div className={cn("flex min-w-0 items-start gap-2", dim)}>
+          {
+            <div className={cn("flex min-w-0 flex-1 items-start gap-2", dim)}>
               {Icon ? (
                 <span
                   aria-hidden
@@ -190,12 +374,12 @@ export function WidgetShell({
                   <Icon className="size-4" strokeWidth={2.25} />
                 </span>
               ) : null}
-              <div className="min-w-0 self-center">
-                <h2 className="text-sm leading-tight font-bold tracking-[-0.005em]">
-                  {title}
-                </h2>
+              <div className="flex min-w-0 flex-1 flex-col gap-1 self-center">
+                {lead.map((id) =>
+                  frame(id, sectionText(id as "title" | "description")),
+                )}
                 {verifiedCount && !busy ? (
-                  <p className="mt-0.5 inline-flex items-center gap-1 text-xs text-muted-foreground">
+                  <p className="inline-flex items-center gap-1 text-xs text-muted-foreground">
                     {verifiedCount.n === verifiedCount.m ? (
                       <Check
                         aria-hidden
@@ -209,32 +393,74 @@ export function WidgetShell({
                     )}
                   </p>
                 ) : null}
-                {widget.description ? (
-                  <p className="mt-1 text-sm text-muted-foreground">
-                    {widget.description}
-                  </p>
-                ) : null}
               </div>
             </div>
-          )}
+          }
           <div className="flex shrink-0 items-center gap-1">
+            {/* Edit mode says so in words, not only with the yellow pencil (R-20). */}
+            {editing ? (
+              <span className="inline-flex shrink-0 items-center rounded-full border border-foreground bg-chart-7 px-1.5 py-0.5 text-xs font-semibold text-foreground">
+                {messages.widget.editing}
+              </span>
+            ) : null}
             {widget.hidden ? (
               <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-border bg-card px-1.5 py-0.5 text-xs font-medium text-foreground">
                 <EyeOff aria-hidden className="size-3" />
                 {messages.widget.hidden}
               </span>
             ) : null}
+            {/* The move arrows beside the pencil (owner request 2026-12-11): one place earlier or
+                later in the report. aria-disabled (not disabled) at an end, so focus stays. */}
+            {selected && move ? (
+              <>
+                <button
+                  type="button"
+                  aria-label={messages.sections.moveEarlier(title)}
+                  title={messages.sections.moveEarlier(title)}
+                  aria-disabled={move.atStart}
+                  onClick={move.earlier}
+                  className={cn(
+                    "nodrag inline-flex size-8 shrink-0 items-center justify-center rounded-full border border-border bg-card text-foreground hover:bg-accent",
+                    move.atStart && "opacity-50",
+                    FOCUS,
+                  )}
+                >
+                  <ArrowUp aria-hidden className="size-4" />
+                </button>
+                <button
+                  type="button"
+                  aria-label={messages.sections.moveLater(title)}
+                  title={messages.sections.moveLater(title)}
+                  aria-disabled={move.atEnd}
+                  onClick={move.later}
+                  className={cn(
+                    "nodrag inline-flex size-8 shrink-0 items-center justify-center rounded-full border border-border bg-card text-foreground hover:bg-accent",
+                    move.atEnd && "opacity-50",
+                    FOCUS,
+                  )}
+                >
+                  <ArrowDown aria-hidden className="size-4" />
+                </button>
+              </>
+            ) : null}
             {/* nodrag: pressing a control never starts a canvas drag. */}
             {onStartEdit ? (
               <button
                 type="button"
                 data-edit-toggle={widget.id}
-                aria-label={messages.widget.edit(title)}
+                aria-label={
+                  editing
+                    ? messages.widget.doneEditing(title)
+                    : messages.widget.edit(title)
+                }
+                title={
+                  editing
+                    ? messages.widget.doneEditing(title)
+                    : messages.widget.edit(title)
+                }
                 aria-pressed={editing}
                 disabled={(editLocked && !editing) || busy}
-                onClick={() =>
-                  editing ? onFocusEditor?.(widget.id) : onStartEdit(widget.id)
-                }
+                onClick={() => (editing ? done?.() : onStartEdit(widget.id))}
                 className={cn(
                   "nodrag inline-flex size-8 shrink-0 items-center justify-center rounded-full border transition-colors disabled:pointer-events-none disabled:opacity-50",
                   editing
@@ -311,9 +537,14 @@ export function WidgetShell({
                       </DropdownMenuRadioGroup>
                     </DropdownMenuSubContent>
                   </DropdownMenuSub>
-                  <DropdownMenuItem disabled={busy || proposed} onSelect={actions.onRefine}>
+                  <DropdownMenuItem
+                    disabled={busy || proposed}
+                    onSelect={actions.onRefine}
+                  >
                     <Sparkles aria-hidden />
-                    {pendingProposal ? messages.widget.actions.reviewProposal : messages.widget.actions.refine}
+                    {pendingProposal
+                      ? messages.widget.actions.reviewProposal
+                      : messages.widget.actions.refine}
                   </DropdownMenuItem>
                   <DropdownMenuItem
                     disabled={!onOpenEvidence}
@@ -367,37 +598,13 @@ export function WidgetShell({
           </div>
         </header>
 
-        {showEditor ? (
-          editor
-        ) : (
+        {
           <>
-            {/* nodrag and nowheel: charts and scrolling text never start a canvas drag or zoom (R-17).
-              The scroll region is keyboard reachable and labelled (R-21). */}
-            <div
-              role="region"
-              aria-label={messages.widget.contentLabel}
-              aria-busy={busy}
-              tabIndex={0}
-              className={cn(
-                "nodrag nowheel min-h-0 flex-1 overflow-auto",
-                tone === "inset" && "widget-inset",
-                dim,
-              )}
-            >
-              {runStage !== undefined && runStage !== "done" ? (
-                <WidgetStateBody
-                  stage={runStage}
-                  title={title}
-                  claimCount={claimCount}
-                  reason={failedReason}
-                  onRetry={onRetry ? () => onRetry(widget.id) : undefined}
-                />
-              ) : proposed ? (
-                <WidgetProposedBody kind={widget.content.kind} />
-              ) : (
-                children
-              )}
-            </div>
+            {flow.map((id) =>
+              id === "content"
+                ? frame(id, contentRegion, "flex min-h-0 flex-1 flex-col")
+                : frame(id, sectionText(id), dim),
+            )}
 
             {hasFooter ? (
               <footer
@@ -458,18 +665,9 @@ export function WidgetShell({
               </footer>
             ) : null}
           </>
-        )}
+        }
       </article>
-      {citation ? (
-        <p
-          className={cn(
-            "truncate px-2 text-center text-xs font-medium text-ink-muted",
-            dim,
-          )}
-        >
-          {citation}
-        </p>
-      ) : null}
+      {sourceOutside ? frame("source", sectionText("source", true), dim) : null}
     </div>
   );
 }

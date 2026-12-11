@@ -1,5 +1,6 @@
 // View store (R-30): UI-only state. Never written to the server.
 
+import type { SectionId } from "@/atlas/domain/widget-sections";
 import { create } from "zustand";
 
 import type { DepthSectionId } from "@/atlas/domain/depth";
@@ -28,6 +29,13 @@ interface ViewState {
   /** The page selected as a whole (zero-based), or null. Page layouts and templates then apply to it. */
   selectedPage: number | null;
   selectPage: (index: number | null) => void;
+  /** The section of the selected widget being formatted (Canva-style), or null. Cleared whenever
+   *  the selection changes. UI-only. */
+  selectedSection: SectionId | null;
+  selectSection: (section: SectionId | null) => void;
+  /** Inside a Rich text widget's content: the section (block) being formatted, or null. UI-only. */
+  selectedBlockId: string | null;
+  selectBlock: (blockId: string | null) => void;
   /** The layout last applied to each page (zero-based index), only to show which one is active. */
   pageLayoutIds: Record<number, string>;
   setPageLayoutId: (index: number, id: string | null) => void;
@@ -79,9 +87,26 @@ export const useViewStore = create<ViewState>()((set) => ({
   setLensScope: (scope) => set({ lensScope: scope }),
   requestDepthSection: (id) => set({ depthSectionRequest: id }),
   selectedId: null,
-  select: (id) => set({ selectedId: id, selectedPage: null }),
+  select: (id) =>
+    set((state) => ({
+      selectedId: id,
+      selectedPage: null,
+      selectedSection: id === state.selectedId ? state.selectedSection : null,
+      selectedBlockId: id === state.selectedId ? state.selectedBlockId : null,
+    })),
   selectedPage: null,
-  selectPage: (index) => set({ selectedPage: index, selectedId: null }),
+  selectPage: (index) =>
+    set({ selectedPage: index, selectedId: null, selectedSection: null, selectedBlockId: null }),
+  selectedSection: null,
+  // Leaving the content also leaves its rich-text block.
+  selectSection: (section) =>
+    set((state) => ({
+      selectedSection: section,
+      selectedBlockId: section === "content" ? state.selectedBlockId : null,
+    })),
+  selectedBlockId: null,
+  selectBlock: (blockId) =>
+    set(blockId === null ? { selectedBlockId: null } : { selectedBlockId: blockId, selectedSection: "content" }),
   pageLayoutIds: {},
   setPageLayoutId: (index, id) =>
     set((state) => {

@@ -5,11 +5,13 @@ import { useIsSignedIn } from "@/atlas/state/session-store";
 import { UserAvatar } from "@/atlas/features/auth/UserAvatar";
 import { ReportGeneratorLink } from "@/atlas/features/shell/ReportGeneratorLink";
 import { AppBar } from "@/atlas/features/shell/AppBar";
-import { AppFooter } from "@/atlas/features/shell/AppFooter";
 
 import { EditorBand } from "./EditorBand";
 import { GuidedBand } from "./GuidedBand";
+import { LandingFooter } from "./LandingFooter";
 import { LandingHero } from "./LandingHero";
+import { LandingSources } from "./LandingSources";
+import { StatsBand } from "./StatsBand";
 import { ValueStatements } from "./ValueStatements";
 
 // Presentational (R-27): static content only, so no screen hook is needed yet.
@@ -34,11 +36,13 @@ export function LandingScreen() {
       </AppBar>
       <main id="main" className="flex-1">
         <LandingHero />
+        <LandingSources />
         {signedIn ? <GuidedBand /> : null}
         <ValueStatements />
+        <StatsBand />
         <EditorBand />
       </main>
-      <AppFooter note={messages.landing.closingNote} />
+      <LandingFooter />
     </div>
   );
 }

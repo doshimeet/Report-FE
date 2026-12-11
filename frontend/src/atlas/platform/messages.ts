@@ -1,6 +1,8 @@
 // Message catalogue (R-23): every UI string comes from here.
 // The i18n library is an open question (RULES.md), so this is a plain typed object for now.
 
+import type { FontFamily, TextAlign, TextColor } from "@/atlas/domain/rich-text";
+import type { SectionId } from "@/atlas/domain/widget-sections";
 import type { LayoutMode } from "@/atlas/domain/layout";
 import type { PageLayoutId } from "@/atlas/domain/page-layout";
 import type { PageTemplateId } from "@/atlas/domain/page-template";
@@ -37,6 +39,23 @@ export const messages = {
     heroTitle: "Reports that explain the world",
     // The headline in three parts: the middle word is shown in the accent colour.
     heroTitleParts: ["Reports that ", "explain", " the world"] as const,
+    heroLabel: "Evidence-backed reports",
+    // The hero's right side (design refresh 2026-12-11): two sample widgets on decorative shapes.
+    // Invented values, labelled as sample data (R-37); no verdict, so no badge (R-02).
+    preview: {
+      label: "Sample report preview",
+      chartTitle: "Indicator one, 2015 to 2023",
+      chartAlt: "Line chart of invented values for indicator one: it rises from 2015 to 2023, with a dip in 2020.",
+      figuresTitle: "Key figures",
+      chip: "Every number shows whether it was checked",
+      count: "3 sources · 9 widgets",
+      // The hero's 3D scene (owner request 2026-12-11: one 3D that shows the whole product).
+      sceneLabel: "How Atlas Studio works",
+      sceneDescription:
+        "An illustration in three layers. At the bottom, data sources. In the middle, a canvas of widgets built from them: a chart, key figures, a table and a map. On top, the finished report. Data flows upward from the sources to the report.",
+      layers: { sources: "Sources", canvas: "Canvas", report: "Report" },
+    },
+    sourcesHeading: "Draws on sources you can check",
     // The side panel of the hero: invented figures that show what a report summary looks like.
     glance: {
       label: "Sample report summary",
@@ -141,6 +160,23 @@ export const messages = {
       evidenceMeaning:
         "A badge means the displayed number matches the value of its claim under the stated policy. It does not mean the indicator is the right one, or that the sentence interprets the number correctly.",
       inspectWorkspace: "Inspect full workspace",
+    },
+    // The stats band (design refresh 2026-12-11). Invented figures for the sample report (R-37).
+    stats: {
+      heading: "Inside the sample report",
+      sample: "Sample report, for illustration",
+      items: [
+        { value: 27, suffix: "", label: "numbers checked against source" },
+        { value: 9, suffix: "", label: "widgets across two pages" },
+        { value: 3, suffix: "", label: "sources cited" },
+        { value: 100, suffix: "%", label: "of figures link to a series" },
+      ],
+    },
+    // The navy footer (design refresh 2026-12-11).
+    footer: {
+      tagline: "Evidence-backed reports, with every number tied to its source.",
+      productLabel: "Product",
+      linksLabel: "Footer",
     },
     valuesLabel: "What Atlas Studio offers",
     valuesEyebrow: "How it works",
@@ -298,6 +334,10 @@ export const messages = {
     addWidget: "Add widget",
     addWidgetMenu: "Choose a widget to add",
     focus: "Focus",
+    // Freeform on or off (owner request 2026-12-11). Off: the widgets flow onto report pages, which
+    // adjust on their own. The button says its state with aria-pressed, not colour alone (R-20).
+    freeform: "Freeform",
+    freeformLabel: "Freeform canvas: place widgets anywhere. Off: widgets flow onto report pages",
     clear: "Clear",
     zoomOut: "Zoom out",
     zoomIn: "Zoom in",
@@ -328,9 +368,9 @@ export const messages = {
     layoutExpand: "Expand layout controls",
     layoutRail: "Layout",
     focusCanvas: "Focus canvas",
-    focusCanvasLabel: "Focus canvas: collapse all panels",
+    focusCanvasLabel: "Focus canvas: minimise the sidebar",
     showPanels: "Show panels",
-    showPanelsLabel: "Show panels: expand all panels",
+    showPanelsLabel: "Show panels: expand the sidebar",
   },
   clearCanvas: {
     label: "Clear canvas",
@@ -449,6 +489,11 @@ export const messages = {
     recents: "Recents",
     back: "Back",
     backLabel: "Back to the sidebar menu",
+    closeProperties: "Done: deselect",
+    properties: "Properties",
+    menuTab: "Chats",
+    guidedTab: "Guided",
+    railLabel: "Sidebar tabs",
     noMatch: "No chat matches",
     threads: "Chats",
     threadsLabel: "Chat threads",
@@ -945,7 +990,7 @@ export const messages = {
     label: "Report canvas",
     // Drag-to-resize is a pointer shortcut (aria-hidden); the Size control stays the keyboard path.
     // One polite announcement per committed change (R-19).
-    announceResized: (title: string, size: string) => `Resized ${title} to ${size}`,
+    announceResized: (title: string, size: string) => `Resized ${title} to ${size.toLowerCase()}`,
     announcePushed: (title: string, others: number) =>
       `Resized ${title}. Moved ${others === 1 ? "1 other widget" : `${others} other widgets`} out of its way, so nothing overlaps.`,
     announceReflowed: (title: string, others: number) =>
@@ -1001,7 +1046,7 @@ export const messages = {
     modes: {
       freeform: "Freeform Canvas",
       single: "Single-Page Report",
-      multi: "Multi-Page Report",
+      multi: "Report pages",
     } satisfies Record<LayoutMode, string>,
     // English plurals by hand until the i18n library is chosen (open question in RULES.md).
     pages: (count: number) => (count === 1 ? "1 page" : `${count} pages`),
@@ -1324,7 +1369,7 @@ export const messages = {
     fieldCitation: "Citation",
     fieldCitationHint: "Shown under the widget as given.",
     fieldSize: "Size",
-    fieldSizeHint: "Width as a share of a page.",
+    fieldSizeHint: "Width on the page: small is a third, medium a half, large the full width.",
     data: {
       title: "Data",
       label: "Label",
@@ -1336,11 +1381,51 @@ export const messages = {
       rowGroup: (n: number) => `Row ${n}`,
     },
     fieldBody: "Text",
+    // Owner request 2026-12-11: Small, Medium, Large (a third, a half and the full page width).
     sizes: {
-      third: "Third",
-      half: "Half",
-      full: "Full",
+      third: "Small",
+      half: "Medium",
+      full: "Large",
     } satisfies Record<WidgetSize, string>,
+  },
+  // Widget sections and the format bar (owner request 2026-12-11, Canva-style editing).
+  sections: {
+    names: {
+      title: "Title",
+      description: "Description",
+      content: "Content",
+      source: "Source",
+    } satisfies Record<SectionId, string>,
+    heading: "Sections",
+    hint: "Pick a text part here or on the widget to format it in the top bar. Order it with the arrows.",
+    listLabel: (title: string) => `Sections of ${title}`,
+    select: (name: string) => `Format ${name}`,
+    moveUp: (name: string) => `Move ${name} up`,
+    moveDown: (name: string) => `Move ${name} down`,
+    remove: (name: string) => `Remove ${name}`,
+    restore: (name: string) => `Restore ${name}`,
+    removedHeading: "Removed",
+    announceMoved: (name: string, position: number, total: number) => `${name} moved to ${position} of ${total}`,
+    announceRemoved: (name: string) => `${name} removed`,
+    announceRestored: (name: string) => `${name} restored`,
+    // The format bar over the canvas.
+    barLabel: (title: string) => `Format ${title}`,
+    font: "Font",
+    size: "Text size",
+    smaller: "Smaller text",
+    larger: "Larger text",
+    bold: "Bold",
+    italic: "Italic",
+    align: "Alignment",
+    color: "Colour",
+    addDescription: "Add a description",
+    addSource: "Add a source",
+    bodyLabel: "Text",
+    families: { sans: "Urbanist", serif: "Serif", mono: "Roboto Mono" } satisfies Record<FontFamily, string>,
+    aligns: { start: "Align left", center: "Centre", end: "Align right", justify: "Justify" } satisfies Record<TextAlign, string>,
+    colors: { ink: "Body text", muted: "Muted", primary: "Blue", navy: "Navy" } satisfies Record<TextColor, string>,
+    moveEarlier: (title: string) => `Move ${title} earlier in the report`,
+    moveLater: (title: string) => `Move ${title} later in the report`,
   },
   widget: {
     untitled: "Untitled widget",
@@ -1354,13 +1439,16 @@ export const messages = {
     proposedEmpty: "No data selected",
     edit: (title: string) => `Edit: ${title}`,
     editing: "Editing",
-    editBusy: "Another widget is being edited. Save or cancel it first.",
+    doneEditing: (title: string) => `Done editing: ${title}`,
+    announceDone: (title: string) => `Done editing ${title}`,
+    editBusy: "Another widget is being edited. Finish it first with its pencil or Escape.",
     save: "Save",
     cancel: "Cancel",
     saveChanges: (title: string) => `Save changes: ${title}`,
     announceSaved: (title: string) => `Saved changes to ${title}`,
     announceCancelled: (title: string) => `Cancelled editing ${title}`,
-    announceEditing: (title: string) => `Editing ${title}. Save or cancel when done.`,
+    announceEditing: (title: string) =>
+      `Editing ${title}. Type into the widget; press Escape or the pencil when done.`,
     remove: (title: string) => `Delete: ${title}`,
     // R-04: under the title, from the server's claims summary (a fixture in sample mode).
     verifiedCount: (verified: number, total: number) => `${verified} of ${total} values verified`,
@@ -1381,7 +1469,7 @@ export const messages = {
       expandTitle: (title: string) => `Expanded: ${title}`,
       expandClose: "Close the expanded view",
       expandHint: "A larger view of this widget. Changes are made on the canvas.",
-      announceResized: (title: string, size: string) => `${title} is now ${size} width`,
+      announceResized: (title: string, size: string) => `${title} is now ${size.toLowerCase()}`,
       announceVisual: (title: string, kind: string) => `${title} is now a ${kind}`,
       announceHidden: (title: string) => `${title} is hidden and left out of the PDF`,
       announceShown: (title: string) => `${title} is shown again`,
@@ -1469,6 +1557,7 @@ export const messages = {
   },
   // The rich text widget and its section editor in the properties panel.
   richText: {
+    sectionLabel: (n: number) => `Section ${n}`,
     empty: "No sections yet. Add one in the properties.",
     editorTitle: "Sections",
     editorHint: "Select a section to format it. Formatting applies to the whole section.",
@@ -1508,7 +1597,7 @@ export const messages = {
       { type: "heading1", text: "Key findings" },
       {
         type: "paragraph",
-        text: "Write the main point here. Select a section in the properties to change its type, font, size, style and alignment.",
+        text: "Write the main point here. Click a section to format it in the top bar; use the pencil to type.",
       },
       { type: "bullets", text: "First point\nSecond point\nThird point" },
     ] as const,

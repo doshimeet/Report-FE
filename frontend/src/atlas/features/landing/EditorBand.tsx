@@ -1,4 +1,5 @@
 import { messages } from "@/atlas/platform/messages";
+import { Reveal } from "@/atlas/features/shell/Reveal";
 
 const m = messages.landing.band;
 
@@ -10,7 +11,7 @@ export function EditorBand() {
   return (
     <section aria-labelledby="landing-band-title" className="bg-navy-deep text-white">
       <div className="mx-auto grid max-w-[75rem] gap-10 px-4 py-16 sm:px-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)] lg:items-center">
-        <div>
+        <Reveal from="left">
           <p className="text-xs font-bold tracking-[0.14em] text-accent-blue uppercase">
             {m.eyebrow}
           </p>
@@ -21,13 +22,13 @@ export function EditorBand() {
             {m.heading}
           </h2>
           <p className="mt-4 max-w-[42ch] text-white/75">{m.body}</p>
-        </div>
+        </Reveal>
         <ul className="grid gap-3 sm:grid-cols-3">
-          {m.items.map(({ title, body }) => (
-            <li key={title} className="soft-corners bg-navy-2 p-6">
+          {m.items.map(({ title, body }, index) => (
+            <Reveal as="li" from="right" delay={index * 0.1} key={title} className="soft-corners bg-navy-2 p-6">
               <h3 className="text-base leading-snug font-bold">{title}</h3>
               <p className="mt-2 text-sm leading-6 text-white/75">{body}</p>
-            </li>
+            </Reveal>
           ))}
         </ul>
       </div>

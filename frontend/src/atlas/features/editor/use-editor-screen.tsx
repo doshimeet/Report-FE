@@ -56,7 +56,6 @@ import { EmptySlot } from "./EmptySlot";
 import { usePanes } from "./use-panes";
 import { useReportExport } from "./export/use-report-export";
 import { PageSheet } from "./PageSheet";
-import { WidgetEditForm } from "@/atlas/features/widget-shell/WidgetEditForm";
 import { WidgetShell, type WidgetActions } from "@/atlas/features/widget-shell/WidgetShell";
 import {
   LIVE,
@@ -73,6 +72,17 @@ import {
   widgetRegistry,
 } from "@/atlas/registries/widget-registry";
 import { VISUAL_KINDS, isVisualKind, switchVisualContent } from "@/atlas/domain/visual";
+import {
+  moveSection,
+  resolvedSectionStyle,
+  setSectionRemoved,
+  setSectionStyle,
+  visibleSections,
+  type SectionId,
+  type SectionStyle,
+} from "@/atlas/domain/widget-sections";
+import { withStyle } from "@/atlas/domain/rich-text";
+import type { FormatTarget } from "./SectionFormatBar";
 import { messages } from "@/atlas/platform/messages";
 import { pendingFor, useProposalStore } from "@/atlas/state/proposal-store";
 import { useDraftStore } from "@/atlas/state/draft-store";
@@ -91,6 +101,9 @@ function visualsFor(widget: WidgetModel): { kind: WidgetKind; label: string }[] 
 function switchVisual(widget: WidgetModel, kind: WidgetKind): WidgetContent | null {
   return switchVisualContent(widget.content, kind);
 }
+
+// Widgets whose content is the person's own text, typed on the card in edit mode.
+const TYPEABLE_KINDS: ReadonlySet<WidgetKind> = new Set<WidgetKind>(["text", "richtext"]);
 
 export function useEditorScreen() {
   const openEvidence = useEvidenceStore((state) => state.open);
@@ -120,6 +133,8 @@ export function useEditorScreen() {
   const toggleSection = useViewStore((state) => state.toggleSection);
   const selectedId = useViewStore((state) => state.selectedId);
   const select = useViewStore((state) => state.select);
+  const selectedSection = useViewStore((state) => state.selectedSection);
+  const selectSection = useViewStore((state) => state.selectSection);
   const storedPage = useViewStore((state) => state.selectedPage);
   const selectPage = useViewStore((state) => state.selectPage);
   const pageLayoutIds = useViewStore((state) => state.pageLayoutIds);
@@ -803,41 +818,87 @@ export function useEditorScreen() {
     }, 0);
   }, []);
 
+  // Edit mode (owner request 2026-12-11, Canva-style): the pencil, or a double click on a section,
+  // makes the widget's text typeable in place, with the format bar over the canvas. No form and no
+  // Save: each field applies as it loses focus. The pressed pencil, Escape, or selecting something
+  // else leaves edit mode.
   const startEdit = useCallback(
     (id: string) => {
       select(id);
       setEditingId(id);
+      const view = useViewStore.getState();
+      if (view.selectedSection === null) selectSection("title");
       const widget = useDraftStore.getState().widgets.find((w) => w.id === id);
       announceOutline(messages.widget.announceEditing(widget?.title || messages.widget.untitled));
     },
-    [select, setEditingId, announceOutline]
+    [select, setEditingId, selectSection, announceOutline]
   );
 
-  const focusEditor = useCallback(() => {
-    document.querySelector<HTMLElement>('article[data-editing="true"] input')?.focus();
-  }, []);
-
-  const saveEdit = useCallback(
-    (id: string, patch: WidgetPatch) => {
-      const widget = useDraftStore.getState().widgets.find((w) => w.id === id);
-      if (Object.keys(patch).length > 0) updateWidget(id, patch);
-      setEditingId(null);
-      const title = patch.title ?? widget?.title;
-      announceOutline(messages.widget.announceSaved(title || messages.widget.untitled));
-      focusToggle(id);
-    },
-    [updateWidget, setEditingId, announceOutline, focusToggle]
-  );
-
-  const cancelEdit = useCallback(
+  const doneEdit = useCallback(
     (id: string) => {
-      const widget = useDraftStore.getState().widgets.find((w) => w.id === id);
+      // A field still focused applies its text first (its blur runs before edit mode ends).
+      const active = document.activeElement;
+      if (active instanceof HTMLElement && active.closest(`[data-editing-widget="${id}"]`)) active.blur();
       setEditingId(null);
-      announceOutline(messages.widget.announceCancelled(widget?.title || messages.widget.untitled));
+      const widget = useDraftStore.getState().widgets.find((w) => w.id === id);
+      announceOutline(messages.widget.announceDone(widget?.title || messages.widget.untitled));
       focusToggle(id);
     },
     [setEditingId, announceOutline, focusToggle]
   );
+
+  // Picking a chart's or a table's content shows its data editor in the right sidebar (owner request
+  // 2026-12-11): the top bar is for text only. Scrolled into view, without taking focus.
+  useEffect(() => {
+    if (selectedSection !== "content" || selectedId === null) return;
+    const widget = useDraftStore.getState().widgets.find((w) => w.id === selectedId);
+    if (!widget || TYPEABLE_KINDS.has(widget.content.kind)) return;
+    const timer = window.setTimeout(() => {
+      document
+        .getElementById("widget-content-editor")
+        ?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    }, 80);
+    return () => window.clearTimeout(timer);
+  }, [selectedSection, selectedId]);
+
+  const editText = useCallback(
+    (id: string, patch: WidgetPatch) => {
+      const widget = useDraftStore.getState().widgets.find((w) => w.id === id);
+      // Text typed into a proposed text widget is its content: the widget is no longer a placeholder.
+      const filled = widget?.proposed && "content" in patch ? { proposed: false } : {};
+      updateWidget(id, { ...patch, ...filled });
+    },
+    [updateWidget]
+  );
+
+  // Selecting another widget or a page leaves edit mode.
+  useEffect(() => {
+    if (editingId !== null && selectedId !== editingId) setEditingId(null);
+  }, [editingId, selectedId, setEditingId]);
+
+  // In edit mode, picking a section (on the card, in the format bar or in Properties) puts the caret
+  // in its first field, unless focus is already inside that section.
+  useEffect(() => {
+    if (editingId === null || selectedSection === null) return;
+    // After the canvas and the panel have settled their own focus.
+    const timer = window.setTimeout(() => {
+      const frame = document.querySelector<HTMLElement>(
+        `[data-editing-widget="${editingId}"] [data-section="${selectedSection}"]`
+      );
+      if (!frame || frame.contains(document.activeElement)) return;
+      const field = frame.querySelector<HTMLElement>("[data-inline-text]");
+      if (!field) return;
+      field.focus();
+      // Caret at the end, as a click after the text would put it.
+      const range = document.createRange();
+      range.selectNodeContents(field);
+      range.collapse(false);
+      const selection = window.getSelection();
+      selection?.removeAllRanges();
+      selection?.addRange(range);
+    }, 60);
+    return () => window.clearTimeout(timer);
+  }, [editingId, selectedSection]);
 
   // Drag-to-resize on the canvas (right edge, bottom edge or corner) is a pointer shortcut for the
   // Size control and the Width and Height fields. Same effect: a layout change through updateWidget,
@@ -893,6 +954,93 @@ export function useEditorScreen() {
   // No handle while the widget is edited in place (the form has its own Size control).
   const canResize = useCallback((widget: WidgetModel) => widget.id !== editingId, [editingId]);
 
+  // Widget sections (owner request 2026-12-11, Canva-style): the order, removal and formatting of
+  // a widget's title, description, content and source. Presentation only: never a content edit,
+  // so a generated widget stays generated (widget-anatomy isContentPatch). Each change is announced
+  // (R-19).
+  const moveSectionOf = useCallback(
+    (widgetId: string, id: SectionId, direction: "up" | "down") => {
+      const widget = widgets.find((w) => w.id === widgetId);
+      if (!widget) return;
+      const next = moveSection(widget.sections, id, direction);
+      if (!next) return;
+      updateWidget(widgetId, { sections: next });
+      const visible = visibleSections(next);
+      announceOutline(
+        messages.sections.announceMoved(messages.sections.names[id], visible.indexOf(id) + 1, visible.length),
+      );
+    },
+    [widgets, updateWidget, announceOutline],
+  );
+  const setSectionRemovedOf = useCallback(
+    (widgetId: string, id: SectionId, removed: boolean) => {
+      const widget = widgets.find((w) => w.id === widgetId);
+      if (!widget) return;
+      updateWidget(widgetId, { sections: setSectionRemoved(widget.sections, id, removed) });
+      if (removed && selectedSection === id) selectSection(null);
+      announceOutline(
+        removed
+          ? messages.sections.announceRemoved(messages.sections.names[id])
+          : messages.sections.announceRestored(messages.sections.names[id]),
+      );
+    },
+    [widgets, updateWidget, announceOutline, selectedSection, selectSection],
+  );
+  const styleSectionOf = useCallback(
+    (widgetId: string, id: SectionId, patch: SectionStyle) => {
+      const widget = widgets.find((w) => w.id === widgetId);
+      if (!widget) return;
+      updateWidget(widgetId, { sections: setSectionStyle(widget.sections, id, patch) });
+    },
+    [widgets, updateWidget],
+  );
+
+  // What the top text bar formats (owner request 2026-12-11): the picked text part of the selected
+  // widget. A title, description or source, a Text widget's text, or a Rich text section. Null for
+  // anything else (a chart's or a table's content, or nothing picked): then there is no bar.
+  const selectedBlockId = useViewStore((state) => state.selectedBlockId);
+  const selectBlock = useViewStore((state) => state.selectBlock);
+  const formatTarget = useMemo((): FormatTarget | null => {
+    const widget = widgets.find((w) => w.id === selectedId);
+    if (!widget || selectedSection === null) return null;
+    if (!visibleSections(widget.sections).includes(selectedSection)) return null;
+    if (selectedSection !== "content" || widget.content.kind === "text") {
+      return {
+        label:
+          selectedSection === "content"
+            ? messages.sections.bodyLabel
+            : messages.sections.names[selectedSection],
+        style: resolvedSectionStyle(widget.sections, selectedSection),
+        apply: (patch) => styleSectionOf(widget.id, selectedSection, patch),
+      };
+    }
+    if (widget.content.kind === "richtext") {
+      const blocks = widget.content.blocks;
+      const index = blocks.findIndex((b) => b.id === selectedBlockId);
+      if (index < 0) return null;
+      const block = blocks[index];
+      return {
+        label: messages.richText.sectionLabel(index + 1),
+        style: {
+          size: block.style.size,
+          family: block.style.family,
+          bold: block.style.bold,
+          italic: block.style.italic,
+          align: block.style.align,
+          color: block.style.color,
+        },
+        apply: (patch) =>
+          updateWidget(widget.id, {
+            content: {
+              kind: "richtext",
+              blocks: blocks.map((b) => (b.id === block.id ? withStyle(b, patch) : b)),
+            },
+          }),
+      };
+    }
+    return null;
+  }, [widgets, selectedId, selectedSection, selectedBlockId, styleSectionOf, updateWidget]);
+
   // The widget's actions menu (R-10). Expand opens a larger read-only view; Refine asks for a
   // proposal for this widget, and nothing changes until it is accepted (R-12).
   const [expandedId, setExpandedId] = useState<string | null>(null);
@@ -933,8 +1081,9 @@ export function useEditorScreen() {
   const renderWidget = useCallback(
     (widget: WidgetModel, selected: boolean): ReactNode => {
       const definition = getWidgetDefinition(widget.content.kind);
-      const { Body, Editor } = definition;
+      const { Body } = definition;
       const editing = editingId === widget.id;
+      const index = widgets.findIndex((w) => w.id === widget.id);
       return (
         <WidgetShell
           tone={cardToneFor(widget.content.kind)}
@@ -944,8 +1093,11 @@ export function useEditorScreen() {
           selected={selected}
           editing={editing}
           editLocked={editingId !== null}
+          apiText={definition.apiText === true}
+          typeableContent={TYPEABLE_KINDS.has(widget.content.kind)}
           onStartEdit={startEdit}
-          onFocusEditor={focusEditor}
+          onDoneEdit={doneEdit}
+          onEditText={editText}
           onRemove={deleteWidget}
           runStage={flow.stages[widget.id]}
           claimCount={flow.claimCount}
@@ -954,36 +1106,43 @@ export function useEditorScreen() {
           onOpenEvidence={allVerified(widget) ? openEvidence : undefined}
           actions={widgetActions(widget)}
           verifiedCount={claimsSummary(widget, flow.stages[widget.id] === "done")}
-          editor={
-            editing ? (
-              <WidgetEditForm
-                widget={widget}
-                apiText={definition.apiText}
-                renderContentEditor={(draft, onChange) =>
-                  Editor ? <Editor widget={draft} onChange={onChange} /> : null
-                }
-                onSave={(patch) => saveEdit(widget.id, patch)}
-                onCancel={() => cancelEdit(widget.id)}
-              />
-            ) : undefined
-          }
+          selectedSection={selected ? selectedSection : null}
+          onSelectSection={selectSection}
+          move={{
+            earlier: () => outlineMove(widget.id, "up"),
+            later: () => outlineMove(widget.id, "down"),
+            atStart: index <= 0,
+            atEnd: index === widgets.length - 1,
+          }}
         >
-          <Body widget={widget} />
+          <Body
+            widget={widget}
+            editing={editing}
+            onChange={(patch) => editText(widget.id, patch)}
+            onDone={() => doneEdit(widget.id)}
+            selectedBlockId={selected ? selectedBlockId : null}
+            onSelectBlock={selectBlock}
+          />
         </WidgetShell>
       );
     },
     [
       editingId,
       startEdit,
-      focusEditor,
+      doneEdit,
+      editText,
       deleteWidget,
-      saveEdit,
-      cancelEdit,
       flow.stages,
       flow.claimCount,
       flow.retry,
       openEvidence,
       widgetActions,
+      widgets,
+      outlineMove,
+      selectedSection,
+      selectSection,
+      selectedBlockId,
+      selectBlock,
     ],
   );
 
@@ -1053,6 +1212,13 @@ export function useEditorScreen() {
     outlineSelect,
     outlineMove,
     outlineToggleHidden,
+    selectedSection,
+    selectSection,
+    moveSection: moveSectionOf,
+    startEdit,
+    formatTarget,
+    setSectionRemoved: setSectionRemovedOf,
+    styleSection: styleSectionOf,
     outlineAnnouncement: outlineNote.tick % 2 === 0 ? outlineNote.text : `${outlineNote.text}\u200b`,
     revealRequest,
     iconFor: (kind: WidgetKind) => getWidgetDefinition(kind).icon,

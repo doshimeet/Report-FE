@@ -157,7 +157,9 @@ export function EditorHeader({
             title={messages.uiTree.openLabel}
             aria-expanded={jsonOpen}
             onClick={onOpenJson}
-            className={FOCUS}
+            // On the navy bar: transparent with the bar's line and hover tint (the outline variant's
+            // light fill would put white text on near-white).
+            className={`border-border bg-transparent text-ink hover:bg-accent hover:text-ink aria-expanded:bg-tint aria-expanded:text-ink ${FOCUS}`}
           >
             <Braces aria-hidden />
             <span className="hidden sm:inline">{messages.uiTree.open}</span>

@@ -1,7 +1,12 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/router";
 import { Sparkles, X } from "lucide-react";
-import { Sheet, SheetClose, SheetContent, SheetTitle } from "@/components/ui/sheet";
+import {
+  Sheet,
+  SheetClose,
+  SheetContent,
+  SheetTitle,
+} from "@/components/ui/sheet";
 
 import { CanvasProvider } from "@/atlas/canvas/reactflow/CanvasControls";
 import { ReactFlowCanvas } from "@/atlas/canvas/reactflow/ReactFlowCanvas";
@@ -12,8 +17,12 @@ import { messages } from "@/atlas/platform/messages";
 import { ROUTES } from "@/atlas/platform/routes";
 import { Button } from "@/components/ui/button";
 
+import { SectionFormatBar } from "./SectionFormatBar";
 import { CanvasDock } from "./CanvasDock";
-import type { SidebarView } from "@/atlas/features/chat/WorkspaceSidebar";
+import type {
+  SidebarContext,
+  SidebarView,
+} from "@/atlas/features/chat/WorkspaceSidebar";
 import { useViewStore } from "@/atlas/state/view-store";
 import { useFinaliseStore } from "@/atlas/state/finalise-store";
 import { EditorHeader } from "./EditorHeader";
@@ -33,13 +42,11 @@ import { TemplateGallery } from "./TemplateGallery";
 import { PrintReport } from "./PrintReport";
 import { PropertiesPanel } from "./PropertiesPanel";
 import { WidgetExpandDialog } from "./WidgetExpandDialog";
-import { ReportPanel } from "./ReportPanel";
 import { useEditorScreen } from "./use-editor-screen";
 import { JsonPanel } from "./JsonPanel";
 import { useUiTree } from "./use-ui-tree";
+import { useEnteringOnce } from "@/atlas/features/shell/use-reveal";
 import { WidgetPalette } from "./WidgetPalette";
-
-const PANEL_ID = "editor-report-panel";
 
 // The editor, laid out as: a 56px header (back, home, the request as the document title, the layout
 // mode pill, PDF, account), a 38px sub-bar (chat toggle, live page and widget count, panel toggle),
@@ -51,6 +58,8 @@ export function EditorScreen() {
   const screen = useEditorScreen();
   // The report as live JSON: route, page, section (a row of widgets), widget (owner request 2026-12-11).
   const uiTree = useUiTree(screen.widgets, screen.layout);
+  // The entrance motion plays once, when the workspace opens (design refresh 2026-12-11).
+  const entering = useEnteringOnce();
   const { flow, panes } = screen;
   const [sidebarView, setSidebarView] = useState<SidebarView>("menu");
   // The guided report is a flow of its own (/guided, owner request 2026-12-10); the request sheet
@@ -70,6 +79,38 @@ export function EditorScreen() {
   };
   const hasWidgets = screen.widgets.length > 0;
   const { run } = flow.generate;
+  // Focus mode (owner request 2026-12-11): the left sidebar collapses to its icon rail and the
+  // selection clears (its properties live in that sidebar). Pressed again, the sidebar comes back.
+  const anySidebarOpen = !sidebarCollapsed;
+  const toggleFocus = () => {
+    if (!sidebarCollapsed) {
+      toggleSidebar();
+      if (panelOpen) screen.clearPageSelection();
+    } else {
+      toggleSidebar();
+    }
+  };
+  // Selecting something while the sidebar is collapsed opens it for the properties, and closes it
+  // again when the selection clears, so a collapsed (focus) workspace stays that way.
+  // Only a new selection opens it: collapsing it by hand while something is selected is respected.
+  const autoOpened = useRef(false);
+  const selectionKey = panelOpen
+    ? `${selectedId ?? ""}|${selectedPage ?? ""}`
+    : null;
+  const lastSelection = useRef<string | null>(null);
+  useEffect(() => {
+    const changed = selectionKey !== lastSelection.current;
+    lastSelection.current = selectionKey;
+    if (!changed) return;
+    const collapsed = useViewStore.getState().depthMenuCollapsed;
+    if (selectionKey !== null && collapsed) {
+      autoOpened.current = true;
+      toggleSidebar();
+    } else if (selectionKey === null && autoOpened.current) {
+      autoOpened.current = false;
+      if (!collapsed) toggleSidebar();
+    }
+  }, [selectionKey, toggleSidebar]);
   const generateBlocked = flow.generate.running || flow.finalise.killed;
   // The Generate drawer above the dock. The first press of Generate starts a run and opens it; after
   // that the button opens and closes it.
@@ -98,9 +139,12 @@ export function EditorScreen() {
   const reviewWidgets = screen.widgets.filter((w) => !w.hidden);
   const reviewPages = Math.max(
     1,
-    screen.outline.filter((group) => group.items.some((item) => !item.hidden)).length
+    screen.outline.filter((group) => group.items.some((item) => !item.hidden))
+      .length,
   );
-  const reviewCost = formatUsd(reviewWidgets.reduce((sum, w) => sum + widgetCostUsd(w.content.kind), 0));
+  const reviewCost = formatUsd(
+    reviewWidgets.reduce((sum, w) => sum + widgetCostUsd(w.content.kind), 0),
+  );
   const confirmReview = () => {
     setReviewOpen(false);
     flow.startRun();
@@ -117,7 +161,8 @@ export function EditorScreen() {
     <OutlinePanel
       groups={screen.outline}
       selectedId={screen.selectedId}
-      announcement={screen.outlineAnnouncement}
+      // Announced by the screen-wide region below, which is mounted whatever the panel shows.
+      announcement=""
       iconFor={screen.iconFor}
       onSelect={screen.outlineSelect}
       onMove={screen.outlineMove}
@@ -132,8 +177,63 @@ export function EditorScreen() {
       onUndo={screen.undoDelete}
     />
   );
+
+  // Properties of the selection, in the left sidebar (owner request 2026-12-11: one side of the
+  // canvas stays free). A widget shows its properties; a page its pages, widgets, orientation and
+  // outline. It is a tab of the sidebar: the other tabs stay beside it.
+  const selectionContext: SidebarContext | null = !panelOpen
+    ? null
+    : {
+        title: screen.selectedWidget
+          ? screen.selectedWidget.title || messages.widget.untitled
+          : messages.uiTree.page((selectedPage ?? 0) + 1),
+        key: `${selectedId ?? ""}|${selectedPage ?? ""}`,
+        onClose: screen.clearPageSelection,
+        content:
+          screen.pageContext && !screen.selectedWidget ? (
+            <PagePanel
+              page={screen.pageContext}
+              facts={
+                <ReportFacts
+                  mode={screen.layoutMode}
+                  status={
+                    screen.status ||
+                    messages.layout.widgets(screen.widgets.length)
+                  }
+                  orientation={screen.orientation}
+                  onOrientationChange={screen.changeOrientation}
+                />
+              }
+              outline={outlinePanel}
+              onAddHere={openWidgets}
+              onDelete={() => {
+                const page =
+                  selectedPage === null
+                    ? undefined
+                    : screen.layout.pages[selectedPage];
+                if (page) screen.deletePage(page.index + 1, page.widgetIds);
+              }}
+            />
+          ) : (
+            <PropertiesPanel
+              widget={screen.selectedWidget}
+              onChange={screen.updateSelected}
+              sections={{
+                selected: screen.selectedSection,
+                onSelect: screen.selectSection,
+                onMove: screen.moveSection,
+                onRemove: (widgetId, section) =>
+                  screen.setSectionRemoved(widgetId, section, true),
+                onRestore: (widgetId, section) =>
+                  screen.setSectionRemoved(widgetId, section, false),
+              }}
+            />
+          ),
+      };
   const generateLabel =
-    run.total > 0 && !flow.generate.running ? messages.flow.generateAgain : messages.flow.generate;
+    run.total > 0 && !flow.generate.running
+      ? messages.flow.generateAgain
+      : messages.flow.generate;
 
   return (
     <>
@@ -141,7 +241,11 @@ export function EditorScreen() {
       {/* relative: absolutely positioned screen-reader text (sr-only) anywhere inside is clipped here,
           so it can never stretch the document and let the whole screen scroll (it did past the
           end of the side panel). */}
-      <div data-print-hide className="relative flex h-dvh flex-col overflow-hidden bg-page text-foreground">
+      <div
+        data-print-hide
+        data-entering={entering ? "true" : undefined}
+        className="relative flex h-dvh flex-col overflow-hidden bg-page text-foreground"
+      >
         <a
           href="#main"
           className="sr-only rounded-sm bg-card px-4 py-2 font-semibold text-primary focus:not-sr-only focus:absolute focus:start-2 focus:top-16 focus:z-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
@@ -163,294 +267,319 @@ export function EditorScreen() {
         />
         <JsonPanel state={uiTree} />
         {/* The workspace is the left sidebar and the canvas only (owner request 2026-12-10). */}
-          <WorkspaceLayout
-            sidebarView={sidebarView}
-            onSidebarView={setSidebarView}
-            onGuided={openGuided}
-            tools={{
-              widgets: (
-                <>
-
-                    <AddTarget
-                      page={screen.pageContext}
-                      reportMode={screen.layoutMode !== "freeform"}
-                      onClear={screen.clearPageSelection}
-                    />
-                    <WidgetPalette items={screen.paletteItems} onAdd={screen.addWidget} />
-</>
-              ),
-              templates: (
-                <TemplateGallery
-                  templates={screen.pageTemplates}
-                  announcement={screen.pageTemplateAnnouncement}
-                  onApply={screen.applyPageTemplate}
-                  onBlankPage={screen.addBlankPage}
-                  pageSelected={screen.selectedPage !== null}
+        <WorkspaceLayout
+          sidebarView={sidebarView}
+          onSidebarView={setSidebarView}
+          onGuided={openGuided}
+          context={selectionContext}
+          tools={{
+            widgets: (
+              <>
+                <AddTarget
+                  page={screen.pageContext}
+                  reportMode={screen.layoutMode !== "freeform"}
+                  onClear={screen.clearPageSelection}
                 />
-              ),
-              layouts: (
-                <PageLayoutPanel
-                      layouts={screen.pageLayouts}
-                      activeId={screen.pageLayoutActive}
-                      scopeNote={screen.pageLayoutScope}
-                      announcement={screen.pageLayoutAnnouncement}
-                      onChange={screen.changePageLayout}
-                      open={screen.sectionOpen.pageLayouts}
-                      onToggle={() => screen.toggleSection("pageLayouts")}
- bare
-                    />
-              ),
-            }}
-            builder={
-          <>
-
-        <CanvasProvider>
-          <div className="flex min-h-0 min-w-0 flex-1">
-            <div
-              id="canvas-main"
-              role="region"
-              tabIndex={-1}
-              aria-label={messages.depth.sections.reportBuilder.label}
-              className="relative flex h-full min-h-0 min-w-0 flex-1 flex-col outline-none"
-            >
-              <div className="relative min-h-0 flex-1">
-                {/* The layout announcer and the Download button's description stay outside the
+                <WidgetPalette
+                  items={screen.paletteItems}
+                  onAdd={screen.addWidget}
+                />
+              </>
+            ),
+            templates: (
+              <TemplateGallery
+                templates={screen.pageTemplates}
+                announcement={screen.pageTemplateAnnouncement}
+                onApply={screen.applyPageTemplate}
+                onBlankPage={screen.addBlankPage}
+                pageSelected={screen.selectedPage !== null}
+              />
+            ),
+            layouts: (
+              <PageLayoutPanel
+                layouts={screen.pageLayouts}
+                activeId={screen.pageLayoutActive}
+                scopeNote={screen.pageLayoutScope}
+                announcement={screen.pageLayoutAnnouncement}
+                onChange={screen.changePageLayout}
+                open={screen.sectionOpen.pageLayouts}
+                onToggle={() => screen.toggleSection("pageLayouts")}
+                bare
+              />
+            ),
+          }}
+          builder={
+            <>
+              <CanvasProvider>
+                <div className="flex min-h-0 min-w-0 flex-1">
+                  <div
+                    id="canvas-main"
+                    data-enter="zoom"
+                    role="region"
+                    tabIndex={-1}
+                    aria-label={messages.depth.sections.reportBuilder.label}
+                    // The workspace's bounding box (owner request 2026-12-11): a framed canvas with a
+                    // line on every side; while the pointer or focus is inside, the frame turns primary
+                    // with a soft ring, so it is clear the workspace is active. Not colour alone: the
+                    // frame also thickens (R-20). Primary on the page 9.9:1.
+                    className="workspace-frame relative m-2 flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-2xl border border-line-strong/40 outline-none"
+                  >
+                    <div className="relative min-h-0 flex-1">
+                      {/* The layout announcer and the Download button's description stay outside the
                     panel, which is closed (inert) when nothing is selected (R-19). */}
-                <div role="status" aria-live="polite" className="sr-only">
-                  {screen.announcement}
-                </div>
-                <span id={PDF_HINT_ID} className="sr-only">
-                  {flow.finalise.exportReady ? messages.print.hint : messages.print.needsFinal}
-                </span>
-                {/* The blank canvas's start (owner request 2026-12-10, after Canva's template
+                      <div role="status" aria-live="polite" className="sr-only">
+                        {screen.announcement}
+                      </div>
+                      <span id={PDF_HINT_ID} className="sr-only">
+                        {flow.finalise.exportReady
+                          ? messages.print.hint
+                          : messages.print.needsFinal}
+                      </span>
+                      {/* The blank canvas's start (owner request 2026-12-10, after Canva's template
                     home), as a modal over the blurred workspace: the templates as tiles and the
                     guided request. Close it to work on the blank canvas; the sidebar keeps
                     Templates and Guided report. It shows only while the canvas is empty, so a
                     draft opens straight to its canvas. Radix gives the focus trap and Escape (R-21). */}
-                <Sheet open={!hasWidgets && startOpen} onOpenChange={setStartOpen}>
-                  <SheetContent
-                    side="center"
-                    aria-describedby="canvas-start-text"
-                    overlayClassName="bg-background/40 backdrop-blur-md"
-                    className="w-[min(56rem,calc(100vw-2rem))] gap-0 rounded-[28px] p-6 sm:p-8"
-                    onCloseAutoFocus={(event) => {
-                      // Opened on arrival, it has no trigger: focus goes to the canvas region.
-                      event.preventDefault();
-                      document.getElementById("canvas-main")?.focus();
-                    }}
-                  >
-                    <SheetClose asChild>
-                      <button
-                        type="button"
-                        aria-label={messages.pageTemplate.startClose}
-                        title={messages.pageTemplate.startClose}
-                        className="absolute end-4 top-4 inline-flex size-10 items-center justify-center rounded-full text-ink-muted hover:bg-tint-hover hover:text-ink-heading focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-ring"
+                      <Sheet
+                        open={!hasWidgets && startOpen}
+                        onOpenChange={setStartOpen}
                       >
-                        <X aria-hidden className="size-5" />
-                      </button>
-                    </SheetClose>
-                    <SheetTitle className="px-10 text-center text-3xl leading-tight font-extrabold tracking-[-0.02em] text-ink-heading sm:text-4xl">
-                      {messages.pageTemplate.startTitle}
-                    </SheetTitle>
-                    <p id="canvas-start-text" className="mx-auto mt-2 max-w-xl text-center text-ink-muted">
-                      {messages.pageTemplate.startText}
-                    </p>
-                    <div className="mt-4 flex justify-center">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          // The guided report is a flow of its own (/guided).
-                          setStartOpen(false);
-                          openGuided();
-                        }}
-                        className="inline-flex h-10 items-center gap-2 rounded-full border border-line bg-card px-4 text-sm font-semibold text-ink-heading hover:bg-tint-hover focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-ring"
-                      >
-                        <Sparkles aria-hidden className="size-4 text-primary" />
-                        {messages.pageTemplate.guided}
-                        <span className="font-normal text-ink-muted">· {messages.pageTemplate.guidedHint}</span>
-                      </button>
-                    </div>
-                    <h3 className="mt-6 mb-3 text-lg font-bold text-ink-heading">{messages.pageTemplate.startTemplates}</h3>
-                    <TemplateGallery
-                      templates={screen.pageTemplates}
-                      onApply={(id) => {
-                        setStartOpen(false);
-                        screen.applyPageTemplate(id);
-                      }}
-                      columns={3}
-                      showBlank={false}
-                    />
-                  </SheetContent>
-                </Sheet>
-                <ReactFlowCanvas
-                  widgets={screen.canvasWidgets}
-                  selectedId={screen.selectedId}
-                  ariaLabel={messages.canvas.label}
-                  renderWidget={screen.renderWidget}
-                  onSelect={screen.select}
-                  onMove={screen.moveWidget}
-                  onDropWidget={screen.dropWidget}
-                  onReorder={screen.reorderDrop}
-                  onResize={screen.resizeWidget}
-                  onResizePreview={screen.resizePreview}
-                  canResize={screen.canResize}
-                  sizeLabels={messages.properties.sizes}
-                  mode={screen.layoutMode}
-                  positions={screen.canvasLayout.positions}
-                  pages={screen.canvasLayout.pages}
-                  renderPage={screen.renderPage}
-                  selectedPage={screen.selectedPage}
-                  onSelectPage={screen.togglePage}
-                  orientation={screen.orientation}
-                  placeholders={screen.canvasLayout.placeholders}
-                  renderPlaceholder={screen.renderPlaceholder}
-                  reveal={screen.revealRequest}
-                  refitKey={`${panes.key}${screen.layout.pages.length}`}
-                />
-              </div>
-
-              {/* Why Clear does nothing, and why Generate is inactive: read out with the buttons. */}
-              {!hasWidgets ? (
-                <span id="clear-canvas-reason" className="sr-only">
-                  {messages.clearCanvas.emptyReason}
-                </span>
-              ) : null}
-              {flow.generate.running ? (
-                <span id="generate-busy" className="sr-only">
-                  {messages.flow.generateBusy}
-                </span>
-              ) : null}
-              {flow.finalise.killed ? (
-                <span id="generate-killed" className="sr-only">
-                  {messages.finalise.killedNote}
-                </span>
-              ) : null}
-
-              {/* Status message with Undo after a clear (R-10). It stays until used or dismissed. */}
-              {screen.clearNote ? (
-                <div
-                  role="status"
-                  className="absolute inset-x-4 bottom-20 z-10 mx-auto flex w-fit max-w-[calc(100%-2rem)] items-center gap-3 rounded-lg border border-border bg-card px-4 py-2 shadow-md"
-                >
-                  <span className="text-sm">{screen.clearNote}</span>
-                  <Button
-                    type="button"
-                    size="sm"
-                    aria-label={messages.clearCanvas.undoLabel}
-                    onClick={screen.undoClear}
-                    className="focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-ring"
-                  >
-                    {messages.clearCanvas.undo}
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon-sm"
-                    aria-label={messages.clearCanvas.dismiss}
-                    onClick={screen.dismissClearNote}
-                    className="focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-ring"
-                  >
-                    <X aria-hidden />
-                  </Button>
-                </div>
-              ) : null}
-
-              <InfoPopover />
-
-              <CanvasDock
-                items={screen.paletteItems}
-                onAdd={screen.addWidget}
-                anyPaneOpen={panes.anyOpen}
-                onFocus={panes.focusCanvas}
-                focusLabel={
-                  panes.anyOpen ? messages.panes.focusCanvasLabel : messages.panes.showPanelsLabel
-                }
-                canClear={hasWidgets}
-                onClear={screen.clearCanvas}
-                clearReasonId="clear-canvas-reason"
-                run={
-                  hasWidgets
-                    ? {
-                        label: flow.generate.running ? messages.flow.generating : messages.flow.generate,
-                        blocked: generateBlocked,
-                        running: flow.generate.running,
-                        status: genStatus,
-                        describedBy: flow.generate.running
-                          ? "generate-busy"
-                          : flow.finalise.killed
-                            ? "generate-killed"
-                            : undefined,
-                      }
-                    : null
-                }
-                onGenerate={onDockGenerate}
-                drawer={{
-                  id: "generate-drawer",
-                  open: drawerOpen,
-                  content: (
-                    <GenerateDrawer
-                      id="generate-drawer"
-                      version={version?.number ?? null}
-                      onCollapse={() => setDrawerOpen(false)}
-                    >
-                      <GeneratePanel
-                        run={run}
-                        visibleText={flow.generate.visibleText}
-                        failedNote={flow.generate.failedNote}
-                        running={flow.generate.running}
-                        simulated={flow.generate.simulated}
-                        onGenerate={flow.generate.canGenerate ? openReview : undefined}
-                        generateLabel={generateLabel}
-                        finalise={{
-                          ...flow.finalise,
-                          onDownload: screen.reportExport.download,
-                          exportBusy: screen.reportExport.busy,
-                          onRequestReview: requestReview,
-                        }}
-                      />
-                    </GenerateDrawer>
-                  ),
-                }}
-              />
-
-              {/* The run is announced politely at its start and its end, even with the drawer closed
-                  (R-19). */}
-              <div role="status" aria-live="polite" className="sr-only">
-                {flow.finalise.killed ? messages.finalise.killedAnnounce : flow.generate.liveText}
-              </div>
-
-            </div>
-
-              <ReportPanel id={PANEL_ID} open={panelOpen} onClose={screen.clearPageSelection}>
-                {/* By selection (owner request 2026-12-10): a widget shows its own properties; a
-                    page shows the report's pages, widgets and orientation, and the outline. */}
-                {screen.pageContext && !screen.selectedWidget ? (
-                  <PagePanel
-                    page={screen.pageContext}
-                    facts={
-                      <ReportFacts
+                        <SheetContent
+                          side="center"
+                          aria-describedby="canvas-start-text"
+                          overlayClassName="bg-background/40 backdrop-blur-md"
+                          className="w-[min(56rem,calc(100vw-2rem))] gap-0 rounded-[28px] p-6 sm:p-8"
+                          onCloseAutoFocus={(event) => {
+                            // Opened on arrival, it has no trigger: focus goes to the canvas region.
+                            event.preventDefault();
+                            document.getElementById("canvas-main")?.focus();
+                          }}
+                        >
+                          <SheetClose asChild>
+                            <button
+                              type="button"
+                              aria-label={messages.pageTemplate.startClose}
+                              title={messages.pageTemplate.startClose}
+                              className="absolute end-4 top-4 inline-flex size-10 items-center justify-center rounded-full text-ink-muted hover:bg-tint-hover hover:text-ink-heading focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-ring"
+                            >
+                              <X aria-hidden className="size-5" />
+                            </button>
+                          </SheetClose>
+                          <SheetTitle className="px-10 text-center text-3xl leading-tight font-extrabold tracking-[-0.02em] text-ink-heading sm:text-4xl">
+                            {messages.pageTemplate.startTitle}
+                          </SheetTitle>
+                          <p
+                            id="canvas-start-text"
+                            className="mx-auto mt-2 max-w-xl text-center text-ink-muted"
+                          >
+                            {messages.pageTemplate.startText}
+                          </p>
+                          <div className="mt-4 flex justify-center">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                // The guided report is a flow of its own (/guided).
+                                setStartOpen(false);
+                                openGuided();
+                              }}
+                              className="inline-flex h-10 items-center gap-2 rounded-full border border-line bg-card px-4 text-sm font-semibold text-ink-heading hover:bg-tint-hover focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-ring"
+                            >
+                              <Sparkles
+                                aria-hidden
+                                className="size-4 text-primary"
+                              />
+                              {messages.pageTemplate.guided}
+                              <span className="font-normal text-ink-muted">
+                                · {messages.pageTemplate.guidedHint}
+                              </span>
+                            </button>
+                          </div>
+                          <h3 className="mt-6 mb-3 text-lg font-bold text-ink-heading">
+                            {messages.pageTemplate.startTemplates}
+                          </h3>
+                          <TemplateGallery
+                            templates={screen.pageTemplates}
+                            onApply={(id) => {
+                              setStartOpen(false);
+                              screen.applyPageTemplate(id);
+                            }}
+                            columns={3}
+                            showBlank={false}
+                          />
+                        </SheetContent>
+                      </Sheet>
+                      <ReactFlowCanvas
+                        widgets={screen.canvasWidgets}
+                        selectedId={screen.selectedId}
+                        ariaLabel={messages.canvas.label}
+                        renderWidget={screen.renderWidget}
+                        onSelect={screen.select}
+                        onMove={screen.moveWidget}
+                        onDropWidget={screen.dropWidget}
+                        onReorder={screen.reorderDrop}
+                        onResize={screen.resizeWidget}
+                        onResizePreview={screen.resizePreview}
+                        canResize={screen.canResize}
+                        sizeLabels={messages.properties.sizes}
                         mode={screen.layoutMode}
-                        status={screen.status || messages.layout.widgets(screen.widgets.length)}
+                        positions={screen.canvasLayout.positions}
+                        pages={screen.canvasLayout.pages}
+                        renderPage={screen.renderPage}
+                        selectedPage={screen.selectedPage}
+                        onSelectPage={screen.togglePage}
                         orientation={screen.orientation}
-                        onOrientationChange={screen.changeOrientation}
+                        placeholders={screen.canvasLayout.placeholders}
+                        renderPlaceholder={screen.renderPlaceholder}
+                        reveal={screen.revealRequest}
+                        refitKey={`${panes.key}${sidebarCollapsed ? 1 : 0}${screen.layout.pages.length}`}
                       />
-                    }
-                    outline={outlinePanel}
-                    onAddHere={openWidgets}
-                    onDelete={() => {
-                      const page = selectedPage === null ? undefined : screen.layout.pages[selectedPage];
-                      if (page) screen.deletePage(page.index + 1, page.widgetIds);
-                    }}
-                  />
-                ) : (
-                  <PropertiesPanel widget={screen.selectedWidget} onChange={screen.updateSelected} />
-                )}
-              </ReportPanel>
-          </div>
-        </CanvasProvider>
-          </>
-            }
-          />
+                    </div>
+
+                    {/* Why Clear does nothing, and why Generate is inactive: read out with the buttons. */}
+                    {!hasWidgets ? (
+                      <span id="clear-canvas-reason" className="sr-only">
+                        {messages.clearCanvas.emptyReason}
+                      </span>
+                    ) : null}
+                    {flow.generate.running ? (
+                      <span id="generate-busy" className="sr-only">
+                        {messages.flow.generateBusy}
+                      </span>
+                    ) : null}
+                    {flow.finalise.killed ? (
+                      <span id="generate-killed" className="sr-only">
+                        {messages.finalise.killedNote}
+                      </span>
+                    ) : null}
+
+                    {/* Status message with Undo after a clear (R-10). It stays until used or dismissed. */}
+                    {screen.clearNote ? (
+                      <div
+                        role="status"
+                        className="absolute inset-x-4 bottom-20 z-10 mx-auto flex w-fit max-w-[calc(100%-2rem)] items-center gap-3 rounded-lg border border-border bg-card px-4 py-2 shadow-md"
+                      >
+                        <span className="text-sm">{screen.clearNote}</span>
+                        <Button
+                          type="button"
+                          size="sm"
+                          aria-label={messages.clearCanvas.undoLabel}
+                          onClick={screen.undoClear}
+                          className="focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-ring"
+                        >
+                          {messages.clearCanvas.undo}
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon-sm"
+                          aria-label={messages.clearCanvas.dismiss}
+                          onClick={screen.dismissClearNote}
+                          className="focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-ring"
+                        >
+                          <X aria-hidden />
+                        </Button>
+                      </div>
+                    ) : null}
+
+                    <InfoPopover />
+
+                    {/* The Canva-style text bar (owner request 2026-12-11): only while a text part of
+                  the selected widget is picked. Data stays in the right sidebar. */}
+                    {screen.selectedWidget && screen.formatTarget ? (
+                      <SectionFormatBar
+                        widgetTitle={
+                          screen.selectedWidget.title ||
+                          messages.widget.untitled
+                        }
+                        target={screen.formatTarget}
+                      />
+                    ) : null}
+
+                    <CanvasDock
+                      items={screen.paletteItems}
+                      onAdd={screen.addWidget}
+                      freeform={screen.layoutMode === "freeform"}
+                      onFreeform={() =>
+                        screen.changeLayoutMode(
+                          screen.layoutMode === "freeform"
+                            ? "multi"
+                            : "freeform",
+                        )
+                      }
+                      anyPaneOpen={anySidebarOpen}
+                      onFocus={toggleFocus}
+                      focusLabel={
+                        anySidebarOpen
+                          ? messages.panes.focusCanvasLabel
+                          : messages.panes.showPanelsLabel
+                      }
+                      canClear={hasWidgets}
+                      onClear={screen.clearCanvas}
+                      clearReasonId="clear-canvas-reason"
+                      run={
+                        hasWidgets
+                          ? {
+                              label: flow.generate.running
+                                ? messages.flow.generating
+                                : messages.flow.generate,
+                              blocked: generateBlocked,
+                              running: flow.generate.running,
+                              status: genStatus,
+                              describedBy: flow.generate.running
+                                ? "generate-busy"
+                                : flow.finalise.killed
+                                  ? "generate-killed"
+                                  : undefined,
+                            }
+                          : null
+                      }
+                      onGenerate={onDockGenerate}
+                      drawer={{
+                        id: "generate-drawer",
+                        open: drawerOpen,
+                        content: (
+                          <GenerateDrawer
+                            id="generate-drawer"
+                            version={version?.number ?? null}
+                            onCollapse={() => setDrawerOpen(false)}
+                          >
+                            <GeneratePanel
+                              run={run}
+                              visibleText={flow.generate.visibleText}
+                              failedNote={flow.generate.failedNote}
+                              running={flow.generate.running}
+                              simulated={flow.generate.simulated}
+                              onGenerate={
+                                flow.generate.canGenerate
+                                  ? openReview
+                                  : undefined
+                              }
+                              generateLabel={generateLabel}
+                              finalise={{
+                                ...flow.finalise,
+                                onDownload: screen.reportExport.download,
+                                exportBusy: screen.reportExport.busy,
+                                onRequestReview: requestReview,
+                              }}
+                            />
+                          </GenerateDrawer>
+                        ),
+                      }}
+                    />
+
+                    {/* The run is announced politely at its start and its end, even with the drawer closed
+                  (R-19). */}
+                    <div role="status" aria-live="polite" className="sr-only">
+                      {flow.finalise.killed
+                        ? messages.finalise.killedAnnounce
+                        : flow.generate.liveText}
+                    </div>
+                  </div>
+                </div>
+              </CanvasProvider>
+            </>
+          }
+        />
       </div>
       <NewReportSheet
         open={flow.form.open}
@@ -491,6 +620,16 @@ export function EditorScreen() {
         doc={screen.reportExport.doc}
       />
       {/* Word and PowerPoint are made in the browser: their progress and result, said politely. */}
+      {/* Outline, widget and section changes (R-19). Always mounted, so a change made while the
+          Properties panel shows a widget (move arrows, sections, resize) is still announced. */}
+      <div
+        role="status"
+        aria-live="polite"
+        className="sr-only"
+        data-outline-status
+      >
+        {screen.outlineAnnouncement}
+      </div>
       <div role="status" aria-live="polite" className="sr-only">
         {screen.reportExport.status}
       </div>

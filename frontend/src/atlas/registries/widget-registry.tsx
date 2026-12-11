@@ -54,6 +54,19 @@ import { API_TYPES } from "@/atlas/live/backend";
 import { LiveWidgetBody, LiveWidgetEditor } from "@/atlas/live/LiveWidget";
 import { messages } from "@/atlas/platform/messages";
 
+export interface WidgetBodyProps {
+  widget: WidgetModel;
+  /** Edit mode: the body may make its own text editable in place. */
+  editing?: boolean;
+  /** Applies a typed change (when a field loses focus). */
+  onChange?: (patch: WidgetPatch) => void;
+  /** Escape in a field: leave edit mode. */
+  onDone?: () => void;
+  /** A Rich text widget's section (block) picked for the format bar, and how one is picked. */
+  selectedBlockId?: string | null;
+  onSelectBlock?: (blockId: string) => void;
+}
+
 export interface WidgetDefinition {
   kind: WidgetKind;
   label: string;
@@ -62,7 +75,9 @@ export interface WidgetDefinition {
   create: () => WidgetDraft;
   /** The width a new widget takes when no page layout decides it. Half when absent. */
   defaultSize?: WidgetSize;
-  Body: ComponentType<{ widget: WidgetModel }>;
+  /** The widget's content. With `editing`, a text widget's own text is typed into in place
+   *  (owner request 2026-12-11); every other body ignores it. */
+  Body: ComponentType<WidgetBodyProps>;
   /** Type-specific properties, shown below the common ones. */
   Editor?: ComponentType<{
     widget: WidgetModel;

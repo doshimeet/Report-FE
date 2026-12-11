@@ -62,11 +62,14 @@ export function GuidedFlow({ variant = "page" }: { variant?: "page" | "embedded"
   return (
     <div className={cn("flex min-h-0 w-full flex-col gap-4", !embedded && "flex-1")}>
       <div className="flex w-full shrink-0 justify-center">
-        <StepTracker step={flow.index + 1} names={g.stepNames} label={g.trackerLabel} />
+        <StepTracker step={flow.index + 1} names={g.stepNames} label={g.trackerLabel} tone={embedded ? "light" : "dark"} />
       </div>
       <div
         className={cn(
-          "flex min-h-0 flex-col overflow-hidden rounded-[24px] bg-card text-ink shadow-[0_24px_60px_-12px_rgb(0_0_0/0.45)] sm:rounded-[32px]",
+          "flex min-h-0 flex-col overflow-hidden rounded-[24px] bg-card text-ink sm:rounded-[32px]",
+          embedded
+            ? "border border-line shadow-[0_16px_40px_-16px_color-mix(in_srgb,var(--navy)_25%,transparent)]"
+            : "shadow-[0_24px_60px_-12px_rgb(0_0_0/0.45)]",
           embedded ? "h-[min(40rem,calc(100dvh-10rem))]" : "flex-1"
         )}
       >

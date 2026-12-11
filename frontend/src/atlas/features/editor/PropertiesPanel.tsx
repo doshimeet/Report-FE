@@ -21,6 +21,8 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 
+import { SectionList, type SectionHandlers } from "./SectionList";
+
 // One number field for the width or the height. It keeps its own text while typing and applies the
 // value on blur or Enter, clamped to the limits, so typing "5" on the way to "500" is not clamped.
 function DimensionField({
@@ -85,9 +87,12 @@ function DimensionField({
 export function PropertiesPanel({
   widget,
   onChange,
+  sections,
 }: {
   widget: WidgetModel | null;
   onChange: (patch: WidgetPatch) => void;
+  /** The section list (order, move, delete). Absent: no list. */
+  sections?: SectionHandlers;
 }) {
   const id = useId();
 
@@ -116,6 +121,8 @@ export function PropertiesPanel({
           {messages.properties.typeLabel(definition.label)}
         </p>
       </div>
+
+      {sections ? <SectionList widget={widget} handlers={sections} /> : null}
 
       <div className="grid gap-2">
         <Label htmlFor={`${id}-title`}>{messages.properties.fieldTitle}</Label>
@@ -229,7 +236,12 @@ export function PropertiesPanel({
         </div>
       ) : null}
 
-      {Editor && !proposed ? <Editor widget={widget} onChange={onChange} /> : null}
+      {Editor && !proposed ? (
+        // "Edit content" in the format bar brings focus here for a chart's or a table's data.
+        <div id="widget-content-editor" className="grid gap-5">
+          <Editor widget={widget} onChange={onChange} />
+        </div>
+      ) : null}
     </aside>
   );
 }
