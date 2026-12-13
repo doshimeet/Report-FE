@@ -64,14 +64,14 @@ export function PageSheet({
               className={cn(
                 "nodrag pointer-events-auto rounded-full px-3.5 py-1 text-sm font-bold shadow-[0_1px_3px_color-mix(in_srgb,var(--navy)_12%,transparent)] transition-colors",
                 selected
-                  ? "bg-navy text-white"
-                  : "bg-white text-ink-heading hover:bg-tint",
+                  ? "bg-chosen text-white"
+                  : "bg-card text-ink-heading hover:bg-tint",
               )}
             >
               {messages.layout.pageTitle(number)}
             </button>
           ) : (
-            <span className="rounded-full bg-white px-3.5 py-1 text-sm font-bold text-ink-heading">
+            <span className="rounded-full bg-card px-3.5 py-1 text-sm font-bold text-ink-heading">
               {messages.layout.pageTitle(number)}
             </span>
           )}

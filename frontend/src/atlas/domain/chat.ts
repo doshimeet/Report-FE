@@ -2,6 +2,10 @@
 // There is no chat endpoint yet, so replies are a keyword match over sample documents (R-37).
 // Agents, models and verdicts will come from the server (R-02, R-26).
 
+import type { RequestQuestion } from "./report-plan";
+import type { RequestFields } from "./request";
+import type { WidgetModel } from "./widget";
+
 export interface ChatDocument {
   id: string;
   name: string;
@@ -27,6 +31,17 @@ export type ChatMessage =
       model: string;
       text: string;
       quotes: ChatQuote[];
+      /** The data the reply answers with, as widgets, and the request they were made from. Each can
+       *  be added to a report. */
+      widgets?: WidgetModel[];
+      fields?: RequestFields;
+      /** Where each widget was added, by its id here: the report, and its own id there. */
+      added?: Record<string, { reportId: string; widgetId: string }[]>;
+      /** The person asked for their report: the reply opens it beside the chat, or links to the
+       *  workspace. */
+      report?: "view" | "edit";
+      /** What the reply asks for, with suggested answers, while the request is incomplete. */
+      question?: RequestQuestion;
       status: "streaming" | "done" | "stopped";
     };
 
@@ -38,6 +53,8 @@ export interface Chat {
   updatedAt: number;
   archived: boolean;
   draft: string;
+  /** The report the chat was started beside, whose economies and years hold until others are named. */
+  report: Pick<RequestFields, "economies" | "period"> | null;
   messages: ChatMessage[];
 }
 
@@ -74,7 +91,8 @@ export function findPassages(query: string, documents: ChatDocument[]): ChatQuot
       d.content.split(/(?<=[.!?])\s+/).map((text) => ({
         text,
         document: d,
-        score: words.filter((w) => text.toLowerCase().includes(w)).length,
+        // From the start of a word, so "cover" does not find "recovery".
+        score: words.filter((w) => (text.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []).some((t) => t.startsWith(w))).length,
       }))
     )
     .filter((hit) => hit.score > 0)

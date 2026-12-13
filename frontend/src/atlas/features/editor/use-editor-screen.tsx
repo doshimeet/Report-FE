@@ -8,8 +8,15 @@ import { buildOutline } from "@/atlas/domain/outline";
 import {
   computeLayout,
   outputWidgets,
+  reorderPages,
+  resizeLimits,
+  resizeReport,
+  spotOnPage,
   type LayoutMode,
   type PageFrame,
+  type PageOrientation,
+  type ReorderTarget,
+  type ResizeEdge,
 } from "@/atlas/domain/layout";
 import {
   PAGE_LAYOUTS,
@@ -19,24 +26,12 @@ import {
   type PageLayoutId,
 } from "@/atlas/domain/page-layout";
 import {
-  applyResizeChanges,
-  pageContentHeight,
-  pageStride,
-  rowsForOrientation,
-  freeSpotOnPage,
-  reorderPages,
-  resizeChanges,
-  type DropPlan,
-  type PageOrientation,
-} from "@/atlas/domain/layout";
-import {
   PAGE_TEMPLATES,
   getPageTemplate,
   templatePositions,
   type PageTemplateId,
 } from "@/atlas/domain/page-template";
 import {
-  WIDGET_GAP,
   WIDGET_HEIGHT,
   WIDGET_SIZES,
   WIDGET_WIDTH,
@@ -45,6 +40,8 @@ import {
   createWidgetId,
   ADD_ORIGIN,
   lowestFreeY,
+  widgetHeight,
+  widgetWidth,
   type Point,
   type WidgetContent,
   type WidgetKind,
@@ -56,6 +53,8 @@ import { EmptySlot } from "./EmptySlot";
 import { usePanes } from "./use-panes";
 import { useReportExport } from "./export/use-report-export";
 import { PageSheet } from "./PageSheet";
+import { WidgetBody } from "@/atlas/features/editor/WidgetBody";
+import { useRequestStore } from "@/atlas/state/request-store";
 import { WidgetShell, type WidgetActions } from "@/atlas/features/widget-shell/WidgetShell";
 import {
   LIVE,
@@ -181,17 +180,14 @@ export function useEditorScreen() {
     widgets.length === 0 ? messages.print.noWidgets : messages.print.allHidden;
 
   // While a resize handle is dragged, the canvas shows the report as it will be on release: the
-  // widgets in the way are pushed aside live, so the growing widget never covers one.
+  // widgets around it are resized live, and the next page's move up when there is room.
   const [resizePreview, setResizePreview] = useState<
-    { id: string; width: number; height: number } | null
+    { id: string; width: number; height: number; edge: ResizeEdge } | null
   >(null);
   const previewWidgets = useMemo(
     () =>
       resizePreview
-        ? applyResizeChanges(
-            widgets,
-            resizeChanges(widgets, layout, resizePreview.id, resizePreview.width, resizePreview.height)
-          )
+        ? resizeReport(widgets, layout, resizePreview.id, resizePreview, true)
         : widgets,
     [widgets, layout, resizePreview]
   );
@@ -236,7 +232,7 @@ export function useEditorScreen() {
     const room =
       [...WIDGET_SIZES]
         .reverse()
-        .find((size) => freeSpotOnPage(widgets, layout, selectedPage, WIDGET_WIDTH[size], WIDGET_HEIGHT)) ??
+        .find((size) => spotOnPage(widgets, layout, selectedPage, size, WIDGET_HEIGHT)) ??
       null;
     const layoutId = pageLayoutIds[selectedPage] as PageLayoutId | undefined;
     return {
@@ -259,7 +255,7 @@ export function useEditorScreen() {
     (
       kind: WidgetKind,
       position: Point,
-      onPage?: { size: WidgetSize; placement: Point }
+      onPage?: { size: WidgetSize; index: number; startsPage: boolean }
     ): WidgetModel | null => {
       // A type of the API is added there, at the end of the last page.
       if (isApiType(kind)) {
@@ -274,9 +270,9 @@ export function useEditorScreen() {
         size: onPage?.size ?? (preset ? sizeForSlot(preset, widgets.length) : (definition.defaultSize ?? "half")),
         ...definition.create(),
         proposed: true,
-        ...(onPage ? { placement: onPage.placement } : {}),
+        ...(onPage?.startsPage ? { pageBreakBefore: true } : {}),
       };
-      addWidget(widget);
+      addWidget(widget, onPage?.index);
       // Added onto a selected page: the page stays selected, so the next one goes there too.
       if (onPage) requestReveal(widget.id);
       else select(widget.id);
@@ -290,8 +286,8 @@ export function useEditorScreen() {
     [addWidget, select, requestReveal, preset, widgets.length, generateOne]
   );
 
-  // Adds a widget onto one page of a report mode, in its first free room (it is placed there, so it
-  // stays on the page). When the page is full it joins the end of the report, and that is said.
+  // Adds a widget onto one page of a report mode, after the widgets already there. When the page is
+  // full it joins the end of the report, and that is said.
   const addToPage = useCallback(
     (kind: WidgetKind, pageIndex: number) => {
       const position = { x: ADD_ORIGIN.x, y: lowestFreeY(widgets) };
@@ -306,9 +302,9 @@ export function useEditorScreen() {
       // The size it would have, then smaller ones, so a narrower gap still takes it.
       const sizes = WIDGET_SIZES.filter((size) => WIDGET_WIDTH[size] <= WIDGET_WIDTH[wanted]).reverse();
       for (const size of sizes) {
-        const placement = freeSpotOnPage(widgets, layout, pageIndex, WIDGET_WIDTH[size], height);
-        if (!placement) continue;
-        addAt(kind, position, { size, placement });
+        const spot = spotOnPage(widgets, layout, pageIndex, size, height);
+        if (!spot) continue;
+        addAt(kind, position, { size, ...spot });
         announceOutline(messages.canvas.announceAddedToPage(label, pageIndex + 1));
         return;
       }
@@ -385,12 +381,7 @@ export function useEditorScreen() {
           return;
         }
         if (frame.widgetIds.length > 0) {
-          applyLayoutToWidgets(
-            frame.widgetIds,
-            id,
-            layoutMode === "multi" ? frame.index * pageStride(orientation) : 0,
-            pageContentHeight(orientation)
-          );
+          applyLayoutToWidgets(frame.widgetIds, id);
         }
         setPageLayoutId(selectedPage, id);
         setPageLayoutAnnouncement(
@@ -416,7 +407,6 @@ export function useEditorScreen() {
       setPageLayoutAnnouncement(text);
     },
     [
-      orientation,
       pageLayoutId,
       applyPageLayout,
       layoutMode,
@@ -428,8 +418,9 @@ export function useEditorScreen() {
     ]
   );
 
-  // Adding a page template appends a ready-made page at the end of the report. Its first widget
-  // starts a new page; the active page layout is switched off (the template carries its own
+  // Adding a page template appends its widgets at the end of the report, filling the last page before
+  // the next one starts (owner request 2026-12-12). With an empty page selected they start that page.
+  // The active page layout is switched off (the template carries its own
   // arrangement); from freeform it also switches to the multi-page report so the page is visible.
   const applyPageTemplate = useCallback(
     (id: PageTemplateId) => {
@@ -438,50 +429,27 @@ export function useEditorScreen() {
         x: ADD_ORIGIN.x,
         y: lowestFreeY(widgets),
       });
-      // An empty page is selected: the template's structure goes onto that page, each widget pinned
-      // in its place in the grid (nothing overlaps). The page stays selected.
       const frame =
         selectedPage !== null && layoutMode !== "freeform" ? layout.pages[selectedPage] : undefined;
-      // A template taller than the page (three rows on a horizontal page) is appended instead.
-      if (frame && frame.widgetIds.length === 0 && template.rows.length <= rowsForOrientation(orientation)) {
-        const baseY = layoutMode === "multi" ? frame.index * pageStride(orientation) : 0;
-        const placements: Point[] = [];
-        template.rows.forEach((row, rowIndex) => {
-          let x = 0;
-          for (const slot of row) {
-            placements.push({ x, y: baseY + rowIndex * (WIDGET_HEIGHT + WIDGET_GAP) });
-            x += WIDGET_WIDTH[slot.size] + WIDGET_GAP;
-          }
-        });
-        const onPage: WidgetModel[] = createTemplateWidgets(template).map((entry, index) => ({
-          id: createWidgetId(),
-          position: positions[index],
-          size: entry.size,
-          ...entry.draft,
-          proposed: true,
-          placement: placements[index],
-        }));
-        addPageWidgets(onPage);
-        // The page has new content, so the layout last applied to it no longer describes it.
-        setPageLayoutId(frame.index, null);
-        setTemplateNote((previous) => ({
-          text: messages.canvas.announceTemplateOnPage(
-            messages.pageTemplate.names[id],
-            frame.index + 1
-          ),
-          tick: previous.tick + 1,
-        }));
-        return;
-      }
+      const blank = frame?.widgetIds.length === 0 ? frame : undefined;
       const created: WidgetModel[] = createTemplateWidgets(template).map((entry, index) => ({
         id: createWidgetId(),
         position: positions[index],
         size: entry.size,
         ...entry.draft,
         proposed: true,
-        ...(index === 0 ? { pageBreakBefore: true } : {}),
+        ...(index === 0 && blank && widgets.length > 0 ? { pageBreakBefore: true } : {}),
       }));
       addPageWidgets(created);
+      if (blank) {
+        // The page stays selected. The layout last applied to it no longer describes it.
+        setPageLayoutId(blank.index, null);
+        setTemplateNote((previous) => ({
+          text: messages.canvas.announceTemplateOnPage(messages.pageTemplate.names[id], blank.index + 1),
+          tick: previous.tick + 1,
+        }));
+        return;
+      }
       select(created[0].id);
       let text = messages.pageTemplate.announce(
         messages.pageTemplate.names[id],
@@ -498,7 +466,6 @@ export function useEditorScreen() {
       setTemplateNote((previous) => ({ text, tick: previous.tick + 1 }));
     },
     [
-      orientation,
       widgets,
       addPageWidgets,
       select,
@@ -558,8 +525,7 @@ export function useEditorScreen() {
       const from = widgets.findIndex((w) => w.id === id);
       const moved = reorderWidget(id, direction);
       if (moved) {
-        // Reordering by hand hands the widget back to the flow.
-        updateWidget(id, { placement: undefined });
+        updateWidget(id, { rowBreakBefore: undefined });
         const position = from + (direction === "up" ? 0 : 2);
         announceOutline(messages.outline.announceMoved(title, position, widgets.length));
       } else {
@@ -587,24 +553,30 @@ export function useEditorScreen() {
     [widgets, titleOf, setWidgetHidden, announceOutline]
   );
 
-  // Applies a resize everywhere it reaches: the widget itself, then every widget it pushed aside (see
-  // `resizeChanges`: nothing is ever covered). Returns how many other widgets moved or re-fitted.
+  // Applies a resize everywhere it reaches: the widget itself, the widgets around it, and the next
+  // page's when there is room for them (see `resizeReport`). Returns how many others changed.
   const applyResize = useCallback(
-    (id: string, width: number, height: number, extra: WidgetPatch = {}) => {
+    (id: string, width: number, height: number, extra: WidgetPatch = {}, edge?: ResizeEdge) => {
+      if (Object.keys(extra).length > 0) updateWidget(id, extra);
       const current = useDraftStore.getState().widgets;
-      const changes = resizeChanges(current, layout, id, width, height);
-      changes.forEach((change, index) => {
-        updateWidget(change.id, index === 0 ? { ...extra, ...change.patch } : change.patch);
-        if (change.position) moveWidget(change.id, change.position);
-      });
+      const next = resizeReport(current, layout, id, { width, height, edge });
+      const before = layout.pages.filter((page) => page.widgetIds.length > 0).length;
+      // Blank pages the person added stay; a page this emptied goes.
+      const filled = computeLayout(next, "multi", { orientation }).pageCount;
+      setPages(next, Math.min(minPages, filled + Math.max(0, layout.pages.length - before)));
       // What the person sees: in a report mode the kept freeform positions are not on screen.
-      const seen = changes
-        .slice(1)
-        .filter((change) => layoutMode === "freeform" || Object.keys(change.patch).length > 0);
-      const pushed = layoutMode === "freeform" || seen.some((change) => "placement" in change.patch);
-      return { count: seen.length, pushed };
+      const count = next.filter((widget, index) => {
+        const old = current[index];
+        if (widget.id === id || widget === old) return false;
+        return (
+          layoutMode === "freeform" ||
+          widgetWidth(widget) !== widgetWidth(old) ||
+          widgetHeight(widget) !== widgetHeight(old)
+        );
+      }).length;
+      return { count, pushed: layoutMode === "freeform" };
     },
-    [layout, layoutMode, updateWidget, moveWidget]
+    [layout, layoutMode, minPages, orientation, setPages, updateWidget]
   );
   const resizeNote = useCallback(
     (title: string, result: { count: number; pushed: boolean }) =>
@@ -657,12 +629,15 @@ export function useEditorScreen() {
     [select, setEditingId]
   );
 
+  // Undo is offered right after a clear or a delete, until the report changes again or it is dismissed.
+  const [undoNote, setUndoNote] = useState<{ cleared: boolean; widgets: WidgetModel[] } | null>(null);
   const deleteWidget = useCallback(
     (id: string) => {
       const [widget] = removeWidgets([id]);
       if (!widget) return;
       afterDelete([id]);
       announceOutline(messages.outline.announceRemoved(widget.title || messages.widget.untitled));
+      setUndoNote({ cleared: false, widgets: useDraftStore.getState().widgets });
     },
     [removeWidgets, afterDelete, announceOutline]
   );
@@ -680,12 +655,14 @@ export function useEditorScreen() {
       }
       const gone = removeWidgets(ids);
       if (gone.length === 0) return;
+      // The page goes with its widgets: no blank page is left in its place.
+      setMinPages(Math.min(minPages, Math.max(1, layout.pages.length - 1)));
       afterDelete(ids);
       announceOutline(
         messages.outline.announceRemovedPage(pageNumber, messages.layout.widgets(gone.length))
       );
     },
-    [removeWidgets, afterDelete, announceOutline, setMinPages, layout.pages.length, selectPage]
+    [removeWidgets, afterDelete, announceOutline, setMinPages, minPages, layout.pages.length, selectPage]
   );
 
   // Selecting a page as a whole (header button on the canvas, or the outline). Selecting the same
@@ -710,13 +687,13 @@ export function useEditorScreen() {
     (from: number, to: number) => {
       const next = reorderPages(widgets, layout, from, to);
       if (!next) return;
-      setPages(next.widgets, next.pageCount);
+      setPages(next, minPages);
       // The layouts last applied to pages were remembered by position, so they no longer match.
       useViewStore.setState({ pageLayoutIds: {} });
       selectPage(to);
       announceOutline(messages.canvas.announcePageMoved(from + 1, to + 1));
     },
-    [widgets, layout, setPages, selectPage, announceOutline]
+    [widgets, layout, minPages, setPages, selectPage, announceOutline]
   );
 
   // The workspace starts on a blank canvas (owner request 2026-12-10): one empty page in the
@@ -751,8 +728,8 @@ export function useEditorScreen() {
     announceOutline,
   ]);
 
-  // Turning the pages (horizontal or vertical). Every page changes shape at once; placed widgets are
-  // re-expressed for the new height (see `convertOrientation`). A layout change, never a widget
+  // Turning the pages (horizontal or vertical). Every page changes shape at once and the
+  // widgets fill the new pages. A layout change, never a widget
   // version (R-14). The layouts last applied to pages were sized for the old page, so they are forgotten.
   const changeOrientation = useCallback(
     (next: PageOrientation) => {
@@ -767,14 +744,13 @@ export function useEditorScreen() {
   // CLEAR CANVAS (owner: one click, no confirmation). R-10 says delete must be undoable, so the
   // widgets go through the same one-level undo as the outline's delete, and a status message with
   // an Undo stays until it is used or dismissed. The report context (request, summary) is kept.
-  const [clearNoteOpen, setClearNoteOpen] = useState(false);
   const clearCanvas = useCallback(() => {
     const ids = useDraftStore.getState().widgets.map((w) => w.id);
     if (ids.length === 0) return;
     removeWidgets(ids);
     clearRun();
     afterDelete(ids);
-    setClearNoteOpen(true);
+    setUndoNote({ cleared: true, widgets: useDraftStore.getState().widgets });
   }, [removeWidgets, clearRun, afterDelete]);
 
   const undoDelete = useCallback(() => {
@@ -904,11 +880,11 @@ export function useEditorScreen() {
   // Size control and the Width and Height fields. Same effect: a layout change through updateWidget,
   // never a widget version (R-14). One polite announcement per commit.
   const resizeWidget = useCallback(
-    (id: string, dimensions: { width: number; height: number }) => {
+    (id: string, dimensions: { width: number; height: number; edge: ResizeEdge }) => {
       setResizePreview(null);
       const widget = useDraftStore.getState().widgets.find((w) => w.id === id);
       if (!widget) return;
-      const result = applyResize(id, dimensions.width, dimensions.height);
+      const result = applyResize(id, dimensions.width, dimensions.height, {}, dimensions.edge);
       const preset = WIDGET_SIZES.find((size) => WIDGET_WIDTH[size] === dimensions.width);
       const title = widget.title || messages.widget.untitled;
       announceOutline(
@@ -925,30 +901,22 @@ export function useEditorScreen() {
     [applyResize, resizeNote, announceOutline]
   );
 
-  // A widget dropped in a report mode. With free room under the drop it is pinned there (no two
-  // widgets overlap); with none it joins the report order next to the nearest widget and the layout
-  // puts it in the next free place. A layout change, never a widget version (R-14). The outline
-  // keeps the keyboard path (Alt plus arrows).
+  // The largest size each edge of a widget can be pulled to, so it stops at the edge of its page.
+  const limitsOf = useCallback(
+    (id: string, edge: ResizeEdge) => resizeLimits(widgets, layout, id, edge),
+    [widgets, layout]
+  );
+
+  // A widget dropped in a report mode joins the report order next to the nearest widget, or starts
+  // the blank page it was dropped on, and the pages fill again. A layout change, never a widget
+  // version (R-14). The outline keeps the keyboard path (Alt plus arrows).
   const reorderDrop = useCallback(
-    (id: string, plan: DropPlan) => {
+    (id: string, target: ReorderTarget) => {
       const widget = useDraftStore.getState().widgets.find((w) => w.id === id);
-      if (!widget) return;
-      let changed = false;
-      if (plan.kind === "place") {
-        const at = widget.placement;
-        changed = !at || at.x !== plan.placement.x || at.y !== plan.placement.y;
-        if (changed) updateWidget(id, { placement: plan.placement });
-      } else {
-        // No room there: the widget leaves its free place and flows in the order.
-        const wasPinned = widget.placement !== undefined;
-        if (wasPinned) updateWidget(id, { placement: undefined });
-        changed = moveWidgetBefore(id, plan.beforeId) || wasPinned;
-      }
-      if (changed) {
-        announceOutline(messages.canvas.announceMoved(widget.title || messages.widget.untitled));
-      }
+      if (!widget || !moveWidgetBefore(id, target.beforeId, target.startsPage)) return;
+      announceOutline(messages.canvas.announceMoved(widget.title || messages.widget.untitled));
     },
-    [moveWidgetBefore, updateWidget, announceOutline]
+    [moveWidgetBefore, announceOutline]
   );
 
   // No handle while the widget is edited in place (the form has its own Size control).
@@ -1077,11 +1045,13 @@ export function useEditorScreen() {
     [updateWidgetById, updateWidget, setWidgetHidden, announceOutline, proposals]
   );
 
+  // Said by a widget that has no data. Before a report is requested, the form only holds a sample.
+  const query = useRequestStore((state) => (state.created ? state.fields.request : ""));
+
   // Stable identity: the canvas memoises its nodes on this.
   const renderWidget = useCallback(
     (widget: WidgetModel, selected: boolean): ReactNode => {
       const definition = getWidgetDefinition(widget.content.kind);
-      const { Body } = definition;
       const editing = editingId === widget.id;
       const index = widgets.findIndex((w) => w.id === widget.id);
       return (
@@ -1115,8 +1085,9 @@ export function useEditorScreen() {
             atEnd: index === widgets.length - 1,
           }}
         >
-          <Body
+          <WidgetBody
             widget={widget}
+            query={query}
             editing={editing}
             onChange={(patch) => editText(widget.id, patch)}
             onDone={() => doneEdit(widget.id)}
@@ -1143,38 +1114,40 @@ export function useEditorScreen() {
       selectSection,
       selectedBlockId,
       selectBlock,
+      query,
     ],
   );
 
   // The print copy has no controls.
   const renderPrintWidget = useCallback((widget: WidgetModel, selected: boolean): ReactNode => {
-    const { Body } = getWidgetDefinition(widget.content.kind);
     return (
       <WidgetShell widget={widget} selected={selected}>
-        <Body widget={widget} />
+        <WidgetBody widget={widget} query={query} />
       </WidgetShell>
     );
-  }, []);
+  }, [query]);
 
-  // The message shows only while the canvas is still empty and the cleared widgets can come back.
   const clearNote =
-    clearNoteOpen && widgets.length === 0 && removed
-      ? messages.clearCanvas.cleared(messages.layout.widgets(removed.length))
+    undoNote && undoNote.widgets === widgets && removed
+      ? undoNote.cleared
+        ? messages.clearCanvas.cleared(messages.layout.widgets(removed.length))
+        : messages.outline.removedNotice(removed[0].widget.title || messages.widget.untitled)
       : null;
   const undoClear = useCallback(() => {
+    const cleared = undoNote?.cleared;
     undoDelete();
-    setClearNoteOpen(false);
-    // The Undo button disappears, so focus goes to the control that started the clear.
+    setUndoNote(null);
+    // The Undo button disappears, so focus goes to the control that started the clear, or the canvas.
     window.setTimeout(() => {
-      document.querySelector<HTMLElement>("[data-clear-canvas]")?.focus();
+      document.querySelector<HTMLElement>(cleared ? "[data-clear-canvas]" : "#canvas-main")?.focus();
     }, 0);
-  }, [undoDelete]);
+  }, [undoDelete, undoNote]);
 
   return {
     clearCanvas,
     clearNote,
     undoClear,
-    dismissClearNote: () => setClearNoteOpen(false),
+    dismissClearNote: () => setUndoNote(null),
     flow,
     panes,
     widgets,
@@ -1184,6 +1157,7 @@ export function useEditorScreen() {
     renderWidget,
     renderPrintWidget,
     resizeWidget,
+    resizeLimits: limitsOf,
     resizePreview: setResizePreview,
     canvasWidgets,
     canvasLayout,
@@ -1252,10 +1226,7 @@ export function useEditorScreen() {
     updateSelected,
     expandedWidget: widgets.find((w) => w.id === expandedId) ?? null,
     closeExpanded: () => setExpandedId(null),
-    renderExpandedBody: (widget: WidgetModel): ReactNode => {
-      const { Body } = getWidgetDefinition(widget.content.kind);
-      return <Body widget={widget} />;
-    },
+    renderExpandedBody: (widget: WidgetModel): ReactNode => <WidgetBody widget={widget} query={query} />,
     pageContext,
     clearPageSelection: () => select(null),
   };

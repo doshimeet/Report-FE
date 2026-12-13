@@ -68,7 +68,7 @@ function Tool({
       onClick={onClick}
       className={cn(
         "grid size-8 shrink-0 place-items-center rounded-full text-ink-muted transition-colors hover:bg-accent hover:text-ink",
-        pressed && "bg-navy text-white hover:bg-navy hover:text-white",
+        pressed && "bg-chosen text-white hover:bg-chosen hover:text-white",
         FOCUS,
       )}
     >

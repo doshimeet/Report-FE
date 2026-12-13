@@ -20,11 +20,6 @@ const COLUMNS: Record<number, string> = {
 export function StatsWidgetBody({ widget }: { widget: WidgetModel }) {
   if (widget.content.kind !== "stats") return null;
   const rows = widget.content.data;
-  if (rows.length === 0) {
-    return (
-      <p className="text-sm text-ink-muted">{messages.charts.statEmpty}</p>
-    );
-  }
   const shown = rows.slice(0, STATS_SHOWN);
   const more = rows.length - shown.length;
   return (

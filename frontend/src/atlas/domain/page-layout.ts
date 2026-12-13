@@ -9,7 +9,7 @@
 // The active preset is report structure that outputs depend on, so it lives in the draft store, not
 // the view store (R-30). Applying it rewrites widget SIZES only. Positions are never touched.
 
-import type { WidgetModel, WidgetSize } from "./widget";
+import { WIDGET_GAP, WIDGET_HEIGHT, type WidgetModel, type WidgetSize } from "./widget";
 
 export const PAGE_LAYOUT_IDS = [
   "full",
@@ -62,6 +62,58 @@ export function getPageLayout(id: PageLayoutId | null): PageLayoutPreset | null 
   return PAGE_LAYOUTS.find((preset) => preset.id === id) ?? null;
 }
 
+// PAGE ARRANGEMENTS (owner request 2026-12-12): how many widgets of one size a vertical page holds,
+// and how they fit. The guided form asks for the widget size first, then offers the arrangements of
+// that size. Each one fills the page exactly: the rows share its height, so the next widget starts
+// the next page without a forced page break. PROPOSED (R-35).
+export const PAGE_ARRANGEMENT_IDS = ["large-2", "large-3", "medium-4", "medium-6", "small-6", "small-9"] as const;
+export type PageArrangementId = (typeof PAGE_ARRANGEMENT_IDS)[number];
+
+export interface PageArrangement {
+  id: PageArrangementId;
+  size: WidgetSize;
+  rows: number;
+  /** Widgets side by side in each row. */
+  across: number;
+}
+
+export const PAGE_ARRANGEMENTS: readonly PageArrangement[] = [
+  { id: "large-2", size: "full", rows: 2, across: 1 },
+  { id: "large-3", size: "full", rows: 3, across: 1 },
+  { id: "medium-4", size: "half", rows: 2, across: 2 },
+  { id: "medium-6", size: "half", rows: 3, across: 2 },
+  { id: "small-6", size: "third", rows: 2, across: 3 },
+  { id: "small-9", size: "third", rows: 3, across: 3 },
+];
+export const DEFAULT_ARRANGEMENT: PageArrangementId = "medium-4";
+
+export function getArrangement(id: PageArrangementId): PageArrangement {
+  const found = PAGE_ARRANGEMENTS.find((arrangement) => arrangement.id === id);
+  if (!found) throw new Error(`Unknown page arrangement: ${id}`);
+  return found;
+}
+
+export function arrangementCount(arrangement: PageArrangement): number {
+  return arrangement.rows * arrangement.across;
+}
+
+/** The height of each widget, so the rows fill a vertical page: three default rows and their gaps. */
+export function arrangementHeight(arrangement: PageArrangement): number {
+  const page = 3 * WIDGET_HEIGHT + 2 * WIDGET_GAP;
+  return Math.floor((page - (arrangement.rows - 1) * WIDGET_GAP) / arrangement.rows);
+}
+
+/** Gives every widget the arrangement's size. The rest, positions included, is kept. */
+export function applyArrangement(widgets: WidgetModel[], arrangement: PageArrangement): WidgetModel[] {
+  const height = arrangementHeight(arrangement);
+  return widgets.map((widget) => ({
+    ...widget,
+    size: arrangement.size,
+    width: undefined,
+    height: height === WIDGET_HEIGHT ? undefined : height,
+  }));
+}
+
 /** The slot sizes of one page in reading order. */
 export function slotSizes(preset: PageLayoutPreset): WidgetSize[] {
   return preset.rows.flat();
@@ -85,11 +137,10 @@ export function applyPresetSizes(
 ): WidgetModel[] {
   return widgets.map((widget, index) => {
     const size = sizeForSlot(preset, index);
-    const custom =
-      widget.width !== undefined || widget.height !== undefined || widget.placement !== undefined;
+    const custom = widget.width !== undefined || widget.height !== undefined;
     return widget.size === size && !custom
       ? widget
-      : { ...widget, size, width: undefined, height: undefined, placement: undefined };
+      : { ...widget, size, width: undefined, height: undefined };
   });
 }
 

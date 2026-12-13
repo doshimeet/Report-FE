@@ -17,10 +17,11 @@ export function ReportGeneratorLink({ className, label = messages.shell.navRepor
   const { pathname } = useRouter();
   const setReadingView = useViewStore((state) => state.setReadingView);
   const requestDepthSection = useViewStore((state) => state.requestDepthSection);
-  const current = pathname === ROUTES.workspace;
+  // It opens the Guided or Freeform choice (owner request 2026-12-11), which leads on to the canvas.
+  const current = pathname === ROUTES.workspace || pathname === ROUTES.start;
   return (
     <Link
-      href={ROUTES.workspace}
+      href={ROUTES.start}
       aria-current={current ? "page" : undefined}
       onClick={() => {
         setReadingView("depth");

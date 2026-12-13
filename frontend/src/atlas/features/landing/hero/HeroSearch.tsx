@@ -3,6 +3,7 @@ import { useRouter } from "next/router";
 import { useId, useState, type FormEvent } from "react";
 
 import { messages } from "@/atlas/platform/messages";
+import { parkOpenReport } from "@/atlas/state/reports-store";
 import { useRequestStore } from "@/atlas/state/request-store";
 import { Button } from "@/components/ui/button";
 
@@ -25,6 +26,7 @@ export function HeroSearch() {
     event.preventDefault();
     const text = query.trim();
     if (!text) return;
+    parkOpenReport();
     startFromSearch(text);
     void router.push(ROUTES.workspace);
   }

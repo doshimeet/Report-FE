@@ -10,6 +10,7 @@ import { messages } from "@/atlas/platform/messages";
 import { Sheet, SheetClose, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 
 import { NavLinks } from "./NavLinks";
+import { ThemeMenu } from "./ThemeMenu";
 import { TopTabs } from "./TopTabs";
 import { ROUTES } from "@/atlas/platform/routes";
 
@@ -73,7 +74,10 @@ export function AppBar({ withNav, children }: { withNav: boolean; children?: Rea
         <span className="text-lg leading-6 font-bold">{messages.app.name}</span>
       </Link>
       {withNav ? <TopTabs currentPath={pathname} /> : null}
-      {children ? <div className="ms-auto flex items-center gap-2">{children}</div> : null}
+      <div className="ms-auto flex items-center gap-2">
+        <ThemeMenu />
+        {children}
+      </div>
     </header>
   );
 }

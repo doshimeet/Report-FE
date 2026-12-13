@@ -100,7 +100,7 @@ function IndicatorCard({
           <span
             className={cn(
               "inline-flex shrink-0 items-center justify-center rounded-xl",
-              featured ? "size-12 bg-white/10 text-splash" : "size-10 bg-tint text-navy"
+              featured ? "size-12 bg-white/10 text-splash" : "size-10 bg-tint text-ink-heading"
             )}
           >
             <Icon aria-hidden className={featured ? "size-6" : "size-5"} />

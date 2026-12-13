@@ -8,15 +8,19 @@ import {
   REPORT_TYPES,
   TONES,
   formatEconomies,
+  formatIndicators,
   formatPeriod,
   formatToneLength,
   parseEconomies,
+  parseIndicators,
   parsePeriod,
   parseToneLength,
 } from "@/atlas/domain/request";
+import { INDICATOR_NAMES } from "@/atlas/domain/indicators";
 import { economyNames } from "@/atlas/domain/tile-map";
 import { ChoiceChips } from "@/atlas/features/editor/ChoiceChips";
 import { EconomyPicker } from "@/atlas/features/editor/EconomyPicker";
+import { MultiChips } from "@/atlas/features/editor/MultiChips";
 import { SourcesField } from "@/atlas/features/editor/SourcesField";
 import { JourneyFooter, JourneyForm, JourneyHeading } from "@/atlas/features/journey/JourneyParts";
 import { StepTracker } from "@/atlas/features/journey/StepTracker";
@@ -24,6 +28,7 @@ import { messages } from "@/atlas/platform/messages";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 
+import { LayoutChoices, TemplateChoices } from "./PageChoices";
 import { useGuidedFlow } from "./use-guided-flow";
 
 const g = messages.guidedFlow;
@@ -39,30 +44,40 @@ const asChips = (items: readonly string[]) => items.map((item) => ({ id: item, l
 
 // The guided report as a flow of its own (owner request 2026-12-10). It follows the Get started
 // journey's flow: the tracker on the navy band, one white card per step with its heading, and Back
-// and Continue at the card's foot; the last step builds the report and opens the canvas. The
-// questions are the New report form's, in four steps. "page" fills the /guided screen under the
+// and Continue at the card's foot of every step; the last step builds the report and opens the canvas. The
+// questions are the New report form's, in four steps, then the page templates and the page layout
+// (reviewer feedback 2026-12-12), with suggestions from the answers so far. "page" fills the /guided screen under the
 // app bar; "embedded" sits in a section of the home page, with an h2 and no focus move on load
 // (R-21). Labels on every field (R-22); the tracker says each step's state in words (R-20).
 export function GuidedFlow({ variant = "page" }: { variant?: "page" | "embedded" }) {
-  const flow = useGuidedFlow();
+  const flow = useGuidedFlow(variant);
   const { step, values, onChange, error } = flow;
   const embedded = variant === "embedded";
   const tone = parseToneLength(values.toneLength);
   const period = parsePeriod(values.period);
   const copy = g.steps[step];
+  const indicators = parseIndicators(values.indicators);
 
   function submit(event: FormEvent) {
     event.preventDefault();
     if (flow.next()) return;
     // The missing answer: its field takes focus, with its error tied to it.
-    const id = step === "report" ? "guided-request" : "guided-source-data360";
+    const id =
+      step === "report"
+        ? "guided-request"
+        : step === "template"
+          ? `guided-template-${flow.pages.suggestedTemplates[0]}`
+          : "guided-source-data360";
     document.getElementById(id)?.focus();
   }
 
   return (
     <div className={cn("flex min-h-0 w-full flex-col gap-4", !embedded && "flex-1")}>
       <div className="flex w-full shrink-0 justify-center">
-        <StepTracker step={flow.index + 1} names={g.stepNames} label={g.trackerLabel} tone={embedded ? "light" : "dark"} />
+        <StepTracker
+          step={flow.index + 1} names={g.stepNames} label={g.trackerLabel} tone={embedded ? "light" : "dark"}
+          onStep={flow.goTo}
+        />
       </div>
       <div
         className={cn(
@@ -79,8 +94,9 @@ export function GuidedFlow({ variant = "page" }: { variant?: "page" | "embedded"
           onSubmit={submit}
           footer={
             <JourneyFooter
-              onBack={flow.index > 0 ? flow.back : undefined}
+              onBack={flow.back}
               action={flow.index === flow.total - 1 ? g.finish : messages.journey.continue}
+              pending={flow.building ? g.building : undefined}
             />
           }
         >
@@ -210,7 +226,33 @@ export function GuidedFlow({ variant = "page" }: { variant?: "page" | "embedded"
                   </select>
                 </div>
               </fieldset>
+              {/* The chat asks for these as well, so a plan edited here keeps them in view. One the
+                  list does not have (typed elsewhere) stays choosable. */}
+              <MultiChips
+                legend={q.indicators}
+                legendClassName={LABEL}
+                options={[...new Set([...indicators, ...INDICATOR_NAMES])]}
+                value={indicators}
+                onChange={(names) => onChange("indicators", formatIndicators(names))}
+              />
             </>
+          ) : null}
+
+          {step === "template" ? (
+            <TemplateChoices
+              suggested={flow.pages.suggestedTemplates}
+              chosen={flow.pages.templates}
+              onToggle={flow.pages.toggleTemplate}
+              error={error === "template"}
+            />
+          ) : null}
+
+          {step === "layout" ? (
+            <LayoutChoices
+              value={flow.pages.layout}
+              onChange={flow.pages.setLayout}
+              summary={flow.pages.summary}
+            />
           ) : null}
 
           {step === "sources" ? (

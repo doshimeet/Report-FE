@@ -107,12 +107,11 @@ export function parseToneLength(value: string): {
   tone: string;
   length: string;
 } {
-  const [tonePart = "", lengthPart = ""] = value
-    .split(",")
-    .map((part) => part.trim().toLowerCase());
+  // Either may be given alone, so each is looked for in every part.
+  const parts = value.split(",").map((part) => part.trim().toLowerCase());
   return {
-    tone: TONES.find((t) => t.toLowerCase() === tonePart) ?? "",
-    length: LENGTHS.find((l) => l.toLowerCase() === lengthPart) ?? "",
+    tone: TONES.find((t) => parts.includes(t.toLowerCase())) ?? "",
+    length: LENGTHS.find((l) => parts.includes(l.toLowerCase())) ?? "",
   };
 }
 
@@ -150,6 +149,15 @@ export function parseEconomies(value: string): string[] {
     .split(/,|;/)
     .map((part) => part.trim())
     .filter(Boolean);
+}
+
+/** "GDP growth, Inflation" as a list of names. */
+export function parseIndicators(value: string): string[] {
+  return parseEconomies(value);
+}
+
+export function formatIndicators(names: readonly string[]): string {
+  return names.join(", ");
 }
 
 export function formatEconomies(names: readonly string[]): string {

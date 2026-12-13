@@ -1,5 +1,5 @@
 import { useId } from "react";
-import { Check, SquareDashed } from "lucide-react";
+import { SquareDashed } from "lucide-react";
 
 import {
   isPageLayoutId,
@@ -55,37 +55,17 @@ export function LayoutDiagram({ preset }: { preset: PageLayoutPreset }) {
   );
 }
 
-// The active option shows by more than colour (R-20): a thicker border plus a check mark. The padding
-// shrinks as the border grows, so the thumbnail does not shift.
+// The active option is filled navy with white text, with no tick (owner request 2026-12-12).
 const OPTION =
   // The "iPhone widget" card (PROPOSED, R-35): no visible border until selected, soft shadow.
   `relative h-auto min-w-0 w-full whitespace-normal rounded-2xl border border-transparent bg-card ` +
   `shadow-[var(--widget-shadow)] hover:bg-tint-hover p-2 text-start ` +
-  `data-[state=on]:border-2 data-[state=on]:border-ring data-[state=on]:bg-accent data-[state=on]:p-1.75 ${FOCUS}`;
+  `data-[state=on]:bg-chosen data-[state=on]:text-white ${FOCUS}`;
 
 // In the sidebar gallery (owner request 2026-12-10) a layout is a Canva-like tile; the chosen one has
-// a 3px navy ring and a check before its name (R-20). The toggle item's own look is reset.
+// filled navy with white text. The toggle item's own look is reset.
 const TILE_ITEM =
-  "h-24 border-0 p-0 shadow-none hover:bg-transparent data-[state=on]:bg-transparent data-[state=on]:ring-[3px] data-[state=on]:ring-navy";
-
-function TileCheck() {
-  return (
-    <span aria-hidden className="grid size-4 shrink-0 place-items-center rounded-full bg-navy text-white">
-      <Check className="size-3" />
-    </span>
-  );
-}
-
-function CheckMark() {
-  return (
-    <span
-      aria-hidden="true"
-      className="absolute end-1 top-1 flex size-4 items-center justify-center rounded-full bg-primary text-primary-foreground"
-    >
-      <Check className="size-3" />
-    </span>
-  );
-}
+  "h-24 border-0 p-0 shadow-none hover:bg-transparent data-[state=on]:bg-chosen data-[state=on]:bg-none";
 
 // Presentational (R-27). The "Page layouts" section of the left pane: a labelled single-choice group
 // of thumbnail buttons. The group is a radio group, so Tab enters it once and the arrow keys move
@@ -168,9 +148,8 @@ export function PageLayoutPanel({
           value={NONE}
           className={`${OPTION} col-span-2 justify-start gap-2`}
         >
-          <SquareDashed aria-hidden="true" className="size-5 text-muted-foreground" />
+          <SquareDashed aria-hidden="true" className="size-5" />
           <span className="text-xs font-medium">{messages.pageLayout.none}</span>
-          {activeId === null ? <CheckMark /> : null}
         </ToggleGroupItem>
         )}
 
@@ -188,7 +167,7 @@ export function PageLayoutPanel({
                   name={name}
                   meta={slots}
                   thumbnail={<LayoutDiagram preset={preset} />}
-                  badge={activeId === preset.id ? <TileCheck /> : undefined}
+                  chosen={activeId === preset.id}
                 />
               </ToggleGroupItem>
             );
@@ -203,8 +182,7 @@ export function PageLayoutPanel({
                   sr-only comma keeps it reading "Three across, 3 slots". */}
               <span className="block text-xs leading-tight font-medium">{name}</span>
               <span className="sr-only">, </span>
-              <span className="block text-xs leading-tight text-muted-foreground">{slots}</span>
-              {activeId === preset.id ? <CheckMark /> : null}
+              <span className={`block text-xs leading-tight ${activeId === preset.id ? "text-white/90" : "text-muted-foreground"}`}>{slots}</span>
             </ToggleGroupItem>
           );
         })}

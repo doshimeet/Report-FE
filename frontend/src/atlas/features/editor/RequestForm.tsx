@@ -76,12 +76,18 @@ export function RequestForm({
   values,
   onChange,
   onContinue,
+  onClear,
+  action,
   pending = null,
   failure = null,
 }: {
   values: RequestFields;
   onChange: <K extends keyof RequestFields>(key: K, value: RequestFields[K]) => void;
   onContinue: () => void;
+  /** Puts every answer back to its default. */
+  onClear: () => void;
+  /** The name of the main button. */
+  action: string;
   /** What goes on while the report is made. Continue waits until it is done. */
   pending?: string | null;
   /** Why the last Continue did not make the report. */
@@ -281,6 +287,21 @@ export function RequestForm({
         ) : (
           <p className="text-base text-ink-muted">{messages.request.nothingFetched}</p>
         )}
+        <div className="ms-auto flex items-center gap-2">
+        <Button
+          type="button"
+          variant="ghost"
+          size="lg"
+          disabled={pending !== null}
+          onClick={() => {
+            setError(false);
+            setSourcesError(false);
+            onClear();
+          }}
+          className={`h-11 px-4 text-base ${FOCUS}`}
+        >
+          {messages.summary.clear}
+        </Button>
         <Button
           type="submit"
           size="lg"
@@ -290,8 +311,9 @@ export function RequestForm({
           className={`h-11 px-6 text-base font-semibold ${FOCUS}${pending ? " opacity-60" : ""}`}
         >
           {pending ? <LoaderCircle aria-hidden className="motion-safe:animate-spin" /> : null}
-          {messages.request.continue}
+          {action}
         </Button>
+        </div>
       </div>
     </form>
   );

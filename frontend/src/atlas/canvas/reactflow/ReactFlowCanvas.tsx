@@ -47,6 +47,7 @@ interface WidgetNodeData extends Record<string, unknown> {
     labels: Record<WidgetSize, string>;
     onPreview: (preview: ResizePreview | null) => void;
     onCommit: (id: string, dimensions: ResizeDimensions) => void;
+    limits: CanvasProps["resizeLimits"];
   };
   /** The live resize preview, only on the widget being dragged. */
   preview: ResizePreview | null;
@@ -132,6 +133,7 @@ function Canvas({
   onReorder,
   onResize,
   onResizePreview,
+  resizeLimits,
   canResize,
   sizeLabels,
   mode = "freeform",
@@ -140,7 +142,6 @@ function Canvas({
   renderPage,
   selectedPage = null,
   onSelectPage,
-  orientation = "landscape",
   placeholders = NO_SLOTS,
   renderPlaceholder,
   reveal,
@@ -309,6 +310,7 @@ function Canvas({
                 labels: sizeLabels,
                 onPreview: setPreview,
                 onCommit: onResize,
+                limits: resizeLimits,
               }
             : undefined,
       },
@@ -332,6 +334,7 @@ function Canvas({
     renderWidget,
     measured,
     onResize,
+    resizeLimits,
     canResize,
     sizeLabels,
     drag,
@@ -379,17 +382,16 @@ function Canvas({
     [freeform, onMove, onSelect]
   );
 
-  // What a drop would do right now: a free place (shown as an outline of the widget there) or, when
-  // there is no room, a spot in the report order (shown as an insertion line).
+  // Where a drop would put the widget right now, shown as an insertion line.
   const plan = useMemo(() => {
     if (!drag || freeform || !positions) return null;
     return dropPlan(
       widgets,
-      { mode, orientation, pages: pages ?? NO_PAGES, positions },
+      { pages: pages ?? NO_PAGES, positions },
       drag.id,
       drag.position
     );
-  }, [drag, freeform, widgets, positions, mode, orientation, pages]);
+  }, [drag, freeform, widgets, positions, pages]);
 
   const handleNodeDragStop = useCallback(() => {
     // The plan was worked out from the last pointer move; the layout then moves every widget to its
@@ -446,17 +448,6 @@ function Canvas({
       {plan ? (
         // The preview of the drop. Decorative.
         <ViewportPortal>
-          {plan.kind === "place" ? (
-            <div
-              aria-hidden
-              className={styles.dropGhost}
-              style={{
-                transform: `translate(${plan.rect.x}px, ${plan.rect.y}px)`,
-                width: plan.rect.width,
-                height: plan.rect.height,
-              }}
-            />
-          ) : (
             <div
               aria-hidden
               className={styles.dropBar}
@@ -465,7 +456,6 @@ function Canvas({
                 height: plan.bar.height,
               }}
             />
-          )}
         </ViewportPortal>
       ) : null}
       <Background gap={20} size={1.15} />

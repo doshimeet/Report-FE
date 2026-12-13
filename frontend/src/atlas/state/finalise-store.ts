@@ -12,6 +12,10 @@ import type { WidgetModel } from "@/atlas/domain/widget";
 export interface FinalVersion {
   /** 1, 2, 3 ... one per finalise. */
   number: number;
+  /** The report it belongs to, and its revision of that report (1, 2, 3 ...), for the report JSON.
+   *  Absent on versions saved before they existed. */
+  reportId?: string;
+  revision?: number;
   /** The request line at that moment, so the list tells reports apart. */
   title: string;
   /** Values (visible widgets) that passed their check, and all visible values, at that moment. */
@@ -32,13 +36,21 @@ export interface FinalVersion {
   review?: ReviewRequest;
 }
 
+/** The latest finalised revision of one report, or 0. */
+export function lastRevision(versions: readonly FinalVersion[], reportId: string | undefined): number {
+  return versions.reduce(
+    (last, v) => (reportId !== undefined && v.reportId === reportId ? Math.max(last, v.revision ?? 0) : last),
+    0
+  );
+}
+
 interface FinaliseState {
   /** The latest version (the last of `versions`), or null. */
   version: FinalVersion | null;
   /** Every finalised version, oldest first. Kept for the Reports list. */
   versions: FinalVersion[];
   count: number;
-  finalise: (snapshot: Omit<FinalVersion, "number" | "at">) => void;
+  finalise: (snapshot: Omit<FinalVersion, "number" | "at" | "revision">) => void;
   reset: () => void;
   /** Asks a reviewer to approve the latest version. */
   requestReview: (reviewer: Reviewer, note: string) => void;
@@ -58,6 +70,7 @@ export const useFinaliseStore = create<FinaliseState>()(
       const next: FinalVersion = {
         ...snapshot,
         number: state.count + 1,
+        revision: lastRevision(state.versions, snapshot.reportId) + 1,
         at: new Date().toISOString(),
       };
       return { count: next.number, version: next, versions: [...state.versions, next] };

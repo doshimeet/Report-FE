@@ -4,11 +4,11 @@
 import type { ReactNode } from "react";
 
 import type {
-  DropPlan,
   LayoutMode,
   PageFrame,
-  PageOrientation,
   PlaceholderFrame,
+  ReorderTarget,
+  ResizeEdge,
 } from "@/atlas/domain/layout";
 import type { Point, WidgetKind, WidgetModel, WidgetSize } from "@/atlas/domain/widget";
 
@@ -24,22 +24,23 @@ export interface CanvasProps {
   onSelect: (id: string | null) => void;
   /** Only called in freeform: in the report modes the layout is derived and dragging is off. */
   onMove: (id: string, position: Point) => void;
-  /** A widget was dragged and dropped in a report mode. The plan is either a free place on the page
-   *  under it (the widget is pinned there; no two widgets overlap) or, when there is no room, a spot
-   *  in the report order (the layout then puts it in the next free place). Absent: dragging stays
-   *  off in the report modes. */
-  onReorder?: (id: string, plan: DropPlan) => void;
+  /** A widget was dragged and dropped in a report mode: its new spot in the report order. The layout
+   *  then fills the pages again. Absent: dragging stays off in the report modes. */
+  onReorder?: (id: string, target: ReorderTarget) => void;
   /** A widget was dropped from the palette. `position` is in canvas coordinates. */
   onDropWidget: (kind: WidgetKind, position: Point) => void;
 
-  /** A drag on a widget's right edge, bottom edge or corner ended on this width and height (a pointer
+  /** A drag on a widget's right, left or bottom edge, or its corner, ended on this width and height (a pointer
    *  shortcut: the Size control and the Width and Height fields are the keyboard path). Called once
    *  on release, and only when the size differs from the current one. A layout change, never a
    *  widget version (R-14). Absent: no handles are drawn. */
-  onResize?: (id: string, dimensions: { width: number; height: number }) => void;
+  onResize?: (id: string, dimensions: { width: number; height: number; edge: ResizeEdge }) => void;
+  /** How large a widget may get from where it is, so it stays inside its page. Null: that edge has no
+   *  handle. Absent: only the size limits hold, and there is no left handle. */
+  resizeLimits?: (id: string, edge: ResizeEdge) => { width: number; height: number } | null;
   /** The live size while a resize handle is dragged (null when the drag ends or is cancelled), so
    *  the caller can push the other widgets aside as the widget grows. Called on every pointer move. */
-  onResizePreview?: (preview: { id: string; width: number; height: number } | null) => void;
+  onResizePreview?: (preview: { id: string; width: number; height: number; edge: ResizeEdge } | null) => void;
   /** Whether a widget shows the resize handle (false while it is edited in place). Default true. */
   canResize?: (widget: WidgetModel) => boolean;
   /** Visible names of the preset sizes, for the pill shown while dragging. Required with `onResize`. */
@@ -50,8 +51,6 @@ export interface CanvasProps {
   mode?: LayoutMode;
   /** Where each widget is drawn, by id. A widget missing here is drawn at its stored position. */
   positions?: Record<string, Point>;
-  /** How the pages are turned (used to place a dropped widget on the right page). Default horizontal. */
-  orientation?: PageOrientation;
   /** The page selected as a whole (zero-based), drawn in a highlight colour. Null or absent: none. */
   selectedPage?: number | null;
   /** A click on a page (its empty area, border or header) selects the whole page, or clears it when it

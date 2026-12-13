@@ -7,9 +7,7 @@ import { ClaimValue } from "@/components/ui/claim-value";
 export function StatWidgetBody({ widget }: { widget: WidgetModel }) {
   if (widget.content.kind !== "stat") return null;
   const figure = widget.content.data[0];
-  if (!figure) {
-    return <p className="text-sm text-ink-muted">{messages.charts.statEmpty}</p>;
-  }
+  if (!figure) return null;
   return (
     <div className="flex h-full flex-col justify-center gap-1">
       <p className="text-[2.5rem] leading-none font-extrabold tracking-[-0.02em] text-ink-heading">

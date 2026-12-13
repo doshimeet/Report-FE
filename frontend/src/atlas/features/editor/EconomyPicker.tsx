@@ -1,5 +1,5 @@
 import { useId, useMemo, useState } from "react";
-import { Check, ChevronDown, X } from "lucide-react";
+import { ChevronDown, X } from "lucide-react";
 import { Popover } from "radix-ui";
 import { cn } from "cn";
 
@@ -100,29 +100,18 @@ export function EconomyPicker({
                     <li key={name}>
                       <label
                         className={cn(
-                          "flex min-h-9 cursor-pointer items-center gap-2.5 rounded-md px-2.5 text-sm hover:bg-accent has-[:focus-visible]:bg-accent",
-                          checked
-                            ? "font-semibold text-ink-heading"
-                            : "text-ink",
+                          "my-0.5 flex min-h-9 cursor-pointer items-center rounded-md px-2.5 text-sm",
+                          "has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-1 has-[:focus-visible]:outline-ring has-[:focus-visible]:outline-solid",
+                          // Filled while chosen, with no tick (owner request 2026-12-12).
+                          checked ? "bg-chosen font-semibold text-white" : "text-ink hover:bg-accent",
                         )}
                       >
                         <input
                           type="checkbox"
                           checked={checked}
                           onChange={() => toggle(name)}
-                          className="peer sr-only"
+                          className="sr-only"
                         />
-                        <span
-                          aria-hidden
-                          className={cn(
-                            "flex size-4 shrink-0 items-center justify-center rounded border peer-focus-visible:outline-2 peer-focus-visible:outline-ring",
-                            checked
-                              ? "border-primary bg-primary text-primary-foreground"
-                              : "border-line-strong",
-                          )}
-                        >
-                          {checked ? <Check className="size-3" /> : null}
-                        </span>
                         {name}
                       </label>
                     </li>

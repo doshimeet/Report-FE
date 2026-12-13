@@ -30,7 +30,7 @@ type Suggestion = ReturnType<typeof suggestFilters>;
 function Tag({ label, onRemove }: { label: string; onRemove: () => void }) {
   return (
     <li>
-      <span className="inline-flex min-h-9 items-center gap-1 rounded-full bg-navy py-1 ps-3.5 pe-1 text-sm font-semibold text-white">
+      <span className="inline-flex min-h-9 items-center gap-1 rounded-full bg-chosen py-1 ps-3.5 pe-1 text-sm font-semibold text-white">
         {label}
         <button
           type="button"
@@ -273,7 +273,6 @@ export function StepLens() {
               options={INSTITUTIONS}
               value={answers.institution}
               onChange={(id) => set("institution", id)}
-              filled
             />
           </Section>
           <Section>
@@ -298,7 +297,7 @@ export function StepLens() {
                 size="lg"
                 disabled={answers.description.trim() === ""}
                 onClick={suggest}
-                className={`h-12 shrink-0 rounded-full bg-navy px-5 font-semibold text-white hover:bg-navy/90 ${FOCUS}`}
+                className={`h-12 shrink-0 rounded-full bg-chosen px-5 font-semibold text-white hover:bg-chosen/90 ${FOCUS}`}
               >
                 <Sparkles aria-hidden />
                 {m.suggest}

@@ -56,7 +56,12 @@ export function DownloadMenu({
         onClick={() => {
           if (!locked) menu.toggle();
         }}
-        className={cn("w-full", FOCUS, !canExport && "opacity-60")}
+        // Locked: quieter, but still the theme's colour. In dark mode a faded fill turns grey, so it gets a tint.
+        className={cn(
+          "w-full",
+          FOCUS,
+          !canExport && "opacity-60 dark:bg-primary/20 dark:text-primary dark:opacity-100 dark:hover:bg-primary/25",
+        )}
       >
         {busy ? <Loader2 aria-hidden className="animate-spin" /> : <Download aria-hidden />}
         {busy ? m.working(m.formats[busy].label) : label}

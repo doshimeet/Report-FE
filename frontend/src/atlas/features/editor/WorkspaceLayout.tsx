@@ -2,17 +2,18 @@ import type { ReactNode } from "react";
 
 import {
   WorkspaceSidebar,
-  type SidebarContext,
   type SidebarTools,
   type SidebarView,
 } from "@/atlas/features/chat/WorkspaceSidebar";
 import { messages } from "@/atlas/platform/messages";
 import { useViewStore } from "@/atlas/state/view-store";
 
-// Presentational (R-27). The workspace: the left sidebar and the canvas editor, and nothing else
+import { PropertiesSidebar, type SelectionContext } from "./PropertiesSidebar";
+
+// Presentational (R-27). The workspace: the left sidebar, the canvas editor and, while something is
+// selected, its properties on the right (reviewer feedback 2026-12-12)
 // (owner request 2026-12-10: no In depth sections, such as Our results, linked to the workspace).
-// The canvas fills the rest of the window. A selection's properties show in the left sidebar
-// (owner request 2026-12-11), so the right of the canvas is always free.
+// The canvas fills the rest of the window.
 export function WorkspaceLayout({
   builder,
   tools,
@@ -26,9 +27,10 @@ export function WorkspaceLayout({
   tools: SidebarTools;
   sidebarView: SidebarView;
   onSidebarView: (view: SidebarView) => void;
-  onGuided: () => void;
-  /** The selection's properties, shown in the sidebar while something is selected. */
-  context?: SidebarContext | null;
+  /** Left out after the guided flow, so the sidebar shows no Guided report. */
+  onGuided?: () => void;
+  /** The selection's properties, shown on the right while something is selected. */
+  context?: SelectionContext | null;
 }) {
   const collapsed = useViewStore((state) => state.depthMenuCollapsed);
   const toggle = useViewStore((state) => state.toggleDepthMenu);
@@ -41,7 +43,6 @@ export function WorkspaceLayout({
         view={sidebarView}
         onView={onSidebarView}
         onGuided={onGuided}
-        context={context}
       />
       <main
         id="main"
@@ -51,6 +52,7 @@ export function WorkspaceLayout({
       >
         {builder}
       </main>
+      {context ? <PropertiesSidebar context={context} /> : null}
     </div>
   );
 }

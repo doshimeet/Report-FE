@@ -27,6 +27,7 @@ export function EditorHeader({
   line,
   details,
   onEditRequest,
+  onClearRequest,
   newReport = false,
   canExport,
   onDownload,
@@ -39,6 +40,8 @@ export function EditorHeader({
   line: string;
   details: { label: string; value: string }[];
   onEditRequest: () => void;
+  /** Puts the request back to its defaults. */
+  onClearRequest: () => void;
   /** The form makes a new report from the request, so the control says so. */
   newReport?: boolean;
   /** The PDF can be exported only from a current finalised version. */
@@ -119,7 +122,19 @@ export function EditorHeader({
                   </div>
                 ))}
               </dl>
-              <div className="mt-3 flex justify-end border-t border-border pt-2.5">
+              <div className="mt-3 flex items-center justify-between border-t border-border pt-2.5">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => {
+                    doc.setOpen(false);
+                    onClearRequest();
+                  }}
+                  className={FOCUS}
+                >
+                  {messages.summary.clear}
+                </Button>
                 <Button
                   type="button"
                   variant="link"
@@ -172,6 +187,10 @@ export function EditorHeader({
           onDownload={onDownload}
           describedBy={PDF_HINT_ID}
         />
+        {/* Below 1280px the centre is left out, so the theme menu sits here. */}
+        <div className="xl:hidden">
+          <ThemeMenu />
+        </div>
         <UserAvatar />
       </div>
     </header>

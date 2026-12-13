@@ -13,6 +13,10 @@ export function isThemeId(value: unknown): value is ThemeId {
   return typeof value === "string" && (THEMES as readonly string[]).includes(value);
 }
 
+/** Light or dark, beside the colour theme (owner request 2026-12-12). */
+export type ThemeMode = "light" | "dark";
+export const THEME_MODES: readonly ThemeMode[] = ["light", "dark"];
+
 /** Swatches shown in the theme menu: the theme's navy and its splash. */
 export const THEME_SWATCHES: Record<ThemeId, { base: string; splash: string }> = {
   ocean: { base: "#002244", splash: "#03d7f2" },

@@ -9,10 +9,8 @@ import {
   PanelLeft,
   PanelsTopLeft,
   Search,
-  SlidersHorizontal,
   Sparkles,
   SquarePen,
-  X,
   type LucideIcon,
 } from "lucide-react";
 import { cn } from "cn";
@@ -21,6 +19,9 @@ import { messages } from "@/atlas/platform/messages";
 import { ROUTES } from "@/atlas/platform/routes";
 import { useChatStore } from "@/atlas/state/chat-store";
 
+import { Button } from "@/components/ui/button";
+
+import { ChatRow } from "./ChatRow";
 import { ChatThread } from "./ChatThread";
 import { FOCUS } from "./styles";
 
@@ -36,16 +37,6 @@ export interface SidebarTools {
 
 export type SidebarView = "menu" | "chat" | keyof SidebarTools;
 
-/** The selection's properties, shown in the sidebar while something is selected. */
-export interface SidebarContext {
-  /** Changes with the selection, so a new one brings its Properties tab to the front. */
-  key: string;
-  /** The header: what is selected, for example the widget's title or "Page 2". */
-  title: string;
-  content: ReactNode;
-  /** Back: clears the selection, and the sidebar returns to the view it showed before. */
-  onClose: () => void;
-}
 type View = SidebarView;
 
 const TOOL_ICONS: Record<keyof SidebarTools, LucideIcon> = {
@@ -58,11 +49,11 @@ const TOOL_ICONS: Record<keyof SidebarTools, LucideIcon> = {
 // and hover and the current row by a soft pill (owner request 2026-12-10, after a chat app's
 // sidebar). Text weight marks the current row too, never the fill alone (R-20).
 const ROW = cn(
-  "flex w-full items-center gap-3 rounded-xl px-3 py-2 text-start text-[0.9375rem] text-ink hover:bg-black/[0.05]",
+  "flex w-full items-center gap-3 rounded-xl px-3 py-2 text-start text-[0.9375rem] text-ink hover:bg-ink/[0.06]",
   FOCUS,
 );
 const ICON_BUTTON = cn(
-  "inline-flex size-9 shrink-0 items-center justify-center rounded-lg text-ink-muted hover:bg-black/[0.05] hover:text-ink",
+  "inline-flex size-9 shrink-0 items-center justify-center rounded-lg text-ink-muted hover:bg-ink/[0.06] hover:text-ink",
   FOCUS,
 );
 
@@ -79,7 +70,6 @@ export function WorkspaceSidebar({
   view,
   onView: setView,
   onGuided,
-  context = null,
 }: {
   collapsed: boolean;
   onToggle: () => void;
@@ -88,48 +78,32 @@ export function WorkspaceSidebar({
   view: SidebarView;
   onView: (view: SidebarView) => void;
   /** Opens the new report request, guided question by question (owner request 2026-12-10: the
-   *  request no longer pops up when the workspace opens). */
-  onGuided: () => void;
-  /** What is selected on the canvas (a widget or a page): while set, the open sidebar shows its
-   *  properties in place of the current view, and Back clears the selection (owner request
-   *  2026-12-11: properties on the left, so the right side of the canvas stays free). */
-  context?: SidebarContext | null;
+   *  request no longer pops up when the workspace opens). Left out once the report came from the
+   *  guided flow: Guided report then shows neither in the rail nor in the menu (owner request
+   *  2026-12-11). */
+  onGuided?: () => void;
 }) {
   const router = useRouter();
   const chats = useChatStore((s) => s.chats);
   const activeId = useChatStore((s) => s.activeId);
-  const { select, newChat } = useChatStore.getState();
+  const undo = useChatStore((s) => s.undo);
+  const { newChat, runUndo, dismissUndo } = useChatStore.getState();
   const chat = chats.find((c) => c.id === activeId);
   const [searching, setSearching] = useState(false);
   const [query, setQuery] = useState("");
   const [notice, setNotice] = useState("");
   const searchRef = useRef<HTMLInputElement>(null);
-  // While something is selected, its Properties tab shows first; picking another tab keeps the
-  // selection and shows that tab. A new selection brings Properties back to the front.
-  const [showContext, setShowContext] = useState(true);
-  const [seenContextKey, setSeenContextKey] = useState<string | null>(null);
-  const contextKey = context?.key ?? null;
-  if (contextKey !== seenContextKey) {
-    setSeenContextKey(contextKey);
-    setShowContext(true);
-  }
-  // A view opened from elsewhere (a page's Add here opens Widgets) comes to the front too.
-  const [seenView, setSeenView] = useState(view);
-  if (view !== seenView) {
-    setSeenView(view);
-    setShowContext(false);
-  }
-  const showingContext = context !== null && showContext;
   const openChatPage = () => void router.push(ROUTES.chat);
 
   const needle = query.trim().toLowerCase();
-  const threads = chats
-    .filter((c) => !c.archived)
+  const found = chats
     .filter(
       (c) =>
         needle === "" || (c.title || untitled).toLowerCase().includes(needle),
     )
     .sort((a, b) => b.updatedAt - a.updatedAt);
+  const threads = found.filter((c) => !c.archived);
+  const archived = found.filter((c) => c.archived);
 
   const startChat = () => {
     newChat(null);
@@ -143,86 +117,65 @@ export function WorkspaceSidebar({
     }),
   );
 
-  // The tab rail (owner request 2026-12-11): while something is selected, the sidebar keeps every
-  // tool in reach as a column of tabs beside its panel, with Properties as a tab of its own. The
-  // same rail is the collapsed sidebar. Each tab has its name under its icon; the current one is
-  // marked with aria-current and a filled pill, not colour alone (R-20).
+  // The collapsed sidebar: every tool as a tab with its name under its icon; a press opens the
+  // sidebar at that view. A selection's properties are on the right of the canvas
+  // (PropertiesSidebar, reviewer feedback 2026-12-12), so this side never changes with it.
   const onTool = (next: View) => {
-    setShowContext(false);
     setView(next);
-    if (collapsed) onToggle();
+    onToggle();
   };
   const railItems: {
     id: string;
     icon: LucideIcon;
     label: string;
-    current: boolean;
     onClick: () => void;
   }[] = [
-    ...(context
-      ? [
-          {
-            id: "properties",
-            icon: SlidersHorizontal,
-            label: m.properties,
-            current: !collapsed && showContext,
-            onClick: () => {
-              setShowContext(true);
-              if (collapsed) onToggle();
-            },
-          },
-        ]
-      : []),
     {
       id: "menu",
       icon: MessagesSquare,
       label: m.menuTab,
-      current:
-        !collapsed && !showingContext && (view === "menu" || view === "chat"),
       onClick: () => onTool("menu"),
     },
     ...toolItems.map((item) => ({
       id: item.id,
       icon: item.icon,
       label: item.label,
-      current: !collapsed && !showingContext && view === item.id,
       onClick: () => onTool(item.id),
     })),
-    {
-      id: "guided",
-      icon: Sparkles,
-      label: m.guidedTab,
-      current: false,
-      onClick: onGuided,
-    },
+    ...(onGuided
+      ? [
+          {
+            id: "guided",
+            icon: Sparkles,
+            label: m.guidedTab,
+            onClick: onGuided,
+          },
+        ]
+      : []),
   ];
   const rail = (
     <nav
       aria-label={m.railLabel}
       className="flex w-[4.5rem] shrink-0 flex-col items-center gap-1 py-3"
     >
-      {collapsed ? (
-        <button
-          type="button"
-          onClick={onToggle}
-          aria-label={m.open2}
-          title={m.open2}
-          aria-expanded={false}
-          className={cn(ICON_BUTTON, "mb-1")}
-        >
-          <PanelLeft aria-hidden className="size-5" />
-        </button>
-      ) : null}
+      <button
+        type="button"
+        onClick={onToggle}
+        aria-label={m.open2}
+        title={m.open2}
+        aria-expanded={false}
+        className={cn(ICON_BUTTON, "mb-1")}
+      >
+        <PanelLeft aria-hidden className="size-5" />
+      </button>
       {railItems.map((item) => (
         <button
           key={item.id}
           type="button"
           onClick={item.onClick}
-          aria-current={item.current ? "page" : undefined}
           data-rail={item.id}
           className={cn(
-            "flex w-16 flex-col items-center gap-1 rounded-xl px-1 py-2 text-[0.6875rem] leading-tight text-ink-muted hover:bg-black/[0.05] hover:text-ink",
-            item.current && "bg-tint font-bold text-ink-heading",
+            "flex w-16 flex-col items-center gap-1 rounded-xl px-1 py-2 text-[0.6875rem] leading-tight text-ink-muted hover:bg-ink/[0.06] hover:text-ink",
             FOCUS,
           )}
         >
@@ -250,23 +203,18 @@ export function WorkspaceSidebar({
     title: string,
     content: ReactNode,
     action?: ReactNode,
-    back: { onClick: () => void; label: string; icon?: LucideIcon } = {
-      onClick: () => setView("menu"),
-      label: m.backLabel,
-    },
   ) => {
-    const BackIcon = back.icon ?? ArrowLeft;
     return (
       <>
         <div className="flex items-center gap-1 px-2 pt-3 pb-1">
           <button
             type="button"
-            onClick={back.onClick}
-            aria-label={back.label}
-            title={back.label}
+            onClick={() => setView("menu")}
+            aria-label={m.backLabel}
+            title={m.backLabel}
             className={ICON_BUTTON}
           >
-            <BackIcon aria-hidden className="size-5 rtl:rotate-180" />
+            <ArrowLeft aria-hidden className="size-5 rtl:rotate-180" />
           </button>
           <h2 className="me-auto min-w-0 truncate text-[0.9375rem] font-bold text-ink-heading">
             {title}
@@ -279,24 +227,11 @@ export function WorkspaceSidebar({
   };
 
   const panel =
-    showingContext && context ? (
-      // The selection's properties. Done (the cross) deselects; the tabs stay beside it.
-      subView(
-        context.title,
-        <div
-          data-sidebar-context
-          className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain"
-        >
-          {context.content}
-        </div>,
-        undefined,
-        { onClick: context.onClose, label: m.closeProperties, icon: X },
-      )
-    ) : view === "menu" ? (
+    view === "menu" ? (
       <>
         <div className="flex items-center gap-1 px-4 pt-3 pb-2">
           <h2 className="me-auto text-lg font-extrabold tracking-[-0.02em] text-ink-heading">
-            {context ? m.menuTab : m.sidebarTitle}
+            {m.sidebarTitle}
           </h2>
           <button
             type="button"
@@ -335,7 +270,7 @@ export function WorkspaceSidebar({
                 aria-label={m.searchChats}
                 placeholder={m.searchPlaceholder}
                 className={cn(
-                  "h-10 w-full rounded-xl bg-black/[0.05] px-3 text-sm text-ink placeholder:text-ink-muted",
+                  "h-10 w-full rounded-xl bg-ink/[0.06] px-3 text-sm text-ink placeholder:text-ink-muted",
                   FOCUS,
                 )}
               />
@@ -346,19 +281,17 @@ export function WorkspaceSidebar({
             <button
               type="button"
               onClick={startChat}
-              className={cn(ROW, "bg-black/[0.05] font-semibold")}
+              className={cn(ROW, "bg-ink/[0.06] font-semibold")}
             >
               <SquarePen aria-hidden className="size-5 shrink-0" />
               {m.newChat}
             </button>
-            {/* With the tab rail beside it (something is selected), the Chats tab is the chats
-                only: the tools are the rail's own tabs (owner request 2026-12-11). */}
-            {context ? null : (
-              <>
-                <button type="button" onClick={onGuided} className={ROW}>
-                  <Sparkles aria-hidden className="size-5 shrink-0" />
-                  {messages.pageTemplate.guided}
-                </button>
+                {onGuided ? (
+                  <button type="button" onClick={onGuided} className={ROW}>
+                    <Sparkles aria-hidden className="size-5 shrink-0" />
+                    {messages.pageTemplate.guided}
+                  </button>
+                ) : null}
                 {toolItems.map((item) => (
                   <button
                     key={item.id}
@@ -379,8 +312,6 @@ export function WorkspaceSidebar({
                   <Maximize2 aria-hidden className="size-5 shrink-0" />
                   {m.chatPage}
                 </button>
-              </>
-            )}
           </nav>
 
           <h3 className="mt-6 mb-1 px-3 text-[0.9375rem] font-medium text-ink-muted">
@@ -392,32 +323,38 @@ export function WorkspaceSidebar({
             </p>
           ) : (
             <ul aria-label={m.threadsLabel} className="flex flex-col gap-0.5">
-              {threads.map((thread) => {
-                const current = thread.id === activeId;
-                return (
-                  <li key={thread.id}>
-                    <button
-                      type="button"
-                      aria-current={current ? "true" : undefined}
-                      onClick={() => {
-                        select(thread.id);
-                        setView("chat");
-                      }}
-                      className={cn(
-                        ROW,
-                        "block truncate",
-                        current &&
-                          "bg-black/[0.05] font-semibold text-ink-heading",
-                      )}
-                    >
-                      {thread.title || untitled}
-                    </button>
-                  </li>
-                );
-              })}
+              {threads.map((thread) => (
+                <ChatRow key={thread.id} chat={thread} onOpen={() => setView("chat")} />
+              ))}
             </ul>
           )}
+          {archived.length > 0 ? (
+            <>
+              <h3 className="mt-5 mb-1 px-3 text-[0.9375rem] font-medium text-ink-muted">
+                {messages.chatPage.archived}
+              </h3>
+              <ul aria-label={messages.chatPage.archived} className="flex flex-col gap-0.5">
+                {archived.map((thread) => (
+                  <ChatRow key={thread.id} chat={thread} onOpen={() => setView("chat")} />
+                ))}
+              </ul>
+            </>
+          ) : null}
         </div>
+        {/* A deleted or cleared chat can come back (R-10), as on the chat page. */}
+        {undo ? (
+          <div className="flex items-center gap-1 border-t border-line px-4 py-2 text-sm">
+            <p role="status" className="min-w-0 flex-1">
+              {undo.label}
+            </p>
+            <Button type="button" size="sm" className={FOCUS} onClick={runUndo}>
+              {messages.chatPage.undo}
+            </Button>
+            <Button type="button" size="sm" variant="ghost" className={FOCUS} onClick={dismissUndo}>
+              {messages.chatPage.dismiss}
+            </Button>
+          </div>
+        ) : null}
       </>
     ) : view === "chat" ? (
       subView(
@@ -463,8 +400,16 @@ export function WorkspaceSidebar({
       aria-label={m.sidebarLabel}
       className="z-20 flex shrink-0 border-e border-line bg-page"
     >
-      {context ? <div className="border-e border-line">{rail}</div> : null}
-      <div className="flex w-72 flex-col 2xl:w-80">{panel}</div>
+      {/* The conversation gets a wider sidebar than the menu and the tools (reviewer feedback
+          2026-12-12), within what a small window leaves. */}
+      <div
+        className={cn(
+          "flex flex-col",
+          view === "chat" ? "w-[min(26rem,calc(100vw-4.5rem))]" : "w-72 2xl:w-80",
+        )}
+      >
+        {panel}
+      </div>
     </aside>
   );
 }

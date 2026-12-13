@@ -36,7 +36,8 @@ export function UserAvatar({ onDark = false }: { onDark?: boolean }) {
         data-popover-trigger
         aria-haspopup="menu"
         aria-expanded={open}
-        aria-label={`${messages.editorShell.userMenu}: ${messages.auth.hello(name)}`}
+        // The initials shown are part of the name, so saying what is on the screen finds it (WCAG 2.5.3).
+        aria-label={`${initials(name)}, ${messages.editorShell.userMenu}: ${messages.auth.hello(name)}`}
         title={messages.auth.hello(name)}
         onClick={toggle}
         className={cn(

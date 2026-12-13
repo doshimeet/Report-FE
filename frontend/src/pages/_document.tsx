@@ -1,10 +1,11 @@
 import { Head, Html, Main, NextScript } from "next/document";
+import Script from "next/script";
 
 // Sets the page language (WCAG 3.1.1, found by axe-core). "en" matches the message catalogue
 // (R-23). When the i18n library is chosen, this is where the locale will be set.
 export default function Document() {
   return (
-    <Html lang="en">
+    <Html lang="en" suppressHydrationWarning>
       <Head>
         {/* Urbanist is the interface font (owner choice, design refresh 2026-12-11). Open Sans stays
             for report content and exports, Roboto Mono for code (design.md section 3). All SIL OFL,
@@ -17,6 +18,7 @@ export default function Document() {
         />
       </Head>
       <body>
+        <Script src="/theme.js" strategy="beforeInteractive" />
         <Main />
         <NextScript />
       </body>

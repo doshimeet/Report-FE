@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/router";
 import { Sparkles, X } from "lucide-react";
 import {
@@ -15,19 +15,17 @@ import { LiveNotice } from "@/atlas/live/LiveWidget";
 import { formatUsd, widgetCostUsd } from "@/atlas/domain/cost";
 import { messages } from "@/atlas/platform/messages";
 import { ROUTES } from "@/atlas/platform/routes";
-import { Button } from "@/components/ui/button";
+import { useRequestStore } from "@/atlas/state/request-store";
 
 import { SectionFormatBar } from "./SectionFormatBar";
 import { CanvasDock } from "./CanvasDock";
-import type {
-  SidebarContext,
-  SidebarView,
-} from "@/atlas/features/chat/WorkspaceSidebar";
+import type { SidebarView } from "@/atlas/features/chat/WorkspaceSidebar";
 import { useViewStore } from "@/atlas/state/view-store";
-import { useFinaliseStore } from "@/atlas/state/finalise-store";
+import { lastRevision, useFinaliseStore } from "@/atlas/state/finalise-store";
 import { EditorHeader } from "./EditorHeader";
 import { PDF_HINT_ID } from "./EditorHeader";
 import { ReportFacts } from "./ReportFacts";
+import { UndoNote } from "./UndoNote";
 import { WorkspaceLayout } from "./WorkspaceLayout";
 import { GenerateDrawer } from "./GenerateDrawer";
 import { GeneratePanel } from "./GeneratePanel";
@@ -41,6 +39,7 @@ import { PageLayoutPanel } from "./PageLayoutPanel";
 import { TemplateGallery } from "./TemplateGallery";
 import { PrintReport } from "./PrintReport";
 import { PropertiesPanel } from "./PropertiesPanel";
+import type { SelectionContext } from "./PropertiesSidebar";
 import { WidgetExpandDialog } from "./WidgetExpandDialog";
 import { useEditorScreen } from "./use-editor-screen";
 import { JsonPanel } from "./JsonPanel";
@@ -57,15 +56,27 @@ import { WidgetPalette } from "./WidgetPalette";
 export function EditorScreen() {
   const screen = useEditorScreen();
   // The report as live JSON: route, page, section (a row of widgets), widget (owner request 2026-12-11).
-  const uiTree = useUiTree(screen.widgets, screen.layout);
+  const reportId = useRequestStore((state) => state.reportId);
+  const { versions, version: currentVersion, exportReady } = screen.flow.finalise;
+  const uiTree = useUiTree(
+    screen.widgets,
+    screen.layout,
+    exportReady
+      ? { number: currentVersion?.revision ?? 1, status: "final" }
+      : { number: lastRevision(versions, reportId) + 1, status: "draft" },
+  );
   // The entrance motion plays once, when the workspace opens (design refresh 2026-12-11).
   const entering = useEnteringOnce();
   const { flow, panes } = screen;
-  const [sidebarView, setSidebarView] = useState<SidebarView>("menu");
   // The guided report is a flow of its own (/guided, owner request 2026-12-10); the request sheet
   // is the form.
   const router = useRouter();
+  // From the chat page the workspace opens with the same conversation beside the canvas (?chat=open).
+  const [chosenView, setSidebarView] = useState<SidebarView | null>(null);
+  const sidebarView = chosenView ?? (router.query.chat === "open" ? "chat" : "menu");
   const openGuided = () => void router.push(ROUTES.guided);
+  // A report from the guided flow: the sidebar leaves out Guided report (owner request 2026-12-11).
+  const fromGuided = useRequestStore((state) => state.fromGuided);
   const sidebarCollapsed = useViewStore((state) => state.depthMenuCollapsed);
   const toggleSidebar = useViewStore((state) => state.toggleDepthMenu);
   // The right panel shows only while a widget or a page is selected; Close clears the selection
@@ -80,37 +91,28 @@ export function EditorScreen() {
   const hasWidgets = screen.widgets.length > 0;
   const { run } = flow.generate;
   // Focus mode (owner request 2026-12-11): the left sidebar collapses to its icon rail and the
-  // selection clears (its properties live in that sidebar). Pressed again, the sidebar comes back.
-  const anySidebarOpen = !sidebarCollapsed;
+  // selection clears, which closes the properties. Pressed again, the left sidebar comes back.
+  const anySidebarOpen = !sidebarCollapsed || panelOpen;
   const toggleFocus = () => {
-    if (!sidebarCollapsed) {
-      toggleSidebar();
+    if (anySidebarOpen) {
+      if (!sidebarCollapsed) toggleSidebar();
       if (panelOpen) screen.clearPageSelection();
     } else {
       toggleSidebar();
     }
   };
-  // Selecting something while the sidebar is collapsed opens it for the properties, and closes it
-  // again when the selection clears, so a collapsed (focus) workspace stays that way.
-  // Only a new selection opens it: collapsing it by hand while something is selected is respected.
-  const autoOpened = useRef(false);
-  const selectionKey = panelOpen
-    ? `${selectedId ?? ""}|${selectedPage ?? ""}`
-    : null;
-  const lastSelection = useRef<string | null>(null);
+  // Opening the properties narrows the canvas from the right. If that covers the selected widget, the
+  // canvas brings it back into view; otherwise nothing moves.
+  const requestReveal = useViewStore((state) => state.requestReveal);
   useEffect(() => {
-    const changed = selectionKey !== lastSelection.current;
-    lastSelection.current = selectionKey;
-    if (!changed) return;
-    const collapsed = useViewStore.getState().depthMenuCollapsed;
-    if (selectionKey !== null && collapsed) {
-      autoOpened.current = true;
-      toggleSidebar();
-    } else if (selectionKey === null && autoOpened.current) {
-      autoOpened.current = false;
-      if (!collapsed) toggleSidebar();
-    }
-  }, [selectionKey, toggleSidebar]);
+    if (selectedId === null) return;
+    const frame = requestAnimationFrame(() => {
+      const canvas = document.getElementById("canvas-main")?.getBoundingClientRect();
+      const node = document.querySelector(`.react-flow__node[data-id="${CSS.escape(selectedId)}"]`)?.getBoundingClientRect();
+      if (canvas && node && node.right > canvas.right && node.left > canvas.left) requestReveal(selectedId);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [selectedId, requestReveal]);
   const generateBlocked = flow.generate.running || flow.finalise.killed;
   // The Generate drawer above the dock. The first press of Generate starts a run and opens it; after
   // that the button opens and closes it.
@@ -129,7 +131,11 @@ export function EditorScreen() {
   // page panel closes meanwhile, so the outline is drawn once (in the review).
   const [reviewOpen, setReviewOpen] = useState(false);
   // The start modal shows on arrival at an empty canvas, until closed or a way in is chosen.
-  const [startOpen, setStartOpen] = useState(true);
+  // Not when a report is on its way from the guided flow or the chat.
+  const [startOpen, setStartOpen] = useState(() => {
+    const { pendingPages, autoLoad } = useRequestStore.getState();
+    return pendingPages === null && !autoLoad && screen.widgets.length === 0;
+  });
   // J1 step 7: a review of the finalised version (SIMULATED, kept in this browser).
   const requestReview = useFinaliseStore((state) => state.requestReview);
   const openReview = () => {
@@ -178,10 +184,9 @@ export function EditorScreen() {
     />
   );
 
-  // Properties of the selection, in the left sidebar (owner request 2026-12-11: one side of the
-  // canvas stays free). A widget shows its properties; a page its pages, widgets, orientation and
-  // outline. It is a tab of the sidebar: the other tabs stay beside it.
-  const selectionContext: SidebarContext | null = !panelOpen
+  // Properties of the selection, on the right of the canvas (reviewer feedback 2026-12-12). A widget
+  // shows its properties; a page its pages, widgets, orientation and outline.
+  const selectionContext: SelectionContext | null = !panelOpen
     ? null
     : {
         title: screen.selectedWidget
@@ -258,6 +263,7 @@ export function EditorScreen() {
           line={flow.summary.line}
           details={flow.summary.details}
           onEditRequest={() => flow.form.setOpen(true)}
+          onClearRequest={flow.clearRequest}
           newReport={flow.form.newReport}
           canExport={flow.finalise.exportReady}
           onDownload={screen.reportExport.download}
@@ -265,12 +271,12 @@ export function EditorScreen() {
           onOpenJson={() => uiTree.setOpen(!uiTree.open)}
           jsonOpen={uiTree.open}
         />
-        <JsonPanel state={uiTree} />
+        <JsonPanel state={uiTree} besideProperties={selectionContext !== null} />
         {/* The workspace is the left sidebar and the canvas only (owner request 2026-12-10). */}
         <WorkspaceLayout
           sidebarView={sidebarView}
           onSidebarView={setSidebarView}
-          onGuided={openGuided}
+          onGuided={fromGuided ? undefined : openGuided}
           context={selectionContext}
           tools={{
             widgets: (
@@ -341,7 +347,7 @@ export function EditorScreen() {
                     Templates and Guided report. It shows only while the canvas is empty, so a
                     draft opens straight to its canvas. Radix gives the focus trap and Escape (R-21). */}
                       <Sheet
-                        open={!hasWidgets && startOpen}
+                        open={!hasWidgets && startOpen && router.query.chat !== "open"}
                         onOpenChange={setStartOpen}
                       >
                         <SheetContent
@@ -419,6 +425,7 @@ export function EditorScreen() {
                         onReorder={screen.reorderDrop}
                         onResize={screen.resizeWidget}
                         onResizePreview={screen.resizePreview}
+                        resizeLimits={screen.resizeLimits}
                         canResize={screen.canResize}
                         sizeLabels={messages.properties.sizes}
                         mode={screen.layoutMode}
@@ -427,11 +434,10 @@ export function EditorScreen() {
                         renderPage={screen.renderPage}
                         selectedPage={screen.selectedPage}
                         onSelectPage={screen.togglePage}
-                        orientation={screen.orientation}
                         placeholders={screen.canvasLayout.placeholders}
                         renderPlaceholder={screen.renderPlaceholder}
                         reveal={screen.revealRequest}
-                        refitKey={`${panes.key}${sidebarCollapsed ? 1 : 0}${screen.layout.pages.length}`}
+                        refitKey={`${panes.key}${sidebarCollapsed ? 1 : sidebarView === "chat" ? 2 : 0}${screen.layout.pages.length}`}
                       />
                     </div>
 
@@ -454,31 +460,19 @@ export function EditorScreen() {
 
                     {/* Status message with Undo after a clear (R-10). It stays until used or dismissed. */}
                     {screen.clearNote ? (
-                      <div
-                        role="status"
-                        className="absolute inset-x-4 bottom-20 z-10 mx-auto flex w-fit max-w-[calc(100%-2rem)] items-center gap-3 rounded-lg border border-border bg-card px-4 py-2 shadow-md"
-                      >
-                        <span className="text-sm">{screen.clearNote}</span>
-                        <Button
-                          type="button"
-                          size="sm"
-                          aria-label={messages.clearCanvas.undoLabel}
-                          onClick={screen.undoClear}
-                          className="focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-ring"
-                        >
-                          {messages.clearCanvas.undo}
-                        </Button>
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon-sm"
-                          aria-label={messages.clearCanvas.dismiss}
-                          onClick={screen.dismissClearNote}
-                          className="focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-ring"
-                        >
-                          <X aria-hidden />
-                        </Button>
-                      </div>
+                      <UndoNote
+                        text={screen.clearNote}
+                        undoLabel={messages.clearCanvas.undoLabel}
+                        onUndo={screen.undoClear}
+                        onDismiss={screen.dismissClearNote}
+                      />
+                    ) : flow.requestCleared && !flow.form.open ? (
+                      <UndoNote
+                        text={messages.summary.cleared}
+                        undoLabel={messages.summary.undoClear}
+                        onUndo={flow.undoClearRequest}
+                        onDismiss={flow.dismissRequestCleared}
+                      />
                     ) : null}
 
                     <InfoPopover />
@@ -588,6 +582,8 @@ export function EditorScreen() {
         onChange={flow.form.setField}
         step={flow.form.step}
         onContinue={flow.form.onContinue}
+        onClear={flow.clearRequest}
+        action={flow.created ? messages.request.update : messages.request.create}
         onBack={flow.form.onBack}
         onConfirm={flow.form.onConfirm}
         pending={flow.form.pending}

@@ -83,7 +83,7 @@ export function MapWidgetBody({ widget }: { widget: WidgetModel }) {
             aria-checked={option.on}
             onClick={option.set}
             className={`rounded-full px-3 py-1 font-semibold focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring ${
-              option.on ? "bg-navy text-white" : "text-ink-muted hover:text-ink"
+              option.on ? "bg-chosen text-white" : "text-ink-muted hover:text-ink"
             }`}
           >
             {option.text}

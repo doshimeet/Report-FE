@@ -6,6 +6,7 @@ import { ReportsScreen } from "@/atlas/features/reports/ReportsScreen";
 import { messages } from "@/atlas/platform/messages";
 import { useIsSignedIn, useSessionResolved } from "@/atlas/state/session-store";
 import { ROUTES } from "@/atlas/platform/routes";
+import { PageLoading } from "@/atlas/features/shell/PageLoading";
 
 // UI-only guard, like the canvas: a signed-out visitor goes back to the home page.
 export default function ReportsPage() {
@@ -21,7 +22,7 @@ export default function ReportsPage() {
       <Head>
         <title>{messages.reports.pageTitle}</title>
       </Head>
-      {signedIn ? <ReportsScreen /> : null}
+      {signedIn ? <ReportsScreen /> : <PageLoading />}
     </>
   );
 }

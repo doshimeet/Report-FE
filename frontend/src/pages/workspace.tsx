@@ -6,6 +6,7 @@ import { EditorScreen } from "@/atlas/features/editor/EditorScreen";
 import { messages } from "@/atlas/platform/messages";
 import { useIsSignedIn, useSessionResolved } from "@/atlas/state/session-store";
 import { ROUTES } from "@/atlas/platform/routes";
+import { PageLoading } from "@/atlas/features/shell/PageLoading";
 
 // The workspace: the report canvas editor (ROUTES.workspace; /canvas redirects here). Pages Router
 // entries stay thin and import from `atlas`.
@@ -24,7 +25,7 @@ export default function WorkspacePage() {
       <Head>
         <title>{messages.canvasPage.pageTitle}</title>
       </Head>
-      {signedIn ? <EditorScreen /> : null}
+      {signedIn ? <EditorScreen /> : <PageLoading />}
     </>
   );
 }

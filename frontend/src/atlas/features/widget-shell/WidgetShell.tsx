@@ -58,6 +58,10 @@ import { sectionTextClass, sectionTextStyle } from "./section-style";
 const FOCUS =
   "focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-ring";
 
+// One line on a low card, three on a narrow one (PROPOSED, R-35).
+const CLAMP =
+  "[@container_(max-height:300px)]:line-clamp-1 [@container_(max-width:320px)_and_(min-height:301px)]:line-clamp-3";
+
 // Presentational (R-27). The shell knows nothing about concrete widget types (R-29).
 // Shows the title, content, source line and a sample-data marker (R-10, R-37).
 // A hidden widget (R-11) is drawn dimmed and carries a "Hidden" chip (icon and text, not colour
@@ -241,7 +245,8 @@ export function WidgetShell({
           placeholder={messages.sections.addDescription}
           onCommit={(text) => onEditText?.(widget.id, { description: text })}
           onDone={done}
-          className={cn("leading-snug", look)}
+          // On a small card the description gives its room to the content; all of it is in Properties.
+          className={cn("leading-snug", !canType && CLAMP, look)}
           style={css}
         />
       ) : null;
@@ -340,7 +345,7 @@ export function WidgetShell({
     // The source sits under the card, centred, as in the bento reference (owner request 2026-12-09);
     // the card fills the rest of the node.
     <div
-      className="flex h-full w-full flex-col gap-1.5"
+      className="[container-type:size] flex h-full w-full flex-col gap-1.5"
       data-editing-widget={editing ? widget.id : undefined}
     >
       <article

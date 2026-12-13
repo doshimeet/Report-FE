@@ -1,5 +1,7 @@
-// The drag-to-resize handles on a widget (a pointer shortcut): the right edge changes the width,
-// the bottom edge the height, and the bottom-right corner both (the diagonal). Presentational: it
+// The drag-to-resize handles on a widget (a pointer shortcut): the right and left edges change the
+// width, the bottom edge the height, and the bottom-right corner both (the diagonal). The widget never
+// leaves its page: the canvas gives the largest size from where it is, and the drag stops there (owner
+// request 2026-12-12). The left handle shows only when there is a widget before it on its row. Presentational: it
 // only reports a live preview and a committed size; the canvas owns the preview state and the hook
 // owns the store (R-27). It lives in `canvas/reactflow` and is added around the output of
 // `renderWidget` by the canvas, so the shell and the registry never know about it (R-29).
@@ -12,6 +14,7 @@
 import { useEffect, useRef, type PointerEvent } from "react";
 import { useReactFlow } from "@xyflow/react";
 
+import type { ResizeEdge } from "@/atlas/domain/layout";
 import {
   WIDGET_HEIGHT,
   WIDGET_SIZES,
@@ -27,14 +30,18 @@ export interface ResizePreview {
   /** The size the widget is drawn at while dragging, in canvas units. */
   width: number;
   height: number;
+  edge: ResizeEdge;
 }
 
 export interface ResizeDimensions {
   width: number;
   height: number;
+  edge: ResizeEdge;
 }
 
-type Axis = "e" | "s" | "se";
+type Size = Pick<ResizeDimensions, "width" | "height">;
+type Axis = "e" | "w" | "s" | "se";
+const edgeOf = (axis: Axis): ResizeEdge => (axis === "w" ? "w" : "e");
 
 interface Drag {
   pointerId: number;
@@ -43,6 +50,8 @@ interface Drag {
   startY: number;
   startWidth: number;
   startHeight: number;
+  /** The largest size from where the widget is. */
+  limits: Size | null;
   zoom: number;
   /** The size the latest move reached (read on release, not from render state). */
   latest: ResizeDimensions;
@@ -50,13 +59,14 @@ interface Drag {
 }
 
 // The pill names a preset when the size is exactly one, and shows the numbers otherwise.
-function pillText(labels: Record<WidgetSize, string>, { width, height }: ResizeDimensions): string {
+function pillText(labels: Record<WidgetSize, string>, { width, height }: Size): string {
   const preset = WIDGET_SIZES.find((size) => WIDGET_WIDTH[size] === width);
   return preset && height === WIDGET_HEIGHT ? labels[preset] : `${width} × ${height}`;
 }
 
 const AXES: { axis: Axis; className: string }[] = [
   { axis: "e", className: styles.handle },
+  { axis: "w", className: `${styles.handle} ${styles.handleW}` },
   { axis: "s", className: styles.handleS },
   { axis: "se", className: styles.handleSE },
 ];
@@ -70,6 +80,7 @@ export function ResizeHandle({
   labels,
   onPreview,
   onCommit,
+  limits,
 }: {
   widgetId: string;
   /** The current size, in canvas units. */
@@ -82,6 +93,7 @@ export function ResizeHandle({
   labels: Record<WidgetSize, string>;
   onPreview: (preview: ResizePreview | null) => void;
   onCommit: (id: string, dimensions: ResizeDimensions) => void;
+  limits?: (id: string, edge: ResizeEdge) => Size | null;
 }) {
   const { getZoom } = useReactFlow();
   const drag = useRef<Drag | null>(null);
@@ -138,10 +150,11 @@ export function ResizeHandle({
       startHeight: height,
       // Screen pixels to canvas units. Read once: wheel zoom mid-drag is not supported.
       zoom: getZoom() || 1,
-      latest: { width, height },
+      limits: limits?.(widgetId, edgeOf(axis)) ?? null,
+      latest: { width, height, edge: edgeOf(axis) },
       stopKeys: () => window.removeEventListener("keydown", onKey, true),
     };
-    onPreview({ id: widgetId, width, height });
+    onPreview({ id: widgetId, width, height, edge: edgeOf(axis) });
   };
 
   const handleMove = (event: PointerEvent<HTMLDivElement>) => {
@@ -149,10 +162,20 @@ export function ResizeHandle({
     if (!current || event.pointerId !== current.pointerId) return;
     const dx = (event.clientX - current.startX) / current.zoom;
     const dy = (event.clientY - current.startY) / current.zoom;
-    const next = snapDimensions(
-      current.axis === "s" ? current.startWidth : current.startWidth + dx,
-      current.axis === "e" ? current.startHeight : current.startHeight + dy
+    const { axis } = current;
+    const snapped = snapDimensions(
+      axis === "s" ? current.startWidth : current.startWidth + (axis === "w" ? -dx : dx),
+      axis === "e" || axis === "w" ? current.startHeight : current.startHeight + dy
     );
+    // An edge that is not pulled keeps its size exactly, and no edge passes the page.
+    const next: ResizeDimensions = {
+      width: axis === "s" ? current.startWidth : Math.min(snapped.width, current.limits?.width ?? Infinity),
+      height:
+        axis === "e" || axis === "w"
+          ? current.startHeight
+          : Math.min(snapped.height, current.limits?.height ?? Infinity),
+      edge: edgeOf(axis),
+    };
     current.latest = next;
     onPreview({ id: widgetId, ...next });
   };
@@ -181,7 +204,7 @@ export function ResizeHandle({
       ) : null}
       {/* aria-hidden and not focusable: a pointer shortcut. nodrag and nopan keep React Flow from
           starting a node drag or a pan from it. */}
-      {AXES.map(({ axis, className }) => (
+      {AXES.filter(({ axis }) => axis !== "w" || (limits?.(widgetId, "w") ?? null) !== null).map(({ axis, className }) => (
         <div
           key={axis}
           ref={(node) => {

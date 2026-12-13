@@ -115,6 +115,7 @@ export const useViewStore = create<ViewState>()((set) => ({
       else next[index] = id;
       return { pageLayoutIds: next };
     }),
-  layoutMode: "freeform",
+  // Vertical pages that fill one after another (owner request 2026-12-12); Freeform is a choice.
+  layoutMode: "multi",
   setLayoutMode: (layoutMode) => set({ layoutMode }),
 }));

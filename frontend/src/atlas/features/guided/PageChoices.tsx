@@ -1,0 +1,227 @@
+import { cn } from "cn";
+import type { ReactNode } from "react";
+
+import {
+  PAGE_ARRANGEMENTS,
+  arrangementCount,
+  getArrangement,
+  type PageArrangement,
+  type PageArrangementId,
+} from "@/atlas/domain/page-layout";
+import { PAGE_TEMPLATES, getPageTemplate, templateWidgetCount, type PageTemplateId } from "@/atlas/domain/page-template";
+import { WIDGET_SIZES, type WidgetSize } from "@/atlas/domain/widget";
+import { TemplateDiagram } from "@/atlas/features/editor/PageTemplatePanel";
+import { messages } from "@/atlas/platform/messages";
+
+const g = messages.guidedFlow;
+
+const GRID = "grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4";
+const GROUP = "mb-2 text-base font-bold text-ink-heading";
+
+// One choice as a card over a native checkbox or radio, so the keyboard, the grouping and the checked
+// state come from the browser (R-21). The chosen card is filled navy with white text and has no tick
+// (owner request 2026-12-12).
+function ChoiceCard({
+  type,
+  name,
+  id,
+  checked,
+  onChange,
+  title,
+  meta,
+  mark,
+  diagram,
+  describedBy,
+}: {
+  type: "checkbox" | "radio";
+  name: string;
+  id: string;
+  checked: boolean;
+  onChange: () => void;
+  title: string;
+  meta: string;
+  /** A chosen template's place in the order: "No. 2". */
+  mark?: string;
+  diagram: ReactNode;
+  describedBy?: string;
+}) {
+  return (
+    <label className="relative flex min-w-0 cursor-pointer">
+      <input
+        id={id}
+        type={type}
+        name={name}
+        checked={checked}
+        onChange={onChange}
+        aria-describedby={describedBy}
+        className="peer sr-only"
+      />
+      <span
+        className={cn(
+          "flex w-full min-w-0 flex-col gap-2 rounded-2xl border p-3 transition-colors",
+          "peer-focus-visible:outline-2 peer-focus-visible:outline-solid peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ring",
+          checked ? "border-chosen bg-chosen text-white" : "border-line-strong/60 bg-card hover:bg-tint-hover"
+        )}
+      >
+        <span aria-hidden className="block">
+          {diagram}
+        </span>
+        <span className="flex flex-col gap-0.5">
+          <span className={cn("text-sm leading-snug font-bold", checked ? "text-white" : "text-ink-heading")}>
+            {title}
+          </span>
+          <span className="sr-only">, </span>
+          <span className={cn("text-xs", checked ? "text-white/90" : "text-ink-muted")}>{meta}</span>
+        </span>
+        {checked && mark ? (
+          <span className="absolute end-2 top-2 inline-flex h-6 items-center rounded-full bg-white px-2 text-xs font-bold text-navy">
+            {mark}
+          </span>
+        ) : null}
+      </span>
+    </label>
+  );
+}
+
+// Presentational (R-27). The guided flow's Template step: the templates suggested from the answers so
+// far, already chosen, then the rest. Their widgets go into the report in the order chosen.
+export function TemplateChoices({
+  suggested,
+  chosen,
+  onToggle,
+  error,
+}: {
+  suggested: readonly PageTemplateId[];
+  chosen: readonly PageTemplateId[];
+  onToggle: (id: PageTemplateId) => void;
+  error: boolean;
+}) {
+  const others = PAGE_TEMPLATES.map((t) => t.id).filter((id) => !suggested.includes(id));
+  const group = (legend: string, ids: readonly PageTemplateId[]) =>
+    ids.length === 0 ? null : (
+      <fieldset className="min-w-0">
+        <legend className={GROUP}>{legend}</legend>
+        <div className={GRID}>
+          {ids.map((id) => {
+            const template = getPageTemplate(id);
+            const place = chosen.indexOf(id);
+            return (
+              <ChoiceCard
+                key={id}
+                type="checkbox"
+                name="guided-template"
+                id={`guided-template-${id}`}
+                checked={place !== -1}
+                onChange={() => onToggle(id)}
+                title={messages.pageTemplate.names[id]}
+                meta={messages.layout.widgets(templateWidgetCount(template))}
+                mark={g.templateOrder(place + 1)}
+                diagram={<TemplateDiagram template={template} />}
+                describedBy={error ? "guided-templates-error" : undefined}
+              />
+            );
+          })}
+        </div>
+      </fieldset>
+    );
+  return (
+    <>
+      {error ? (
+        <p id="guided-templates-error" role="alert" className="text-sm font-semibold text-error">
+          {g.templatesError}
+        </p>
+      ) : null}
+      {group(g.templatesSuggested, suggested)}
+      {group(g.templatesOther, others)}
+      <p role="status" className="sr-only">
+        {g.templatesChosen(chosen.length)}
+      </p>
+    </>
+  );
+}
+
+/** A vertical page with its widgets as plain boxes: how many fit, and how. */
+function PageDiagram({ rows, across }: Pick<PageArrangement, "rows" | "across">) {
+  return (
+    <span className="mx-auto flex aspect-[4/5] w-full max-w-32 flex-col gap-1.5 rounded-lg border border-line bg-card p-2">
+      {Array.from({ length: rows }, (_, row) => (
+        <span key={row} className="flex min-h-0 flex-1 gap-1.5">
+          {Array.from({ length: across }, (_, column) => (
+            <span key={column} className="flex-1 rounded-[4px] bg-primary/45" />
+          ))}
+        </span>
+      ))}
+    </span>
+  );
+}
+
+const WIDTH: Record<WidgetSize, string> = { third: "w-1/3", half: "w-1/2", full: "w-full" };
+
+/** One widget of this size on an empty page. */
+function SizeDiagram({ size }: { size: WidgetSize }) {
+  return (
+    <span className="mx-auto flex aspect-[4/5] w-full max-w-32 flex-col rounded-lg border border-line bg-card p-2">
+      <span className={cn("h-1/3 rounded-[4px] bg-primary/45", WIDTH[size])} />
+    </span>
+  );
+}
+
+// Presentational (R-27). The guided flow's Layout step (owner request 2026-12-12): the size of the
+// widgets, then how many of that size fit on a page and how. What will be built, and its cost, is said
+// first, so it is in view before Build the report is pressed.
+export function LayoutChoices({
+  value,
+  onChange,
+  summary,
+}: {
+  value: PageArrangementId;
+  onChange: (id: PageArrangementId) => void;
+  /** "3 pages, 11 widgets. Estimated cost ..." */
+  summary: string;
+}) {
+  const { size } = getArrangement(value);
+  const forSize = (wanted: WidgetSize) => PAGE_ARRANGEMENTS.filter((arrangement) => arrangement.size === wanted);
+  return (
+    <>
+      <p role="status" className="rounded-xl bg-tint px-4 py-3 text-sm text-ink-heading">
+        {summary}
+      </p>
+      <fieldset className="min-w-0">
+        <legend className={GROUP}>{g.widgetSize}</legend>
+        <div className={GRID}>
+          {WIDGET_SIZES.map((option) => (
+            <ChoiceCard
+              key={option}
+              type="radio"
+              name="guided-size"
+              id={`guided-size-${option}`}
+              checked={size === option}
+              onChange={() => onChange(forSize(option)[0].id)}
+              title={g.widgetSizes[option].title}
+              meta={g.widgetSizes[option].meta}
+              diagram={<SizeDiagram size={option} />}
+            />
+          ))}
+        </div>
+      </fieldset>
+      <fieldset className="min-w-0">
+        <legend className={GROUP}>{g.perPage}</legend>
+        <div className={GRID}>
+          {forSize(size).map((arrangement) => (
+            <ChoiceCard
+              key={arrangement.id}
+              type="radio"
+              name="guided-layout"
+              id={`guided-layout-${arrangement.id}`}
+              checked={value === arrangement.id}
+              onChange={() => onChange(arrangement.id)}
+              title={g.perPageTitle(arrangementCount(arrangement))}
+              meta={g.arrangement(arrangement.rows, arrangement.across)}
+              diagram={<PageDiagram rows={arrangement.rows} across={arrangement.across} />}
+            />
+          ))}
+        </div>
+      </fieldset>
+    </>
+  );
+}

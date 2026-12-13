@@ -6,6 +6,7 @@ import { ChatScreen } from "@/atlas/features/chat/ChatScreen";
 import { messages } from "@/atlas/platform/messages";
 import { useIsSignedIn, useSessionResolved } from "@/atlas/state/session-store";
 import { ROUTES } from "@/atlas/platform/routes";
+import { PageLoading } from "@/atlas/features/shell/PageLoading";
 
 // UI-only guard, like the canvas: a signed-out visitor goes back to the home page.
 // Reached from the Full screen button of the editor's chat window.
@@ -22,7 +23,7 @@ export default function ChatPage() {
       <Head>
         <title>{messages.chatPage.pageTitle}</title>
       </Head>
-      {signedIn ? <ChatScreen /> : null}
+      {signedIn ? <ChatScreen /> : <PageLoading />}
     </>
   );
 }

@@ -1,5 +1,5 @@
 import { useEffect, useRef, type FormEvent, type ReactNode } from "react";
-import { ArrowLeft, ArrowRight } from "lucide-react";
+import { ArrowLeft, ArrowRight, LoaderCircle } from "lucide-react";
 
 import { messages } from "@/atlas/platform/messages";
 import { Button } from "@/components/ui/button";
@@ -71,15 +71,20 @@ export function JourneyForm({
 }
 
 // Back (when there is a step before), an optional secondary action beside it, and the main action,
-// which submits the step's form.
+// which submits the step's form. With `pending`, the main action is under way (owner request
+// 2026-12-11): it shows a spinner and the pending text, takes no second press (aria-disabled keeps
+// focus on it), Back waits too, and the text is said politely (R-19). The spinner turns only under
+// motion-safe; the words carry the state either way (R-20).
 export function JourneyFooter({
   onBack,
   action = m.continue,
   secondary,
+  pending,
 }: {
   onBack?: () => void;
   action?: string;
   secondary?: { label: string; onClick: () => void; icon?: ReactNode };
+  pending?: string;
 }) {
   return (
     <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-border px-5 py-3 sm:px-8 sm:py-4 lg:px-10">
@@ -90,6 +95,7 @@ export function JourneyFooter({
             variant="outline"
             size="lg"
             onClick={onBack}
+            disabled={Boolean(pending)}
             className={`h-11 rounded-full px-5 ${FOCUS}`}
           >
             <ArrowLeft aria-hidden className="rtl:rotate-180" />
@@ -102,7 +108,7 @@ export function JourneyFooter({
             variant="outline"
             size="lg"
             onClick={secondary.onClick}
-            className={`h-11 rounded-full border-navy px-5 font-semibold text-navy ${FOCUS}`}
+            className={`h-11 rounded-full border-chosen px-5 font-semibold text-ink-heading ${FOCUS}`}
           >
             {secondary.icon}
             {secondary.label}
@@ -112,11 +118,27 @@ export function JourneyFooter({
       <Button
         type="submit"
         size="lg"
-        className={`h-11 rounded-full px-6 text-base font-semibold ${FOCUS}`}
+        aria-disabled={pending ? true : undefined}
+        onClick={(event) => {
+          if (pending) event.preventDefault();
+        }}
+        className={`h-11 rounded-full px-6 text-base font-semibold aria-disabled:opacity-80 ${FOCUS}`}
       >
-        {action}
-        <ArrowRight aria-hidden className="rtl:rotate-180" />
+        {pending ? (
+          <>
+            <LoaderCircle aria-hidden className="motion-safe:animate-spin" />
+            {pending}
+          </>
+        ) : (
+          <>
+            {action}
+            <ArrowRight aria-hidden className="rtl:rotate-180" />
+          </>
+        )}
       </Button>
+      <p role="status" className="sr-only">
+        {pending ?? ""}
+      </p>
     </div>
   );
 }

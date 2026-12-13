@@ -10,6 +10,17 @@ import type { WidgetKind, WidgetSize } from "@/atlas/domain/widget";
 import { LIVE } from "@/atlas/live/mode";
 import type { ErrorKind } from "@/atlas/services";
 
+/** What the sample text of a made report says about its request. */
+export interface ReportTextContext {
+  request: string;
+  type: string;
+  economies: string;
+  period: string;
+  indicators: string;
+  audience: string;
+  sources: string;
+}
+
 export const messages = {
   app: {
     name: "Atlas Studio",
@@ -277,7 +288,7 @@ export const messages = {
   reports: {
     pageTitle: "Reports: Atlas Studio",
     heading: "Reports",
-    intro: "Your reports in this session: the current draft and every finalised version.",
+    intro: "Your reports in this session: those in progress and every finalised version.",
     draftHeading: "Current draft",
     draftBadge: "Not finalised",
     draftState: (widgets: string, done: number, generated: boolean, running: boolean) =>
@@ -295,9 +306,11 @@ export const messages = {
     open: "Open",
     openLabel: (name: string) => `Open ${name} in the editor`,
     openDraft: "Continue editing",
-    replaceConfirm:
-      "Opening this version replaces the draft on the canvas, which has not been finalised. Open it anyway?",
-    replaceNote: "Opening a version puts it on the canvas as a new draft. Finalise it again to export it.",
+    othersHeading: "Other reports in progress",
+    delete: "Delete",
+    deleteLabel: (name: string) => `Delete ${name}`,
+    deleteConfirm: (name: string) => `Delete “${name}”? This cannot be undone.`,
+    replaceNote: "Opening a version puts it on the canvas as a draft and keeps your other reports. Finalise it again to export it.",
     sample: "Held in this browser tab only. The server will keep reports later.",
   },
   editorShell: {
@@ -306,7 +319,7 @@ export const messages = {
     untitled: "Describe your report",
     paramsTitle: "Report parameters",
     activeRequest: "Active request",
-    editParams: "Edit request",
+    editParams: "Edit the request",
     // With the API, the form makes a new report: the request of a stored one does not change.
     newFromRequest: "New report from this request",
     userMenu: "Account menu",
@@ -355,6 +368,9 @@ export const messages = {
     show: "Show details",
     hide: "Hide details",
     edit: "Edit the request",
+    clear: "Clear the request",
+    cleared: "The request is back to its defaults.",
+    undoClear: "Undo: bring back the request",
     notSet: "Not set",
   },
   panes: {
@@ -377,7 +393,7 @@ export const messages = {
     emptyReason: "Nothing to clear: the canvas is empty.",
     cleared: (widgets: string) => `Cleared ${widgets} from the canvas.`,
     undo: "Undo",
-    undoLabel: "Undo: bring back the cleared widgets",
+    undoLabel: "Undo: bring back the deleted widgets",
     dismiss: "Dismiss",
   },
   newReport: {
@@ -390,6 +406,7 @@ export const messages = {
     heading: "New report",
     sampleHint: "Prefilled with a sample request so the flow can be tried.",
     requestLabel: "Request",
+    // Before a build from the guided flow or the chat, when the canvas already holds a report.
     requestHint: "Say what the report should explain.",
     requestError: "Enter a request to continue.",
     reportType: "Report type",
@@ -414,6 +431,8 @@ export const messages = {
     economyRemove: (name: string) => `Remove ${name}`,
     nothingFetched: "Nothing is fetched yet",
     continue: "Continue",
+    create: "Create the report",
+    update: "Update the request",
     // J1 step 2: the data context. FIXTURE source names until /config lists them (R-26).
     sources: "Sources",
     sourcesHint: "The report draws only on the sources that are on.",
@@ -431,14 +450,15 @@ export const messages = {
     // The guided report flow's questions (features/guided), one label per field.
     guided: {
       questions: {
-        request: "What should the report explain?",
-        reportType: "What kind of report is it?",
-        persona: "Who are you writing as?",
-        audience: "Who will read it?",
-        toneLength: "What tone and length suit them?",
-        economies: "Which economies should it cover?",
-        period: "Which years should it cover?",
-        sources: "Which sources may it use, and is it for external publishing?",
+        request: "What question should the report address?",
+        reportType: "Which type of report is required?",
+        persona: "In which role are you writing?",
+        audience: "Who is the intended audience?",
+        toneLength: "Which tone and length are appropriate?",
+        economies: "Which economies should the report cover?",
+        period: "Which period should the report cover?",
+        indicators: "Which indicators should the report present? (optional)",
+        sources: "Which sources may be used, and is the report intended for external publication?",
       },
     },
   },
@@ -489,8 +509,7 @@ export const messages = {
     recents: "Recents",
     back: "Back",
     backLabel: "Back to the sidebar menu",
-    closeProperties: "Done: deselect",
-    properties: "Properties",
+    closeProperties: "Close the properties and clear the selection",
     menuTab: "Chats",
     guidedTab: "Guided",
     railLabel: "Sidebar tabs",
@@ -508,33 +527,93 @@ export const messages = {
   // The guided report as a flow of its own (owner request 2026-12-10): the Get started journey's
   // flow (tracker, one card per step, Back and Continue) with the request's questions in four steps.
   // At /guided and embedded on the home page.
+  // The way into the workspace: Guided or Freeform (owner request 2026-12-11).
+  startChoice: {
+    pageTitle: "Start a report · Atlas Studio",
+    eyebrow: "Workspace",
+    title: "How do you want to build your report?",
+    intro: "Pick a way to start. You can switch to the canvas at any time.",
+    guided: {
+      title: "Guided",
+      body: "Answer a few questions and Atlas proposes the report for you.",
+      points: ["What the report explains and who reads it", "Scope, period and sources", "A proposed structure to review"],
+      action: "Start guided",
+    },
+    freeform: {
+      title: "Freeform",
+      body: "Describe what you need in a chat and shape the report your own way.",
+      points: ["Ask questions and explore the data", "Add widgets as you go", "Open the canvas when you are ready"],
+      action: "Open the chat",
+    },
+    skip: "Go straight to the canvas",
+  },
   guidedFlow: {
     pageTitle: "Guided report · Atlas Studio",
     eyebrow: "Guided report",
     trackerLabel: "Guided report progress",
-    stepNames: ["Report", "Reader", "Scope", "Sources"] as const,
+    stepNames: ["Report", "Audience", "Scope", "Sources", "Template", "Layout"] as const,
     steps: {
       report: {
-        title: "Start with the report",
-        intro: "Say what the report should explain and what kind of report it is.",
+        title: "Describe the report",
+        intro: "State the question the report should answer and select the type of report required.",
       },
       reader: {
-        title: "Who it is for",
-        intro: "Choose who you write as, who will read it, and the tone that suits them.",
+        title: "Define the audience",
+        intro: "Specify the author's role, the intended readers, and the appropriate tone and length.",
       },
       scope: {
-        title: "What it covers",
-        intro: "Pick the economies and the years. With no economy chosen, it covers all of them.",
+        title: "Set the scope",
+        intro: "Select the economies, the period and the indicators to be covered. If no economy is selected, the report covers all economies.",
       },
       sources: {
-        title: "Where it draws from",
-        intro: "Turn on the sources the report may use. Then build it: its proposed pages open on the canvas.",
+        title: "Select the data sources",
+        intro: "Enable the sources on which the report may draw.",
+      },
+      template: {
+        title: "Select the page templates",
+        intro: "The suggested templates are based on your answers and are already selected. Their widgets are placed in the report in the order selected.",
+      },
+      layout: {
+        title: "Select the page layout",
+        intro: "Choose the size of the widgets, then how many fit on a page. Each page is filled before the next one starts.",
       },
     },
+    templatesSuggested: "Suggested for your report",
+    templatesOther: "Other templates",
+    templatesError: "Select at least one page template.",
+    templatesChosen: (n: number) => (n === 1 ? "1 template selected" : `${n} templates selected`),
+    templateOrder: (n: number) => `No. ${n}`,
+    widgetSize: "Size of the widgets",
+    widgetSizes: {
+      third: { title: "Small", meta: "A third of the page width" },
+      half: { title: "Medium", meta: "Half of the page width" },
+      full: { title: "Large", meta: "The full page width" },
+    } satisfies Record<WidgetSize, { title: string; meta: string }>,
+    perPage: "Widgets on each page",
+    perPageTitle: (n: number) => `${n} per page`,
+    arrangement: (rows: number, across: number) => (across === 1 ? `${rows} rows, one in each` : `${rows} rows of ${across}`),
+    summary: (pages: string, widgets: string, cost: string) =>
+      `Your report will contain ${pages} and ${widgets}. Estimated cost: ${cost} (sample rates).`,
+    // SAMPLE text of a report made from a full request (R-37): it restates the request, no figures.
+    text: {
+      introduction: (c: ReportTextContext, first: boolean) => ({
+        title: first && c.request ? c.request : "Overview",
+        body: `This ${c.type || "report"} covers ${c.economies || "all economies"}${c.period ? ` for the period ${c.period}` : ""}${c.indicators ? `. It presents the following indicators: ${c.indicators}` : ""}${c.audience ? `. It has been prepared for the following audience: ${c.audience}` : ""}.`,
+      }),
+      findings: (c: ReportTextContext) => ({
+        title: "Key findings",
+        body: `This section will summarise the principal changes observed in ${c.economies || "the selected economies"}${c.period ? ` over the period ${c.period}` : ""}. Sample text, pending verified data.`,
+      }),
+      notes: (c: ReportTextContext) => ({
+        title: "Notes and sources",
+        body: `Sources selected for this report: ${c.sources}. The figures shown are sample data and should not be cited.`,
+      }),
+    },
     finish: "Build the report",
+    building: "Building the report…",
     // The home page's section around the embedded flow.
     homeTitle: "Build a report step by step",
-    homeIntro: "Answer four short steps here, and the report's proposed pages open on the canvas.",
+    homeIntro: "Complete six short steps, and the finished report opens on the canvas.",
     // In the New report form: the way to the flow.
     openFlow: "Answer step by step",
   },
@@ -545,6 +624,7 @@ export const messages = {
     stepOf: (step: number, total: number) => `Step ${step} of ${total}`,
     stepNumber: (step: number) => `Step ${step}`,
     stepDone: (step: number) => `Step ${step}, done`,
+    stepReturn: (step: number) => `Step ${step}, done, go back to it`,
     stepCurrent: (step: number) => `Step ${step}, current`,
     /** The tracker's step names, shown in capitals under each step (owner request 2026-12-10). */
     stepNames: ["Who", "Where", "Lens", "View"] as const,
@@ -619,6 +699,7 @@ export const messages = {
     },
     viewError: "Choose a view to continue.",
     finish: "Show my story",
+    finishing: "Opening your story…",
   },
   // The workspace bar's lens, builder and theme controls (owner request 2026-12-10).
   workspaceBar: {
@@ -633,6 +714,8 @@ export const messages = {
     reportBuilder: "Workspace",
     theme: "Colour theme",
     themes: { ocean: "Ocean (Entity Bank blue)", forest: "Forest", plum: "Plum" },
+    mode: "Light or dark",
+    modes: { light: "Light mode", dark: "Dark mode" },
   },
   // The In depth view's left menu and its full-screen sections (owner request 2026-12-10).
   depth: {
@@ -897,6 +980,7 @@ export const messages = {
     tabAgent: "Agent",
     newChat: "New chat",
     searchChats: "Search chats",
+    searchShort: "Search",
     groupLabel: "Group chats",
     byDocument: "By document",
     recent: "Recent",
@@ -911,6 +995,7 @@ export const messages = {
     restore: "Restore",
     remove: "Delete",
     actionFor: (action: string, title: string) => `${action}: ${title}`,
+    chatActions: (title: string) => `Actions for ${title}`,
     moveLabel: "Document for this chat",
     clear: "Clear messages",
     download: "Download transcript",
@@ -918,32 +1003,109 @@ export const messages = {
     deleted: "Chat deleted.",
     undo: "Undo",
     dismiss: "Dismiss",
-    welcome: "What would you like to find out?",
-    welcomeBody: "Pick a starting point or type a question.",
+    welcome: "Which data would you like to explore?",
+    // The chat page's headline, drawn like the landing hero: the key words in a pill.
+    welcomeEyebrow: "Document chat",
+    writing: "Preparing a response…",
+    reading: "Reading the file…",
+    readingFile: (name: string) => `Reading ${name}…`,
+    welcomeLead: "Which data would you like to",
+    welcomeAccent: "explore?",
+    welcomeBody: "Describe the data you require, or select a starting point. The assistant asks for the economies, indicators and years, then answers with data and visuals that you can add to your report.",
     prompts: [
-      { title: "Group findings by section", text: "Organize the notes under Introduction, Key findings and Data sources." },
-      { title: "Extract indicators", text: "List the indicators, units and years mentioned in this document." },
-      { title: "Compare documents", text: "Compare the figures in this document with the other documents." },
+      { title: "Prepare a country profile", text: "Prepare a country profile of Kenya from 2019 to 2023, covering GDP growth and inflation." },
+      { title: "Explore a topic", text: "Prepare a report on health." },
+      { title: "Compare economies", text: "Compare income per person in Kenya, Uganda and Rwanda since 2015." },
     ],
     you: "You said",
     inputLabel: "Message",
-    inputPlaceholder: "Ask about your documents",
+    inputPlaceholder: "Describe the data you require",
     inputHint: "Enter sends, Shift+Enter adds a line.",
     send: "Send",
     stop: "Stop",
     copy: "Copy",
-    copied: "Answer copied.",
-    copyFailed: "Could not copy. Select the text and copy it.",
+    copied: "Response copied.",
+    copyFailed: "The response could not be copied. Select the text and copy it manually.",
     retry: "Try again",
     sources: "Sources",
     sourceLine: (name: string) => `Source: ${name}. Sample data.`,
     verified: "Verified (sample)",
-    found: (n: number) =>
-      n === 1 ? "I found 1 matching passage for your question." : `I found ${n} matching passages for your question.`,
-    notFound: "I found no passage that matches. Try other keywords, or add a document.",
+    // The reply outlines the report it would build (reviewer feedback 2026-12-12). **x** is bold, and
+    // a line that starts with a number is a step (features/chat/ReplyText).
+    // The questions asked while the request is incomplete (owner request 2026-12-12). **x** is bold, and
+    // a line that starts with a number is a step (features/chat/ReplyText).
+    plan: {
+      yearsAvailable: (years: string) => `Data are available for ${years}.`,
+      // While the request is incomplete: what is known, and the next question (owner request 2026-12-12).
+      topics: { economies: "Economies", indicators: "Indicators", period: "Period" },
+      needed: "To find the data, I need to confirm three details:",
+      gathered: "Thank you. The request so far is as follows:",
+      unclear: (topic: string) => `I could not identify the ${topic} in your reply. The request so far is as follows:`,
+      fact: (topic: string, value: string) => `**${topic}:** ${value || "to be confirmed"}`,
+      questions: {
+        economies: "Which economies should the data cover?",
+        indicators: "Which indicators do you need?",
+        period: "Which years should the data cover?",
+      },
+      answerHint: "Select from the suggestions, or type your own answer.",
+      suggestionsLabel: "Suggested answers",
+      submitAnswer: "Continue",
+      chooseForMe: "Choose for me",
+      /** The report's request, from the answers: "GDP growth in Kenya, 2019 to 2023". */
+      request: (facts: { economies: string; indicators: string; period: string }) =>
+        `${facts.indicators} in ${facts.economies}, ${facts.period}`,
+    },
+    // The answer, with its data as widgets.
+    answer: {
+      opening: (facts: { economies: string; indicators: string; period: string }, widgets: string) =>
+        `Here is the data you asked for: **${facts.indicators}** in **${facts.economies}**, ${facts.period}, shown in ${widgets}.`,
+      updated: (facts: { economies: string; indicators: string; period: string }, widgets: string) =>
+        `I have updated the data: **${facts.indicators}** in **${facts.economies}**, ${facts.period}, shown in ${widgets}.`,
+      limited: (available: string) => `Data are available only for ${available}, so the period was adjusted.`,
+      assumed: (topics: string) => `As you left the choice to me, I have suggested the following: ${topics}.`,
+      fromReport: (topics: string) => `I used the ${topics} of the report beside this chat. Name others to change them.`,
+      sources: (sources: string, document: string | null, passages: number) => {
+        const found =
+          passages === 0
+            ? "no passage relevant to your request was found"
+            : `${passages === 1 ? "one relevant passage was" : `${passages} relevant passages were`} found and ${passages === 1 ? "is" : "are"} quoted below`;
+        return `Sources: ${sources}. In ${document ?? "the available documents"}, ${found}.`;
+      },
+      closing: "Add the widgets you need to your report, or ask for other data.",
+      widgetTitle: (indicator: string, visual: string) => `${indicator}: ${visual.toLowerCase()}`,
+      listLabel: "Widgets in this response",
+      followUps: "Suggested requests",
+      prompts: ["Show it on a map", "Show it in a table", "Show the trend over time"],
+    },
+    report: {
+      add: "Add to report",
+      addLabel: (widget: string) => `Add to report: ${widget}`,
+      addAll: "Add all to report",
+      choose: "Which report?",
+      newReport: "New report",
+      added: (report: string) => `Added to “${report}”`,
+      addAnother: "Add to another report",
+      view: "View report",
+      viewOf: (widget: string) => `View report with ${widget}`,
+      announceAdded: (widgets: string, report: string) => `${widgets} added to “${report}”.`,
+      reply: {
+        view: "Your report is open beside this chat. You can continue to ask for data and add it to the report.",
+        edit: "You can edit the report in the workspace. This chat stays open beside it.",
+      },
+      none: "There is no report yet. Ask for data, then add a widget to start one.",
+      label: "Report",
+      beside: "Ask for data to add to this report. Its economies and years are used unless you name others.",
+      picker: "Report shown",
+      edit: "Edit in the workspace",
+      close: "Close the report",
+      back: "Back to the chat",
+      empty: "This report has no widgets yet. Add one from the chat.",
+      page: (page: number, total: number) => `Page ${page} of ${total}`,
+      open: "Show the report",
+    },
     stoppedEmpty: "Stopped before any text.",
     stoppedNote: "Stopped",
-    replyReady: "Reply ready.",
+    replyReady: "Response ready.",
     upload: "Upload document",
     uploadType: "Use a TXT, MD, CSV, JSON or PDF file.",
     uploadSize: "That file is over 2 MB. Choose a smaller one.",
@@ -1186,21 +1348,21 @@ export const messages = {
     openLabel: "View the report as JSON",
     title: "Report JSON",
     description:
-      "The report as route, page, section and widget. It updates as soon as a widget changes.",
+      "The structured definition of this report: route, page, section and widget. It is updated whenever the report changes.",
     counts: (pages: number, sections: number, widgets: number) =>
       `${pages} ${pages === 1 ? "page" : "pages"} · ${sections} ${sections === 1 ? "section" : "sections"} · ${widgets} ${widgets === 1 ? "widget" : "widgets"}`,
     copy: "Copy",
     copied: "JSON copied to the clipboard.",
-    copyFailed: "Could not copy. Select the text and copy it instead.",
+    copyFailed: "The JSON could not be copied. Select the text and copy it manually.",
     download: "Download .json",
     downloaded: (name: string) => `Downloaded ${name}.`,
     close: "Close the report JSON",
     codeLabel: "Report JSON",
-    empty: "No widgets yet. The JSON fills in as you add them.",
+    empty: "The report contains no widgets. The JSON is populated as widgets are added.",
     routeTitle: "Workspace",
     page: (n: number) => `Page ${n}`,
     canvas: "Canvas",
-    row: (n: number) => `Row ${n}`,
+    row: (n: number) => `Section ${n}`,
     untitledReport: "Untitled report",
   },
   export: {
@@ -1210,7 +1372,7 @@ export const messages = {
       pdf: { label: "PDF", hint: "Print-ready, with cover, contents, header and footer" },
       docx: { label: "Word (.docx)", hint: "Editable document, same cover, contents, header and footer" },
       pptx: { label: "PowerPoint (.pptx)", hint: "Title slide, contents, one slide per widget" },
-      html: { label: "Web page (.html)", hint: "One self-contained page with contents links, for sharing or a website" },
+      html: { label: "HTML (.html)", hint: "One self-contained web page with contents links, for sharing or a website" },
     },
     working: (format: string) => `Preparing the ${format} file…`,
     done: (file: string) => `${file} is downloaded.`,
@@ -1267,6 +1429,11 @@ export const messages = {
     announceRestoredMany: (widgets: string) => `Restored ${widgets}`,
     undo: "Undo",
     announceRestored: (title: string) => `Restored ${title}`,
+  },
+  // Loading states (owner request 2026-12-11).
+  loading: {
+    page: "Loading the page…",
+    app: "Loading Atlas Studio…",
   },
   palette: {
     backHome: "Back to home",
@@ -1353,8 +1520,6 @@ export const messages = {
     } satisfies Record<ErrorKind, string>,
   },
   properties: {
-    placedHint: "This widget was placed by hand in the report, so it stays where you put it. Others arrange around it.",
-    resetPlacement: "Return to automatic placement",
     fieldWidth: "Width",
     fieldHeight: "Height",
     fieldDimensionsHint: (min: number, max: number, minH: number, maxH: number) =>
@@ -1437,6 +1602,11 @@ export const messages = {
     proposedBody: "No data yet. Select Generate to fill it in. You can still move, resize or delete it.",
     // The one line an empty widget shows (owner request 2026-12-10).
     proposedEmpty: "No data selected",
+    // A data widget whose rows are all gone (owner copy 2026-12-12). `kind` is the widget type.
+    noData: (query: string, kind: string) =>
+      query ? `There is no existing data for “${query}” in the ${kind}.` : `There is no existing data in the ${kind}.`,
+    crashed: "This widget could not be displayed. The rest of the report is not affected.",
+    crashedRetry: "Retry",
     edit: (title: string) => `Edit: ${title}`,
     editing: "Editing",
     doneEditing: (title: string) => `Done editing: ${title}`,
@@ -1613,7 +1783,6 @@ export const messages = {
     yHeader: "Y",
     tableCaption: (title: string) => `Data table for ${title}`,
     statPeriod: (period: string) => `Period: ${period}`,
-    statEmpty: "No value yet. Add a row in the properties.",
     statsMore: (count: number) => `${count} more in the table view`,
     mapLabel: (title: string) => `${title}: world map`,
     mapLoading: "Loading the map…",

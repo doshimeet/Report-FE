@@ -4,13 +4,10 @@
 import { create } from "zustand";
 
 import { applyPresetSizes, getPageLayout, type PageLayoutId } from "@/atlas/domain/page-layout";
-import { convertOrientation, type PageOrientation } from "@/atlas/domain/layout";
+import type { PageOrientation } from "@/atlas/domain/layout";
 import { anatomyAfterEdit, withAnatomy } from "@/atlas/domain/widget-anatomy";
 import {
-  PAGE_WIDTH,
-  WIDGET_GAP,
-  WIDGET_HEIGHT,
-  WIDGET_WIDTH,
+  withInstanceIds,
   type Point,
   type WidgetModel,
   type WidgetPatch,
@@ -19,13 +16,20 @@ import { useSessionStore } from "@/atlas/state/session-store";
 
 // Every widget that enters the draft gets its anatomy (design 6.3): created by the signed-in person,
 // now, at a first version. A widget that already has one keeps it. The version id is SIMULATED in
-// the browser until the server mints widget versions.
-function stamp(widgets: WidgetModel[]): WidgetModel[] {
+// the browser until the server mints widget versions. It also gets its readable id in the report;
+// `taken` are the widgets already there.
+function stamp(widgets: WidgetModel[], taken: readonly WidgetModel[] = []): WidgetModel[] {
   const user = useSessionStore.getState().user;
   const createdBy = user ? { id: user.id, name: user.name } : null;
   const now = new Date().toISOString();
-  return widgets.map((w) => withAnatomy(w, createdBy, now, crypto.randomUUID()));
+  return withInstanceIds(widgets, taken).map((w) => withAnatomy(w, createdBy, now, crypto.randomUUID()));
 }
+
+/** Every widget whose readable id is in use: the report's, and the deleted ones Undo can bring back. */
+const inUse = (state: Pick<DraftState, "widgets" | "removed">) => [
+  ...state.widgets,
+  ...(state.removed ?? []).map((entry) => entry.widget),
+];
 
 interface DraftState {
   widgets: WidgetModel[];
@@ -40,28 +44,22 @@ interface DraftState {
    *  fact of the report, so it is draft state, not view state (R-30). */
   minPages: number;
   /** How the report's pages are turned: horizontal or vertical. A layout fact of the report, so it is
-   *  draft state (R-30). Changing it re-expresses the placed widgets (see `convertOrientation`). */
+   *  draft state (R-30). */
   orientation: PageOrientation;
   setOrientation: (orientation: PageOrientation) => void;
   setMinPages: (count: number) => void;
-  /** A layout change (R-14). Replaces the widgets (same ones, new order and placements) and the number
-   *  of pages kept, used when whole pages are reordered. */
+  /** A layout change (R-14). Replaces the widgets (same ones, new order or sizes) and the number
+   *  of pages kept, used by a resize and when whole pages are reordered. */
   setPages: (widgets: WidgetModel[], minPages: number) => void;
   /** A layout change (R-14). Rewrites the sizes of just these widgets (one page) from the preset's
-   *  slots, in the order given, and pins each in its place on that page (`baseY` is the top of the
-   *  page in report space), so they stay on the page. A widget that no longer fits the page is left
-   *  to flow. Custom sizes are cleared. The report-level preset and every other widget are left as
-   *  they are. */
-  applyLayoutToWidgets: (
-    ids: string[],
-    id: PageLayoutId,
-    baseY: number,
-    contentHeight: number
-  ) => void;
+   *  slots, in the order given. Custom sizes are cleared. The report-level preset and every other
+   *  widget are left as they are. */
+  applyLayoutToWidgets: (ids: string[], id: PageLayoutId) => void;
   /** Puts the report content in place once the report is ready (the sample report, until a
    *  generator exists). */
   loadWidgets: (widgets: WidgetModel[]) => void;
-  addWidget: (widget: WidgetModel) => void;
+  /** `index`: its place in the report order; absent, the end. */
+  addWidget: (widget: WidgetModel, index?: number) => void;
   /** A layout change (R-14). Appends a template's widgets in order and switches the page layout off,
    *  because the template carries its own arrangement. */
   addPageWidgets: (widgets: WidgetModel[]) => void;
@@ -74,9 +72,9 @@ interface DraftState {
   /** A layout change (R-14). Moves one widget in the report order to just before `beforeId` (the
    *  end when null), which is how a drag and drop in a report mode lands. Page breaks keep the page
    *  structure: a widget that started a page hands the break to the widget after it, and a widget
-   *  dropped in front of a page's first widget becomes that page's first widget. Returns whether
-   *  anything moved. */
-  moveWidgetBefore: (id: string, beforeId: string | null) => boolean;
+   *  dropped in front of a page's first widget becomes that page's first widget. `startsPage`: it was
+   *  dropped on a blank page at the end, so it starts that page. Returns whether anything moved. */
+  moveWidgetBefore: (id: string, beforeId: string | null, startsPage?: boolean) => boolean;
   /** A layout change (R-14): never creates a version, never touches content. */
   setWidgetHidden: (id: string, hidden: boolean) => void;
   /** The last delete (one widget, or every widget of a page) and where each sat, so it can be
@@ -95,39 +93,16 @@ export const useDraftStore = create<DraftState>()((set, get) => ({
   // A new report starts on vertical (portrait) pages (owner request 2026-12-09). The Horizontal /
   // Vertical switch in the sub-bar still turns them.
   orientation: "portrait",
-  setOrientation: (orientation) =>
-    set((state) =>
-      state.orientation === orientation
-        ? state
-        : { orientation, widgets: convertOrientation(state.widgets, state.orientation, orientation) }
-    ),
+  setOrientation: (orientation) => set({ orientation }),
   setMinPages: (count) => set({ minPages: Math.max(0, count) }),
   setPages: (widgets, minPages) => set({ widgets: stamp(widgets), minPages: Math.max(0, minPages) }),
-  applyLayoutToWidgets: (ids, id, baseY, contentHeight) =>
+  applyLayoutToWidgets: (ids, id) =>
     set((state) => {
       const preset = getPageLayout(id);
       if (!preset) return state;
       const wanted = new Set(ids);
-      const subset = state.widgets.filter((w) => wanted.has(w.id));
-      // Sizes from the slots, then pack them in rows on the page, top to bottom.
-      const sized = applyPresetSizes(subset, preset);
-      const updated = new Map<string, WidgetModel>();
-      let x = 0;
-      let y = 0;
-      let full = false;
-      for (const widget of sized) {
-        const width = WIDGET_WIDTH[widget.size];
-        if (x > 0 && x + width > PAGE_WIDTH + 0.001) {
-          x = 0;
-          y += WIDGET_HEIGHT + WIDGET_GAP;
-        }
-        if (y + WIDGET_HEIGHT > contentHeight) full = true;
-        updated.set(widget.id, {
-          ...widget,
-          placement: full ? undefined : { x, y: baseY + y },
-        });
-        x += width + WIDGET_GAP;
-      }
+      const sized = applyPresetSizes(state.widgets.filter((w) => wanted.has(w.id)), preset);
+      const updated = new Map(sized.map((widget) => [widget.id, widget]));
       return { widgets: state.widgets.map((w) => updated.get(w.id) ?? w) };
     }),
   applyPageLayout: (id) =>
@@ -138,9 +113,10 @@ export const useDraftStore = create<DraftState>()((set, get) => ({
         : { pageLayoutId: null };
     }),
   loadWidgets: (widgets) => set({ widgets: stamp(widgets), pageLayoutId: null, minPages: 0 }),
-  addWidget: (widget) => set((state) => ({ widgets: [...state.widgets, ...stamp([widget])] })),
+  addWidget: (widget, index) =>
+    set((state) => ({ widgets: state.widgets.toSpliced(index ?? state.widgets.length, 0, ...stamp([widget], inUse(state))) })),
   addPageWidgets: (added) =>
-    set((state) => ({ widgets: [...state.widgets, ...stamp(added)], pageLayoutId: null })),
+    set((state) => ({ widgets: [...state.widgets, ...stamp(added, inUse(state))], pageLayoutId: null })),
   updateWidget: (id, patch) =>
     set((state) => ({
       widgets: state.widgets.map((w) => {
@@ -171,7 +147,7 @@ export const useDraftStore = create<DraftState>()((set, get) => ({
     set({ widgets: next });
     return true;
   },
-  moveWidgetBefore: (id, beforeId) => {
+  moveWidgetBefore: (id, beforeId, startsPage = false) => {
     const { widgets } = get();
     const from = widgets.findIndex((w) => w.id === id);
     if (from === -1 || id === beforeId) return false;
@@ -180,14 +156,14 @@ export const useDraftStore = create<DraftState>()((set, get) => ({
     const insertAt = beforeId === null ? rest.length : rest.findIndex((w) => w.id === beforeId);
     if (insertAt === -1) return false;
     // Dropped where it already was: nothing to do.
-    if (insertAt === from) return false;
+    if (insertAt === from && !startsPage) return false;
     // A page-starting widget leaves: the widget after it starts the page now (not for the first
     // widget of the report, whose flag has no effect).
     const following = widgets[from + 1];
     if (moved.pageBreakBefore && from > 0 && following) {
       rest = rest.map((w) => (w.id === following.id ? { ...w, pageBreakBefore: true } : w));
     }
-    let placed: WidgetModel = { ...moved, pageBreakBefore: undefined };
+    let placed: WidgetModel = { ...moved, pageBreakBefore: startsPage || undefined, rowBreakBefore: undefined };
     const target = rest[insertAt];
     if (target?.pageBreakBefore) {
       // In front of a page's first widget: the moved widget takes over the start of that page.

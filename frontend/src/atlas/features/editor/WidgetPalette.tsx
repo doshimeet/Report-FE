@@ -38,7 +38,7 @@ export function WidgetPalette({
               onClick={() => onAdd(kind)}
               className={`group flex w-full cursor-grab flex-col items-center gap-1.5 rounded-xl border border-border bg-card p-3 text-center transition-all hover:border-primary hover:bg-tint-hover active:cursor-grabbing ${FOCUS}`}
             >
-              <span className="grid size-9 place-items-center rounded-[10px] bg-tint text-primary group-hover:bg-primary group-hover:text-white">
+              <span className="grid size-9 place-items-center rounded-[10px] bg-tint text-primary group-hover:bg-primary group-hover:text-primary-foreground">
                 <Icon aria-hidden className="size-4" />
               </span>
               <span className="text-xs font-semibold text-ink">{label}</span>

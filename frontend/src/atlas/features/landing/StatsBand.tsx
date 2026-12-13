@@ -8,7 +8,7 @@ const m = messages.landing.stats;
 // and the band says so (R-37). Contrast on the brand blue #004370: white 10.3:1, white/80 7.0:1.
 export function StatsBand() {
   return (
-    <section aria-labelledby="landing-stats-title" className="bg-primary text-white">
+    <section aria-labelledby="landing-stats-title" className="bg-primary text-white dark:bg-navy-2">
       <div className="mx-auto flex max-w-[75rem] flex-col gap-8 px-4 py-16 sm:px-6">
         <Reveal className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
           <h2 id="landing-stats-title" className="text-2xl font-bold tracking-[-0.01em]">

@@ -53,7 +53,7 @@ const COLOR_CLASS: Record<TextColor, string> = {
   ink: "text-ink",
   muted: "text-ink-muted",
   primary: "text-primary",
-  navy: "text-navy",
+  navy: "text-navy dark:text-ink-heading",
 };
 const SWATCH_CLASS: Record<TextColor, string> = {
   ink: "bg-ink",
@@ -288,7 +288,7 @@ function ToolButton({
       onClick={onClick}
       className={cn(
         "grid size-8 place-items-center rounded-full text-ink-muted transition-colors hover:bg-accent hover:text-ink",
-        pressed && "bg-navy text-white hover:bg-navy hover:text-white",
+        pressed && "bg-chosen text-white hover:bg-chosen hover:text-white",
         FOCUS,
       )}
     >

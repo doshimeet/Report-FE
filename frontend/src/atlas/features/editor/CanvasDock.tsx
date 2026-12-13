@@ -214,7 +214,7 @@ export function CanvasDock({
               aria-describedby={run.describedBy}
               onClick={onGenerate}
               className={cn(
-                "inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-gradient-to-r from-navy to-primary px-3.5 py-1.5 text-xs font-medium text-white shadow-sm ring-2 ring-primary/30 transition-all hover:opacity-90 active:scale-95",
+                "inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-gradient-to-r from-navy to-primary dark:from-chosen dark:to-chosen px-3.5 py-1.5 text-xs font-medium text-white shadow-sm ring-2 ring-primary/30 transition-all hover:opacity-90 active:scale-95",
                 FOCUS,
                 run.blocked && "opacity-80"
               )}

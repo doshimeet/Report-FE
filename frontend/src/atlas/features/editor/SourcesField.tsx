@@ -3,10 +3,15 @@ import { messages } from "@/atlas/platform/messages";
 
 const r = messages.request;
 
-const FOCUS =
-  "focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-ring";
 const LABEL = "text-[0.8125rem] font-semibold text-ink-muted";
-const BOX = `size-5 shrink-0 accent-[var(--primary)] ${FOCUS}`;
+// Each source is as wide as its name, side by side (owner request 2026-12-12: not full-width rows). One
+// that is on is filled, with no tick. The native
+// checkbox stays underneath for the keyboard and the state.
+const ROW =
+  "inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-full border px-4 py-1.5 text-[0.9375rem] transition-colors " +
+  "peer-focus-visible:outline-2 peer-focus-visible:outline-solid peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ring";
+const rowLook = (on: boolean) =>
+  `${ROW} ${on ? "border-chosen bg-chosen font-semibold text-white" : "border-line-strong/60 bg-card hover:bg-tint-hover"}`;
 
 // Presentational (R-27). J1 step 2: which sources the report may draw on, and whether it is meant
 // for external publishing. Native checkboxes in fieldsets, so every control has its label and the
@@ -46,24 +51,30 @@ export function SourcesField({
         <p id={hintId} className="text-[0.8125rem] leading-5 text-ink-muted">
           {r.sourcesHint}
         </p>
+        <div className="flex flex-wrap gap-2">
         {SOURCES.map((source) => {
           const id = `${idPrefix}-source-${source.id}`;
           return (
-            <label key={source.id} htmlFor={id} className="flex min-h-11 items-center gap-3 text-base">
+            <label key={source.id} htmlFor={id} className="relative inline-flex w-fit">
               <input
                 id={id}
                 type="checkbox"
                 checked={chosen.includes(source.id)}
                 onChange={(event) => toggle(source.id, event.target.checked)}
-                className={BOX}
+                className="peer sr-only"
               />
-              <span className="flex-1">{source.label}</span>
-              <span className="rounded-full border border-line px-2 py-0.5 text-xs font-semibold text-ink-muted">
-                {r.sourceAccess[source.access]}
+              <span className={rowLook(chosen.includes(source.id))}>
+                {source.label}
+                <span
+                  className={`rounded-full border px-2 py-0.5 text-xs font-semibold ${chosen.includes(source.id) ? "border-white/60" : "border-line text-ink-muted"}`}
+                >
+                  {r.sourceAccess[source.access]}
+                </span>
               </span>
             </label>
           );
         })}
+        </div>
         {error ? (
           <p id={errorId} className="text-sm font-semibold text-error">
             {r.sourcesError}
@@ -72,16 +83,16 @@ export function SourcesField({
       </fieldset>
 
       <div className="flex flex-col gap-1">
-        <label htmlFor={`${idPrefix}-external`} className="flex min-h-11 items-center gap-3 text-base font-semibold">
+        <label htmlFor={`${idPrefix}-external`} className="relative inline-flex w-fit">
           <input
             id={`${idPrefix}-external`}
             type="checkbox"
             checked={values.externalPublishing ?? false}
             onChange={(event) => onChange("externalPublishing", event.target.checked)}
             aria-describedby={blocking.length > 0 ? `${idPrefix}-external-hint ${blockedId}` : `${idPrefix}-external-hint`}
-            className={BOX}
+            className="peer sr-only"
           />
-          {r.external}
+          <span className={rowLook(values.externalPublishing ?? false)}>{r.external}</span>
         </label>
         <p id={`${idPrefix}-external-hint`} className="text-[0.8125rem] leading-5 text-ink-muted">
           {r.externalHint}

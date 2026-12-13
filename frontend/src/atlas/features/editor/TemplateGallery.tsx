@@ -78,7 +78,7 @@ export function TemplateGallery({
               onClick={() => setCategory(id)}
               className={cn(
                 "inline-flex h-8 items-center rounded-full border px-3 text-xs",
-                on ? "border-navy bg-navy font-bold text-white" : "border-line bg-card font-medium text-ink hover:bg-tint-hover",
+                on ? "border-chosen bg-chosen font-bold text-white" : "border-line bg-card font-medium text-ink hover:bg-tint-hover",
                 FOCUS
               )}
             >

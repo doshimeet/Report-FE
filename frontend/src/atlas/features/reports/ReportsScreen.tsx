@@ -13,6 +13,7 @@ import { messages } from "@/atlas/platform/messages";
 import { useDraftStore } from "@/atlas/state/draft-store";
 import { useFinaliseStore, type FinalVersion } from "@/atlas/state/finalise-store";
 import { useGenerationStore } from "@/atlas/state/generation-store";
+import { openReport, openVersion, removeReport, useReportList } from "@/atlas/state/reports-store";
 import { useRequestStore } from "@/atlas/state/request-store";
 import { Button } from "@/components/ui/button";
 import { ROUTES } from "@/atlas/platform/routes";
@@ -32,13 +33,11 @@ function requestLine(fields: FinalVersion["request"]): string {
 export function ReportsScreen() {
   const router = useRouter();
   const widgets = useDraftStore((state) => state.widgets);
-  const loadWidgets = useDraftStore((state) => state.loadWidgets);
   const created = useRequestStore((state) => state.created);
   const fields = useRequestStore((state) => state.fields);
-  const create = useRequestStore((state) => state.create);
-  const setField = useRequestStore((state) => state.setField);
+  const reportId = useRequestStore((state) => state.reportId);
+  const others = useReportList().filter((report) => !report.open);
   const stages = useGenerationStore((state) => state.stages);
-  const clearStages = useGenerationStore((state) => state.clear);
   const versions = useFinaliseStore((state) => state.versions);
   const ready = useFinaliseStore((state) => state.ready);
 
@@ -50,14 +49,9 @@ export function ReportsScreen() {
   const running = counts.total > 0 && !counts.finished;
   const newestFirst = [...versions].reverse();
 
-  function openVersion(version: FinalVersion) {
-    if (hasDraft && !window.confirm(m.replaceConfirm)) return;
-    loadWidgets(version.widgets);
-    (Object.keys(version.request) as (keyof typeof version.request)[]).forEach((key) =>
-      setField(key, version.request[key])
-    );
-    create();
-    clearStages();
+  function open(version: FinalVersion) {
+    // The version is what the canvas holds already: it only has to be shown.
+    if (!(matchesLatest && version === latest && version.reportId === reportId)) openVersion(version);
     void router.push(ROUTES.workspace);
   }
 
@@ -110,6 +104,51 @@ export function ReportsScreen() {
               )}
             </section>
 
+            {/* The reports put aside for the open one (state/reports-store.ts). */}
+            {others.length > 0 ? (
+              <section aria-labelledby="reports-others" className="flex flex-col gap-2">
+                <h2 id="reports-others" className="text-lg font-semibold text-ink-heading">
+                  {m.othersHeading}
+                </h2>
+                <ul className="flex flex-col gap-2">
+                  {others.map((report) => (
+                    <li key={report.id} className="flex flex-wrap items-center gap-3 rounded-lg border border-dashed border-border bg-card p-4">
+                      <FilePen aria-hidden className="size-5 shrink-0 text-ink-muted" />
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate font-semibold text-ink-heading">{report.title}</p>
+                        <p className="text-sm text-ink-muted">{messages.layout.widgets(report.widgetIds.length)}</p>
+                      </div>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="ghost"
+                        aria-label={m.deleteLabel(report.title)}
+                        className={FOCUS}
+                        onClick={() => {
+                          if (window.confirm(m.deleteConfirm(report.title))) removeReport(report.id);
+                        }}
+                      >
+                        {m.delete}
+                      </Button>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        aria-label={m.openLabel(report.title)}
+                        className={FOCUS}
+                        onClick={() => {
+                          openReport(report.id);
+                          void router.push(ROUTES.workspace);
+                        }}
+                      >
+                        {m.open}
+                      </Button>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            ) : null}
+
             <section aria-labelledby="reports-final" className="flex flex-col gap-2">
               <h2 id="reports-final" className="text-lg font-semibold text-ink-heading">
                 {m.finalHeading}
@@ -140,7 +179,7 @@ export function ReportsScreen() {
                         variant="outline"
                         aria-label={m.openLabel(m.version(v.number))}
                         className={FOCUS}
-                        onClick={() => openVersion(v)}
+                        onClick={() => open(v)}
                       >
                         {m.open}
                       </Button>

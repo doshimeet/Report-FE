@@ -75,6 +75,7 @@ const ALIASES: Record<string, string> = {
   us: "USA",
   "united states of america": "USA",
   uk: "GBR",
+  uae: "ARE",
   britain: "GBR",
   "great britain": "GBR",
   russia: "RUS",
@@ -112,6 +113,31 @@ function economy(code: string): SampleEconomy {
   return { code, name: tile ? nameOf(tile.iso2, code) : code };
 }
 
+// Short forms are read only in capitals: "us" and "car" are ordinary words.
+const SHORT_FORMS = /\b(USA|US|UK|DRC|UAE)\b/g;
+
+let NAME_PATTERN: RegExp | null = null;
+function namePattern(): RegExp {
+  // Longest first, so "South Sudan" is not also read as "Sudan". A final n or s allows "Kenyan" and
+  // "Kenya's".
+  const names = [...nameIndex().keys()].filter((name) => name.length > 3).sort((a, b) => b.length - a.length);
+  NAME_PATTERN ??= new RegExp(`(?<![\\p{L}])(${names.map(escape).join("|")})(?:ns?|'s|’s)?(?![\\p{L}])`, "giu");
+  return NAME_PATTERN;
+}
+
+/** The economies a text names, in its own order, so the first one named leads the report. */
+function codesIn(text: string): string[] {
+  const index = nameIndex();
+  return [...text.matchAll(namePattern()), ...text.matchAll(SHORT_FORMS)]
+    .sort((a, b) => a.index - b.index)
+    .flatMap((match) => index.get(match[1].toLowerCase()) ?? []);
+}
+
+/** The names of the economies a text mentions, each once. */
+export function economiesIn(text: string): string[] {
+  return [...new Set(codesIn(text))].slice(0, 8).map((code) => economy(code).name);
+}
+
 /** The economies a request names: from its economies field, else names found in its text. */
 export function resolveSampleEconomies(fields: Pick<RequestFields, "economies" | "request">): SampleEconomy[] {
   const index = nameIndex();
@@ -124,12 +150,7 @@ export function resolveSampleEconomies(fields: Pick<RequestFields, "economies" |
     if (!token) continue;
     add(index.get(token.toLowerCase()) ?? findTile(token)?.iso3);
   }
-  if (codes.length === 0) {
-    const text = ` ${fields.request.toLowerCase()} `;
-    for (const [name, code] of index) {
-      if (name.length > 3 && new RegExp(`\\b${escape(name)}\\b`).test(text)) add(code);
-    }
-  }
+  if (codes.length === 0) codesIn(fields.request).forEach(add);
   if (codes.length === 0) add(DEFAULT_ECONOMY);
   return codes.slice(0, 8).map(economy);
 }
@@ -152,9 +173,12 @@ export function resolveSampleYears(period: string): number[] {
   return Array.from({ length: to - from + 1 }, (_, i) => from + i);
 }
 
-export function sampleContext(fields: RequestFields): SampleContext {
-  const words = `${fields.request} ${fields.indicators}`;
-  const scale = SCALES.find((entry) => entry.pattern.test(words))?.scale ?? DEFAULT_SCALE;
+/** `indicator` is the one a widget shows, when the request names any: it decides the range, and its
+ *  values differ from those of the request's other indicators. */
+export function sampleContext(fields: RequestFields, indicator?: string): SampleContext {
+  const words = indicator ?? `${fields.request} ${fields.indicators}`;
+  const found = SCALES.find((entry) => entry.pattern.test(words))?.scale ?? DEFAULT_SCALE;
+  const scale = indicator ? { ...found, id: `${found.id}|${indicator}` } : found;
   return {
     economies: resolveSampleEconomies(fields),
     years: resolveSampleYears(fields.period),

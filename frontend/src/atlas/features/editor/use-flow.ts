@@ -16,6 +16,7 @@ import {
   MOCK_CLAIM_COUNT,
   countRun,
   failingIndex,
+  isBusy,
   retrySchedule,
   widgetSchedule,
   type ScheduleStep,
@@ -25,17 +26,24 @@ import {
   REPORT_TYPES,
   SOURCES,
   fieldLabelFor,
+  parseIndicators,
+  type RequestFields,
 } from "@/atlas/domain/request";
 import type { WidgetModel } from "@/atlas/domain/widget";
 import { anatomyAfterGeneration, anatomyOf } from "@/atlas/domain/widget-anatomy";
+import { LIVE } from "@/atlas/live/mode";
 import { messages } from "@/atlas/platform/messages";
 import { useGenerationStore } from "@/atlas/state/generation-store";
 import { useRequestStore } from "@/atlas/state/request-store";
-import { createProposal } from "@/atlas/registries/proposal-registry";
+import { createPlannedPages, createProposal } from "@/atlas/registries/proposal-registry";
 import { useViewStore } from "@/atlas/state/view-store";
 import { useDraftStore } from "@/atlas/state/draft-store";
 import { useSpendStore } from "@/atlas/state/spend-store";
 import { useFinaliseStore } from "@/atlas/state/finalise-store";
+
+// The clarifying questions ("Check the details") are skipped for now (owner request 2026-12-12): the
+// request makes the report at once. Set this to true to ask them again.
+const ASK_DETAILS: boolean = false;
 
 export function useFlow(widgets: WidgetModel[]) {
   const created = useRequestStore((state) => state.created);
@@ -44,6 +52,8 @@ export function useFlow(widgets: WidgetModel[]) {
   const [formOpen, setFormOpenState] = useState(false);
   const [step, setStep] = useState<"request" | "clarify">("request");
   const loaded = useRef(false);
+  // The request before it was cleared, for Undo.
+  const [cleared, setCleared] = useState<{ created: boolean; fields: RequestFields } | null>(null);
 
   const fields = useRequestStore((state) => state.fields);
   const setLayoutMode = useViewStore((state) => state.setLayoutMode);
@@ -75,15 +85,53 @@ export function useFlow(widgets: WidgetModel[]) {
     if (useRequestStore.getState().consumeAutoLoad()) loadReport();
   }, [loadReport]);
 
+  // The guided flow made the whole request: its pages become the report on
+  // the canvas (any other was put aside first, see reports-store) and are generated at once (owner request 2026-12-12). The person saw the
+  // pages, the widgets and the cost on the flow's last step, and confirmed
+  // there (J1 step 4). With the API on, the server makes the report, so no simulated run starts.
+  const pendingPages = useRequestStore((state) => state.pendingPages);
+  const runPages = useRef<(widgets: WidgetModel[]) => void>(() => {});
+  useEffect(() => {
+    if (!pendingPages) return;
+    const plan = useRequestStore.getState().consumePendingPages();
+    if (!plan) return;
+    loaded.current = true;
+    const made = createPlannedPages(plan.templates, plan.layout, useRequestStore.getState().fields);
+    // A new report on a clean canvas: nothing of the last one is left to select, undo or finish.
+    loadWidgets(made);
+    // A new report is vertical, whatever the last one was (owner request 2026-12-12).
+    useDraftStore.setState({ removed: null, pageLayoutId: null, minPages: 0, orientation: "portrait" });
+    useViewStore.setState({ editingId: null, selectedId: null, selectedPage: null, pageLayoutIds: {} });
+    setLayoutMode("multi");
+    if (!LIVE) window.setTimeout(() => runPages.current(made), 0);
+  }, [pendingPages, loadWidgets, setLayoutMode]);
+
   // Step 1 (request and persona preset) leads to step 2 (clarifying questions). The report exists,
   // and the canvas gets its widgets, only once step 2 is confirmed.
-  const onContinue = useCallback(() => setStep("clarify"), []);
   const onBack = useCallback(() => setStep("request"), []);
   const onConfirm = useCallback(() => {
     create();
     setFormOpenState(false);
+    setCleared(null);
     loadReport();
   }, [create, loadReport]);
+  const onContinue = useCallback(() => {
+    if (ASK_DETAILS) setStep("clarify");
+    else onConfirm();
+  }, [onConfirm]);
+
+  // Clear the request (owner request 2026-12-12): every answer goes back to its default, and the next
+  // request may put its pages on an empty canvas again. It can be undone (R-10).
+  const clearRequest = useCallback(() => {
+    const { created, fields, clearRequest } = useRequestStore.getState();
+    setCleared((before) => before ?? { created, fields });
+    clearRequest();
+    loaded.current = false;
+  }, []);
+  const undoClearRequest = useCallback(() => {
+    if (cleared) useRequestStore.setState(cleared);
+    setCleared(null);
+  }, [cleared]);
 
   // The request summary: one line, and the full details for the disclosure.
   const summary = useMemo(() => {
@@ -124,7 +172,6 @@ export function useFlow(widgets: WidgetModel[]) {
     timers.current.forEach((id) => window.clearTimeout(id));
     timers.current = [];
   }, []);
-  useEffect(() => clearTimers, [clearTimers]);
 
   const updateWidget = useDraftStore((state) => state.updateWidget);
   // A widget that finishes a run now has its data, so it is no longer only a proposal. A sample-data
@@ -135,7 +182,10 @@ export function useFlow(widgets: WidgetModel[]) {
       const widget = useDraftStore.getState().widgets.find((w) => w.id === id);
       if (!widget) return;
       const fields = useRequestStore.getState().fields;
-      const context = sampleContext(fields);
+      const context = sampleContext(
+        fields,
+        parseIndicators(fields.indicators).find((name) => name === widget.title)
+      );
       // Only a widget that has no data yet is filled, so a later run never replaces numbers the user
       // has edited (R-13: never overwrite silently).
       const content =
@@ -172,6 +222,19 @@ export function useFlow(widgets: WidgetModel[]) {
       });
     },
     [updateWidget]
+  );
+  // Leaving the workspace during a run (for the chat page, say) does not stop it: the widgets still
+  // waiting are finished at once, as a server would finish them, so the report is whole elsewhere.
+  useEffect(
+    () => () => {
+      clearTimers();
+      for (const [id, stage] of Object.entries(useGenerationStore.getState().stages)) {
+        if (!isBusy(stage)) continue;
+        finish(id);
+        setWidgetStage(id, "done");
+      }
+    },
+    [clearTimers, finish, setWidgetStage]
   );
   const play = useCallback(
     (id: string, steps: ScheduleStep[]) => {
@@ -230,6 +293,19 @@ export function useFlow(widgets: WidgetModel[]) {
     [killed, track, play]
   );
 
+  // The planned pages, one widget after another. None fails here: the failure of the demo run
+  // (failingIndex) is for a run started by hand.
+  useEffect(() => {
+    runPages.current = (made) => {
+      clearRun();
+      if (killed) return;
+      made.forEach((w, index) => {
+        track(w.id);
+        play(w.id, widgetSchedule(index, w.content.kind === "text", false));
+      });
+    };
+  }, [killed, clearRun, track, play]);
+
   const retry = useCallback(
     (id: string) => {
       const widget = widgets.find((w) => w.id === id);
@@ -251,6 +327,7 @@ export function useFlow(widgets: WidgetModel[]) {
   const finalise = useCallback(() => {
     if (!canFinalise) return;
     finaliseStore({
+      reportId: useRequestStore.getState().reportId,
       title: summary.line,
       widgets,
       request: fields,
@@ -296,6 +373,10 @@ export function useFlow(widgets: WidgetModel[]) {
   return {
     created,
     form: { open: formOpen, setOpen: setFormOpen, step, fields, setField, onContinue, onBack, onConfirm },
+    clearRequest,
+    requestCleared: cleared !== null,
+    undoClearRequest,
+    dismissRequestCleared: () => setCleared(null),
     summary,
     generate: {
       run: counts,

@@ -1,5 +1,4 @@
 import { useId } from "react";
-import { Check } from "lucide-react";
 import { cn } from "cn";
 
 export interface ChipOption {
@@ -8,10 +7,10 @@ export interface ChipOption {
 }
 
 // Single-select chips built on native radio inputs, so arrow keys, grouping and the checked state
-// come from the browser (R-21). The legend names the group (R-22). A selected chip carries a check
-// mark and a heavier border, never colour alone (R-20). PROPOSED values (R-35): pill radius from
-// design.md, 44px minimum height for touch, a 2px border drawn as border plus an inset ring so the
-// chip does not change size when selected.
+// come from the browser (R-21). The legend names the group (R-22). A selected chip is
+// filled navy with white bold text and no tick (owner requests 2026-12-10 and 2026-12-12): the fill
+// and the weight change, not only the hue (R-20). PROPOSED values (R-35): pill radius from
+// design.md, 44px minimum height for touch.
 export function ChoiceChips({
   legend,
   options,
@@ -19,7 +18,6 @@ export function ChoiceChips({
   onChange,
   describedBy,
   legendClassName,
-  filled = false,
 }: {
   legend: string;
   options: readonly ChipOption[];
@@ -27,9 +25,6 @@ export function ChoiceChips({
   onChange: (id: string) => void;
   describedBy?: string;
   legendClassName?: string;
-  /** The journey's look (owner request 2026-12-10): no tick, the chosen chip turns navy with white
-   *  bold text. The fill and weight change, not only the hue (R-20). */
-  filled?: boolean;
 }) {
   const name = useId();
   return (
@@ -54,15 +49,9 @@ export function ChoiceChips({
                 className={cn(
                   "inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-full border bg-card px-4 text-sm text-ink transition-colors",
                   "peer-focus-visible:outline-2 peer-focus-visible:outline-solid peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ring",
-                  checked && filled && "border-navy bg-navy font-semibold text-white",
-                  checked &&
-                    !filled &&
-                    "border-ink-heading bg-tint font-semibold text-ink-heading shadow-[inset_0_0_0_1px_var(--ink-heading)]",
-                  !checked && "border-line-strong",
-                  !checked && (filled ? "hover:bg-tint" : "hover:bg-tint-hover")
+                  checked ? "border-chosen bg-chosen font-semibold text-white" : "border-line-strong hover:bg-tint-hover"
                 )}
               >
-                {checked && !filled ? <Check aria-hidden className="size-4 shrink-0" /> : null}
                 {option.label}
               </span>
             </label>

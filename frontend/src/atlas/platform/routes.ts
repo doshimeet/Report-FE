@@ -5,6 +5,7 @@ export const ROUTES = {
   home: "/home",
   /** The workspace: the report canvas editor. */
   workspace: "/workspace",
+  /** The way into the workspace: Guided or Freeform (owner request 2026-12-11). */
   start: "/start",
   /** The guided report, one step at a time (owner request 2026-12-10). */
   guided: "/guided",

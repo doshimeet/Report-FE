@@ -24,6 +24,8 @@ export function NewReportSheet({
   onChange,
   step,
   onContinue,
+  onClear,
+  action,
   onBack,
   onConfirm,
   pending,
@@ -34,8 +36,10 @@ export function NewReportSheet({
   values: RequestFields;
   onChange: <K extends keyof RequestFields>(key: K, value: RequestFields[K]) => void;
   step: "request" | "clarify";
-  /** Request step done: go to the clarifying questions. */
+  /** Request step done: make the report (or ask the clarifying questions, when they are on). */
   onContinue: () => void;
+  onClear: () => void;
+  action: string;
   onBack: () => void;
   /** Questions done (or skipped): create the report and show the canvas. */
   onConfirm: () => void;
@@ -81,6 +85,8 @@ export function NewReportSheet({
             values={values}
             onChange={onChange}
             onContinue={onContinue}
+            onClear={onClear}
+            action={action}
             pending={pending}
             failure={failure}
           />

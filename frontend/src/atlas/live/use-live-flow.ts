@@ -79,6 +79,8 @@ export function useLiveFlow(widgets: WidgetModel[]) {
     report?.status === "finalised" && report.current_version
       ? {
           number: report.current_version.number,
+          reportId: useRequestStore.getState().reportId,
+          revision: report.current_version.number,
           title: report.title,
           verified: report.verified?.n ?? 0,
           total: report.verified?.m ?? 0,

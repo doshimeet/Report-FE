@@ -5,16 +5,30 @@
 // moment a widget does. Only routes that hold widgets are listed; today that is the workspace.
 // A report page has no sections of its own, so each row of widgets on a page is a section: widgets
 // whose boxes overlap top to bottom share a row (owner decision 2026-12-11).
+// Reviewer feedback 2026-12-12: the root carries its id, the query and the version; every node names
+// itself with `entity_type`; a widget has the catalogue widget it is made from (`widget_id`) and its
+// own readable id (`widget_instance_id`). Keys are snake_case throughout.
 
 import { PAGE_HEADER_HEIGHT, PAGE_PADDING, type LayoutMode, type LayoutResult } from "./layout";
-import { widgetHeight, widgetWidth, type WidgetContent, type WidgetModel, type WidgetSize } from "./widget";
-import type { WidgetAnatomy } from "./widget-anatomy";
+import {
+  WIDGET_TYPE_IDS,
+  widgetHeight,
+  widgetWidth,
+  type WidgetContent,
+  type WidgetModel,
+  type WidgetSize,
+} from "./widget";
 
-/** Bump when the shape changes, so readers can tell versions apart. */
-export const UI_TREE_SCHEMA = "atlas.ui-tree/1";
+/** Bump when the shape changes, so readers can tell formats apart. The report's own revision is
+ *  `version`. */
+export const UI_TREE_SCHEMA = "atlas.ui-tree/2";
 
 export interface UiTreeWidget {
-  id: string;
+  entity_type: "widget";
+  /** The catalogue widget this one is made from, for example "bar-chart". */
+  widget_id: string;
+  /** This widget in this report, for example "bar-chart-01". */
+  widget_instance_id: string;
   kind: WidgetContent["kind"];
   title: string;
   description: string;
@@ -24,14 +38,16 @@ export interface UiTreeWidget {
    *  the top left of the page's content area; in freeform, from the canvas origin. */
   frame: { x: number; y: number; width: number; height: number };
   hidden: boolean;
-  isSample: boolean;
+  is_sample: boolean;
   proposed: boolean;
-  content: WidgetContent;
-  anatomy: WidgetAnatomy | null;
+  /** The widget's content and anatomy, with their keys in snake_case. */
+  content: unknown;
+  anatomy: unknown;
 }
 
 export interface UiTreeSection {
-  id: string;
+  entity_type: "section";
+  section_id: string;
   /** One-based, in reading order. */
   index: number;
   title: string;
@@ -39,7 +55,8 @@ export interface UiTreeSection {
 }
 
 export interface UiTreePage {
-  id: string;
+  entity_type: "page";
+  page_id: string;
   /** One-based. */
   index: number;
   title: string;
@@ -47,14 +64,29 @@ export interface UiTreePage {
 }
 
 export interface UiTreeRoute {
+  entity_type: "route";
   path: string;
   title: string;
-  report: { title: string; layoutMode: LayoutMode; orientation: string };
   pages: UiTreePage[];
+}
+
+/** The report's revision: 1 for a first draft, one more each time a finalised report is changed. */
+export interface UiTreeVersion {
+  number: number;
+  status: "draft" | "final";
 }
 
 export interface UiTree {
   schema: typeof UI_TREE_SCHEMA;
+  root_id: string;
+  entity_type: "report";
+  version: number;
+  status: UiTreeVersion["status"];
+  /** The person's request, in their own words. */
+  query: string;
+  title: string;
+  layout_mode: LayoutMode;
+  orientation: string;
   counts: { routes: number; pages: number; sections: number; widgets: number };
   routes: UiTreeRoute[];
 }
@@ -65,6 +97,18 @@ export interface UiTreeLabels {
   canvas: string;
   row: (n: number) => string;
   untitledReport: string;
+}
+
+/** The same value with every object key in snake_case. */
+function snakeKeys(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(snakeKeys);
+  if (value === null || typeof value !== "object") return value;
+  return Object.fromEntries(
+    Object.entries(value).map(([key, item]) => [
+      key.replace(/([a-z0-9])([A-Z])/g, "$1_$2").toLowerCase(),
+      snakeKeys(item),
+    ])
+  );
 }
 
 interface Placed {
@@ -100,7 +144,10 @@ function contentOrigin(origin: { x: number; y: number }): { x: number; y: number
 function widgetNode(placed: Placed, origin: { x: number; y: number }): UiTreeWidget {
   const w = placed.widget;
   return {
-    id: w.id,
+    entity_type: "widget",
+    widget_id: WIDGET_TYPE_IDS[w.content.kind],
+    // Widgets of the API are not numbered here: they keep the id the API gave them.
+    widget_instance_id: w.instanceId ?? w.id,
     kind: w.content.kind,
     title: w.title,
     description: w.description,
@@ -113,10 +160,10 @@ function widgetNode(placed: Placed, origin: { x: number; y: number }): UiTreeWid
       height: Math.round(placed.height),
     },
     hidden: w.hidden,
-    isSample: w.isSample,
+    is_sample: w.isSample,
     proposed: w.proposed === true,
-    content: w.content,
-    anatomy: w.anatomy ?? null,
+    content: snakeKeys(w.content),
+    anatomy: snakeKeys(w.anatomy ?? null),
   };
 }
 
@@ -129,21 +176,28 @@ function pageNode(
   labels: UiTreeLabels
 ): UiTreePage {
   const sections = groupRows(placed).map((row, i) => ({
-    id: `${id}-row-${i + 1}`,
+    entity_type: "section" as const,
+    section_id: `${id}-section-${i + 1}`,
     index: i + 1,
     title: labels.row(i + 1),
     widgets: row.map((p) => widgetNode(p, origin)),
   }));
-  return { id, index, title, sections };
+  return { entity_type: "page", page_id: id, index, title, sections };
 }
 
 export function buildUiTree({
+  rootId,
+  query,
+  version,
   path,
   reportTitle,
   widgets,
   layout,
   labels,
 }: {
+  rootId: string;
+  query: string;
+  version: UiTreeVersion;
   path: string;
   reportTitle: string;
   /** Every widget in the draft, hidden ones included: they are on the canvas, drawn dimmed. */
@@ -163,26 +217,30 @@ export function buildUiTree({
   const pages: UiTreePage[] =
     layout.mode === "freeform"
       ? widgets.length
-        ? [pageNode("canvas", 1, labels.canvas, widgets.flatMap((w) => place(w.id)), { x: 0, y: 0 }, labels)]
+        ? [pageNode("page-1", 1, labels.canvas, widgets.flatMap((w) => place(w.id)), { x: 0, y: 0 }, labels)]
         : []
       : layout.pages.map((page) =>
-          pageNode(page.id, page.index + 1, labels.page(page.index + 1), page.widgetIds.flatMap(place), contentOrigin(page.origin), labels)
+          pageNode(`page-${page.index + 1}`, page.index + 1, labels.page(page.index + 1), page.widgetIds.flatMap(place), contentOrigin(page.origin), labels)
         );
 
   const sections = pages.reduce((n, p) => n + p.sections.length, 0);
   const placedWidgets = pages.reduce((n, p) => n + p.sections.reduce((m, s) => m + s.widgets.length, 0), 0);
   return {
     schema: UI_TREE_SCHEMA,
+    root_id: rootId,
+    entity_type: "report",
+    version: version.number,
+    status: version.status,
+    query: query.trim(),
+    title: reportTitle.trim() || labels.untitledReport,
+    layout_mode: layout.mode,
+    orientation: layout.orientation,
     counts: { routes: 1, pages: pages.length, sections, widgets: placedWidgets },
     routes: [
       {
+        entity_type: "route",
         path,
         title: labels.routeTitle,
-        report: {
-          title: reportTitle.trim() || labels.untitledReport,
-          layoutMode: layout.mode,
-          orientation: layout.orientation,
-        },
         pages,
       },
     ],

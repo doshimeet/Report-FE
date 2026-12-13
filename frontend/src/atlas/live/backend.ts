@@ -250,7 +250,6 @@ function show(report: ApiReport, job?: ApiJob) {
       // What the API does not store stays as it is on the canvas: where a widget sits, and its own size.
       const kept: WidgetModel = { ...model, position: local.position, width: local.width, height: local.height };
       if (!open) return kept;
-      kept.placement = local.placement;
       if (keepLayout) {
         kept.size = local.size;
         kept.pageBreakBefore = local.pageBreakBefore;
@@ -917,8 +916,8 @@ function pagesOf(parts: WidgetModel[][], home: Map<string, number>, count: numbe
 }
 
 /**
- * The canvas set against the API: cut at its page breaks, each part on an API page (see pagesOf). A widget
- * placed by hand keeps its page and its place there. The next page to save, null when none differs.
+ * The canvas set against the API: cut at its page breaks, each part on an API page (see pagesOf). The
+ * next page to save, null when none differs.
  */
 function layoutOf(report: ApiReport): { page: string; widgets: PageOrder } | null {
   const { pages } = report;
@@ -928,7 +927,7 @@ function layoutOf(report: ApiReport): { page: string; widgets: PageOrder } | nul
   let cut = false;
   for (const widget of canvas) {
     cut ||= widget.pageBreakBefore === true;
-    if (widget.placement || !known.has(widget.id)) continue;
+    if (!known.has(widget.id)) continue;
     if (cut || parts.length === 0) parts.push([]);
     parts[parts.length - 1].push(widget);
     cut = false;

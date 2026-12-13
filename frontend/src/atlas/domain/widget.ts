@@ -68,6 +68,9 @@ export type WidgetContent =
 
 export interface WidgetModel {
   id: string;
+  /** Its readable id in this report, for example "bar-chart-01" (reviewer feedback 2026-12-12). The
+   *  draft store sets it once; changing the visual or the order never changes it. */
+  instanceId?: string;
   position: Point;
   size: WidgetSize;
   title: string;
@@ -84,6 +87,10 @@ export interface WidgetModel {
    *  template). No effect on the first widget or in the single-page mode. It belongs to the widget,
    *  so it moves with it when the outline reorders. Never creates a version (R-14). */
   pageBreakBefore?: boolean;
+  /** Layout flag: this widget starts a new row. Set when it was made so narrow that it would fit on
+   *  the row above, so a resize never moves it there (owner request 2026-12-12). Cleared when the
+   *  person moves the widget. Never creates a version (R-14). */
+  rowBreakBefore?: boolean;
   /** True while the widget is only a proposed place in the structure: its title, kind and size are
    *  set, but no data has been fetched yet, so it shows a "no data yet" state. Cleared when a
    *  generation run finishes the widget. Absent or false for a widget that has its content. */
@@ -93,12 +100,6 @@ export interface WidgetModel {
    *  the Size control clears them. A layout change, never a widget version (R-14). */
   width?: number;
   height?: number;
-  /** A free place in the report modes: where the widget was dropped, in report space (x across the
-   *  page, y down the pages, pages stacked with a fixed stride). Absent for a widget that flows in
-   *  the report order. Pinned widgets keep their place and the flowing ones arrange around them, and
-   *  no two widgets overlap. Ignored in freeform, which has its own `position`. A layout change,
-   *  never a widget version (R-14). */
-  placement?: Point;
   /** The widget anatomy (design section 6.3): version, authorship, who created and verified it,
    *  freshness, classification, quality, tags and analytics. See widget-anatomy.ts. The draft store
    *  sets it on every widget it receives; it is absent only on fixtures and data saved before it
@@ -111,7 +112,7 @@ export interface WidgetModel {
 
 /** The fields a user can edit from the properties panel. */
 export type WidgetPatch = Partial<
-  Pick<WidgetModel, "title" | "description" | "citation" | "size" | "content" | "proposed" | "width" | "height" | "placement" | "anatomy" | "sections">
+  Pick<WidgetModel, "title" | "description" | "citation" | "size" | "content" | "proposed" | "width" | "height" | "pageBreakBefore" | "rowBreakBefore" | "anatomy" | "sections">
 >;
 
 /** What a registry entry supplies when a widget is created. */
@@ -279,4 +280,48 @@ export function isWidgetSize(value: unknown): value is WidgetSize {
 
 export function createWidgetId(): string {
   return crypto.randomUUID();
+}
+
+/** The readable id of each catalogue widget, as the report JSON names it (`widget_id`). */
+export const WIDGET_TYPE_IDS: Record<WidgetKind, string> = {
+  text: "text-block",
+  richtext: "rich-text",
+  bar: "bar-chart",
+  line: "line-chart",
+  area: "area-chart",
+  scatter: "scatter-chart",
+  pie: "pie-chart",
+  stat: "key-figure",
+  stats: "key-figures",
+  datatable: "data-table",
+  map: "country-map",
+  narrative: "narrative",
+  kpi: "kpi",
+  chart: "chart",
+  table: "table",
+};
+
+/** Gives each widget without one its readable id: its catalogue id and the next number of that
+ *  kind. `taken` are the other widgets of the report, so a number is never used twice. */
+export function withInstanceIds(
+  widgets: WidgetModel[],
+  taken: readonly WidgetModel[] = []
+): WidgetModel[] {
+  const highest = new Map<string, number>();
+  for (const { instanceId } of [...taken, ...widgets]) {
+    const match = instanceId?.match(/^(.+)-(\d+)$/);
+    if (match) highest.set(match[1], Math.max(highest.get(match[1]) ?? 0, Number(match[2])));
+  }
+  return widgets.map((widget) => {
+    if (widget.instanceId) return widget;
+    const type = WIDGET_TYPE_IDS[widget.content.kind];
+    const next = (highest.get(type) ?? 0) + 1;
+    highest.set(type, next);
+    return { ...widget, instanceId: `${type}-${String(next).padStart(2, "0")}` };
+  });
+}
+
+/** A data widget with no rows at all, so there is nothing to draw. */
+export function hasNoData(content: WidgetContent): boolean {
+  return "data" in content && content.data.length === 0;
 }

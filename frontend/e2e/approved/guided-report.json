@@ -1,0 +1,848 @@
+{
+  "schema": "atlas.ui-tree/2",
+  "root_id": "(changes)",
+  "entity_type": "report",
+  "version": 1,
+  "status": "draft",
+  "query": "Kenya since 2019: income per person and what has changed",
+  "title": "Kenya since 2019: income per person and what has changed",
+  "layout_mode": "multi",
+  "orientation": "portrait",
+  "counts": {
+    "routes": 1,
+    "pages": 4,
+    "sections": 7,
+    "widgets": 13
+  },
+  "routes": [
+    {
+      "entity_type": "route",
+      "path": "/workspace",
+      "title": "Workspace",
+      "pages": [
+        {
+          "entity_type": "page",
+          "page_id": "page-1",
+          "index": 1,
+          "title": "Page 1",
+          "sections": [
+            {
+              "entity_type": "section",
+              "section_id": "page-1-section-1",
+              "index": 1,
+              "title": "Section 1",
+              "widgets": [
+                {
+                  "entity_type": "widget",
+                  "widget_id": "text-block",
+                  "widget_instance_id": "text-block-01",
+                  "kind": "text",
+                  "title": "Kenya since 2019: income per person and what has changed",
+                  "description": "",
+                  "citation": "",
+                  "size": "half",
+                  "frame": {
+                    "x": 0,
+                    "y": 0,
+                    "width": 468,
+                    "height": 582
+                  },
+                  "hidden": false,
+                  "is_sample": true,
+                  "proposed": false,
+                  "content": {
+                    "kind": "text",
+                    "body": "This country profile covers Kenya for the period 2019 to 2023. It has been prepared for the following audience: Economists and analysts."
+                  },
+                  "anatomy": {
+                    "version_id": "(changes)",
+                    "context_id": null,
+                    "query_ids": [],
+                    "authorship": "generated",
+                    "created_by": {
+                      "id": "(changes)",
+                      "name": "Demo user"
+                    },
+                    "created_at": "(changes)",
+                    "verified_by": null,
+                    "last_refreshed_at": null,
+                    "data_version": null,
+                    "classification": null,
+                    "route": null,
+                    "quality_score": null,
+                    "tags": {
+                      "topics": [],
+                      "economies": [],
+                      "indicators": []
+                    },
+                    "analytics": null
+                  }
+                },
+                {
+                  "entity_type": "widget",
+                  "widget_id": "bar-chart",
+                  "widget_instance_id": "bar-chart-01",
+                  "kind": "bar",
+                  "title": "Bar chart",
+                  "description": "Sample values for Kenya, 2019 to 2023, generated from the request. Not real data.",
+                  "citation": "Sample data, not production",
+                  "size": "half",
+                  "frame": {
+                    "x": 492,
+                    "y": 0,
+                    "width": 468,
+                    "height": 582
+                  },
+                  "hidden": false,
+                  "is_sample": true,
+                  "proposed": false,
+                  "content": {
+                    "kind": "bar",
+                    "data": [
+                      {
+                        "label": "2019",
+                        "value": 9062
+                      },
+                      {
+                        "label": "2020",
+                        "value": 9149
+                      },
+                      {
+                        "label": "2021",
+                        "value": 9394
+                      },
+                      {
+                        "label": "2022",
+                        "value": 9538
+                      },
+                      {
+                        "label": "2023",
+                        "value": 9490
+                      }
+                    ]
+                  },
+                  "anatomy": {
+                    "version_id": "(changes)",
+                    "context_id": null,
+                    "query_ids": [],
+                    "authorship": "generated",
+                    "created_by": {
+                      "id": "(changes)",
+                      "name": "Demo user"
+                    },
+                    "created_at": "(changes)",
+                    "verified_by": null,
+                    "last_refreshed_at": "(time)",
+                    "data_version": null,
+                    "classification": null,
+                    "route": null,
+                    "quality_score": null,
+                    "tags": {
+                      "topics": [],
+                      "economies": [
+                        "Kenya"
+                      ],
+                      "indicators": []
+                    },
+                    "analytics": null
+                  }
+                }
+              ]
+            },
+            {
+              "entity_type": "section",
+              "section_id": "page-1-section-2",
+              "index": 2,
+              "title": "Section 2",
+              "widgets": [
+                {
+                  "entity_type": "widget",
+                  "widget_id": "line-chart",
+                  "widget_instance_id": "line-chart-01",
+                  "kind": "line",
+                  "title": "Line chart",
+                  "description": "Sample values for Kenya, 2019 to 2023, generated from the request. Not real data.",
+                  "citation": "Sample data, not production",
+                  "size": "half",
+                  "frame": {
+                    "x": 0,
+                    "y": 606,
+                    "width": 468,
+                    "height": 582
+                  },
+                  "hidden": false,
+                  "is_sample": true,
+                  "proposed": false,
+                  "content": {
+                    "kind": "line",
+                    "data": [
+                      {
+                        "label": "2019",
+                        "value": 9062
+                      },
+                      {
+                        "label": "2020",
+                        "value": 9149
+                      },
+                      {
+                        "label": "2021",
+                        "value": 9394
+                      },
+                      {
+                        "label": "2022",
+                        "value": 9538
+                      },
+                      {
+                        "label": "2023",
+                        "value": 9490
+                      }
+                    ]
+                  },
+                  "anatomy": {
+                    "version_id": "(changes)",
+                    "context_id": null,
+                    "query_ids": [],
+                    "authorship": "generated",
+                    "created_by": {
+                      "id": "(changes)",
+                      "name": "Demo user"
+                    },
+                    "created_at": "(changes)",
+                    "verified_by": null,
+                    "last_refreshed_at": "(time)",
+                    "data_version": null,
+                    "classification": null,
+                    "route": null,
+                    "quality_score": null,
+                    "tags": {
+                      "topics": [],
+                      "economies": [
+                        "Kenya"
+                      ],
+                      "indicators": []
+                    },
+                    "analytics": null
+                  }
+                },
+                {
+                  "entity_type": "widget",
+                  "widget_id": "text-block",
+                  "widget_instance_id": "text-block-02",
+                  "kind": "text",
+                  "title": "Notes and sources",
+                  "description": "",
+                  "citation": "",
+                  "size": "half",
+                  "frame": {
+                    "x": 492,
+                    "y": 606,
+                    "width": 468,
+                    "height": 582
+                  },
+                  "hidden": false,
+                  "is_sample": true,
+                  "proposed": false,
+                  "content": {
+                    "kind": "text",
+                    "body": "Sources selected for this report: Data360, World Development Indicators. The figures shown are sample data and should not be cited."
+                  },
+                  "anatomy": {
+                    "version_id": "(changes)",
+                    "context_id": null,
+                    "query_ids": [],
+                    "authorship": "generated",
+                    "created_by": {
+                      "id": "(changes)",
+                      "name": "Demo user"
+                    },
+                    "created_at": "(changes)",
+                    "verified_by": null,
+                    "last_refreshed_at": null,
+                    "data_version": null,
+                    "classification": null,
+                    "route": null,
+                    "quality_score": null,
+                    "tags": {
+                      "topics": [],
+                      "economies": [],
+                      "indicators": []
+                    },
+                    "analytics": null
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "entity_type": "page",
+          "page_id": "page-2",
+          "index": 2,
+          "title": "Page 2",
+          "sections": [
+            {
+              "entity_type": "section",
+              "section_id": "page-2-section-1",
+              "index": 1,
+              "title": "Section 1",
+              "widgets": [
+                {
+                  "entity_type": "widget",
+                  "widget_id": "text-block",
+                  "widget_instance_id": "text-block-03",
+                  "kind": "text",
+                  "title": "Overview",
+                  "description": "",
+                  "citation": "",
+                  "size": "half",
+                  "frame": {
+                    "x": 0,
+                    "y": 0,
+                    "width": 468,
+                    "height": 582
+                  },
+                  "hidden": false,
+                  "is_sample": true,
+                  "proposed": false,
+                  "content": {
+                    "kind": "text",
+                    "body": "This country profile covers Kenya for the period 2019 to 2023. It has been prepared for the following audience: Economists and analysts."
+                  },
+                  "anatomy": {
+                    "version_id": "(changes)",
+                    "context_id": null,
+                    "query_ids": [],
+                    "authorship": "generated",
+                    "created_by": {
+                      "id": "(changes)",
+                      "name": "Demo user"
+                    },
+                    "created_at": "(changes)",
+                    "verified_by": null,
+                    "last_refreshed_at": null,
+                    "data_version": null,
+                    "classification": null,
+                    "route": null,
+                    "quality_score": null,
+                    "tags": {
+                      "topics": [],
+                      "economies": [],
+                      "indicators": []
+                    },
+                    "analytics": null
+                  }
+                },
+                {
+                  "entity_type": "widget",
+                  "widget_id": "key-figure",
+                  "widget_instance_id": "key-figure-01",
+                  "kind": "stat",
+                  "title": "Key figure",
+                  "description": "Sample values for Kenya, 2019 to 2023, generated from the request. Not real data.",
+                  "citation": "Sample data, not production",
+                  "size": "half",
+                  "frame": {
+                    "x": 492,
+                    "y": 0,
+                    "width": 468,
+                    "height": 582
+                  },
+                  "hidden": false,
+                  "is_sample": true,
+                  "proposed": false,
+                  "content": {
+                    "kind": "stat",
+                    "data": [
+                      {
+                        "label": "2023",
+                        "value": 9490
+                      }
+                    ]
+                  },
+                  "anatomy": {
+                    "version_id": "(changes)",
+                    "context_id": null,
+                    "query_ids": [],
+                    "authorship": "generated",
+                    "created_by": {
+                      "id": "(changes)",
+                      "name": "Demo user"
+                    },
+                    "created_at": "(changes)",
+                    "verified_by": null,
+                    "last_refreshed_at": "(time)",
+                    "data_version": null,
+                    "classification": null,
+                    "route": null,
+                    "quality_score": null,
+                    "tags": {
+                      "topics": [],
+                      "economies": [
+                        "Kenya"
+                      ],
+                      "indicators": []
+                    },
+                    "analytics": null
+                  }
+                }
+              ]
+            },
+            {
+              "entity_type": "section",
+              "section_id": "page-2-section-2",
+              "index": 2,
+              "title": "Section 2",
+              "widgets": [
+                {
+                  "entity_type": "widget",
+                  "widget_id": "key-figure",
+                  "widget_instance_id": "key-figure-02",
+                  "kind": "stat",
+                  "title": "Key figure",
+                  "description": "Sample values for Kenya, 2019 to 2023, generated from the request. Not real data.",
+                  "citation": "Sample data, not production",
+                  "size": "half",
+                  "frame": {
+                    "x": 0,
+                    "y": 606,
+                    "width": 468,
+                    "height": 582
+                  },
+                  "hidden": false,
+                  "is_sample": true,
+                  "proposed": false,
+                  "content": {
+                    "kind": "stat",
+                    "data": [
+                      {
+                        "label": "2023",
+                        "value": 9490
+                      }
+                    ]
+                  },
+                  "anatomy": {
+                    "version_id": "(changes)",
+                    "context_id": null,
+                    "query_ids": [],
+                    "authorship": "generated",
+                    "created_by": {
+                      "id": "(changes)",
+                      "name": "Demo user"
+                    },
+                    "created_at": "(changes)",
+                    "verified_by": null,
+                    "last_refreshed_at": "(time)",
+                    "data_version": null,
+                    "classification": null,
+                    "route": null,
+                    "quality_score": null,
+                    "tags": {
+                      "topics": [],
+                      "economies": [
+                        "Kenya"
+                      ],
+                      "indicators": []
+                    },
+                    "analytics": null
+                  }
+                },
+                {
+                  "entity_type": "widget",
+                  "widget_id": "key-figure",
+                  "widget_instance_id": "key-figure-03",
+                  "kind": "stat",
+                  "title": "Key figure",
+                  "description": "Sample values for Kenya, 2019 to 2023, generated from the request. Not real data.",
+                  "citation": "Sample data, not production",
+                  "size": "half",
+                  "frame": {
+                    "x": 492,
+                    "y": 606,
+                    "width": 468,
+                    "height": 582
+                  },
+                  "hidden": false,
+                  "is_sample": true,
+                  "proposed": false,
+                  "content": {
+                    "kind": "stat",
+                    "data": [
+                      {
+                        "label": "2023",
+                        "value": 9490
+                      }
+                    ]
+                  },
+                  "anatomy": {
+                    "version_id": "(changes)",
+                    "context_id": null,
+                    "query_ids": [],
+                    "authorship": "generated",
+                    "created_by": {
+                      "id": "(changes)",
+                      "name": "Demo user"
+                    },
+                    "created_at": "(changes)",
+                    "verified_by": null,
+                    "last_refreshed_at": "(time)",
+                    "data_version": null,
+                    "classification": null,
+                    "route": null,
+                    "quality_score": null,
+                    "tags": {
+                      "topics": [],
+                      "economies": [
+                        "Kenya"
+                      ],
+                      "indicators": []
+                    },
+                    "analytics": null
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "entity_type": "page",
+          "page_id": "page-3",
+          "index": 3,
+          "title": "Page 3",
+          "sections": [
+            {
+              "entity_type": "section",
+              "section_id": "page-3-section-1",
+              "index": 1,
+              "title": "Section 1",
+              "widgets": [
+                {
+                  "entity_type": "widget",
+                  "widget_id": "area-chart",
+                  "widget_instance_id": "area-chart-01",
+                  "kind": "area",
+                  "title": "Trend",
+                  "description": "Sample values for Kenya, 2019 to 2023, generated from the request. Not real data.",
+                  "citation": "Sample data, not production",
+                  "size": "half",
+                  "frame": {
+                    "x": 0,
+                    "y": 0,
+                    "width": 468,
+                    "height": 582
+                  },
+                  "hidden": false,
+                  "is_sample": true,
+                  "proposed": false,
+                  "content": {
+                    "kind": "area",
+                    "data": [
+                      {
+                        "label": "2019",
+                        "value": 9062
+                      },
+                      {
+                        "label": "2020",
+                        "value": 9149
+                      },
+                      {
+                        "label": "2021",
+                        "value": 9394
+                      },
+                      {
+                        "label": "2022",
+                        "value": 9538
+                      },
+                      {
+                        "label": "2023",
+                        "value": 9490
+                      }
+                    ]
+                  },
+                  "anatomy": {
+                    "version_id": "(changes)",
+                    "context_id": null,
+                    "query_ids": [],
+                    "authorship": "generated",
+                    "created_by": {
+                      "id": "(changes)",
+                      "name": "Demo user"
+                    },
+                    "created_at": "(changes)",
+                    "verified_by": null,
+                    "last_refreshed_at": "(time)",
+                    "data_version": null,
+                    "classification": null,
+                    "route": null,
+                    "quality_score": null,
+                    "tags": {
+                      "topics": [],
+                      "economies": [
+                        "Kenya"
+                      ],
+                      "indicators": []
+                    },
+                    "analytics": null
+                  }
+                },
+                {
+                  "entity_type": "widget",
+                  "widget_id": "text-block",
+                  "widget_instance_id": "text-block-04",
+                  "kind": "text",
+                  "title": "Overview",
+                  "description": "",
+                  "citation": "",
+                  "size": "half",
+                  "frame": {
+                    "x": 492,
+                    "y": 0,
+                    "width": 468,
+                    "height": 582
+                  },
+                  "hidden": false,
+                  "is_sample": true,
+                  "proposed": false,
+                  "content": {
+                    "kind": "text",
+                    "body": "This country profile covers Kenya for the period 2019 to 2023. It has been prepared for the following audience: Economists and analysts."
+                  },
+                  "anatomy": {
+                    "version_id": "(changes)",
+                    "context_id": null,
+                    "query_ids": [],
+                    "authorship": "generated",
+                    "created_by": {
+                      "id": "(changes)",
+                      "name": "Demo user"
+                    },
+                    "created_at": "(changes)",
+                    "verified_by": null,
+                    "last_refreshed_at": null,
+                    "data_version": null,
+                    "classification": null,
+                    "route": null,
+                    "quality_score": null,
+                    "tags": {
+                      "topics": [],
+                      "economies": [],
+                      "indicators": []
+                    },
+                    "analytics": null
+                  }
+                }
+              ]
+            },
+            {
+              "entity_type": "section",
+              "section_id": "page-3-section-2",
+              "index": 2,
+              "title": "Section 2",
+              "widgets": [
+                {
+                  "entity_type": "widget",
+                  "widget_id": "data-table",
+                  "widget_instance_id": "data-table-01",
+                  "kind": "datatable",
+                  "title": "Data table",
+                  "description": "Sample values for Kenya, 2019 to 2023, generated from the request. Not real data.",
+                  "citation": "Sample data, not production",
+                  "size": "half",
+                  "frame": {
+                    "x": 0,
+                    "y": 606,
+                    "width": 468,
+                    "height": 582
+                  },
+                  "hidden": false,
+                  "is_sample": true,
+                  "proposed": false,
+                  "content": {
+                    "kind": "datatable",
+                    "data": [
+                      {
+                        "label": "2019",
+                        "value": 9062
+                      },
+                      {
+                        "label": "2020",
+                        "value": 9149
+                      },
+                      {
+                        "label": "2021",
+                        "value": 9394
+                      },
+                      {
+                        "label": "2022",
+                        "value": 9538
+                      },
+                      {
+                        "label": "2023",
+                        "value": 9490
+                      }
+                    ]
+                  },
+                  "anatomy": {
+                    "version_id": "(changes)",
+                    "context_id": null,
+                    "query_ids": [],
+                    "authorship": "generated",
+                    "created_by": {
+                      "id": "(changes)",
+                      "name": "Demo user"
+                    },
+                    "created_at": "(changes)",
+                    "verified_by": null,
+                    "last_refreshed_at": "(time)",
+                    "data_version": null,
+                    "classification": null,
+                    "route": null,
+                    "quality_score": null,
+                    "tags": {
+                      "topics": [],
+                      "economies": [
+                        "Kenya"
+                      ],
+                      "indicators": []
+                    },
+                    "analytics": null
+                  }
+                },
+                {
+                  "entity_type": "widget",
+                  "widget_id": "text-block",
+                  "widget_instance_id": "text-block-05",
+                  "kind": "text",
+                  "title": "Notes and sources",
+                  "description": "",
+                  "citation": "",
+                  "size": "half",
+                  "frame": {
+                    "x": 492,
+                    "y": 606,
+                    "width": 468,
+                    "height": 582
+                  },
+                  "hidden": false,
+                  "is_sample": true,
+                  "proposed": false,
+                  "content": {
+                    "kind": "text",
+                    "body": "Sources selected for this report: Data360, World Development Indicators. The figures shown are sample data and should not be cited."
+                  },
+                  "anatomy": {
+                    "version_id": "(changes)",
+                    "context_id": null,
+                    "query_ids": [],
+                    "authorship": "generated",
+                    "created_by": {
+                      "id": "(changes)",
+                      "name": "Demo user"
+                    },
+                    "created_at": "(changes)",
+                    "verified_by": null,
+                    "last_refreshed_at": null,
+                    "data_version": null,
+                    "classification": null,
+                    "route": null,
+                    "quality_score": null,
+                    "tags": {
+                      "topics": [],
+                      "economies": [],
+                      "indicators": []
+                    },
+                    "analytics": null
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "entity_type": "page",
+          "page_id": "page-4",
+          "index": 4,
+          "title": "Page 4",
+          "sections": [
+            {
+              "entity_type": "section",
+              "section_id": "page-4-section-1",
+              "index": 1,
+              "title": "Section 1",
+              "widgets": [
+                {
+                  "entity_type": "widget",
+                  "widget_id": "pie-chart",
+                  "widget_instance_id": "pie-chart-01",
+                  "kind": "pie",
+                  "title": "Share",
+                  "description": "Sample values for Kenya, 2019 to 2023, generated from the request. Not real data.",
+                  "citation": "Sample data, not production",
+                  "size": "half",
+                  "frame": {
+                    "x": 0,
+                    "y": 0,
+                    "width": 468,
+                    "height": 582
+                  },
+                  "hidden": false,
+                  "is_sample": true,
+                  "proposed": false,
+                  "content": {
+                    "kind": "pie",
+                    "data": [
+                      {
+                        "label": "Kenya",
+                        "value": 9490
+                      },
+                      {
+                        "label": "Ethiopia",
+                        "value": 9675
+                      },
+                      {
+                        "label": "Rwanda",
+                        "value": 6392
+                      },
+                      {
+                        "label": "Somalia",
+                        "value": 10201
+                      },
+                      {
+                        "label": "South Sudan",
+                        "value": 11024
+                      }
+                    ]
+                  },
+                  "anatomy": {
+                    "version_id": "(changes)",
+                    "context_id": null,
+                    "query_ids": [],
+                    "authorship": "generated",
+                    "created_by": {
+                      "id": "(changes)",
+                      "name": "Demo user"
+                    },
+                    "created_at": "(changes)",
+                    "verified_by": null,
+                    "last_refreshed_at": "(time)",
+                    "data_version": null,
+                    "classification": null,
+                    "route": null,
+                    "quality_score": null,
+                    "tags": {
+                      "topics": [],
+                      "economies": [
+                        "Kenya"
+                      ],
+                      "indicators": []
+                    },
+                    "analytics": null
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -27,25 +27,24 @@ export function GalleryTileBody({
   name,
   meta,
   thumbnail,
-  badge,
+  chosen = false,
 }: {
   name: string;
   meta?: string;
   thumbnail: ReactNode;
-  /** A mark for the chosen tile, shown with the name (never colour alone). */
-  badge?: ReactNode;
+  /** The tile is filled navy (its own classes), so its text turns white. */
+  chosen?: boolean;
 }) {
   return (
     <>
       <span className="relative z-10 flex w-[56%] min-w-0 flex-col justify-center gap-0.5 ps-4 pe-2">
-        <span className="flex items-center gap-1.5 text-sm leading-snug font-bold text-ink-heading">
-          {badge}
+        <span className={cn("text-sm leading-snug font-bold", chosen ? "text-white" : "text-ink-heading")}>
           <span className="line-clamp-2">{name}</span>
         </span>
         {meta ? (
           <>
             <span className="sr-only">, </span>
-            <span className="text-xs text-ink-muted">{meta}</span>
+            <span className={cn("text-xs", chosen ? "text-white/90" : "text-ink-muted")}>{meta}</span>
           </>
         ) : null}
       </span>

@@ -60,7 +60,7 @@ export function ReportFacts({
                 <ToggleGroupItem
                   key={item}
                   value={item}
-                  className={`h-8 gap-1.5 rounded-full px-3 text-xs font-medium text-ink-muted hover:bg-transparent hover:text-ink data-[state=on]:bg-navy data-[state=on]:font-bold data-[state=on]:text-white data-[state=on]:shadow-sm ${FOCUS}`}
+                  className={`h-8 gap-1.5 rounded-full px-3 text-xs font-medium text-ink-muted hover:bg-transparent hover:text-ink data-[state=on]:bg-chosen data-[state=on]:font-bold data-[state=on]:text-white data-[state=on]:shadow-sm ${FOCUS}`}
                 >
                   <Icon aria-hidden className="size-4" />
                   {messages.editorShell.orientations[item]}

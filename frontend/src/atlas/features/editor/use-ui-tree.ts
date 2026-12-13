@@ -1,7 +1,7 @@
 import { useCallback, useMemo, useState } from "react";
 
 import type { LayoutResult } from "@/atlas/domain/layout";
-import { buildUiTree, uiTreeFileName, uiTreeJson } from "@/atlas/domain/ui-tree";
+import { buildUiTree, uiTreeFileName, uiTreeJson, type UiTreeVersion } from "@/atlas/domain/ui-tree";
 import type { WidgetModel } from "@/atlas/domain/widget";
 import { messages } from "@/atlas/platform/messages";
 import { ROUTES } from "@/atlas/platform/routes";
@@ -12,9 +12,12 @@ const m = messages.uiTree;
 // The report as nested JSON (owner request 2026-12-11), derived from the same widgets and layout the
 // canvas draws, so any widget change shows in it at once. Copy and download live here so the panel
 // stays presentational (R-27).
-export function useUiTree(widgets: WidgetModel[], layout: LayoutResult) {
+export function useUiTree(widgets: WidgetModel[], layout: LayoutResult, version: UiTreeVersion) {
   // Untitled until a report is made from the request, as the header shows it.
   const reportTitle = useRequestStore((state) => (state.created ? state.fields.request : ""));
+  const query = useRequestStore((state) => (state.created ? state.fields.request : ""));
+  const rootId = useRequestStore((state) => state.reportId);
+  const { number, status } = version;
   const [open, setOpen] = useState(false);
   // One text per action (R-19); the tick makes a repeated text announce again.
   const [note, setNote] = useState({ text: "", tick: 0 });
@@ -23,6 +26,9 @@ export function useUiTree(widgets: WidgetModel[], layout: LayoutResult) {
   const tree = useMemo(
     () =>
       buildUiTree({
+        rootId,
+        query,
+        version: { number, status },
         path: ROUTES.workspace,
         reportTitle,
         widgets,
@@ -35,10 +41,10 @@ export function useUiTree(widgets: WidgetModel[], layout: LayoutResult) {
           untitledReport: m.untitledReport,
         },
       }),
-    [reportTitle, widgets, layout]
+    [rootId, query, number, status, reportTitle, widgets, layout]
   );
   const json = useMemo(() => uiTreeJson(tree), [tree]);
-  const fileName = uiTreeFileName(tree.routes[0]?.report.title ?? "");
+  const fileName = uiTreeFileName(tree.title);
 
   const copy = useCallback(async () => {
     try {

@@ -1,4 +1,5 @@
 import { Copy, Download, X } from "lucide-react";
+import { cn } from "cn";
 
 import { messages } from "@/atlas/platform/messages";
 import { Button } from "@/components/ui/button";
@@ -11,10 +12,13 @@ const m = messages.uiTree;
 const FOCUS =
   "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring focus-visible:outline-solid";
 
-// The report JSON panel (owner request 2026-12-11). It opens from the end edge and is not modal, so
-// the canvas stays usable behind it and the JSON can be watched while widgets change. Presentational
+// The report JSON panel (owner request 2026-12-11). It opens from the right (owner request
+// 2026-12-12), under the header so its JSON button stays in reach. It is not modal: the canvas stays
+// usable, and from 1024px it sits beside the properties while something is selected, so the JSON can
+// be watched while widgets change. PROPOSED (R-35): narrower then, to leave the canvas room.
+// Presentational
 // (R-27): the tree, copy and download come from `useUiTree`.
-export function JsonPanel({ state }: { state: UiTreeState }) {
+export function JsonPanel({ state, besideProperties }: { state: UiTreeState; besideProperties: boolean }) {
   const { counts } = state.tree;
   return (
     <Sheet open={state.open} onOpenChange={state.setOpen} modal={false}>
@@ -23,7 +27,10 @@ export function JsonPanel({ state }: { state: UiTreeState }) {
         aria-modal={false}
         aria-describedby="ui-tree-description"
         onInteractOutside={(event) => event.preventDefault()}
-        className="w-[min(36rem,calc(100vw-1rem))] gap-3 overflow-hidden border-s border-line p-0 shadow-xl"
+        className={cn(
+          "top-12 w-[min(36rem,calc(100vw-1rem))] gap-3 overflow-hidden border-s border-line p-0 shadow-xl",
+          besideProperties && "lg:end-80 lg:w-96"
+        )}
       >
         <div className="flex items-start gap-2 border-b border-line px-4 pt-4 pb-3">
           <div className="flex min-w-0 flex-1 flex-col gap-1">

@@ -136,7 +136,7 @@ export function StepYou() {
                     "flex w-full cursor-pointer items-start gap-3 rounded-2xl border-2 p-3 transition-colors sm:p-4",
                     "peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ring peer-focus-visible:outline-solid",
                     checked
-                      ? "border-navy bg-card"
+                      ? "border-chosen bg-card"
                       : "border-transparent bg-tint hover:border-line-strong/40",
                   )}
                 >
@@ -144,7 +144,7 @@ export function StepYou() {
                     aria-hidden
                     className={cn(
                       "grid size-10 shrink-0 place-items-center rounded-xl",
-                      checked ? "bg-navy text-white" : "bg-card text-primary",
+                      checked ? "bg-chosen text-white" : "bg-card text-primary",
                     )}
                   >
                     <Icon className="size-5" />
@@ -161,7 +161,7 @@ export function StepYou() {
                     aria-hidden
                     className={cn(
                       "mt-0.5 grid size-5 shrink-0 place-items-center rounded-full border-2",
-                      checked ? "border-navy bg-navy" : "border-line-strong",
+                      checked ? "border-chosen bg-chosen" : "border-line-strong",
                     )}
                   >
                     {checked ? (

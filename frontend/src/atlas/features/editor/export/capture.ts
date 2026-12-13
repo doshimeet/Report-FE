@@ -114,7 +114,8 @@ function tokenHex(token: string, fallback: string): string {
   const probe = document.createElement("span");
   probe.style.color = `var(${token})`;
   probe.style.display = "none";
-  document.body.append(probe);
+  // Read on the print copy: a file made in dark mode keeps the light colours.
+  (document.querySelector("[data-print-report]") ?? document.body).append(probe);
   const rgb = getComputedStyle(probe).color;
   probe.remove();
   const match = rgb.match(/rgba?\((\d+)[,\s]+(\d+)[,\s]+(\d+)/);

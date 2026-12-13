@@ -2,7 +2,6 @@ import { useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/router";
 import {
   BookOpenText,
-  Check,
   SlidersHorizontal,
   Zap,
   type LucideIcon,
@@ -16,6 +15,7 @@ import {
 } from "@/atlas/domain/journey";
 import { messages } from "@/atlas/platform/messages";
 import { useJourneyStore } from "@/atlas/state/journey-store";
+import { parkOpenReport } from "@/atlas/state/reports-store";
 import { useRequestStore } from "@/atlas/state/request-store";
 import { useViewStore } from "@/atlas/state/view-store";
 
@@ -40,18 +40,28 @@ export function StepView() {
   const setReadingView = useViewStore((state) => state.setReadingView);
   const router = useRouter();
   const [error, setError] = useState(false);
+  // From Show my story until the workspace opens: the button says it is working.
+  const [opening, setOpening] = useState(false);
   const groupRef = useRef<HTMLFieldSetElement>(null);
 
   function submit(event: FormEvent) {
     event.preventDefault();
+    if (opening) return;
     if (!answers.view) {
       setError(true);
       groupRef.current?.querySelector("input")?.focus();
       return;
     }
+    parkOpenReport();
     startFromJourney(requestFromJourney(answers));
     setReadingView(answers.view);
-    void router.push(ROUTES.workspace);
+    setOpening(true);
+    router.push(ROUTES.workspace).then(
+      (moved) => {
+        if (!moved) setOpening(false);
+      },
+      () => setOpening(false)
+    );
   }
 
   return (
@@ -61,6 +71,7 @@ export function StepView() {
         <JourneyFooter
           onBack={() => setStep(3)}
           action={m.finish}
+          pending={opening ? m.finishing : undefined}
           secondary={{
             label: m.changeLens,
             onClick: changeLens,
@@ -98,7 +109,7 @@ export function StepView() {
                     "flex w-full cursor-pointer flex-col gap-3 rounded-2xl border-2 p-5 transition-colors sm:gap-4 sm:p-6",
                     "peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ring peer-focus-visible:outline-solid",
                     checked
-                      ? "border-navy bg-card"
+                      ? "border-chosen bg-chosen text-white"
                       : "border-transparent bg-tint hover:border-line-strong/40",
                   )}
                 >
@@ -107,29 +118,16 @@ export function StepView() {
                       aria-hidden
                       className={cn(
                         "grid size-12 place-items-center rounded-2xl",
-                        checked ? "bg-navy text-white" : "bg-card text-primary",
+                        checked ? "bg-white text-navy" : "bg-card text-primary",
                       )}
                     >
                       <Icon className="size-6" />
                     </span>
-                    {checked ? (
-                      <span
-                        aria-hidden
-                        className="grid size-6 place-items-center rounded-full bg-navy text-white"
-                      >
-                        <Check className="size-3.5" strokeWidth={3} />
-                      </span>
-                    ) : (
-                      <span
-                        aria-hidden
-                        className="size-6 rounded-full border-2 border-line-strong"
-                      />
-                    )}
                   </span>
-                  <span className="text-xl font-extrabold sm:text-2xl tracking-[-0.02em] text-ink-heading">
+                  <span className={cn("text-xl font-extrabold tracking-[-0.02em] sm:text-2xl", checked ? "text-white" : "text-ink-heading")}>
                     {m.views[view].label}
                   </span>
-                  <span className="text-base leading-relaxed text-ink-muted">
+                  <span className={cn("text-base leading-relaxed", checked ? "text-white/90" : "text-ink-muted")}>
                     {m.views[view].description}
                   </span>
                 </span>

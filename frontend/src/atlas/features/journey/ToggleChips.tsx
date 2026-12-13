@@ -50,7 +50,7 @@ export function ToggleChips({
                   "inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-full border px-4 text-sm transition-colors",
                   "peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ring peer-focus-visible:outline-solid",
                   checked
-                    ? "border-navy bg-navy font-semibold text-white"
+                    ? "border-chosen bg-chosen font-semibold text-white"
                     : "border-line-strong bg-card text-ink hover:bg-tint",
                 )}
               >

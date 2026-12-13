@@ -15,7 +15,6 @@ import {
 } from "@/atlas/domain/widget";
 import { messages } from "@/atlas/platform/messages";
 import { getWidgetDefinition } from "@/atlas/registries/widget-registry";
-import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -221,20 +220,6 @@ export function PropertiesPanel({
           )}
         </p>
       </div>
-
-      {widget.placement ? (
-        <div className="grid gap-2">
-          <p className="text-xs text-muted-foreground">{messages.properties.placedHint}</p>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => onChange({ placement: undefined })}
-          >
-            {messages.properties.resetPlacement}
-          </Button>
-        </div>
-      ) : null}
 
       {Editor && !proposed ? (
         // "Edit content" in the format bar brings focus here for a chart's or a table's data.
