@@ -78,7 +78,7 @@ ${items}
 <title>${esc(doc.title)}</title>
 <style>
   body { margin: 0; font-family: "Open Sans", system-ui, sans-serif; color: #${colors.heading}; background: #fff; line-height: 1.5; }
-  header.cover { background: #${colors.navy}; color: #fff; padding: 48px 24px; }
+  header.cover { background: #${colors.cover}; color: #fff; padding: 48px 24px; }
   header.cover .brand { display: flex; gap: 12px; align-items: center; font-weight: 600; }
   header.cover h1 { font-size: 2rem; line-height: 1.2; margin: 24px 0 8px; }
   header.cover dl { display: flex; flex-wrap: wrap; gap: 16px 32px; margin: 24px 0 0; }

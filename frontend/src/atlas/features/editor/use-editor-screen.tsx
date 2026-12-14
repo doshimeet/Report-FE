@@ -269,7 +269,7 @@ export function useEditorScreen() {
         // With a preset, a new widget takes the next slot (widgets before it, mod slot count).
         size: onPage?.size ?? (preset ? sizeForSlot(preset, widgets.length) : (definition.defaultSize ?? "half")),
         ...definition.create(),
-        proposed: true,
+        proposed: definition.ownContent ? undefined : true,
         ...(onPage?.startsPage ? { pageBreakBefore: true } : {}),
       };
       addWidget(widget, onPage?.index);
@@ -437,7 +437,7 @@ export function useEditorScreen() {
         position: positions[index],
         size: entry.size,
         ...entry.draft,
-        proposed: true,
+        proposed: getWidgetDefinition(entry.draft.content.kind).ownContent ? undefined : true,
         ...(index === 0 && blank && widgets.length > 0 ? { pageBreakBefore: true } : {}),
       }));
       addPageWidgets(created);
@@ -1073,7 +1073,8 @@ export function useEditorScreen() {
           claimCount={flow.claimCount}
           onRetry={retryable(widget) ? flow.retry : undefined}
           failedReason={retryable(widget) ? undefined : messages.live.failedFinal}
-          onOpenEvidence={allVerified(widget) ? openEvidence : undefined}
+          // An uploaded image has nothing to verify, so it has no evidence badge.
+          onOpenEvidence={allVerified(widget) && !definition.ownContent ? openEvidence : undefined}
           actions={widgetActions(widget)}
           verifiedCount={claimsSummary(widget, flow.stages[widget.id] === "done")}
           selectedSection={selected ? selectedSection : null}

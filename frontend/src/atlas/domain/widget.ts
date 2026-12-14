@@ -12,6 +12,7 @@ import type { WidgetAnatomy } from "./widget-anatomy";
 export const WIDGET_KINDS = [
   "text",
   "richtext",
+  "image",
   "bar",
   "line",
   "area",
@@ -37,6 +38,9 @@ export interface Point {
   y: number;
 }
 
+/** How a picture sits in its widget: whole (letterboxed) or filling the box (cropped). */
+export type ImageFit = "contain" | "cover";
+
 export interface CategoryDatum {
   label: string;
   value: number;
@@ -52,6 +56,10 @@ export type WidgetContent =
   | { kind: "text"; body: string }
   /** Text in sections, each with its own type and formatting (see rich-text.ts). */
   | { kind: "richtext"; blocks: TextBlock[] }
+  /** A picture the person uploads (owner request 2026-12-13). `src` is a data URL made in the
+   *  browser from the file, resized (see image-file.ts); empty until one is chosen. `alt` is its
+   *  text alternative (R-01); empty means decorative. */
+  | { kind: "image"; src: string; alt: string; fit: ImageFit }
   | { kind: "bar"; data: CategoryDatum[] }
   | { kind: "scatter"; data: ScatterDatum[] }
   | { kind: "pie"; data: CategoryDatum[] }
@@ -221,6 +229,7 @@ export function cardToneFor(kind: WidgetKind): CardTone {
     case "stats":
     case "datatable":
     case "table":
+    case "image":
       return "plain";
     default:
       return "inset";
@@ -240,6 +249,7 @@ export function widgetHueFor(kind: WidgetKind): WidgetHue {
       return "sky";
     case "pie":
     case "map":
+    case "image":
       return "rose";
     case "stat":
     case "stats":
@@ -286,6 +296,7 @@ export function createWidgetId(): string {
 export const WIDGET_TYPE_IDS: Record<WidgetKind, string> = {
   text: "text-block",
   richtext: "rich-text",
+  image: "image",
   bar: "bar-chart",
   line: "line-chart",
   area: "area-chart",

@@ -7,6 +7,8 @@ const TEXT_RATE_USD = 0.018;
 const DATA_RATE_USD = 0.006;
 
 export function widgetCostUsd(kind: WidgetKind): number {
+  // An uploaded image is the person's own: nothing is generated or fetched for it.
+  if (kind === "image") return 0;
   return kind === "text" ? TEXT_RATE_USD : DATA_RATE_USD;
 }
 

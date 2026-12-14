@@ -24,6 +24,7 @@
   --color-focus: var(--focus);
   --color-focus-on-dark: var(--focus-on-dark);
   --color-navy: var(--navy);
+  --color-cover: var(--cover);
   --color-chosen: var(--chosen);
   --color-navy-deep: var(--navy-deep);
   --color-navy-2: var(--navy-2);
@@ -129,6 +130,9 @@
     --focus-on-dark: #f5926c;
     --highlight: #fff1b8;
     --navy: #002244;
+    /* PROPOSED (R-35), owner request 2026-12-13: the cover of the PDF and the files is blue, not
+       navy. White text on it is 5.9:1. */
+    --cover: #0067b1;
     /* PROPOSED: a deeper navy for the bar and dark bands, a raised navy for cards on dark, and the
        data/2-cyan (FOUNDATIONS) reused as the display accent. Accent on navy-deep is 6.0:1. */
   --navy-deep: #00152b;
@@ -400,6 +404,13 @@
    R-36). `PrintReport` always holds the report as multi-page sheets. On screen it sits off-screen
    at its real size (a `display: none` container would give every chart a zero width). Its
    `@page` size rule is generated in the component from the layout constants. */
+/* Owner request 2026-12-13: a download has no scrollbars. Content past a widget's edge is left out
+   (the text widget stops typing at the edge and warns on the canvas). */
+[data-print-report] [data-widget-content],
+[data-print-report] .overflow-auto {
+  overflow: hidden !important;
+}
+
 [data-print-report] {
   color: var(--foreground);
   position: fixed;
@@ -497,6 +508,7 @@ html.dark .react-flow {
    plum #e3d5f0); a selected page's border 7.6:1 (forest) and 9.9:1 (plum) on the page sheet. */
 html[data-theme="forest"],
 html[data-theme="forest"] [data-print-report] {
+  --cover: #0b5c3f;
   --navy: #0b2e24;
   --navy-deep: #061d16;
   --navy-2: #12402f;
@@ -521,6 +533,7 @@ html[data-theme="forest"] [data-print-report] {
 }
 html[data-theme="plum"],
 html[data-theme="plum"] [data-print-report] {
+  --cover: #5b2a86;
   --navy: #2a1240;
   --navy-deep: #1a0a29;
   --navy-2: #3a1d55;

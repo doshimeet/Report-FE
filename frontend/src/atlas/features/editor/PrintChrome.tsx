@@ -9,7 +9,7 @@ const m = messages.export;
 // The PDF's front matter and page chrome (owner request 2026-12-10), the same structure as the Word
 // file: a cover page, a contents page, and on every report page a header (brand, report title) and
 // a footer (sample note, "Page n of N"). Drawn only in the off-screen print copy, which is
-// aria-hidden, so these are presentational (R-27). PROPOSED (R-35): sizes, the navy cover band.
+// aria-hidden, so these are presentational (R-27). PROPOSED (R-35): sizes, the blue cover band (owner request 2026-12-13).
 
 type Size = { width: number; height: number };
 
@@ -20,7 +20,7 @@ function sheetStyle(size: Size): CSSProperties {
 export function PrintCover({ doc, size }: { doc: ExportDocument; size: Size }) {
   return (
     <section data-print-page style={sheetStyle(size)} className="flex flex-col bg-card">
-      <div className="flex flex-[0_0_58%] flex-col justify-between bg-navy p-16 text-white">
+      <div className="flex flex-[0_0_58%] flex-col justify-between bg-cover p-16 text-white">
         <div className="flex items-center gap-4">
           {/* eslint-disable-next-line @next/next/no-img-element -- print copy, no optimisation */}
           <img src="/brand/entity-bank-troop-logo.svg" alt="" width={56} height={56} />

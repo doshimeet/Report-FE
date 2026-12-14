@@ -95,6 +95,8 @@ export async function rasterize(src: string, size: number): Promise<string | nul
 export interface BrandColors {
   /** Six hex digits without "#", as Word and PowerPoint take them. */
   navy: string;
+  /** The cover band (blue, owner request 2026-12-13). */
+  cover: string;
   splash: string;
   heading: string;
   muted: string;
@@ -103,6 +105,7 @@ export interface BrandColors {
 
 const FALLBACK: BrandColors = {
   navy: "002244",
+  cover: "0067B1",
   splash: "03D7F2",
   heading: "002244",
   muted: "4B5E71",
@@ -130,6 +133,7 @@ function tokenHex(token: string, fallback: string): string {
 export function readBrandColors(): BrandColors {
   return {
     navy: tokenHex("--navy", FALLBACK.navy),
+    cover: tokenHex("--cover", FALLBACK.cover),
     splash: tokenHex("--splash", FALLBACK.splash),
     heading: tokenHex("--brand-ink", FALLBACK.heading),
     muted: tokenHex("--ink-muted", FALLBACK.muted),

@@ -315,6 +315,7 @@ export function WidgetShell({
         The scroll region is keyboard reachable and labelled (R-21). */}
       <div
         role="region"
+        data-widget-content
         aria-label={messages.widget.contentLabel}
         aria-busy={busy}
         tabIndex={0}

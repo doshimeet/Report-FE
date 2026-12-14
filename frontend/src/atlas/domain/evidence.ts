@@ -34,6 +34,7 @@ const FIXTURE_UNIT = "Sample units";
 function headline(widget: WidgetModel): string {
   const { content } = widget;
   if (content.kind === "text" || content.kind === "richtext") return "Not applicable (narrative)";
+  if (content.kind === "image") return "Not applicable (image)";
   // A widget the API made shows its own claims (see atlas/live).
   if ("api" in content) return "";
   const points =

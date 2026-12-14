@@ -1,18 +1,23 @@
-// The PowerPoint file (owner request 2026-12-10, overrides R-36 "Export is PDF only"): a title
-// slide, a contents slide whose lines link to their slides, then one slide per widget: its title
-// and its picture (alt text and speaker notes carry its words, R-01). Every slide after the title has the
-// brand bar on top and the brand, sample note and slide number at the bottom. 16:9.
+// The PowerPoint file (owner request 2026-12-10, overrides R-36 "Export is PDF only"). Owner request
+// 2026-12-13: the layout is kept. Every slide is one page of the PDF, of the page's own shape (not
+// 16:9): the cover, the contents (each line links to its slide), then each report page with its
+// header and footer and every widget, as a picture, at the place and size the PDF draws it. Slide n
+// is page n, so the numbers agree with the PDF. Widgets carry alt text and speaker notes (R-01).
+//
+// Positions are given in page units (the print copy's CSS pixels) and scaled to inches; the sizes
+// copy PrintChrome (PROPOSED, R-35).
 
-import type { ExportDocument } from "@/atlas/domain/report-export";
+import { PAGE_HEADER_HEIGHT, PAGE_PADDING } from "@/atlas/domain/layout";
+import type { ExportDocument, ExportItem } from "@/atlas/domain/report-export";
 import { messages } from "@/atlas/platform/messages";
 
 import type { BrandColors, WidgetImage } from "./capture";
 
 const m = messages.export;
 const FONT = "Arial";
-const W = 13.333;
-const H = 7.5;
-const MASTER = "ATLAS_CONTENT";
+/** Slide width in inches: a landscape page then matches PowerPoint's wide slide. */
+const SLIDE_WIDTH = 13.333;
+const WHITE = "FFFFFF";
 
 export async function buildPptx({
   doc,
@@ -27,98 +32,172 @@ export async function buildPptx({
 }): Promise<Blob> {
   const { default: PptxGenJS } = await import("pptxgenjs");
   const pptx = new PptxGenJS();
-  pptx.layout = "LAYOUT_WIDE";
+  const page = doc.pageSize;
+  const scale = SLIDE_WIDTH / page.width;
+  /** Page units to inches. */
+  const u = (n: number) => n * scale;
+  /** A CSS pixel font size to points at this scale. */
+  const pt = (px: number) => Math.round(px * scale * 72 * 10) / 10;
+  pptx.defineLayout({ name: "ATLAS_PAGE", width: SLIDE_WIDTH, height: u(page.height) });
+  pptx.layout = "ATLAS_PAGE";
   pptx.title = doc.title;
   pptx.company = doc.brand;
   pptx.theme = { headFontFace: FONT, bodyFontFace: FONT };
+  const text = { fontFace: FONT, margin: 0 } as const;
 
-  pptx.defineSlideMaster({
-    title: MASTER,
-    background: { color: "FFFFFF" },
-    objects: [
-      { rect: { x: 0, y: 0, w: W, h: 0.12, fill: { color: colors.navy } } },
-      { line: { x: 0.5, y: H - 0.55, w: W - 1, h: 0, line: { color: colors.line, width: 0.75 } } },
-      {
-        text: {
-          text: doc.hasSample ? `${doc.brand}  ·  ${m.sampleFooter}` : doc.brand,
-          options: { x: 0.5, y: H - 0.5, w: 8, h: 0.35, fontFace: FONT, fontSize: 10, color: colors.muted },
-        },
-      },
-    ],
-    slideNumber: { x: W - 1.3, y: H - 0.5, w: 0.8, h: 0.35, fontFace: FONT, fontSize: 10, color: colors.muted, align: "right" },
+  type Slide = ReturnType<typeof pptx.addSlide>;
+
+  // Header: brand left, report title right, a navy rule under them (PrintHeader).
+  const header = (slide: Slide) => {
+    const y = PAGE_PADDING / 2;
+    const w = page.width - 2 * PAGE_PADDING;
+    slide.addText(doc.brand, {
+      ...text, x: u(PAGE_PADDING), y: u(y), w: u(w * 0.4), h: u(PAGE_HEADER_HEIGHT),
+      fontSize: pt(14), bold: true, color: colors.navy, valign: "middle",
+    });
+    slide.addText(doc.headerTitle, {
+      ...text, x: u(PAGE_PADDING + w * 0.4), y: u(y), w: u(w * 0.6), h: u(PAGE_HEADER_HEIGHT),
+      fontSize: pt(14), color: colors.muted, align: "right", valign: "middle",
+    });
+    slide.addShape(pptx.ShapeType.line, {
+      x: u(PAGE_PADDING), y: u(y + PAGE_HEADER_HEIGHT), w: u(w), h: 0,
+      line: { color: colors.navy, width: 1.5 },
+    });
+  };
+
+  // Footer: the sample note left, "Page n of N" right, a hairline over them (PrintFooter).
+  const footer = (slide: Slide, number: number) => {
+    const h = PAGE_PADDING - 8;
+    const y = page.height - 6 - h;
+    const w = page.width - 2 * PAGE_PADDING;
+    slide.addShape(pptx.ShapeType.line, {
+      x: u(PAGE_PADDING), y: u(y), w: u(w), h: 0, line: { color: colors.line, width: 0.75 },
+    });
+    if (doc.hasSample)
+      slide.addText(m.sampleFooter, {
+        ...text, x: u(PAGE_PADDING), y: u(y), w: u(w / 2), h: u(h), fontSize: pt(12), color: colors.muted, valign: "middle",
+      });
+    slide.addText(m.pageOf(number, doc.totalPages), {
+      ...text, x: u(PAGE_PADDING + w / 2), y: u(y), w: u(w / 2), h: u(h),
+      fontSize: pt(12), bold: true, color: colors.muted, align: "right", valign: "middle",
+    });
+  };
+
+  // Cover (PrintCover): a blue band over the top 58% with the brand at its top and the accent,
+  // title and subtitle at its foot; the facts in two columns below; the sample note at the bottom.
+  const cover = pptx.addSlide();
+  cover.background = { color: WHITE };
+  const band = page.height * 0.58;
+  const pad = 64;
+  cover.addShape(pptx.ShapeType.rect, {
+    x: 0, y: 0, w: SLIDE_WIDTH, h: u(band), fill: { color: colors.cover }, line: { color: colors.cover },
   });
-
-  // Title slide: navy, with the brand, an accent bar, the title, subtitle and facts.
-  const title = pptx.addSlide();
-  title.background = { color: colors.navy };
-  if (logo) title.addImage({ data: logo, x: 0.7, y: 0.6, w: 0.6, h: 0.6, altText: doc.brand });
-  title.addText(doc.brand, { x: logo ? 1.45 : 0.7, y: 0.6, w: 8, h: 0.6, fontFace: FONT, fontSize: 18, bold: true, color: "FFFFFF" });
-  title.addShape(pptx.ShapeType.rect, { x: 0.7, y: 2.6, w: 1.2, h: 0.09, fill: { color: colors.splash }, line: { color: colors.splash } });
-  title.addText(doc.title, {
-    x: 0.7, y: 2.85, w: W - 1.4, h: 1.6, fontFace: FONT, fontSize: 40, bold: true, color: "FFFFFF", valign: "top", fit: "shrink",
+  if (logo) cover.addImage({ data: logo, x: u(pad), y: u(pad), w: u(56), h: u(56), altText: doc.brand });
+  cover.addText(doc.brand, {
+    ...text, x: u(logo ? pad + 72 : pad), y: u(pad), w: u(page.width / 2), h: u(56),
+    fontSize: pt(20), bold: true, color: WHITE, valign: "middle",
+  });
+  const subtitleH = doc.subtitle ? 36 : 0;
+  const subtitleY = band - pad - subtitleH;
+  const titleH = 112;
+  const titleY = subtitleY - (doc.subtitle ? 20 : 0) - titleH;
+  cover.addShape(pptx.ShapeType.rect, {
+    x: u(pad), y: u(titleY - 26), w: u(96), h: u(6), fill: { color: colors.splash }, line: { color: colors.splash },
+  });
+  cover.addText(doc.title, {
+    ...text, x: u(pad), y: u(titleY), w: u(page.width - 2 * pad), h: u(titleH),
+    fontSize: pt(48), bold: true, color: WHITE, valign: "bottom", fit: "shrink",
   });
   if (doc.subtitle)
-    title.addText(doc.subtitle, { x: 0.7, y: 4.5, w: W - 1.4, h: 0.6, fontFace: FONT, fontSize: 20, color: "DDE6EE" });
-  if (doc.facts.length)
-    title.addText(
-      doc.facts.map((fact, i) => ({
-        text: `${fact.label}: ${fact.value}`,
-        options: { breakLine: i < doc.facts.length - 1 },
-      })),
-      { x: 0.7, y: 5.3, w: W - 1.4, h: 1.2, fontFace: FONT, fontSize: 14, color: "FFFFFF", valign: "top" }
-    );
-  if (doc.hasSample)
-    title.addText(`${m.titleSlideNote}. ${m.sampleNote}`, {
-      x: 0.7, y: H - 0.7, w: W - 1.4, h: 0.4, fontFace: FONT, fontSize: 11, italic: true, color: "C9D6E2",
+    cover.addText(doc.subtitle, {
+      ...text, x: u(pad), y: u(subtitleY), w: u(page.width - 2 * pad), h: u(subtitleH),
+      fontSize: pt(24), color: "E6EEF6", valign: "top",
     });
+  const colWidth = (page.width - 2 * pad - 40) / 2;
+  doc.facts.forEach((fact, i) => {
+    const x = pad + (i % 2) * (colWidth + 40);
+    const y = band + pad + Math.floor(i / 2) * 76;
+    cover.addText(
+      [
+        { text: fact.label.toUpperCase(), options: { fontSize: pt(14), bold: true, color: colors.muted, charSpacing: 1, breakLine: true } },
+        { text: fact.value, options: { fontSize: pt(20), bold: true, color: colors.heading } },
+      ],
+      { ...text, x: u(x), y: u(y), w: u(colWidth), h: u(60), valign: "top", paraSpaceAfter: 2 }
+    );
+  });
+  if (doc.hasSample)
+    cover.addText(m.sampleNote, {
+      ...text, x: u(pad), y: u(page.height - pad - 24), w: u(page.width - 2 * pad), h: u(24),
+      fontSize: pt(16), color: colors.muted,
+    });
+  cover.addNotes(`${m.titleSlideNote}.`);
 
-  // Contents: numbered, two columns past eight lines, each line links to its slide (3, 4, ...).
-  const items = doc.pages.flatMap((page) => page.items);
-  const contents = pptx.addSlide({ masterName: MASTER });
-  contents.addText(m.contents, { x: 0.5, y: 0.4, w: W - 1, h: 0.8, fontFace: FONT, fontSize: 32, bold: true, color: colors.heading });
+  // Contents (PrintContents): every widget title with its page number, which links to that slide.
+  // Two columns when one would run off the page.
+  const items = doc.pages.flatMap((p) => p.items.map((item) => ({ item, number: p.number })));
+  const contents = pptx.addSlide();
+  header(contents);
+  const top = PAGE_PADDING + PAGE_HEADER_HEIGHT + 24;
+  contents.addText(m.contents, {
+    ...text, x: u(pad), y: u(top), w: u(page.width - 2 * pad), h: u(48), fontSize: pt(36), bold: true, color: colors.heading,
+  });
   if (items.length === 0) {
-    contents.addText(m.emptyReport, { x: 0.5, y: 1.5, w: W - 1, h: 0.6, fontFace: FONT, fontSize: 16, color: colors.muted });
+    contents.addText(m.emptyReport, {
+      ...text, x: u(pad), y: u(top + 80), w: u(page.width - 2 * pad), h: u(32), fontSize: pt(18), color: colors.muted,
+    });
   } else {
-    const perColumn = items.length > 8 ? Math.ceil(items.length / 2) : items.length;
-    const columns = [items.slice(0, perColumn), items.slice(perColumn)].filter((c) => c.length);
-    columns.forEach((column, c) => {
-      contents.addText(
-        column.map((item, i) => {
-          const number = c * perColumn + i + 1;
-          return {
-            text: `${number}.  ${item.title}`,
-            options: { breakLine: i < column.length - 1, hyperlink: { slide: number + 2, tooltip: item.title } },
-          };
-        }),
-        {
-          x: 0.5 + c * ((W - 1) / 2), y: 1.4, w: (W - 1) / columns.length - 0.2, h: H - 2.3,
-          fontFace: FONT, fontSize: 18, color: colors.heading, valign: "top", paraSpaceAfter: 10,
-        }
-      );
+    const line = 36;
+    const listTop = top + 80;
+    const perColumn = Math.max(1, Math.floor((page.height - listTop - PAGE_PADDING * 2) / line));
+    const columns = Math.min(2, Math.ceil(items.length / perColumn));
+    const columnW = (page.width - 2 * pad - (columns - 1) * 40) / columns;
+    items.slice(0, perColumn * 2).forEach(({ item, number }, i) => {
+      const x = pad + Math.floor(i / perColumn) * (columnW + 40);
+      const y = listTop + (i % perColumn) * line;
+      contents.addText(item.title, {
+        ...text, x: u(x), y: u(y), w: u(columnW - 48), h: u(line), fontSize: pt(18), color: colors.heading, valign: "middle",
+        hyperlink: { slide: number, tooltip: item.title },
+      });
+      contents.addText(String(number), {
+        ...text, x: u(x + columnW - 48), y: u(y), w: u(48), h: u(line), fontSize: pt(18), bold: true,
+        color: colors.heading, align: "right", valign: "middle",
+      });
     });
   }
+  footer(contents, 2);
 
-  // One slide per widget.
-  const box = { x: 0.5, y: 1.25, w: W - 1, h: 4.75 };
-  for (const item of items) {
-    const slide = pptx.addSlide({ masterName: MASTER });
-    slide.addText(item.title, { x: 0.5, y: 0.35, w: W - 1, h: 0.8, fontFace: FONT, fontSize: 26, bold: true, color: colors.heading, fit: "shrink" });
+  // The report pages: each widget's picture at its place on the page.
+  const place = (slide: Slide, item: ExportItem) => {
+    const { x, y, width, height } = item.box;
     const image = images.get(item.id);
     if (image) {
-      // The picture already shows the widget's words and source; they are its alt text too.
-      const scale = Math.min(box.w / image.width, (box.h + 0.6) / image.height);
-      const w = image.width * scale;
-      const h = image.height * scale;
       slide.addImage({
-        data: image.dataUrl, x: box.x + (box.w - w) / 2, y: box.y, w, h,
-        altText: item.description || item.title,
+        data: image.dataUrl, x: u(x), y: u(y), w: u(width), h: u(height),
+        altText: [item.title, item.description].filter(Boolean).join(". "),
       });
-    } else {
-      const words = [item.description, item.citation ? m.source(item.citation) : ""].filter(Boolean);
-      if (words.length)
-        slide.addText(words.join("\n"), { x: 0.5, y: box.y, w: W - 1, h: 2, fontFace: FONT, fontSize: 16, color: colors.muted, valign: "top" });
+      return;
     }
-    if (item.description) slide.addNotes(item.description);
+    // No picture: the widget's words in its box, so the place stays filled.
+    const words = [item.description, item.citation ? m.source(item.citation) : ""].filter(Boolean);
+    slide.addText(
+      [
+        { text: item.title, options: { bold: true, fontSize: pt(16), color: colors.heading, breakLine: words.length > 0 } },
+        ...words.map((w, i) => ({ text: w, options: { fontSize: pt(13), color: colors.muted, breakLine: i < words.length - 1 } })),
+      ],
+      { ...text, x: u(x), y: u(y), w: u(width), h: u(height), valign: "top", margin: 8, line: { color: colors.line, width: 0.75 } }
+    );
+  };
+  for (const report of doc.pages) {
+    const slide = pptx.addSlide();
+    header(slide);
+    if (report.items.length === 0)
+      slide.addText(m.emptyReport, {
+        ...text, x: 0, y: 0, w: SLIDE_WIDTH, h: u(page.height), fontSize: pt(18), color: colors.muted, align: "center", valign: "middle",
+      });
+    report.items.forEach((item) => place(slide, item));
+    footer(slide, report.number);
+    const notes = report.items.map((item) => [item.title, item.description].filter(Boolean).join(": ")).join("\n");
+    if (notes) slide.addNotes(notes);
   }
 
   const out = await pptx.write({ outputType: "blob" });

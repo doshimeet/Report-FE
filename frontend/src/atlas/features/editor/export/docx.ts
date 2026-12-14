@@ -80,7 +80,7 @@ export async function buildDocx({
     ],
   });
 
-  // Cover: a navy band (one shaded table cell) with the brand, an accent rule, title and subtitle;
+  // Cover: a blue band (one shaded table cell) with the brand, an accent rule, title and subtitle;
   // then the facts and the sample note. No header or footer on it.
   const white = "FFFFFF";
   const bandChildren = [
@@ -125,7 +125,7 @@ export async function buildDocx({
         height: { value: landscape ? 4300 : 7600, rule: d.HeightRule.ATLEAST },
         children: [
           new d.TableCell({
-            shading: { type: d.ShadingType.CLEAR, color: "auto", fill: colors.navy },
+            shading: { type: d.ShadingType.CLEAR, color: "auto", fill: colors.cover },
             margins: { top: 600, bottom: 600, left: 600, right: 600 },
             verticalAlign: d.VerticalAlign.BOTTOM,
             children: bandChildren,

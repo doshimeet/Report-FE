@@ -1,14 +1,15 @@
 // The report as an export reads it (owner request 2026-12-10, overrides R-36 "Export is PDF only"):
 // PDF, Word and PowerPoint share one structure, built here from the print layout. Word and PDF:
-// a cover page, a contents page, then the report pages with a header and a footer. PowerPoint: a
-// title slide, a contents slide, then one slide per widget. Pure (R-28): no React, no DOM.
+// a cover page, a contents page, then the report pages with a header and a footer. PowerPoint: the
+// same pages as slides of the page's shape, each widget where the PDF has it (owner request
+// 2026-12-13: the layout is kept in the PDF and the slides). Pure (R-28): no React, no DOM.
 //
 // Page numbers count the cover as page 1 and the contents as page 2, so the PDF footer, the PDF
 // contents and Word's page field all agree on the same numbers.
 
 import type { LayoutResult } from "./layout";
 import { REPORT_TYPES, type RequestFields } from "./request";
-import type { WidgetModel } from "./widget";
+import { widgetHeight, widgetWidth, type WidgetModel } from "./widget";
 
 export const EXPORT_FORMATS = ["pdf", "docx", "pptx", "html"] as const;
 export type ExportFormat = (typeof EXPORT_FORMATS)[number];
@@ -22,6 +23,8 @@ export interface ExportItem {
   description: string;
   citation: string;
   isSample: boolean;
+  /** Where the widget sits on its page, in page units (the page's top left is 0, 0). */
+  box: { x: number; y: number; width: number; height: number };
 }
 
 export interface ExportPage {
@@ -42,6 +45,8 @@ export interface ExportDocument {
   brand: string;
   /** Pages counted with the cover and contents. */
   totalPages: number;
+  /** The size of every page, in the same units as the item boxes. */
+  pageSize: { width: number; height: number };
   pages: ExportPage[];
   /** True when any widget shows sample data, so the cover and footer say so (R-37). */
   hasSample: boolean;
@@ -80,7 +85,8 @@ export function buildExportDocument({
     number: page.index + 1 + FRONT_PAGES,
     items: page.widgetIds.flatMap((id) => {
       const w = byId.get(id);
-      return w
+      const at = layout.positions[id];
+      return w && at
         ? [
             {
               id,
@@ -88,6 +94,12 @@ export function buildExportDocument({
               description: w.description.trim(),
               citation: w.citation.trim(),
               isSample: w.isSample,
+              box: {
+                x: at.x - page.origin.x,
+                y: at.y - page.origin.y,
+                width: widgetWidth(w),
+                height: widgetHeight(w),
+              },
             },
           ]
         : [];
@@ -108,6 +120,7 @@ export function buildExportDocument({
     facts,
     brand: labels.brand,
     totalPages: Math.max(1, layout.pages.length) + FRONT_PAGES,
+    pageSize: layout.pages[0]?.size ?? { width: 1024, height: 900 },
     pages,
     hasSample: widgets.some((w) => w.isSample),
   };
