@@ -71,7 +71,11 @@ export function GeoMap({
   zoomToData,
   ariaLabel,
   labels,
+  stack = false,
 }: {
+  /** Stacked: each part takes the height it needs and the map at least 8rem, so in a small box the parts
+   *  never run over each other (the box scrolls). Otherwise the map fills what the box leaves. */
+  stack?: boolean
   values: GeoMapValue[]
   bins: GeoMapBin[]
   /** The economy key of a shape, from its id and name; undefined for a shape that is not one. */
@@ -148,8 +152,8 @@ export function GeoMap({
   const active = activeKey ? byKey.get(activeKey) : undefined
 
   return (
-    <div className="flex h-full min-h-0 flex-col gap-2">
-      <div ref={box} className="relative min-h-0 flex-1 overflow-hidden rounded-xl bg-page">
+    <div className={cn("flex flex-col gap-2", stack ? "flex-1" : "h-full min-h-0")}>
+      <div ref={box} className={cn("relative flex-1 overflow-hidden rounded-xl bg-page", stack ? "min-h-32" : "min-h-0")}>
         {failed ? (
           <p className="absolute inset-0 grid place-items-center text-xs text-ink-muted">{labels.failed}</p>
         ) : !drawn ? (

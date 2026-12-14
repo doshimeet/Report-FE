@@ -28,14 +28,16 @@ import {
   sampleStatData,
   sampleStatsData,
 } from "@/atlas/demo/sample-data";
-import type {
-  CategoryDatum,
-  CategoryKind,
-  WidgetDraft,
-  WidgetKind,
-  WidgetModel,
-  WidgetPatch,
-  WidgetSize,
+import {
+  apiTypeOf,
+  type CategoryDatum,
+  type CategoryKind,
+  type LiveKind,
+  type WidgetDraft,
+  type WidgetKind,
+  type WidgetModel,
+  type WidgetPatch,
+  type WidgetSize,
 } from "@/atlas/domain/widget";
 import { BarWidgetBody } from "@/atlas/features/widgets/bar-widget";
 import { ImageWidgetBody, ImageWidgetEditor } from "@/atlas/features/widgets/image-widget";
@@ -92,7 +94,14 @@ export interface WidgetDefinition {
   ownContent?: boolean;
 }
 
-const API_ICONS = { narrative: Type, kpi: Hash, chart: ChartLine, table: Table };
+const API_ICONS: Record<LiveKind, LucideIcon> = {
+  narrative: Type,
+  kpi: Hash,
+  chart: ChartLine,
+  table: Table,
+  "live-map": MapIcon,
+  "live-image": ImageIcon,
+};
 
 // A sample-data kind whose content is label and value rows (R-37: the data is labelled sample).
 function categoryEntry(
@@ -243,7 +252,7 @@ export const widgetRegistry: readonly WidgetDefinition[] = [
           kind,
           api: {
             id: "",
-            type: kind,
+            type: apiTypeOf(kind),
             title: "",
             state: "planned",
             width: "half",

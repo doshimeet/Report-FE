@@ -14,6 +14,8 @@ import { LIVE } from "@/atlas/live/mode";
 export interface PagePlan {
   templates: PageTemplateId[];
   layout: PageArrangementId;
+  /** No page templates: the widgets go on a freeform canvas (owner request 2026-12-14). */
+  freeform?: boolean;
 }
 
 export const newReportId = () => `report-${crypto.randomUUID().slice(0, 8)}`;
@@ -48,6 +50,9 @@ interface RequestState {
   layout: PageArrangementId;
   setTemplates: (templates: PageTemplateId[] | null) => void;
   setLayout: (layout: PageArrangementId) => void;
+  /** The guided flow's Freeform choice: no page templates, a freeform canvas. */
+  freeform: boolean;
+  setFreeform: (freeform: boolean) => void;
   /** The guided flow made the whole request, pages included: the canvas loads those pages
    *  and generates them at once (owner request 2026-12-12: the person gets the report directly). */
   startReport: (fields: RequestFields, pages: PagePlan) => void;
@@ -76,6 +81,7 @@ export const useRequestStore = create<RequestState>()((set, get) => ({
       reportId: newReportId(),
       templates: null,
       layout: DEFAULT_ARRANGEMENT,
+      freeform: false,
       fromGuided: false,
       fields: { ...state.fields, request: query },
       answers: { ...state.answers, request: query },
@@ -88,6 +94,8 @@ export const useRequestStore = create<RequestState>()((set, get) => ({
   layout: DEFAULT_ARRANGEMENT,
   setTemplates: (templates) => set({ templates }),
   setLayout: (layout) => set({ layout }),
+  freeform: false,
+  setFreeform: (freeform) => set({ freeform }),
   startReport: (fields, pages) =>
     set({ created: true, reportId: newReportId(), fields, pendingPages: pages, fromGuided: true }),
   pendingPages: null,

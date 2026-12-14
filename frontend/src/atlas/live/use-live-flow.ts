@@ -4,6 +4,7 @@ import type { WidgetModel } from "@/atlas/domain/widget";
 import { useFlow } from "@/atlas/features/editor/use-flow";
 import { messages } from "@/atlas/platform/messages";
 import { useRequestStore } from "@/atlas/state/request-store";
+import { useViewStore } from "@/atlas/state/view-store";
 import type { FinalVersion } from "@/atlas/state/finalise-store";
 
 import {
@@ -15,6 +16,7 @@ import {
   generateOffered,
   rebuild,
   resume,
+  startGuided,
   useLive,
 } from "./backend";
 
@@ -37,13 +39,27 @@ export function useLiveFlow(widgets: WidgetModel[]) {
   const busy = useLive((state) => state.busy);
   const waiting = useLive((state) => state.waiting);
   const { setOpen } = flow.form;
+  const pendingPages = useRequestStore((state) => state.pendingPages);
 
+  // The report that was on the canvas comes back, unless the guided flow just made a new one. It runs
+  // before the effect below, which takes the guided pages.
   useEffect(() => {
-    if (!LIVE) return;
+    if (!LIVE || useRequestStore.getState().pendingPages) return;
     void resume().then((found) => {
       if (found) setOpen(false);
     });
   }, [setOpen]);
+
+  // The guided flow's pages: the API makes the report from them and generates it. Its report replaces
+  // the one that was on the canvas, so that one is not brought back.
+  useEffect(() => {
+    if (!LIVE || !pendingPages) return;
+    const plan = useRequestStore.getState().consumePendingPages();
+    if (!plan) return;
+    setOpen(false);
+    useViewStore.setState({ editingId: null, selectedId: null, selectedPage: null, pageLayoutIds: {} });
+    void startGuided(useRequestStore.getState().fields, plan);
+  }, [pendingPages, setOpen]);
 
   if (!LIVE) {
     return {

@@ -1,7 +1,7 @@
 // A widget as the API holds it, turned into the editor's own widget. The canvas (backend.ts) and the
 // chat (chat-live.ts) both draw API widgets through it, so a widget looks the same in both.
 
-import { WIDGET_GAP, WIDGET_HEIGHT, type WidgetModel } from "@/atlas/domain/widget";
+import { LIVE_KIND_OF, WIDGET_GAP, WIDGET_HEIGHT, type WidgetModel } from "@/atlas/domain/widget";
 import { EMPTY_TAGS, newAnatomy } from "@/atlas/domain/widget-anatomy";
 import { messages } from "@/atlas/platform/messages";
 import type { ApiWidget } from "@/atlas/services";
@@ -27,7 +27,7 @@ export function toModel(api: ApiWidget, index: number, startsPage: boolean): Wid
           )
         : "",
     citation: api.source_line ?? "",
-    content: { kind: api.type, api },
+    content: { kind: LIVE_KIND_OF[api.type], api },
     isSample: false,
     hidden: api.state === "hidden",
     // No data yet: the editor shows it as a proposed widget.

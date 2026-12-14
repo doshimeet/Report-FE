@@ -1,7 +1,7 @@
 import { PERSONAS, REPORT_TYPES, type RequestOption } from "@/atlas/domain/request";
 import { apiFetch } from "./http";
 import { serve } from "./serve";
-import type { Persona } from "./types";
+import type { ApiPageTemplate, Persona } from "./types";
 
 /** B1 */
 export function getReportTypes(): Promise<RequestOption[]> {
@@ -21,4 +21,10 @@ export function getPersonas(): Promise<Persona[]> {
       outline: [],
     }))
   );
+}
+
+/** The page templates of the guided flow, with the layouts each offers. No fixture: the sample canvas
+ *  lays out its own pages. */
+export function getPageTemplates(): Promise<ApiPageTemplate[]> {
+  return serve("catalog", "getPageTemplates", () => apiFetch("/config/page-templates"));
 }

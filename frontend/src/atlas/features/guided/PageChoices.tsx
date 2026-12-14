@@ -85,16 +85,32 @@ function ChoiceCard({
 
 // Presentational (R-27). The guided flow's Template step: the templates suggested from the answers so
 // far, already chosen, then the rest. Their widgets go into the report in the order chosen.
+/** A canvas with widgets placed anywhere, and no pages. */
+function FreeformDiagram() {
+  return (
+    <span className="relative mx-auto block aspect-[4/5] w-full max-w-32 rounded-lg border border-dashed border-line bg-card">
+      <span className="absolute start-[12%] top-[10%] h-[22%] w-[45%] rounded-[4px] bg-primary/45" />
+      <span className="absolute end-[10%] top-[28%] h-[30%] w-[35%] rounded-[4px] bg-primary/45" />
+      <span className="absolute start-[20%] bottom-[12%] h-[20%] w-[55%] rounded-[4px] bg-primary/45" />
+    </span>
+  );
+}
+
 export function TemplateChoices({
   suggested,
   chosen,
   onToggle,
   error,
+  freeform,
+  onFreeform,
 }: {
   suggested: readonly PageTemplateId[];
   chosen: readonly PageTemplateId[];
   onToggle: (id: PageTemplateId) => void;
   error: boolean;
+  /** Freeform is chosen: no templates, a freeform canvas. Choosing a template turns it off. */
+  freeform: boolean;
+  onFreeform: () => void;
 }) {
   const others = PAGE_TEMPLATES.map((t) => t.id).filter((id) => !suggested.includes(id));
   const group = (legend: string, ids: readonly PageTemplateId[]) =>
@@ -111,7 +127,7 @@ export function TemplateChoices({
                 type="checkbox"
                 name="guided-template"
                 id={`guided-template-${id}`}
-                checked={place !== -1}
+                checked={!freeform && place !== -1}
                 onChange={() => onToggle(id)}
                 title={messages.pageTemplate.names[id]}
                 meta={messages.layout.widgets(templateWidgetCount(template))}
@@ -133,8 +149,23 @@ export function TemplateChoices({
       ) : null}
       {group(g.templatesSuggested, suggested)}
       {group(g.templatesOther, others)}
+      <fieldset className="min-w-0">
+        <legend className={GROUP}>{g.freeformGroup}</legend>
+        <div className={GRID}>
+          <ChoiceCard
+            type="checkbox"
+            name="guided-freeform"
+            id="guided-freeform"
+            checked={freeform}
+            onChange={onFreeform}
+            title={g.freeformTitle}
+            meta={g.freeformMeta}
+            diagram={<FreeformDiagram />}
+          />
+        </div>
+      </fieldset>
       <p role="status" className="sr-only">
-        {g.templatesChosen(chosen.length)}
+        {freeform ? g.freeformChosen : g.templatesChosen(chosen.length)}
       </p>
     </>
   );

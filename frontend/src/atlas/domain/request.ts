@@ -32,12 +32,12 @@ export interface SourceOption extends RequestOption {
 
 /** FIXTURE for /config sources (R-26): the server will list the enabled sources. */
 export const SOURCES: readonly SourceOption[] = [
+  // Data360 is the one source of data (owner decision 2026-12-14). The API's other chips add nothing:
+  // World Development Indicators is a database within Data360, and uploads are not used in reports.
   { id: "data360", label: "Data360", access: "public" },
-  { id: "wdi", label: "World Development Indicators", access: "public" },
-  { id: "uploads", label: "Your uploaded documents", access: "internal" },
 ];
 
-export const DEFAULT_SOURCES: readonly string[] = ["data360", "wdi"];
+export const DEFAULT_SOURCES: readonly string[] = ["data360"];
 
 /** The chosen sources that cannot go on the external route (J1 step 2). Empty when the report is
  *  not meant for external publishing, or every chosen source is public. */

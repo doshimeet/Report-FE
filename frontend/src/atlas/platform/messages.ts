@@ -348,6 +348,8 @@ export const messages = {
     paramsTitle: "Report parameters",
     activeRequest: "Active request",
     editParams: "Edit the request",
+    // With the API, editing goes back through the guided steps with the request filled in.
+    editInSteps: "Edit the request",
     // With the API, the form makes a new report: the request of a stored one does not change.
     newFromRequest: "New report from this request",
     userMenu: "Account menu",
@@ -463,7 +465,7 @@ export const messages = {
     update: "Update the request",
     // J1 step 2: the data context. FIXTURE source names until /config lists them (R-26).
     sources: "Sources",
-    sourcesHint: "The report draws only on the sources that are on.",
+    sourcesHint: "The report's data comes from Data360, the World Bank's data platform.",
     sourceAccess: { public: "Public", internal: "Internal" },
     sourcesNone: "No sources",
     sourcesError: "Turn on at least one source.",
@@ -478,7 +480,16 @@ export const messages = {
     // The guided report flow's questions (features/guided), one label per field.
     guided: {
       questions: {
-        request: "What question should the report address?",
+        request: "What topics should the report address?",
+        requestPlaceholder: "For example: How has inflation changed in Kenya and Uganda since 2015, and what drove it?",
+        requestHint: "Name the topics, the economies and the years. Economies you name are chosen for you in step 3.",
+        examplesLabel: "Or start from an example",
+        examples: [
+          "How has inflation changed in Kenya and Uganda since 2015, and what drove it?",
+          "Access to electricity in Nepal and Bhutan from 2015 to 2023",
+          "GDP growth and unemployment in Brazil compared with Mexico over the last ten years",
+        ],
+        economiesFound: (names: string) => `Found in your request: ${names}.`,
         reportType: "Which type of report is required?",
         persona: "In which role are you writing?",
         audience: "Who is the intended audience?",
@@ -486,6 +497,10 @@ export const messages = {
         economies: "Which economies should the report cover?",
         period: "Which period should the report cover?",
         indicators: "Which indicators should the report present? (optional)",
+        // With the API on, a report needs at least one: the API plans its widgets from them.
+        indicatorsLive: "Which indicators should the report present?",
+        indicatorsError: "Choose at least one indicator. The report's widgets are planned from them.",
+        indicatorsFound: (names: string) => `Found in your request: ${names}.`,
         sources: "Which sources may be used, and is the report intended for external publication?",
       },
     },
@@ -583,7 +598,7 @@ export const messages = {
     steps: {
       report: {
         title: "Describe the report",
-        intro: "State the question the report should answer and select the type of report required.",
+        intro: "Describe the topics the report should cover and select the type of report required.",
       },
       reader: {
         title: "Define the audience",
@@ -594,8 +609,8 @@ export const messages = {
         intro: "Select the economies, the period and the indicators to be covered. If no economy is selected, the report covers all economies.",
       },
       sources: {
-        title: "Select the data sources",
-        intro: "Enable the sources on which the report may draw.",
+        title: "Confirm the data source",
+        intro: "The report draws its data from Data360. Say whether the report is meant for external publication.",
       },
       template: {
         title: "Select the page templates",
@@ -606,6 +621,10 @@ export const messages = {
         intro: "Choose the size of the widgets, then how many fit on a page. Each page is filled before the next one starts.",
       },
     },
+    freeformTitle: "Freeform",
+    freeformMeta: "No page templates. The widgets are placed freely on the canvas.",
+    freeformGroup: "Or start without templates",
+    freeformChosen: "Freeform is chosen, so the report has no page templates and opens on a freeform canvas.",
     templatesSuggested: "Suggested for your report",
     templatesOther: "Other templates",
     templatesError: "Select at least one page template.",
@@ -622,6 +641,8 @@ export const messages = {
     arrangement: (rows: number, across: number) => (across === 1 ? `${rows} rows, one in each` : `${rows} rows of ${across}`),
     summary: (pages: string, widgets: string, cost: string) =>
       `Your report will contain ${pages} and ${widgets}. Estimated cost: ${cost} (sample rates).`,
+    // With the API on, the API picks each page's widgets, so only the pages are known here.
+    summaryLive: (pages: string) => `Your report will have ${pages}, one for each template you picked.`,
     // SAMPLE text of a report made from a full request (R-37): it restates the request, no figures.
     text: {
       introduction: (c: ReportTextContext, first: boolean) => ({
@@ -1531,6 +1552,8 @@ export const messages = {
     kpi: { label: "Key figure", defaultTitle: "Key figure" },
     chart: { label: "Chart", defaultTitle: "Chart" },
     table: { label: "Table", defaultTitle: "Table" },
+    "live-map": { label: "Map", defaultTitle: "Map" },
+    "live-image": { label: "Picture", defaultTitle: "Picture" },
   } satisfies Record<WidgetKind, { label: string; defaultTitle: string }>,
   // Texts of the connection to the API (see atlas/live).
   live: {
@@ -1540,7 +1563,26 @@ export const messages = {
     openClaim: (value: string) => `Evidence for ${value}`,
     verifiedCount: (verified: number, total: number) => `${verified} of ${total} numbers verified`,
     chartType: "Chart type",
-    chartTypes: { line: "Line", bar: "Bar" },
+    chartTypes: { line: "Line", bar: "Bar", area: "Area", pie: "Pie", scatter: "Scatter" },
+    building: {
+      title: "Generating the data and layout",
+      planning: "Planning the pages and widgets…",
+      fetching: (done: number, total: number) =>
+        total === 0 ? "Fetching the data…" : `Fetching the data: ${done} of ${total} widgets ready`,
+      preview: "The pages you chose, as they will be laid out",
+      freeform: "A freeform canvas: the widgets are placed as they come",
+    },
+    figureView: "Key figures shown",
+    figureViews: { one: "One", all: "All" },
+    mapNote: (unit: string, year: number) => `${unit ? `${unit}, ` : ""}${year}. The latest year with a value for every economy shown.`,
+    imageChoose: "Choose a picture",
+    imageReplace: "Replace the picture",
+    imageUploading: "Uploading…",
+    imageNone: "No picture was chosen.",
+    imageMissing: "The picture could not be loaded.",
+    imageFailed: "The picture could not be uploaded. Try again.",
+    imageAlt: "Text alternative",
+    imageAltHint: "Describe the picture for people who cannot see it. Leave it empty if it is only decoration.",
     text: "Text",
     insight: "Insight",
     numbersHint:

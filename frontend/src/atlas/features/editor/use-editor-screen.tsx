@@ -44,6 +44,7 @@ import {
   widgetWidth,
   type Point,
   type WidgetContent,
+  type LiveKind,
   type WidgetKind,
   type WidgetModel,
   type WidgetPatch,
@@ -64,6 +65,7 @@ import {
   isApiType,
   retryable,
 } from "@/atlas/live/backend";
+import { LIVE_DESIGNS, isLiveDesign, type LiveDesign } from "@/atlas/live/designs";
 import { useLiveFlow } from "@/atlas/live/use-live-flow";
 import { createTemplateWidgets } from "@/atlas/registries/page-template-registry";
 import {
@@ -87,6 +89,11 @@ import { pendingFor, useProposalStore } from "@/atlas/state/proposal-store";
 import { useDraftStore } from "@/atlas/state/draft-store";
 import { useEvidenceStore } from "@/atlas/state/evidence-store";
 import { useViewStore } from "@/atlas/state/view-store";
+
+/** A kind added through the API: one of its types, or with the API on one of the designs it fills. */
+function isLiveEntry(kind: WidgetKind): kind is LiveKind | LiveDesign {
+  return isApiType(kind) || (LIVE && isLiveDesign(kind));
+}
 
 function visualsFor(widget: WidgetModel): { kind: WidgetKind; label: string }[] {
   if (!isVisualKind(widget.content.kind) || isApiType(widget.content.kind)) return [];
@@ -257,8 +264,8 @@ export function useEditorScreen() {
       position: Point,
       onPage?: { size: WidgetSize; index: number; startsPage: boolean }
     ): WidgetModel | null => {
-      // A type of the API is added there, at the end of the last page.
-      if (isApiType(kind)) {
+      // With the API on, a type or design of the API is added there, at the end of the last page.
+      if (isLiveEntry(kind)) {
         void addLiveWidget(kind);
         return null;
       }
@@ -319,7 +326,7 @@ export function useEditorScreen() {
   // goes onto that page; otherwise it joins the end of the report.
   const addWidgetStaggered = useCallback(
     (kind: WidgetKind) => {
-      if (selectedPage === null || layoutMode === "freeform" || isApiType(kind)) {
+      if (selectedPage === null || layoutMode === "freeform" || isLiveEntry(kind)) {
         addAt(kind, { x: ADD_ORIGIN.x, y: lowestFreeY(widgets) });
         return;
       }
@@ -343,7 +350,7 @@ export function useEditorScreen() {
           position.y >= frame.origin.y &&
           position.y <= frame.origin.y + frame.size.height
       );
-      if (page && !isApiType(kind)) addToPage(kind, page.index);
+      if (page && !isLiveEntry(kind)) addToPage(kind, page.index);
       else addWidgetStaggered(kind);
     },
     [layoutMode, layout.pages, addAt, addToPage, addWidgetStaggered]
@@ -1154,7 +1161,10 @@ export function useEditorScreen() {
     widgets,
     selectedId,
     selectedWidget,
-    paletteItems: widgetRegistry.filter((entry) => isApiType(entry.kind) === LIVE),
+    // With the API on, the designs the API's data can fill (designs.ts), in their order.
+    paletteItems: LIVE
+      ? LIVE_DESIGNS.map((kind) => getWidgetDefinition(kind))
+      : widgetRegistry.filter((entry) => !isApiType(entry.kind)),
     renderWidget,
     renderPrintWidget,
     resizeWidget,

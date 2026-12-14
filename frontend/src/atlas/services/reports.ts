@@ -37,7 +37,8 @@ export function listReports(cursor?: string): Promise<Page<ReportListItem>> {
         title: report.title,
         status: report.status,
         updatedAt: report.updated_at,
-        verified: report.verified,
+        // A report never generated has no count: no numbers yet.
+        verified: report.verified ?? { n: 0, m: 0 },
       })),
       nextCursor: Array.isArray(answer) ? null : (answer.next_cursor ?? null),
     };

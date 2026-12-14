@@ -27,7 +27,14 @@ function countryName(iso2: string, fallback: string) {
 // country. The map opens zoomed to the countries with data; a switch shows the whole world. Codes
 // that are unknown, or economies too small to draw at this scale, are named under the map and stay
 // in the data table (R-06).
-export function MapWidgetBody({ widget }: { widget: WidgetModel }) {
+export function MapWidgetBody({
+  widget,
+  stack = false,
+}: {
+  widget: WidgetModel;
+  /** Stacked in a flex column (the API's map): each part takes the height it needs, see GeoMap. */
+  stack?: boolean;
+}) {
   const { content } = widget;
   const data = content.kind === "map" ? content.data : null;
   const label = widget.title || messages.widget.untitled;
@@ -66,7 +73,7 @@ export function MapWidgetBody({ widget }: { widget: WidgetModel }) {
   if (!view) return null;
 
   return (
-    <div className="flex h-full min-h-56 flex-col gap-2">
+    <div className={stack ? "flex flex-1 flex-col gap-2" : "flex h-full min-h-56 flex-col gap-2"}>
       <div
         role="radiogroup"
         aria-label={t.mapViewLabel}
@@ -90,8 +97,9 @@ export function MapWidgetBody({ widget }: { widget: WidgetModel }) {
           </button>
         ))}
       </div>
-      <div className="min-h-0 flex-1">
+      <div className={stack ? "flex flex-1 flex-col" : "min-h-0 flex-1"}>
         <GeoMap
+          stack={stack}
           values={view.values}
           bins={view.bins}
           shapeKey={iso3ForShape}

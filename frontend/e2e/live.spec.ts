@@ -97,6 +97,121 @@ test("L5 New chat starts a chat of its own, not one whose messages are not read 
   await expect(page.getByText("Response ready.")).toBeAttached();
 });
 
+// The designs the Add widget menu offers with the API on: all but rich text, whose formatting the API does not keep.
+const LIVE_MENU = ["Text", "Key figure", "Stats card", "Bar chart", "Line chart", "Area chart", "Scatter plot", "Pie chart", "Table", "Country map", "Image"];
+
+/**
+ * Walks the guided flow for Kenya's GDP growth, 2021 to 2023: with the pages it suggests, or Freeform.
+ * Kenya is named in the request, so step 3 has it chosen already.
+ */
+async function guidedReport(page: import("@playwright/test").Page, { freeform = false } = {}) {
+  await page.goto("/guided");
+  const next = page.getByRole("button", { name: "Continue" });
+  const request = page.getByRole("textbox", { name: "What topics should the report address?" });
+  await expect(request).toHaveAttribute("placeholder", /For example/);
+  await request.fill("How has GDP growth in Kenya changed?");
+  await page.getByText("Country profile", { exact: true }).click();
+  await next.click();
+  await next.click();
+  await expect(page.getByText("Found in your request: Kenya.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Remove Kenya" })).toBeVisible();
+  await page.getByRole("combobox", { name: "From" }).selectOption("2021");
+  await page.getByRole("combobox", { name: "To" }).selectOption("2023");
+  // GDP growth is named in the request, so it is chosen too.
+  await expect(page.getByText("Found in your request: GDP growth.")).toBeVisible();
+  await next.click();
+  // Data360 is the one source.
+  await expect(page.getByText("World Development Indicators")).toHaveCount(0);
+  await next.click();
+  if (freeform) {
+    // No pages, so no layout step: the template step builds the report.
+    await page.getByText("Freeform", { exact: true }).click();
+    await expect(page.getByText("Layout", { exact: true })).toHaveCount(0);
+  } else {
+    await next.click();
+    // With the API on, the API picks each page's widgets, so the last step counts pages only, at no sample rate.
+    await expect(page.getByText(/Your report will have \d+ pages?, one for each template you picked/)).toBeVisible();
+  }
+  await page.getByRole("button", { name: "Build the report" }).click();
+  // The canvas says what is happening while the API plans the report and fetches its data.
+  await expect(page.getByText("Generating the data and layout")).toBeVisible();
+}
+
+test("L6 the guided flow sends its pages to the API, which plans and generates the report", async ({ page, request }) => {
+  await guidedReport(page);
+  await expect(page).toHaveURL(/\/workspace/);
+  // Generated: the numbers are the API's, and verified.
+  await expect(page.getByRole("button", { name: /5\.7/ }).first()).toBeVisible({ timeout: 15_000 });
+  const intake = (await (await request.get(`${API}/__sent`)).json()).at(-1);
+  expect(intake.economies).toEqual(["KEN"]);
+  expect(intake.sources).toEqual(["data360"]);
+  expect(intake.period).toEqual({ from: 2021, to: 2023 });
+  expect(intake.pages.length).toBeGreaterThan(0);
+  for (const choice of intake.pages) expect(typeof choice.layout).toBe("string");
+});
+
+test("L8 Freeform sends no pages, opens a freeform canvas, and the request can be edited in steps", async ({ page, request }) => {
+  await guidedReport(page, { freeform: true });
+  await expect(page.getByRole("button", { name: /5\.7/ }).first()).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByText("Generating the data and layout")).toHaveCount(0);
+  const intake = (await (await request.get(`${API}/__sent`)).json()).at(-1);
+  expect(intake.pages).toBeNull();
+  await expect(page.getByRole("button", { name: /^Freeform canvas/ })).toHaveAttribute("aria-pressed", "true");
+
+  // Edit the request goes back to step 1 with the request filled in.
+  await page.getByRole("button", { name: /^Request:/ }).click();
+  const menu = page.getByRole("dialog", { name: "Report parameters" });
+  await expect(menu.getByRole("button", { name: "New report from this request" })).toBeVisible();
+  await menu.getByRole("button", { name: "Edit the request" }).click();
+  await expect(page).toHaveURL(/\/guided\?step=report/);
+  await expect(page.getByRole("textbox", { name: "What topics should the report address?" })).toHaveValue("How has GDP growth in Kenya changed?");
+});
+
+test("L7 the eleven designs are offered and drawn from the API's data", async ({ page }) => {
+  await guidedReport(page);
+  await expect(page.getByRole("button", { name: /5\.7/ }).first()).toBeVisible({ timeout: 15_000 });
+
+  // A chart switches between the five chart styles the API offers, drawn by the designed chart.
+  const styles = page.getByRole("group", { name: "Chart type" }).first();
+  for (const name of ["Line", "Bar", "Area", "Pie", "Scatter"]) await expect(styles.getByRole("button", { name })).toBeVisible();
+  await styles.getByRole("button", { name: "Pie" }).click();
+  await expect(styles.getByRole("button", { name: "Pie" })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator(".recharts-pie").first()).toBeAttached();
+
+  const add = async (name: string) => {
+    await page.getByRole("button", { name: "Add widget" }).click();
+    await page.getByRole("menuitem", { name: `Add ${name}`, exact: true }).click();
+  };
+  await page.getByRole("button", { name: "Add widget" }).click();
+  for (const name of LIVE_MENU) await expect(page.getByRole("menuitem", { name: `Add ${name}`, exact: true })).toBeVisible();
+  await expect(page.getByRole("menuitem")).toHaveCount(LIVE_MENU.length);
+  await page.keyboard.press("Escape");
+
+  // A design of a chart adds the API's chart in that style, and saves the style.
+  const before = await page.locator(".recharts-bar-rectangle").count();
+  await add("Bar chart");
+  await expect.poll(() => page.locator(".recharts-bar-rectangle").count()).toBeGreaterThan(before);
+
+  // The key figures and the table show the API's numbers with their verified tick, which opens the evidence.
+  await add("Stats card");
+  await add("Table");
+  await expect(page.getByRole("button", { name: "Evidence for 7.6" }).first()).toBeVisible();
+
+  await add("Country map");
+  await expect(page.getByText("The latest year with a value for every economy shown.").first()).toBeVisible();
+
+  await add("Image");
+  const choose = page.getByRole("button", { name: "Choose a picture" }).last();
+  await expect(choose).toBeVisible();
+  const chooser = page.waitForEvent("filechooser");
+  await choose.click();
+  // A 1 by 1 PNG.
+  const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64");
+  await (await chooser).setFiles({ name: "port.png", mimeType: "image/png", buffer: png });
+  await expect(page.locator("img[src^='blob:']").last()).toBeVisible();
+  await expect(page.getByRole("button", { name: "Replace the picture" }).last()).toBeVisible();
+});
+
 test.describe("when the API cannot be reached", () => {
   test.use({ allowErrors: true });
 

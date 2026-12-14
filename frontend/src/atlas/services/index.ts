@@ -13,6 +13,7 @@ export * from "./admin";
 export * from "./data";
 export * from "./chats";
 export * from "./documents";
+export * from "./images";
 export { ApiError, NoFixtureError, type ErrorKind } from "./errors";
 export { isLive } from "./config";
 export type * from "./types";

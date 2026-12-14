@@ -5,12 +5,25 @@ import { formatUsd, widgetCostUsd } from "@/atlas/domain/cost";
 import { computeLayout } from "@/atlas/domain/layout";
 import type { PageTemplateId } from "@/atlas/domain/page-template";
 import { suggestTemplates } from "@/atlas/domain/report-plan";
-import type { RequestFields } from "@/atlas/domain/request";
+import {
+  PERIOD_YEARS,
+  formatEconomies,
+  formatIndicators,
+  formatPeriod,
+  parseEconomies,
+  parseIndicators,
+  type RequestFields,
+} from "@/atlas/domain/request";
+import { economiesIn, indicatorsIn, periodIn } from "@/atlas/domain/economies-in-text";
+import { INDICATOR_NAMES } from "@/atlas/domain/indicators";
+import { economyNames } from "@/atlas/domain/tile-map";
+import { LIVE } from "@/atlas/live/mode";
 import { messages } from "@/atlas/platform/messages";
 import { ROUTES } from "@/atlas/platform/routes";
 import { createPlannedPages } from "@/atlas/registries/proposal-registry";
 import { parkOpenReport } from "@/atlas/state/reports-store";
 import { useRequestStore } from "@/atlas/state/request-store";
+import { useViewStore } from "@/atlas/state/view-store";
 
 export const GUIDED_STEPS = ["report", "reader", "scope", "sources", "template", "layout"] as const;
 export type GuidedStep = (typeof GUIDED_STEPS)[number];
@@ -30,6 +43,10 @@ export function useGuidedFlow(variant: "page" | "embedded") {
   const setTemplates = useRequestStore((state) => state.setTemplates);
   const layout = useRequestStore((state) => state.layout);
   const setLayout = useRequestStore((state) => state.setLayout);
+  const freeform = useRequestStore((state) => state.freeform);
+  const setFreeform = useRequestStore((state) => state.setFreeform);
+  // With Freeform there are no pages, so no page layout to choose: the template step is the last.
+  const steps: readonly GuidedStep[] = freeform ? GUIDED_STEPS.filter((id) => id !== "layout") : GUIDED_STEPS;
   // The suggestions follow the answers until the person changes the pages.
   const suggestedTemplates = useMemo(() => suggestTemplates(values), [values]);
   const templates = customTemplates ?? suggestedTemplates;
@@ -37,7 +54,10 @@ export function useGuidedFlow(variant: "page" | "embedded") {
   const [localIndex, setLocalIndex] = useState(0);
   const asked = GUIDED_STEPS.findIndex((id) => id === router.query.step);
   // A link to a later step with no request yet starts at the first one.
-  const index = variant === "embedded" ? localIndex : values.request.trim() === "" ? 0 : Math.max(0, asked);
+  const index = Math.min(
+    steps.length - 1,
+    variant === "embedded" ? localIndex : values.request.trim() === "" ? 0 : Math.max(0, asked)
+  );
   const goToIndex = useCallback(
     (to: number) => {
       if (variant === "embedded") setLocalIndex(to);
@@ -47,17 +67,44 @@ export function useGuidedFlow(variant: "page" | "embedded") {
   );
   // True once Back or Continue was used, so an embedded flow moves focus only after that.
   const [moved, setMoved] = useState(false);
-  const [error, setError] = useState<"request" | "sources" | "template" | null>(null);
+  const [error, setError] = useState<"request" | "sources" | "template" | "indicators" | null>(null);
   // True from Build the report until the workspace opens, so the button shows that it is working.
   const [building, setBuilding] = useState(false);
 
   const step: GuidedStep = GUIDED_STEPS[index] ?? "report";
+
+  // The economies the request names (owner request 2026-12-14): chosen for the person when they leave
+  // step 1. Ones found in an earlier version of the request and no longer named are taken out again;
+  // ones the person chose themselves stay.
+  // The period the request names is filled in the same way, unless the person set another one.
+  const [foundEconomies, setFoundEconomies] = useState<string[]>([]);
+  const [foundPeriod, setFoundPeriod] = useState<string | null>(null);
+  const [foundIndicators, setFoundIndicators] = useState<string[]>([]);
+  const chooseFoundEconomies = useCallback(() => {
+    const found = economiesIn(values.request, economyNames());
+    const kept = parseEconomies(values.economies).filter((name) => !foundEconomies.includes(name) || found.includes(name));
+    setField("economies", formatEconomies([...kept, ...found.filter((name) => !kept.includes(name))]));
+    setFoundEconomies(found);
+    const named = indicatorsIn(values.request, INDICATOR_NAMES);
+    const keptIndicators = parseIndicators(values.indicators).filter(
+      (name) => !foundIndicators.includes(name) || named.includes(name)
+    );
+    setField("indicators", formatIndicators([...keptIndicators, ...named.filter((name) => !keptIndicators.includes(name))]));
+    setFoundIndicators(named);
+    const period = periodIn(values.request, PERIOD_YEARS);
+    if (period && (values.period.trim() === "" || values.period === foundPeriod)) {
+      const text = formatPeriod(period.from, period.to);
+      setField("period", text);
+      setFoundPeriod(text);
+    }
+  }, [values.request, values.economies, values.period, values.indicators, foundEconomies, foundPeriod, foundIndicators, setField]);
 
   const onChange = useCallback(
     <K extends keyof RequestFields>(key: K, value: RequestFields[K]) => {
       setField(key, value);
       if (key === "request" && typeof value === "string" && value.trim() !== "") setError(null);
       if (key === "sources" && Array.isArray(value) && value.length > 0) setError(null);
+      if (key === "indicators" && typeof value === "string" && value.trim() !== "") setError(null);
     },
     [setField]
   );
@@ -69,23 +116,31 @@ export function useGuidedFlow(variant: "page" | "embedded") {
       setError("request");
       return false;
     }
+    // With the API on, the API plans the widgets from the indicators, so one is needed.
+    if (step === "scope" && LIVE && parseIndicators(values.indicators).length === 0) {
+      setError("indicators");
+      return false;
+    }
     if (step === "sources" && (values.sources ?? []).length === 0) {
       setError("sources");
       return false;
     }
-    if (step === "template" && templates.length === 0) {
+    if (step === "template" && templates.length === 0 && !freeform) {
       setError("template");
       return false;
     }
     setError(null);
     setMoved(true);
-    if (index < GUIDED_STEPS.length - 1) {
+    if (step === "report") chooseFoundEconomies();
+    if (index < steps.length - 1) {
       goToIndex(index + 1);
       return true;
     }
     // The report that was open is kept beside it (owner request 2026-12-12: several reports).
     parkOpenReport();
-    startReport(values, { templates, layout });
+    // The canvas opens in the mode chosen: freeform, or the report's pages.
+    useViewStore.getState().setLayoutMode(freeform ? "freeform" : "multi");
+    startReport(values, freeform ? { templates: [], layout, freeform: true } : { templates, layout });
     setBuilding(true);
     // Back to the button if the page change fails or is cancelled.
     router.push(ROUTES.workspace).then(
@@ -95,7 +150,7 @@ export function useGuidedFlow(variant: "page" | "embedded") {
       () => setBuilding(false)
     );
     return true;
-  }, [index, step, values, templates, layout, startReport, router, building, goToIndex]);
+  }, [index, step, steps, values, templates, layout, freeform, startReport, router, building, goToIndex, chooseFoundEconomies]);
 
   const back = useCallback(() => {
     setError(null);
@@ -110,23 +165,33 @@ export function useGuidedFlow(variant: "page" | "embedded") {
     (step: number) => {
       setError(null);
       setMoved(true);
+      if (GUIDED_STEPS[index] === "report" && step - 1 !== index) chooseFoundEconomies();
       goToIndex(step - 1);
     },
-    [goToIndex]
+    [goToIndex, index, chooseFoundEconomies]
   );
 
   const toggleTemplate = useCallback(
     (id: PageTemplateId) => {
-      setTemplates(templates.includes(id) ? templates.filter((t) => t !== id) : [...templates, id]);
+      // From Freeform, a template is a fresh choice of pages, starting with that one.
+      if (freeform) {
+        setFreeform(false);
+        setTemplates([id]);
+      } else setTemplates(templates.includes(id) ? templates.filter((t) => t !== id) : [...templates, id]);
       setError(null);
     },
-    [templates, setTemplates]
+    [templates, setTemplates, freeform, setFreeform]
   );
+  const toggleFreeform = useCallback(() => {
+    setFreeform(!freeform);
+    setError(null);
+  }, [freeform, setFreeform]);
 
   // What Build the report will make, worked out from the same pages the canvas will get: a vertical
   // report whose pages are filled in turn, so the pages are counted, not assumed.
   const summary = useMemo(() => {
     if (step !== "layout") return "";
+    if (LIVE) return messages.guidedFlow.summaryLive(messages.layout.pages(templates.length));
     const widgets = createPlannedPages(templates, layout, values);
     const { pageCount } = computeLayout(widgets, "multi", { orientation: "portrait" });
     return messages.guidedFlow.summary(
@@ -137,6 +202,7 @@ export function useGuidedFlow(variant: "page" | "embedded") {
   }, [step, templates, layout, values]);
 
   return {
-    pages: { templates, suggestedTemplates, toggleTemplate, layout, setLayout, summary },
-    step, index, total: GUIDED_STEPS.length, values, onChange, next, back, goTo, error, moved, building };
+    pages: { templates, suggestedTemplates, toggleTemplate, layout, setLayout, summary, freeform, toggleFreeform },
+    stepNames: messages.guidedFlow.stepNames.filter((_, at) => steps.includes(GUIDED_STEPS[at])),
+    step, index, total: steps.length, values, onChange, next, back, goTo, error, moved, building, foundEconomies, foundIndicators };
 }

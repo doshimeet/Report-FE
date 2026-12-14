@@ -27,6 +27,7 @@ import { StepTracker } from "@/atlas/features/journey/StepTracker";
 import { messages } from "@/atlas/platform/messages";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { LIVE } from "@/atlas/live/mode";
 
 import { LayoutChoices, TemplateChoices } from "./PageChoices";
 import { useGuidedFlow } from "./use-guided-flow";
@@ -65,7 +66,9 @@ export function GuidedFlow({ variant = "page" }: { variant?: "page" | "embedded"
     const id =
       step === "report"
         ? "guided-request"
-        : step === "template"
+        : step === "scope"
+          ? "guided-indicators"
+          : step === "template"
           ? `guided-template-${flow.pages.suggestedTemplates[0]}`
           : "guided-source-data360";
     document.getElementById(id)?.focus();
@@ -75,7 +78,7 @@ export function GuidedFlow({ variant = "page" }: { variant?: "page" | "embedded"
     <div className={cn("flex min-h-0 w-full flex-col gap-4", !embedded && "flex-1")}>
       <div className="flex w-full shrink-0 justify-center">
         <StepTracker
-          step={flow.index + 1} names={g.stepNames} label={g.trackerLabel} tone={embedded ? "light" : "dark"}
+          step={flow.index + 1} names={flow.stepNames} label={g.trackerLabel} tone={embedded ? "light" : "dark"}
           onStep={flow.goTo}
         />
       </div>
@@ -114,13 +117,17 @@ export function GuidedFlow({ variant = "page" }: { variant?: "page" | "embedded"
                 <label htmlFor="guided-request" className={LABEL}>
                   {q.request}
                 </label>
+                <p id="guided-request-hint" className="text-sm text-ink-muted">
+                  {q.requestHint}
+                </p>
                 <Textarea
                   id="guided-request"
                   rows={3}
                   value={values.request}
+                  placeholder={q.requestPlaceholder}
                   aria-required="true"
                   aria-invalid={error === "request"}
-                  aria-describedby={error === "request" ? "guided-request-error" : undefined}
+                  aria-describedby={error === "request" ? "guided-request-hint guided-request-error" : "guided-request-hint"}
                   onChange={(event) => onChange("request", event.target.value)}
                   className={`text-base ${FOCUS}`}
                 />
@@ -129,6 +136,31 @@ export function GuidedFlow({ variant = "page" }: { variant?: "page" | "embedded"
                     {r.requestError}
                   </p>
                 ) : null}
+              </div>
+              <div className="flex flex-col gap-2">
+                <p id="guided-examples" className="text-sm font-semibold text-ink-heading">
+                  {q.examplesLabel}
+                </p>
+                <ul aria-labelledby="guided-examples" className="flex flex-wrap gap-2">
+                  {q.examples.map((example) => (
+                    <li key={example} className="min-w-0 max-w-full">
+                      <button
+                        type="button"
+                        aria-pressed={values.request === example}
+                        onClick={() => onChange("request", example)}
+                        className={cn(
+                          "max-w-full rounded-2xl border px-3 py-2 text-start text-sm whitespace-normal transition-colors",
+                          values.request === example
+                            ? "border-chosen bg-chosen text-white"
+                            : "border-line-strong/60 bg-card text-ink hover:bg-tint-hover",
+                          FOCUS
+                        )}
+                      >
+                        {example}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
               </div>
               <ChoiceChips
                 legend={q.reportType}
@@ -184,6 +216,9 @@ export function GuidedFlow({ variant = "page" }: { variant?: "page" | "embedded"
                 <label htmlFor="guided-economies" className={LABEL}>
                   {q.economies}
                 </label>
+                {flow.foundEconomies.length > 0 ? (
+                  <p className="text-sm text-ink-muted">{q.economiesFound(flow.foundEconomies.join(", "))}</p>
+                ) : null}
                 <EconomyPicker
                   id="guided-economies"
                   options={economyNames()}
@@ -228,13 +263,23 @@ export function GuidedFlow({ variant = "page" }: { variant?: "page" | "embedded"
               </fieldset>
               {/* The chat asks for these as well, so a plan edited here keeps them in view. One the
                   list does not have (typed elsewhere) stays choosable. */}
-              <MultiChips
-                legend={q.indicators}
-                legendClassName={LABEL}
-                options={[...new Set([...indicators, ...INDICATOR_NAMES])]}
-                value={indicators}
-                onChange={(names) => onChange("indicators", formatIndicators(names))}
-              />
+              <div id="guided-indicators" tabIndex={-1} className="flex flex-col gap-2 outline-none">
+                <MultiChips
+                  legend={LIVE ? q.indicatorsLive : q.indicators}
+                  legendClassName={LABEL}
+                  options={[...new Set([...indicators, ...INDICATOR_NAMES])]}
+                  value={indicators}
+                  onChange={(names) => onChange("indicators", formatIndicators(names))}
+                />
+                {flow.foundIndicators.length > 0 ? (
+                  <p className="text-sm text-ink-muted">{q.indicatorsFound(flow.foundIndicators.join(", "))}</p>
+                ) : null}
+                {error === "indicators" ? (
+                  <p role="alert" className="text-sm font-semibold text-error">
+                    {q.indicatorsError}
+                  </p>
+                ) : null}
+              </div>
             </>
           ) : null}
 
@@ -244,6 +289,8 @@ export function GuidedFlow({ variant = "page" }: { variant?: "page" | "embedded"
               chosen={flow.pages.templates}
               onToggle={flow.pages.toggleTemplate}
               error={error === "template"}
+              freeform={flow.pages.freeform}
+              onFreeform={flow.pages.toggleFreeform}
             />
           ) : null}
 

@@ -6,8 +6,11 @@ import { create } from "zustand";
 
 import type { EvidenceRecord } from "@/atlas/domain/evidence";
 import type { RunStage } from "@/atlas/domain/generation";
-import type { RequestFields } from "@/atlas/domain/request";
-import type { WidgetModel } from "@/atlas/domain/widget";
+import { SOURCES, type RequestFields } from "@/atlas/domain/request";
+import { getArrangement } from "@/atlas/domain/page-layout";
+import type { PagePlan } from "@/atlas/state/request-store";
+import type { PageTemplateId } from "@/atlas/domain/page-template";
+import { LIVE_KIND_OF, LIVE_KINDS, apiTypeOf, isLiveKind, type LiveKind, type WidgetModel } from "@/atlas/domain/widget";
 import { messages } from "@/atlas/platform/messages";
 import {
   ApiError,
@@ -18,6 +21,7 @@ import {
   finalise as finaliseReport,
   generateReport,
   getClaim,
+  getPageTemplates,
   getPersonas,
   getReport,
   patchPageLayout,
@@ -34,9 +38,9 @@ import type {
   ApiJob,
   ApiPage,
   ApiReport,
-  ApiType,
   ApiWidget,
   ChartContent,
+  ImageContent,
   Mark,
   TextContent,
   WidgetDraftInput,
@@ -48,14 +52,16 @@ import { useRequestStore } from "@/atlas/state/request-store";
 import { useSessionStore } from "@/atlas/state/session-store";
 import { useViewStore } from "@/atlas/state/view-store";
 
+import { DESIGN_SOURCE, isLiveDesign, useFigureViews, type LiveDesign } from "./designs";
 import { LIVE } from "./mode";
 import { textOf } from "./text";
 import { toModel } from "./widget-model";
 
 export { LIVE };
 const m = messages.live;
-export const API_TYPES: readonly ApiType[] = ["narrative", "kpi", "chart", "table"];
-export const isApiType = (kind: string): kind is ApiType => (API_TYPES as readonly string[]).includes(kind);
+// The kinds on the canvas of the API's widget types: what the widget menu offers with the API on.
+export const API_TYPES = LIVE_KINDS;
+export const isApiType = isLiveKind;
 
 // The report on the canvas is kept for the tab, so a reload of the page brings it back. Always inside
 // try/catch: where the browser blocks storage, it is not kept.
@@ -87,6 +93,8 @@ interface LiveState {
   /** The claim whose evidence is open. Null opens the first number of the widget. */
   claimId: string | null;
   busy: boolean;
+  /** A guided report on its way: its plan, and whether the API is planning it or fetching its data. */
+  building: { plan: PagePlan; phase: "planning" | "generating" } | null;
 }
 
 export const useLive = create<LiveState>()(() => ({
@@ -95,6 +103,7 @@ export const useLive = create<LiveState>()(() => ({
   waiting: false,
   claimId: null,
   busy: false,
+  building: null,
 }));
 
 // Each widget as the API last returned it, and the ones the author took off the canvas.
@@ -225,7 +234,7 @@ function show(report: ApiReport, job?: ApiJob) {
         if (local.title !== old.title) kept.title = local.title;
         if (local.hidden !== (old.state === "hidden")) kept.hidden = local.hidden;
         kept.content = {
-          kind: widget.type,
+          kind: LIVE_KIND_OF[widget.type],
           api: {
             ...widget,
             content: same(mine.content, old.content) ? widget.content : mine.content,
@@ -374,7 +383,62 @@ const list = (text: string, between = /[,;]/) =>
 const CODE = /^[A-Z]{3}$/;
 
 /** Stores the request as a report and has it planned. Names are looked up, since the API takes codes. */
-export function createReport(fields: RequestFields): Promise<boolean> {
+// The columns that each width of the guided flow's page layout asks for, as the API names its layouts.
+const COLUMNS_OF = { full: "one-column", half: "two-columns", third: "three-columns" } as const;
+
+/** The pages picked in the guided flow, as the API takes them: each template with the layout of the
+ *  chosen width, or the first layout it offers when it has no layout of that width. */
+async function guidedPages(plan: PagePlan): Promise<{ template: string; layout: string }[]> {
+  const offered = new Map((await getPageTemplates()).map((template) => [template.id, template.layouts]));
+  const wanted = COLUMNS_OF[getArrangement(plan.layout).size];
+  return plan.templates.flatMap((id) => {
+    const layouts = offered.get(id);
+    if (!layouts || layouts.length === 0) return [];
+    return [{ template: id, layout: layouts.includes(wanted) ? wanted : layouts[0] }];
+  });
+}
+
+// The reports made as Freeform in the guided flow, so they open on a freeform canvas again. The API keeps
+// no such choice, so it is kept in this browser.
+const FREEFORM_KEY = "atlas-freeform-reports";
+const freeformReports = {
+  ids(): string[] {
+    try {
+      return JSON.parse(localStorage.getItem(FREEFORM_KEY) ?? "[]") as string[];
+    } catch {
+      return [];
+    }
+  },
+  has(id: string) {
+    return typeof localStorage !== "undefined" && this.ids().includes(id);
+  },
+  add(id: string) {
+    if (typeof localStorage === "undefined") return;
+    localStorage.setItem(FREEFORM_KEY, JSON.stringify([...this.ids().filter((one) => one !== id), id].slice(-200)));
+  },
+};
+
+/**
+ * Puts the open report's request back into the guided flow's answers, with its pages and whether it was
+ * Freeform, so Edit the request starts from it (owner request 2026-12-14). The API cannot change the
+ * request of a report it holds, so building the edited request makes a new report.
+ */
+export function editRequestAnswers() {
+  const { fields } = useRequestStore.getState();
+  const report = useLive.getState().report;
+  const templates = (report?.intake.pages ?? []).map((page) => page.template as PageTemplateId);
+  useRequestStore.setState({
+    answers: fields,
+    templates: templates.length > 0 ? templates : null,
+    freeform: report ? freeformReports.has(report.id) : false,
+  });
+}
+
+/**
+ * Stores the request and has the API plan it, so the outline is on the canvas. With pages, the plan
+ * is those pages (the guided flow); without, it follows the report type.
+ */
+export function createReport(fields: RequestFields, plan?: PagePlan): Promise<boolean> {
   return attempt(async () => {
     const years = (fields.period.match(/\d{4}/g) ?? []).map(Number).sort();
     if (years.length === 0) throw new Refusal(m.periodYears);
@@ -423,6 +487,8 @@ export function createReport(fields: RequestFields): Promise<boolean> {
     const cut = fields.toneLength.lastIndexOf(",");
     const tone = (cut < 0 ? fields.toneLength : fields.toneLength.slice(0, cut)).trim();
     const length = cut < 0 ? "" : fields.toneLength.slice(cut + 1).trim();
+    // Freeform has no pages to ask for: the API plans them from the report type.
+    const pages = plan && !plan.freeform ? await guidedPages(plan) : null;
     const report = await inTurn(() =>
       storeReport({
         intake: {
@@ -436,6 +502,10 @@ export function createReport(fields: RequestFields): Promise<boolean> {
           economies,
           indicators,
           period: { from: years[0], to: years[years.length - 1] },
+          // Only the sources offered now: answers saved before may name ones since taken out.
+          sources: (fields.sources ?? []).filter((id) => SOURCES.some((source) => source.id === id)),
+          external_publishing: fields.externalPublishing ?? false,
+          pages,
         },
       })
     );
@@ -443,10 +513,28 @@ export function createReport(fields: RequestFields): Promise<boolean> {
     removed.clear();
     pending.clear();
     useLive.setState({ report });
+    if (plan?.freeform) freeformReports.add(report.id);
     const { job_id } = await inTurn(() => planReport(report.id));
     await follow(job_id);
-    useViewStore.getState().setLayoutMode("multi");
+    useViewStore.getState().setLayoutMode(freeformReports.has(report.id) ? "freeform" : "multi");
   });
+}
+
+/**
+ * The guided flow's report: stored with the pages the person picked and generated at once, since
+ * the flow's last step showed the pages and the cost and was confirmed there.
+ */
+export async function startGuided(fields: RequestFields, plan: PagePlan): Promise<boolean> {
+  // The canvas says what is happening from the first moment, with the chosen pages drawn ahead.
+  useLive.setState({ building: { plan, phase: "planning" } });
+  try {
+    if (!(await createReport(fields, plan))) return false;
+    if (useLive.getState().report?.status !== "outline") return true;
+    useLive.setState({ building: { plan, phase: "generating" } });
+    return await generate();
+  } finally {
+    useLive.setState({ building: null });
+  }
 }
 
 /** Brings back the report that was on the canvas before the page was loaded again. */
@@ -503,7 +591,7 @@ async function open(id: string): Promise<boolean> {
       },
     });
     show(report);
-    useViewStore.getState().setLayoutMode("multi");
+    useViewStore.getState().setLayoutMode(freeformReports.has(report.id) ? "freeform" : "multi");
     void watch(id);
     return true;
   } catch (error) {
@@ -567,14 +655,21 @@ export function rebuild(id: string): Promise<boolean> {
   });
 }
 
-export function addWidget(type: ApiType): Promise<boolean> {
+/**
+ * Adds a widget at the end of the last page: an API type, or a design of the menu, which adds its API
+ * type and then draws it in its chart style or figure view.
+ */
+export function addWidget(choice: LiveKind | LiveDesign): Promise<boolean> {
+  const source = isLiveDesign(choice) ? DESIGN_SOURCE[choice] : { kind: choice };
+  const type = apiTypeOf(source.kind);
   return attempt(async () => {
     const report = useLive.getState().report;
     const page = report?.status === "draft" ? report.pages[report.pages.length - 1] : undefined;
     if (!report || !page) throw new Refusal(m.addAfterGenerate);
     // A report that names no indicator takes only a text written by hand.
     const byHand = report.intake.indicators.length === 0;
-    if (byHand && type !== "narrative") throw new Refusal(m.textOnly);
+    // A picture needs no indicator either: the author chooses it.
+    if (byHand && type !== "narrative" && type !== "image") throw new Refusal(m.textOnly);
     await settled();
     // The report is read again in the same turn, so a layout save after it sends the new widget too.
     const made = await inTurn(async () => {
@@ -583,6 +678,14 @@ export function addWidget(type: ApiType): Promise<boolean> {
       return added;
     });
     if (made.job_id) await follow(made.job_id);
+    const id = made.widget.id;
+    if ("figures" in source && source.figures) useFigureViews.getState().setView(id, source.figures);
+    // The API makes a chart as a line chart. Another style is chosen as the author would, and saved.
+    const filled = drawn(id);
+    const chart = filled && "api" in filled.content ? (filled.content.api.content as ChartContent | null) : null;
+    if ("chart" in source && source.chart && chart && chart.chart_type !== source.chart && chart.allowed_chart_types.includes(source.chart)) {
+      change(id, { content: { ...chart, chart_type: source.chart } });
+    }
   });
 }
 
@@ -758,6 +861,8 @@ function editOf(widget: WidgetModel | undefined, server: ApiWidget): WidgetDraft
     if (chosen && chosen !== (server.content as ChartContent | null)?.chart_type) edit.content = { chart_type: chosen };
   } else if (server.type === "narrative" && local.content && !same(local.content, server.content)) {
     edit.content = local.content as TextContent;
+  } else if (server.type === "image" && local.content && !same(local.content, server.content)) {
+    edit.content = local.content as ImageContent;
   }
   // The API holds an emptied insight as null.
   const insight = local.insight?.children ?? [];

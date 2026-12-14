@@ -1,4 +1,4 @@
-import { Check } from "lucide-react"
+import { Check, CircleAlert } from "lucide-react"
 
 import { cn } from "cn"
 
@@ -21,7 +21,7 @@ const formatters = {
 }
 
 export type ClaimFormat = keyof typeof formatters
-export type ClaimVerdict = "verified" | "unknown"
+export type ClaimVerdict = "verified" | "unknown" | "failed"
 
 export interface ClaimEvidence {
   /** Accessible name of the badge button, built from the formatted number (R-23: from the catalogue). */
@@ -35,15 +35,33 @@ export function ClaimValue({
   format = "number",
   verdict = "unknown",
   evidence,
+  display,
+  failedLabel,
   className,
 }: {
   value: number
   format?: ClaimFormat
   verdict?: ClaimVerdict
   evidence?: ClaimEvidence
+  /** The number as the source shows it, which the verifier checked. Shown as it is, not formatted again. */
+  display?: string
+  /** Read out after a number that failed its check (R-23: from the catalogue). */
+  failedLabel?: string
   className?: string
 }) {
-  const text = formatters[format].format(value)
+  const text = display ?? formatters[format].format(value)
+  if (verdict === "failed") {
+    return (
+      <span
+        data-claim-verdict={verdict}
+        className={cn("inline-flex items-center gap-1 whitespace-nowrap text-error tabular-nums", className)}
+      >
+        {text}
+        <CircleAlert aria-hidden className="size-[0.7em] shrink-0" />
+        {failedLabel ? <span className="sr-only">{failedLabel}</span> : null}
+      </span>
+    )
+  }
   const showBadge = verdict === "verified" && evidence !== undefined
 
   return (

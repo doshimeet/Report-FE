@@ -1,0 +1,63 @@
+import { Loader } from "lucide-react";
+
+import { getPageTemplate } from "@/atlas/domain/page-template";
+import { TemplateDiagram } from "@/atlas/features/editor/PageTemplatePanel";
+import { messages } from "@/atlas/platform/messages";
+import { useDraftStore } from "@/atlas/state/draft-store";
+import { useGenerationStore } from "@/atlas/state/generation-store";
+
+import { useLive } from "./backend";
+
+const m = messages.live.building;
+
+// What a guided report shows while the API makes it (owner request 2026-12-14): one line over the canvas,
+// "Generating the data and layout", with how far it has got. Until the API's plan is on the canvas, the
+// pages chosen in the guided flow are drawn ahead as outlines, so the layout is in view at once; then
+// each widget shows its own state as its data comes. Polite status, not an alert (R-19); the shimmer
+// stops when reduced motion is asked for (R-20).
+export function GenerationOverlay() {
+  const building = useLive((state) => state.building);
+  const onCanvas = useDraftStore((state) => state.widgets.length);
+  const stages = useGenerationStore((state) => state.stages);
+  if (!building) return null;
+  const all = Object.values(stages);
+  const done = all.filter((stage) => stage === "done" || stage === "failed").length;
+  const detail = building.phase === "planning" ? m.planning : m.fetching(done, all.length);
+  const ahead = onCanvas === 0;
+  const { plan } = building;
+  return (
+    <div
+      data-print-hide
+      className="pointer-events-none absolute inset-x-0 top-3 z-20 flex justify-center px-3"
+    >
+      <div
+        role="status"
+        className="pointer-events-auto flex w-full max-w-xl flex-col gap-3 rounded-2xl border border-line bg-card/95 px-4 py-3 shadow-lg backdrop-blur"
+      >
+        <div className="flex items-start gap-3">
+          <Loader aria-hidden className="mt-0.5 size-5 shrink-0 text-info motion-safe:animate-spin" />
+          <div className="flex min-w-0 flex-col gap-0.5">
+            <p className="text-base font-semibold text-ink-heading">{m.title}</p>
+            <p className="text-sm text-ink-muted">{detail}</p>
+          </div>
+        </div>
+        {ahead ? (
+          <div className="flex flex-col gap-2">
+            <p className="text-xs font-semibold text-ink-muted">{plan.freeform ? m.freeform : m.preview}</p>
+            <ul className="grid grid-cols-[repeat(auto-fill,minmax(6.5rem,1fr))] gap-2" aria-hidden>
+              {plan.freeform
+                ? [0, 1, 2].map((at) => (
+                    <li key={at} className="aspect-[8/7] rounded-lg bg-surface-2 motion-safe:animate-pulse" />
+                  ))
+                : plan.templates.map((id, at) => (
+                    <li key={`${id}-${at}`} className="motion-safe:animate-pulse">
+                      <TemplateDiagram template={getPageTemplate(id)} />
+                    </li>
+                  ))}
+            </ul>
+          </div>
+        ) : null}
+      </div>
+    </div>
+  );
+}

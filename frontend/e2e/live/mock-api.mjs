@@ -1,6 +1,7 @@
 // A stand-in for the Atlas API, for the live-mode tests (e2e/live.spec.ts). It answers the endpoints
 // those tests reach, in the shapes of docs/api: /me, the reports list (D1, D4, D5), the chat (H1 to
-// H9) and documents (F1, F2). In memory, no dependencies. Every other path is 404, which the app
+// H9), documents (F1, F2), and a report made from the guided flow's pages: planned, generated, and its
+// widgets of every type (text, key figure, chart, table, map, picture). In memory, no dependencies. Every other path is 404, which the app
 // must show as an error, never as sample data.
 //   node e2e/live/mock-api.mjs            (port 8788, or MOCK_PORT)
 //   POST /__reset puts the data back as it started.
@@ -89,9 +90,104 @@ function seedChats() {
   }
 }
 
+// The page templates of config/page-templates.json in the API, as GET /config/page-templates gives them.
+const TEMPLATES = [
+  { id: "header-charts", label: "Header, two charts and text", layouts: ["one-column", "two-columns"], widgets: [{ type: "narrative", width: "full" }, { type: "chart", width: "half" }, { type: "chart", width: "half" }] },
+  { id: "key-figures", label: "Key figures", layouts: ["three-columns"], widgets: [{ type: "kpi", width: "third" }, { type: "kpi", width: "third" }, { type: "kpi", width: "third" }] },
+  { id: "data-table", label: "Data table", layouts: ["one-column"], widgets: [{ type: "table", width: "full" }] },
+  { id: "text", label: "Text", layouts: ["one-column"], widgets: [{ type: "narrative", width: "full" }] },
+  { id: "chart", label: "Chart", layouts: ["one-column"], widgets: [{ type: "chart", width: "full" }] },
+  { id: "text-chart", label: "Text and chart", layouts: ["two-columns"], widgets: [{ type: "narrative", width: "half" }, { type: "chart", width: "half" }] },
+  { id: "text-diagram", label: "Text and diagram", layouts: ["two-columns"], widgets: [{ type: "narrative", width: "half" }, { type: "image", width: "half" }] },
+];
+const made = new Map(); // report id -> report
+const jobs = new Map(); // job id -> { report, kind }
+const images = new Map(); // image id -> bytes
+// Every report the guided flow sends, so a test can check what was asked for.
+const sent = [];
+
+const mark = (claim, display) => ({ claim, display, verified: true });
+const YEARS = [2021, 2022, 2023];
+const GROWTH = [7.6, 4.8, 5.7];
+
+/** What a generated widget of each type holds: Kenya's GDP growth, every number verified. */
+function contentOf(type) {
+  if (type === "narrative") return { blocks: [{ type: "paragraph", children: [{ text: "GDP growth in Kenya was " }, mark("clm_2023", "5.7"), { text: "% in 2023." }] }] };
+  if (type === "kpi") return { items: [{ label: "GDP growth, 2023", value: mark("clm_2023", "5.7"), unit: "%", period: "2023" }] };
+  if (type === "chart")
+    return {
+      chart_type: "line",
+      allowed_chart_types: ["line", "bar", "area", "pie", "scatter"],
+      y: { title: "GDP growth (annual %)" },
+      series: [{ name: "Kenya", points: YEARS.map((y, i) => ({ x: String(y), y: GROWTH[i], ...mark(`clm_${y}`, String(GROWTH[i])) })) }],
+    };
+  if (type === "table")
+    return {
+      columns: [{ key: "economy", label: "Economy" }, { key: "period", label: "Year" }, { key: "value", label: "GDP growth" }],
+      rows: YEARS.map((y, i) => ({ economy: "Kenya", period: String(y), value: mark(`clm_${y}`, String(GROWTH[i])) })),
+    };
+  if (type === "map")
+    return {
+      indicator: { id: "WB_WDI_NY_GDP_MKTP_KD_ZG", database_id: "WB_WDI", name: "GDP growth (annual %)" },
+      unit: "%",
+      year: 2023,
+      values: [{ economy: "KEN", name: "Kenya", value: 5.7, ...mark("clm_2023", "5.7") }],
+    };
+  return { image_id: null, alt: "", fit: "contain" };
+}
+
+function newWidget(type, width, intake) {
+  const picture = type === "image";
+  return {
+    id: id("wid"),
+    type,
+    title: picture ? "Image" : type === "narrative" ? "Text" : `GDP growth: ${type}`,
+    // A picture is ready at once; everything else waits for Generate.
+    state: picture ? "draft" : "planned",
+    width,
+    row_version: 1,
+    source_line: picture ? null : "Source: World Development Indicators, World Bank.",
+    verified: picture ? { n: 0, m: 0 } : null,
+    failure: null,
+    plan: picture ? null : { indicator: { id: intake.indicators[0]?.id ?? "x", name: "GDP growth (annual %)" }, economies: intake.economies, period: intake.period },
+    content: picture ? contentOf("image") : null,
+    insight: null,
+  };
+}
+
+function plan(report) {
+  report.pages = (report.intake.pages ?? [{ template: "header-charts", layout: "one-column" }]).map((choice, at) => {
+    const template = TEMPLATES.find((t) => t.id === choice.template);
+    return { id: id("pg"), title: template.label, columns: { "one-column": 1, "two-columns": 2, "three-columns": 3 }[choice.layout], position: at, widgets: template.widgets.map((w) => newWidget(w.type, w.width, report.intake)) };
+  });
+  report.status = "outline";
+}
+
+function generate(report) {
+  for (const page of report.pages)
+    for (const w of page.widgets) {
+      if (w.type === "image") continue;
+      w.content = contentOf(w.type);
+      w.state = "draft";
+      w.verified = { n: 1, m: 1 };
+    }
+  report.status = "draft";
+  report.verified = { n: 1, m: 1 };
+  report.claims = Object.fromEntries(["clm_2021", "clm_2022", "clm_2023"].map((c) => [c, { indicator: "GDP growth (annual %)" }]));
+}
+
+const findWidget = (wid) => {
+  for (const report of made.values()) for (const page of report.pages) for (const w of page.widgets) if (w.id === wid) return { report, page, w };
+  return null;
+};
+
 function seed() {
   seedReports();
   seedChats();
+  made.clear();
+  jobs.clear();
+  images.clear();
+  sent.length = 0;
 }
 seed();
 
@@ -107,8 +203,10 @@ const server = http.createServer(async (req, res) => {
   if (req.method === "OPTIONS") return send(res, 204);
   const url = new URL(req.url, "http://x");
   const path = url.pathname.replace(/^\/api\/v1/, "");
-  let raw = "";
-  for await (const chunk of req) raw += chunk;
+  const chunks = [];
+  for await (const chunk of req) chunks.push(chunk);
+  const bytes = Buffer.concat(chunks);
+  const raw = bytes.toString("latin1");
   const body = raw && req.headers["content-type"]?.includes("json") ? JSON.parse(raw) : null;
   if (process.env.MOCK_LOG) console.log(req.method, path);
   let m;
@@ -179,6 +277,74 @@ const server = http.createServer(async (req, res) => {
   if ((m = path.match(/^\/chats\/([^/]+)\/export$/))) {
     res.writeHead(200, { "Content-Type": "text/markdown" });
     return res.end((messages.get(m[1]) ?? []).map((x) => `**${x.role}:** ${x.text}`).join("\n\n"));
+  }
+  if (req.method === "GET" && path === "/__sent") return send(res, 200, sent);
+  if (req.method === "GET" && path === "/lookup/economies") return send(res, 200, [{ code: "KEN", name: "Kenya", is_group: false, score: 100 }]);
+  if (req.method === "GET" && path === "/lookup/indicators")
+    return send(res, 200, [{ database: { id: "WB_WDI", name: "World Development Indicators" }, id: "WB_WDI_NY_GDP_MKTP_KD_ZG", name: "GDP growth (annual %)", periodicity: "Annual", years: "1961-2024", available: true }]);
+  if (req.method === "GET" && path === "/config/personas")
+    return send(res, 200, [{ id: "economist", version: 1, name: "Economist", audience: "Economists", tone: "Analytical", length: "Medium", outline: [] }]);
+  if (req.method === "GET" && path === "/config/page-templates") return send(res, 200, TEMPLATES);
+  if (req.method === "POST" && path === "/reports") {
+    sent.push(body.intake);
+    const report = { id: id("rep"), title: body.intake.request.slice(0, 80), status: "intake", row_version: 1, intake: body.intake, verified: null, current_version: null, claims: {}, pages: [] };
+    made.set(report.id, report);
+    return send(res, 201, report);
+  }
+  if ((m = path.match(/^\/reports\/([^/]+)$/)) && req.method === "GET") {
+    const report = made.get(m[1]);
+    return report ? send(res, 200, report) : send(res, 404, { status: 404, code: "not_found" });
+  }
+  if ((m = path.match(/^\/reports\/([^/]+)\/(outline|generate)$/)) && req.method === "POST") {
+    const job = id("job");
+    jobs.set(job, { report: made.get(m[1]), kind: m[2] });
+    return send(res, 202, { job_id: job });
+  }
+  if ((m = path.match(/^\/jobs\/([^/]+)\/events$/))) {
+    const { report, kind } = jobs.get(m[1]);
+    if (kind === "outline") plan(report);
+    else generate(report);
+    res.writeHead(200, { "Content-Type": "text/event-stream", "Cache-Control": "no-cache" });
+    // Generating takes a moment, as with the real API, so the canvas's progress can be seen.
+    if (kind !== "outline") await new Promise((r) => setTimeout(r, 600));
+    const widgets = report.pages.flatMap((p) => p.widgets.map((w) => ({ widget_id: w.id, state: w.state, stage: null })));
+    res.write(`event: job\ndata: ${JSON.stringify({ id: m[1], status: "succeeded", widgets, error: null })}\n\n`);
+    return res.end();
+  }
+  if (req.method === "POST" && path === "/widgets") {
+    const report = [...made.values()].find((r) => r.pages.some((p) => p.id === body.page_id));
+    const page = report.pages.find((p) => p.id === body.page_id);
+    const w = newWidget(body.type, body.width ?? "half", report.intake);
+    page.widgets.push(w);
+    if (body.type === "image") return send(res, 201, { widget: w, job_id: null });
+    generate(report);
+    return send(res, 201, { widget: w, job_id: null });
+  }
+  if ((m = path.match(/^\/widgets\/([^/]+)\/draft$/)) && req.method === "PATCH") {
+    const found = findWidget(m[1]);
+    if (!found) return send(res, 404, { status: 404, code: "not_found" });
+    const { w } = found;
+    if (body.title) w.title = body.title;
+    if (body.state) w.state = body.state;
+    if (body.content) w.content = w.type === "chart" ? { ...w.content, chart_type: body.content.chart_type } : body.content;
+    w.row_version += 1;
+    return send(res, 200, w);
+  }
+  if ((m = path.match(/^\/pages\/([^/]+)\/layout$/)) && req.method === "PATCH") {
+    const report = [...made.values()].find((r) => r.pages.some((p) => p.id === m[1]));
+    return send(res, 200, report.pages.find((p) => p.id === m[1]));
+  }
+  if (req.method === "POST" && path === "/images") {
+    const image = { id: id("img"), type: "image/png", width: 80, height: 40 };
+    // The file is the part between the blank line after the part's headers and its closing boundary.
+    const start = bytes.indexOf("\r\n\r\n") + 4;
+    const end = bytes.lastIndexOf("\r\n--");
+    images.set(image.id, bytes.subarray(start, end));
+    return send(res, 201, image);
+  }
+  if ((m = path.match(/^\/images\/([^/]+)$/)) && req.method === "GET") {
+    res.writeHead(200, { "Content-Type": "image/png" });
+    return res.end(images.get(m[1]));
   }
   if (req.method === "GET" && path === "/documents") return send(res, 200, documents);
   if (req.method === "POST" && path === "/documents") {

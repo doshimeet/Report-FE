@@ -49,6 +49,19 @@ export interface Intake {
   economies: string[];
   indicators: IndicatorRef[];
   period: { from: number; to: number };
+  /** The source chips chosen (GET /config/sources). Empty: no choice was made. */
+  sources?: string[];
+  /** The report is meant to leave the organisation, so an internal source cannot be chosen. */
+  external_publishing?: boolean;
+  /** The pages picked in the guided flow. Null or left out: the plan follows the report type. */
+  pages?: { template: string; layout: string }[] | null;
+}
+/** A page template as GET /config/page-templates gives it: the layouts it offers and its widgets. */
+export interface ApiPageTemplate {
+  id: string;
+  label: string;
+  layouts: string[];
+  widgets: { type: ApiType; width: "third" | "half" | "full" }[];
 }
 /** With no source, the indicator is from data360. */
 export interface IndicatorRef {
@@ -132,6 +145,8 @@ export interface AddWidgetInput {
   /** Left out, the first indicator of the request. */
   indicator?: IndicatorRef;
   instruction?: string;
+  /** An image widget: the picture it starts with. It is ready at once and no job fills it. */
+  content?: Partial<ImageContent>;
 }
 export interface WidgetDraftResponse {
   draft: WidgetDraft;
@@ -147,7 +162,7 @@ export interface WidgetFlagsPatch {
 }
 
 // The report as GET /reports/{id} returns it, with the fields the editor reads.
-export type ApiType = "narrative" | "kpi" | "chart" | "table";
+export type ApiType = "narrative" | "kpi" | "chart" | "table" | "map" | "image";
 /** A number that names its claim. */
 export interface Mark {
   claim: Id;
@@ -161,11 +176,25 @@ export interface TextContent {
 export interface KpiContent {
   items: { label: string; value: Mark; unit: string; period: string }[];
 }
+export type ChartType = "line" | "bar" | "area" | "pie" | "scatter";
 export interface ChartContent {
-  chart_type: "line" | "bar";
-  allowed_chart_types: ("line" | "bar")[];
+  chart_type: ChartType;
+  allowed_chart_types: ChartType[];
   y: { title: string };
   series: { name: string; points: (Mark & { x: string; y: number })[] }[];
+}
+/** The latest value of each economy, for a map. */
+export interface MapContent {
+  indicator: { id: Id; database_id: string; name: string };
+  unit: string;
+  year: number;
+  values: (Mark & { economy: string; name: string; value: number })[];
+}
+/** A picture the author chose. image_id is null until one is uploaded (POST /images). */
+export interface ImageContent {
+  image_id: Id | null;
+  alt: string;
+  fit: "contain" | "cover";
 }
 export interface TableContent {
   columns: { key: string; label: string }[];
@@ -183,8 +212,15 @@ export interface ApiWidget {
   /** retryable is false when another try fails the same way, as when the source has no values. */
   failure: { reason: string; retryable: boolean } | null;
   plan: { indicator: { name?: string; id: Id }; economies: string[]; period: { from: number; to: number } } | null;
-  content: TextContent | KpiContent | ChartContent | TableContent | null;
+  content: TextContent | KpiContent | ChartContent | TableContent | MapContent | ImageContent | null;
   insight: { children: Piece[] } | null;
+}
+/** POST /images */
+export interface ApiImage {
+  id: Id;
+  type: string;
+  width: number;
+  height: number;
 }
 export interface ApiPage {
   id: Id;
@@ -219,8 +255,8 @@ export interface PageLayoutInput {
 export interface WidgetDraftInput {
   title?: string;
   state?: "draft" | "hidden";
-  /** A text takes its blocks, a chart its chart type. */
-  content?: TextContent | Pick<ChartContent, "chart_type">;
+  /** A text takes its blocks, a chart its chart type, an image its picture. */
+  content?: TextContent | Pick<ChartContent, "chart_type"> | ImageContent;
   /** Null removes it. */
   insight?: { children: Piece[] } | null;
 }
@@ -255,7 +291,8 @@ export interface ApiReportListItem {
   title: string;
   status: ReportStatus;
   updated_at: string;
-  verified: { n: number; m: number };
+  /** Null for a report that was never generated. */
+  verified: { n: number; m: number } | null;
 }
 /** One report of the list, as the screens read it. */
 export interface ReportListItem {

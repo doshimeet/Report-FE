@@ -75,9 +75,9 @@ export function ChatScreen() {
           // request 2026-12-11).
           className={`${panelOpen || showReport ? "hidden lg:flex" : "flex"} workspace-frame chat-stage relative m-2 min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-2xl border border-line-strong/40`}
         >
-          {/* No bar above the conversation (owner request 2026-12-11): Exit full screen floats in the
-              corner. */}
-          <div className={`absolute end-4 top-3 z-10 flex flex-col items-end gap-2 ${showReport ? "hidden" : ""}`}>
+          {/* No bar above the conversation (owner request 2026-12-11): the buttons sit in the corner with no
+              background or border. They take their own row, so the conversation never scrolls under them. */}
+          <div className={`flex shrink-0 flex-wrap justify-end gap-2 px-4 pt-3 ${showReport ? "hidden" : ""}`}>
             {hasReport && !showReport ? (
               <Button
                 type="button"

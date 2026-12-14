@@ -12,6 +12,9 @@ import { CanvasProvider } from "@/atlas/canvas/reactflow/CanvasControls";
 import { ReactFlowCanvas } from "@/atlas/canvas/reactflow/ReactFlowCanvas";
 import { EvidencePanel } from "@/atlas/features/evidence/EvidencePanel";
 import { LiveNotice } from "@/atlas/live/LiveWidget";
+import { GenerationOverlay } from "@/atlas/live/GenerationOverlay";
+import { editRequestAnswers } from "@/atlas/live/backend";
+import { LIVE } from "@/atlas/live/mode";
 import { formatUsd, widgetCostUsd } from "@/atlas/domain/cost";
 import { messages } from "@/atlas/platform/messages";
 import { ROUTES } from "@/atlas/platform/routes";
@@ -263,6 +266,14 @@ export function EditorScreen() {
           line={flow.summary.line}
           details={flow.summary.details}
           onEditRequest={() => flow.form.setOpen(true)}
+          onEditInSteps={
+            LIVE
+              ? () => {
+                  editRequestAnswers();
+                  void router.push({ pathname: ROUTES.guided, query: { step: "report" } });
+                }
+              : undefined
+          }
           onClearRequest={flow.clearRequest}
           newReport={flow.form.newReport}
           canExport={flow.finalise.exportReady}
@@ -331,6 +342,7 @@ export function EditorScreen() {
                     className="workspace-frame relative m-2 flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-2xl border border-line-strong/40 outline-none"
                   >
                     <div className="relative min-h-0 flex-1">
+                      <GenerationOverlay />
                       {/* The layout announcer and the Download button's description stay outside the
                     panel, which is closed (inert) when nothing is selected (R-19). */}
                       <div role="status" aria-live="polite" className="sr-only">

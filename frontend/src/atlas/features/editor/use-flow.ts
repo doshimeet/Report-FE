@@ -89,11 +89,11 @@ export function useFlow(widgets: WidgetModel[]) {
   // The guided flow made the whole request: its pages become the report on
   // the canvas (any other was put aside first, see reports-store) and are generated at once (owner request 2026-12-12). The person saw the
   // pages, the widgets and the cost on the flow's last step, and confirmed
-  // there (J1 step 4). With the API on, the server makes the report, so no simulated run starts.
+  // there (J1 step 4). With the API on, the API plans and generates the pages (useLiveFlow takes them).
   const pendingPages = useRequestStore((state) => state.pendingPages);
   const runPages = useRef<(widgets: WidgetModel[]) => void>(() => {});
   useEffect(() => {
-    if (!pendingPages) return;
+    if (!pendingPages || LIVE) return;
     const plan = useRequestStore.getState().consumePendingPages();
     if (!plan) return;
     loaded.current = true;
@@ -104,7 +104,7 @@ export function useFlow(widgets: WidgetModel[]) {
     useDraftStore.setState({ removed: null, pageLayoutId: null, minPages: 0, orientation: "portrait" });
     useViewStore.setState({ editingId: null, selectedId: null, selectedPage: null, pageLayoutIds: {} });
     setLayoutMode("multi");
-    if (!LIVE) window.setTimeout(() => runPages.current(made), 0);
+    window.setTimeout(() => runPages.current(made), 0);
   }, [pendingPages, loadWidgets, setLayoutMode]);
 
   // Step 1 (request and persona preset) leads to step 2 (clarifying questions). The report exists,

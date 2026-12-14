@@ -1,6 +1,7 @@
 import type { WidgetModel } from "@/atlas/domain/widget";
 import { messages } from "@/atlas/platform/messages";
 import { ClaimValue } from "@/components/ui/claim-value";
+import { claimProps } from "@/atlas/live/claim-props";
 
 // A visible table of label and value rows. Each value cell goes through ClaimValue (R-01). The body
 // scrolls inside the widget when the rows do not fit.
@@ -37,7 +38,7 @@ export function TableWidgetBody({ widget }: { widget: WidgetModel }) {
                 {row.label}
               </th>
               <td className="py-1.5 pe-3 text-end font-semibold tabular-nums text-ink-heading">
-                <ClaimValue value={row.value} />
+                <ClaimValue value={row.value} {...claimProps(row.mark, widget.id)} />
               </td>
             </tr>
           ))}

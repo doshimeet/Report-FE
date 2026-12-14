@@ -1,7 +1,7 @@
 // Pure TypeScript: no React in the domain layer (R-28).
 
 import type { WidgetSections } from "./widget-sections";
-import type { ApiType, ApiWidget } from "@/atlas/services";
+import type { ApiType, ApiWidget, Mark } from "@/atlas/services";
 
 import type { TextBlock } from "./rich-text";
 import type { WidgetAnatomy } from "./widget-anatomy";
@@ -26,8 +26,32 @@ export const WIDGET_KINDS = [
   "kpi",
   "chart",
   "table",
+  "live-map",
+  "live-image",
 ] as const;
 export type WidgetKind = (typeof WIDGET_KINDS)[number];
+
+/** The kind on the canvas of each widget type of the API. Its map and image have kinds of their own,
+ *  since "map" and "image" are the sample widgets. */
+export const LIVE_KIND_OF = {
+  narrative: "narrative",
+  kpi: "kpi",
+  chart: "chart",
+  table: "table",
+  map: "live-map",
+  image: "live-image",
+} as const satisfies Record<ApiType, WidgetKind>;
+export type LiveKind = (typeof LIVE_KIND_OF)[ApiType];
+export const LIVE_KINDS: readonly LiveKind[] = Object.values(LIVE_KIND_OF);
+
+export function isLiveKind(kind: string): kind is LiveKind {
+  return (LIVE_KINDS as readonly string[]).includes(kind);
+}
+
+/** The API's widget type of a kind on the canvas. */
+export function apiTypeOf(kind: LiveKind): ApiType {
+  return (Object.keys(LIVE_KIND_OF) as ApiType[]).find((type) => LIVE_KIND_OF[type] === kind) ?? "narrative";
+}
 
 /** Widgets are a third, half or the full width of a page (R-17). */
 export const WIDGET_SIZES = ["third", "half", "full"] as const;
@@ -44,12 +68,23 @@ export type ImageFit = "contain" | "cover";
 export interface CategoryDatum {
   label: string;
   value: number;
+  /** With the API on: the claim behind the value, its text as the API shows it, and its verdict. */
+  mark?: Mark;
+  /** With the API on: the unit of a key figure, such as "%". */
+  unit?: string;
 }
 
 export interface ScatterDatum {
   label: string;
   x: number;
   y: number;
+  mark?: Mark;
+}
+
+/** One line or set of bars of a chart with several, such as one economy. */
+export interface NamedSeries {
+  name: string;
+  data: CategoryDatum[];
 }
 
 export type WidgetContent =
@@ -60,11 +95,12 @@ export type WidgetContent =
    *  browser from the file, resized (see image-file.ts); empty until one is chosen. `alt` is its
    *  text alternative (R-01); empty means decorative. */
   | { kind: "image"; src: string; alt: string; fit: ImageFit }
-  | { kind: "bar"; data: CategoryDatum[] }
+  /** `series`, when there are several (one per economy), is drawn instead of `data`. */
+  | { kind: "bar"; data: CategoryDatum[]; series?: NamedSeries[] }
   | { kind: "scatter"; data: ScatterDatum[] }
   | { kind: "pie"; data: CategoryDatum[] }
-  | { kind: "line"; data: CategoryDatum[] }
-  | { kind: "area"; data: CategoryDatum[] }
+  | { kind: "line"; data: CategoryDatum[]; series?: NamedSeries[] }
+  | { kind: "area"; data: CategoryDatum[]; series?: NamedSeries[] }
   /** A key figure: the first row is the figure, its label the period. */
   | { kind: "stat"; data: CategoryDatum[] }
   // A stats card: up to four key figures side by side, one per row (owner request 2026-12-09).
@@ -72,7 +108,7 @@ export type WidgetContent =
   | { kind: "datatable"; data: CategoryDatum[] }
   /** A country tile map: label is an economy code (ISO3 or ISO2), value its figure. */
   | { kind: "map"; data: CategoryDatum[] }
-  | { kind: ApiType; api: ApiWidget };
+  | { kind: LiveKind; api: ApiWidget };
 
 export interface WidgetModel {
   id: string;
@@ -250,6 +286,8 @@ export function widgetHueFor(kind: WidgetKind): WidgetHue {
     case "pie":
     case "map":
     case "image":
+    case "live-map":
+    case "live-image":
       return "rose";
     case "stat":
     case "stats":
@@ -310,6 +348,8 @@ export const WIDGET_TYPE_IDS: Record<WidgetKind, string> = {
   kpi: "kpi",
   chart: "chart",
   table: "table",
+  "live-map": "map",
+  "live-image": "picture",
 };
 
 /** Gives each widget without one its readable id: its catalogue id and the next number of that

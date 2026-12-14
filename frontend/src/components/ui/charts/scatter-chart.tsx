@@ -7,6 +7,7 @@ import {
   ZAxis,
 } from "recharts"
 import { useChartAnimation } from "./static-charts"
+import { AXIS_WIDTH, axisTick } from "./axis-ticks"
 
 import {
   ChartContainer,
@@ -52,6 +53,7 @@ export function ScatterChartView({
           name={xLabel}
           tickLine={false}
           axisLine={false}
+          tickFormatter={axisTick}
         />
         <YAxis
           type="number"
@@ -59,7 +61,8 @@ export function ScatterChartView({
           name={yLabel}
           tickLine={false}
           axisLine={false}
-          width={36}
+          width={AXIS_WIDTH}
+          tickFormatter={axisTick}
         />
         <ZAxis range={[70, 70]} />
         <ChartTooltip

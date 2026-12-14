@@ -27,6 +27,7 @@ export function EditorHeader({
   line,
   details,
   onEditRequest,
+  onEditInSteps,
   onClearRequest,
   newReport = false,
   canExport,
@@ -40,6 +41,8 @@ export function EditorHeader({
   line: string;
   details: { label: string; value: string }[];
   onEditRequest: () => void;
+  /** With the API: Edit the request goes back through the guided steps, filled in. */
+  onEditInSteps?: () => void;
   /** Puts the request back to its defaults. */
   onClearRequest: () => void;
   /** The form makes a new report from the request, so the control says so. */
@@ -122,7 +125,34 @@ export function EditorHeader({
                   </div>
                 ))}
               </dl>
-              <div className="mt-3 flex items-center justify-between border-t border-border pt-2.5">
+              {/* One button a row, full width, so a long label wraps inside its button (owner request
+                  2026-12-14). Edit first; Clear last, as the least wanted. */}
+              <div className="mt-3 flex flex-col gap-2 border-t border-border pt-3">
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={() => {
+                    doc.setOpen(false);
+                    (onEditInSteps ?? onEditRequest)();
+                  }}
+                  className={`h-auto min-h-8 w-full justify-start py-1.5 text-start whitespace-normal ${FOCUS}`}
+                >
+                  {onEditInSteps ? messages.editorShell.editInSteps : messages.editorShell.editParams}
+                </Button>
+                {newReport ? (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => {
+                      doc.setOpen(false);
+                      onEditRequest();
+                    }}
+                    className={`h-auto min-h-8 w-full justify-start py-1.5 text-start whitespace-normal ${FOCUS}`}
+                  >
+                    {messages.editorShell.newFromRequest}
+                  </Button>
+                ) : null}
                 <Button
                   type="button"
                   variant="ghost"
@@ -131,21 +161,9 @@ export function EditorHeader({
                     doc.setOpen(false);
                     onClearRequest();
                   }}
-                  className={FOCUS}
+                  className={`h-auto min-h-8 w-full justify-start py-1.5 text-start whitespace-normal ${FOCUS}`}
                 >
                   {messages.summary.clear}
-                </Button>
-                <Button
-                  type="button"
-                  variant="link"
-                  size="sm"
-                  onClick={() => {
-                    doc.setOpen(false);
-                    onEditRequest();
-                  }}
-                  className={FOCUS}
-                >
-                  {newReport ? messages.editorShell.newFromRequest : messages.editorShell.editParams} →
                 </Button>
               </div>
             </div>
