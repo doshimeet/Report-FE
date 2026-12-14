@@ -8,44 +8,37 @@ import {
 import { cn } from "cn";
 
 import { UserAvatar } from "@/atlas/features/auth/UserAvatar";
-import { AppBar } from "@/atlas/features/shell/AppBar";
-import { ReportGeneratorLink } from "@/atlas/features/shell/ReportGeneratorLink";
+import { AppShell } from "@/atlas/features/shell/AppShell";
 import { messages } from "@/atlas/platform/messages";
 import { ROUTES } from "@/atlas/platform/routes";
 
 const m = messages.startChoice;
 
 const FOCUS =
-  "focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-splash focus-visible:outline-solid";
+  "focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-focus focus-visible:outline-solid";
 
 // The way into the workspace (owner request 2026-12-11): the Workspace link opens this choice.
 // Guided asks its questions one step at a time (/guided); Freeform starts from the chat page
 // (/chat). Each choice is one link: the whole card is the target, its heading is the link's name
 // and its text the description (R-21). A plain link under them goes straight to the canvas, for a
-// report already in progress. On the navy band of the guided flow, so the two read as one journey.
+// report already in progress. In the app's frame, like the guided flow (it was the navy band until 2026-12-14).
 // PROPOSED look (R-35).
 export function StartChoiceScreen() {
   return (
-    <div className="journey-band flex min-h-dvh flex-col">
-      <AppBar withNav={false}>
-        <nav aria-label={messages.landing.navLabel}>
-          <ReportGeneratorLink />
-        </nav>
-        <UserAvatar onDark />
-      </AppBar>
+    <AppShell bar={<UserAvatar />}>
       <main
         id="main"
-        className="flex flex-1 items-center justify-center px-4 py-10"
+        className="flex min-h-0 flex-1 flex-col overflow-y-auto px-4 py-10"
       >
-        <div className="flex w-full max-w-4xl flex-col items-center gap-8">
+        <div className="m-auto flex w-full max-w-4xl flex-col items-center gap-8">
           <div className="text-center">
-            <p className="text-xs font-bold tracking-[0.14em] text-splash uppercase">
+            <p className="text-xs font-bold tracking-[0.14em] text-primary uppercase">
               {m.eyebrow}
             </p>
-            <h1 className="mt-2 text-3xl font-extrabold tracking-[-0.02em] sm:text-4xl">
+            <h1 className="mt-2 text-3xl font-extrabold tracking-[-0.02em] text-ink-heading sm:text-4xl">
               {m.title}
             </h1>
-            <p className="mt-3 text-base text-white/80">{m.intro}</p>
+            <p className="mt-3 text-base text-ink-muted">{m.intro}</p>
           </div>
 
           <ul className="grid w-full gap-4 sm:grid-cols-2">
@@ -70,7 +63,7 @@ export function StartChoiceScreen() {
           <Link
             href={ROUTES.workspace}
             className={cn(
-              "rounded-full px-3 py-1.5 text-sm font-semibold text-white/85 underline underline-offset-4 hover:text-white",
+              "rounded-full px-3 py-1.5 text-sm font-semibold text-primary underline underline-offset-4 hover:text-primary-hover",
               FOCUS,
             )}
           >
@@ -78,7 +71,7 @@ export function StartChoiceScreen() {
           </Link>
         </div>
       </main>
-    </div>
+    </AppShell>
   );
 }
 
@@ -102,7 +95,7 @@ function Choice({
       <Link
         href={href}
         className={cn(
-          "group flex w-full flex-col gap-4 rounded-3xl bg-card p-6 text-ink shadow-xl transition-transform motion-safe:hover:-translate-y-1",
+          "group flex w-full flex-col gap-4 rounded-3xl border border-line bg-card p-6 text-ink shadow-[0_16px_40px_-16px_color-mix(in_srgb,var(--navy)_25%,transparent)] transition-transform hover:border-primary/40 motion-safe:hover:-translate-y-1",
           FOCUS,
         )}
       >

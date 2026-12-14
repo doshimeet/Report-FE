@@ -23,7 +23,7 @@ export function AccessScreen({ kind }: { kind: "denied" | "unavailable" | "error
   return (
     <div className="flex min-h-screen flex-col">
       <AppBar withNav={false}>
-        <UserAvatar onDark />
+        <UserAvatar />
       </AppBar>
       <main id="main" className="flex flex-1 items-center justify-center px-4 py-16">
         <div role="alert" className="max-w-lg text-center">
@@ -34,7 +34,7 @@ export function AccessScreen({ kind }: { kind: "denied" | "unavailable" | "error
             <button
               type="button"
               onClick={retryAccess}
-              className="mt-6 inline-flex min-h-11 items-center rounded-sm bg-navy px-4 text-sm font-semibold text-white outline-none hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              className="mt-6 inline-flex min-h-11 items-center rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground outline-none hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
             >
               {m.retry}
             </button>

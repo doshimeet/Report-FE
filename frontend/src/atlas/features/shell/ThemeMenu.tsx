@@ -31,9 +31,9 @@ export function ThemeMenu() {
         aria-label={m.theme}
         title={m.theme}
         onClick={menu.toggle}
-        className="inline-flex size-9 items-center justify-center rounded-full text-white hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring focus-visible:outline-solid"
+        className="inline-flex size-9 items-center justify-center rounded-full text-ink-muted hover:bg-tint hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring focus-visible:outline-solid"
       >
-        <Palette aria-hidden className="size-[18px] text-splash" />
+        <Palette aria-hidden className="size-[18px]" />
       </button>
       {menu.open ? (
         <div

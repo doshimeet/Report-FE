@@ -44,7 +44,7 @@ const SELECT = `h-11 w-full rounded-md border border-input bg-card px-3 text-bas
 const asChips = (items: readonly string[]) => items.map((item) => ({ id: item, label: item }));
 
 // The guided report as a flow of its own (owner request 2026-12-10). It follows the Get started
-// journey's flow: the tracker on the navy band, one white card per step with its heading, and Back
+// journey's flow: the tracker on the light page (it was the navy band until 2026-12-14), one white card per step with its heading, and Back
 // and Continue at the card's foot of every step; the last step builds the report and opens the canvas. The
 // questions are the New report form's, in four steps, then the page templates and the page layout
 // (reviewer feedback 2026-12-12), with suggestions from the answers so far. "page" fills the /guided screen under the
@@ -78,16 +78,14 @@ export function GuidedFlow({ variant = "page" }: { variant?: "page" | "embedded"
     <div className={cn("flex min-h-0 w-full flex-col gap-4", !embedded && "flex-1")}>
       <div className="flex w-full shrink-0 justify-center">
         <StepTracker
-          step={flow.index + 1} names={flow.stepNames} label={g.trackerLabel} tone={embedded ? "light" : "dark"}
+          step={flow.index + 1} names={flow.stepNames} label={g.trackerLabel} tone="light"
           onStep={flow.goTo}
         />
       </div>
       <div
         className={cn(
           "flex min-h-0 flex-col overflow-hidden rounded-[24px] bg-card text-ink sm:rounded-[32px]",
-          embedded
-            ? "border border-line shadow-[0_16px_40px_-16px_color-mix(in_srgb,var(--navy)_25%,transparent)]"
-            : "shadow-[0_24px_60px_-12px_rgb(0_0_0/0.45)]",
+          "border border-line shadow-[0_16px_40px_-16px_color-mix(in_srgb,var(--navy)_25%,transparent)]",
           embedded ? "h-[min(40rem,calc(100dvh-10rem))]" : "flex-1"
         )}
       >

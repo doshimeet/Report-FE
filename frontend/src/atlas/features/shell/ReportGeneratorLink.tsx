@@ -28,13 +28,13 @@ export function ReportGeneratorLink({ className, label = messages.shell.navRepor
         requestDepthSection(BUILDER_SECTION);
       }}
       className={cn(
-        "inline-flex min-h-10 shrink-0 items-center gap-2 rounded-full px-4 text-sm font-bold whitespace-nowrap text-white hover:bg-white/10",
+        "inline-flex min-h-10 shrink-0 items-center gap-2 rounded-full px-4 text-sm font-bold whitespace-nowrap text-ink-heading hover:bg-tint",
         "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring focus-visible:outline-solid",
-        current && "underline decoration-splash decoration-2 underline-offset-8",
+        current && "underline decoration-primary decoration-2 underline-offset-8",
         className
       )}
     >
-      <FilePlus2 aria-hidden className="size-4 text-splash" />
+      <FilePlus2 aria-hidden className="size-4 text-primary" />
       {label}
     </Link>
   );

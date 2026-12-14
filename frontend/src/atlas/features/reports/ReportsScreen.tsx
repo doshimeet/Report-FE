@@ -8,7 +8,7 @@ import { countRun } from "@/atlas/domain/generation";
 import { UserAvatar } from "@/atlas/features/auth/UserAvatar";
 import { LIVE } from "@/atlas/live/mode";
 import { formatDateTime } from "@/atlas/features/evidence/format";
-import { AppBar } from "@/atlas/features/shell/AppBar";
+import { AppShell } from "@/atlas/features/shell/AppShell";
 import { AppFooter } from "@/atlas/features/shell/AppFooter";
 import { messages } from "@/atlas/platform/messages";
 import { useDraftStore } from "@/atlas/state/draft-store";
@@ -59,18 +59,9 @@ export function ReportsScreen() {
   }
 
   return (
-    <div className="flex h-dvh flex-col bg-background text-foreground">
-      <a
-        href="#main"
-        className="sr-only rounded-sm bg-card px-4 py-2 font-semibold text-primary focus:not-sr-only focus:absolute focus:start-2 focus:top-[calc(var(--bar-height)+0.5rem)] focus:z-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-      >
-        {messages.shell.skipToMain}
-      </a>
-      <AppBar withNav>
-        <UserAvatar onDark />
-      </AppBar>
-      <div className="flex min-h-0 flex-1">
-        <main id="main" tabIndex={-1} className="min-w-0 flex-1 overflow-y-auto p-6 outline-none">
+    <AppShell bar={<UserAvatar />}>
+      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
+        <main id="main" tabIndex={-1} className="min-w-0 flex-1 p-6 outline-none lg:p-8">
           <div className="mx-auto flex max-w-3xl flex-col gap-6">
             <header>
               <h1 className="text-2xl font-bold text-ink-heading">{m.heading}</h1>
@@ -201,8 +192,8 @@ export function ReportsScreen() {
             )}
           </div>
         </main>
+        <AppFooter />
       </div>
-      <AppFooter />
-    </div>
+    </AppShell>
   );
 }

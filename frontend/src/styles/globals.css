@@ -24,6 +24,7 @@
   --color-focus: var(--focus);
   --color-focus-on-dark: var(--focus-on-dark);
   --color-navy: var(--navy);
+  --color-sidebar-active: var(--sidebar-active);
   --color-cover: var(--cover);
   --color-chosen: var(--chosen);
   --color-navy-deep: var(--navy-deep);
@@ -98,13 +99,14 @@
 :root,
 [data-print-report] {
     color-scheme: light;
-    --chosen: var(--navy); /* a selected choice, with white text on it */
+    --chosen: var(--brand); /* a selected choice, with white text on it (5.0:1; it was navy until 2026-12-14) */
     /* design.md tokens, under their own names */
-    --page: #f5f7f9;
+    /* A faint blue page and the brighter brand blue (owner request 2026-12-14: brighter, on the defined colours). */
+    --page: #f5f9fc;
     --surface: #ffffff;
     --surface-2: #e7edf3;
     /* Brand tokens the colour themes re-map (html[data-theme], at the end of this file). */
-    --brand: #004370;
+    --brand: #0071bc; /* white text 5.0:1; it was #004370 */
     --brand-ink: #012740;
     --brand-tint: #e9f7fd;
     --sky: #eef7fc;
@@ -206,6 +208,7 @@
     --success: #388004;
     --radius: 0.5rem;
     --sidebar: var(--page);
+    --sidebar-active: color-mix(in srgb, var(--brand) 11%, #ffffff); /* the current page in the sidebar, in every colour theme */
     --sidebar-foreground: var(--ink);
     --sidebar-primary: var(--primary);
     --sidebar-primary-foreground: #ffffff;
@@ -267,9 +270,11 @@
    Text on it: ink 12.5:1, ink-heading 11.5:1, ink-muted 5.0:1; the focus ring 4.0:1 and the
    selected primary pill 7.7:1. Chips on it (bg-card) stay white. */
 .chrome-sky {
-  --page: var(--sky-deep);
-  --border: color-mix(in srgb, var(--navy) 14%, transparent);
+  /* The lighter sky since 2026-12-14 (owner request: brighter), with a line beside it. */
+  --page: var(--sky);
+  --border: var(--sky-line);
   background: var(--page);
+  border-inline-end: 1px solid var(--sky-line);
 }
 /* Popovers opened from the navy chrome go back to the light theme (the same values as :root). */
 .chrome-navy .chrome-reset {
@@ -592,6 +597,7 @@ html.dark {
   --brand: #6cc4f2;
   --brand-ink: #f2f7fb;
   --brand-tint: #17324a;
+  --sidebar-active: #17324a;
   --tint-hover: #1a2b3d;
   --sky: #0f1c2a;
   --sky-line: #27405a;

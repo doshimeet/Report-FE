@@ -45,6 +45,9 @@ export const messages = {
     navEditor: "Workspace",
     navReportGenerator: "Workspace",
     navReports: "Reports",
+    navGuided: "Guided report",
+    navChat: "Chat with the data",
+    sidebarLabel: "Sections",
     disclaimer:
       "Development DataWorkBench is an independent demo built on Entity Bank open data. It is not an Entity Bank product, and Entity Bank has not reviewed or endorsed it.",
   },

@@ -2,7 +2,7 @@ import { Minimize2, PanelRight } from "lucide-react";
 import { useState } from "react";
 
 import { UserAvatar } from "@/atlas/features/auth/UserAvatar";
-import { AppBar } from "@/atlas/features/shell/AppBar";
+import { AppShell } from "@/atlas/features/shell/AppShell";
 import { messages } from "@/atlas/platform/messages";
 import { useChatStore } from "@/atlas/state/chat-store";
 import { useReportList } from "@/atlas/state/reports-store";
@@ -38,11 +38,8 @@ export function ChatScreen() {
   if (!chat) return null;
 
   return (
-    <div className="flex h-dvh flex-col bg-background text-foreground">
-      <AppBar withNav>
-        <UserAvatar onDark />
-      </AppBar>
-      <main className="flex min-h-0 flex-1 flex-col bg-page lg:flex-row">
+    <AppShell bar={<UserAvatar />}>
+      <main id="main" className="flex min-h-0 flex-1 flex-col bg-page lg:flex-row">
         <h1 className="sr-only">{m.heading}</h1>
         <div className={`flex justify-end gap-2 px-3 pt-2 lg:hidden ${showReport ? "hidden" : ""}`}>
           <Button
@@ -144,6 +141,6 @@ export function ChatScreen() {
         </section>
         {showReport ? <ReportPane onClose={() => setReportOpen(false)} /> : null}
       </main>
-    </div>
+    </AppShell>
   );
 }

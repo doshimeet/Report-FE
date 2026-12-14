@@ -4,9 +4,9 @@ import { cn } from "@/lib/utils";
 
 import { useIsSignedIn } from "@/atlas/state/session-store";
 
-import { navItems } from "./shell-nav";
+import { isCurrent, navItems } from "./shell-nav";
 
-// Shared by the sidebar and the menu sheet. `rail` hides the label from sight (it stays in the link as
+// Shared by the sidebar and the menu sheet (lg and below). `rail` hides the label from sight (it stays in the link as
 // the accessible name) and shows it in a tooltip on hover and keyboard focus, as design.md describes.
 export function NavLinks({
   currentPath,
@@ -21,8 +21,9 @@ export function NavLinks({
   const items = navItems.filter((item) => signedIn || !item.requiresSignIn);
   return (
     <ul className="flex flex-col gap-1">
-      {items.map(({ id, href, label, icon: Icon }) => {
-        const current = currentPath === href;
+      {items.map((item) => {
+        const { id, href, label, icon: Icon } = item;
+        const current = isCurrent(item, currentPath);
         return (
           <li key={id}>
             <Link
@@ -30,13 +31,13 @@ export function NavLinks({
               aria-current={current ? "page" : undefined}
               onClick={onNavigate}
               className={cn(
-                "group/nav relative flex min-h-11 items-center gap-3 rounded-sm px-3 text-sm text-ink outline-none hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus",
+                "group/nav relative flex min-h-10 items-center gap-3 rounded-lg px-3 text-sm font-medium text-ink outline-none hover:bg-sidebar-active/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus",
                 rail && "justify-center px-0",
                 current &&
-                  "bg-tint font-semibold text-ink-heading shadow-[inset_3px_0_0_var(--primary)] hover:bg-tint"
+                  "bg-sidebar-active font-semibold text-primary-hover shadow-[inset_3px_0_0_var(--primary)] hover:bg-sidebar-active"
               )}
             >
-              <Icon aria-hidden className={cn("size-4", current ? "text-primary" : "text-ink-muted")} />
+              <Icon aria-hidden className={cn("size-[18px] shrink-0", current ? "text-primary" : "text-ink-muted")} />
               <span
                 className={cn(
                   rail &&

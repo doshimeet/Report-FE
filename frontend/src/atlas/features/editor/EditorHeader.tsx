@@ -58,7 +58,7 @@ export function EditorHeader({
 }) {
   const [docRef, doc] = usePopover();
   return (
-    <header className="chrome-navy z-30 flex h-12 shrink-0 items-center justify-between gap-3 border-b-2 border-splash bg-card px-3 sm:px-5">
+    <header className="z-30 flex h-12 shrink-0 items-center justify-between gap-3 border-b border-line bg-card px-3 sm:px-5">
       <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-3">
         <Link
           href={ROUTES.reports}
@@ -80,7 +80,7 @@ export function EditorHeader({
             width={32}
             height={32}
             priority
-            className="size-8 rounded-full bg-white object-contain p-0.5"
+            className="size-8 rounded-lg border border-sky-line bg-white object-contain p-0.5"
           />
           <span className="hidden text-sm font-extrabold tracking-[-0.01em] text-ink-heading xl:inline">
             {messages.app.name}
@@ -176,7 +176,7 @@ export function EditorHeader({
           bar is too full for it. */}
       <nav aria-label={messages.landing.navLabel} className="hidden shrink-0 items-center gap-2 xl:flex">
         <ReportGeneratorLink label={messages.workspaceBar.reportBuilder} />
-        <span aria-hidden className="h-5 w-px bg-white/25" />
+        <span aria-hidden className="h-5 w-px bg-line" />
         <ThemeMenu />
       </nav>
 

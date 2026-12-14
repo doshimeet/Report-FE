@@ -11,30 +11,24 @@ import { Sheet, SheetClose, SheetContent, SheetTitle, SheetTrigger } from "@/com
 
 import { NavLinks } from "./NavLinks";
 import { ThemeMenu } from "./ThemeMenu";
-import { TopTabs } from "./TopTabs";
 import { ROUTES } from "@/atlas/platform/routes";
 
-// Top bar: navy (--navy, the theme's navy; design refresh 2026-12-11), 56px, the logo and the wordmark (design.md section 5). `withNav` adds the Menu
-// button below 1024px, which opens the sidebar's items in a modal sheet.
-// STOPGAP (flag for the owner): the logo file is the existing public/brand PNG. It is altered
-// (white background made transparent) and its lettering is dark navy, so it would vanish on the
-// navy bar. It sits on a white 44px tile, which design.md does not call for. design.md wants the
-// unaltered white official file on navy.
+// Top bar: white with a thin line under it, 56px (owner request 2026-12-14: the light sidebar layout;
+// it was navy). With `withNav` the sidebar holds the logo and the sections from 1024px up, so the bar
+// shows them only below that: the Menu button opens the sections in a sheet. Without `withNav` (the
+// sign-in screen) the bar always shows the logo and name.
 export function AppBar({ withNav, children }: { withNav: boolean; children?: ReactNode }) {
   const { pathname } = useRouter();
   const [sheetOpen, setSheetOpen] = useState(false);
 
   return (
-    <header
-      data-on-dark
-      className="sticky top-0 z-20 flex h-(--bar-height) shrink-0 items-center gap-4 bg-navy px-4 text-white lg:px-6"
-    >
+    <header className="sticky top-0 z-20 flex h-(--bar-height) shrink-0 items-center gap-3 border-b border-line bg-surface/95 px-4 text-ink backdrop-blur lg:px-6">
       {withNav ? (
         <Sheet open={sheetOpen} onOpenChange={setSheetOpen}>
           <SheetTrigger asChild>
             <button
               type="button"
-              className="inline-flex h-10 items-center gap-2 rounded-sm border border-transparent px-3 text-sm font-semibold hover:border-white aria-expanded:border-white lg:hidden"
+              className="inline-flex h-10 items-center gap-2 rounded-lg border border-line px-3 text-sm font-semibold text-ink-heading hover:bg-tint focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus lg:hidden"
             >
               <Menu aria-hidden className="size-4" />
               {messages.shell.menu}
@@ -59,21 +53,20 @@ export function AppBar({ withNav, children }: { withNav: boolean; children?: Rea
       ) : null}
       <Link
         href={ROUTES.home}
-        className="flex items-center gap-3 rounded-sm text-white outline-none hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-on-dark"
+        className={`flex min-w-0 items-center gap-3 rounded-sm text-ink-heading outline-none hover:text-ink-heading focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus ${withNav ? "lg:hidden" : ""}`}
       >
-        <span className="grid size-11 shrink-0 place-items-center rounded-sm bg-surface">
+        <span className="grid size-9 shrink-0 place-items-center rounded-lg border border-sky-line bg-surface">
           <Image
             src="/brand/entity-bank-troop-logo.svg"
             unoptimized
             alt={messages.shell.logoAlt}
-            width={40}
-            height={40}
+            width={30}
+            height={30}
             priority
           />
         </span>
-        <span className="text-lg leading-6 font-bold">{messages.app.name}</span>
+        <span className="truncate text-sm leading-4 font-bold sm:text-base">{messages.app.name}</span>
       </Link>
-      {withNav ? <TopTabs currentPath={pathname} /> : null}
       <div className="ms-auto flex items-center gap-2">
         <ThemeMenu />
         {children}
