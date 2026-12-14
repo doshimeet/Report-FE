@@ -77,6 +77,15 @@ def free_port(wanted: int) -> int:
 
 
 def ssl_context() -> ssl.SSLContext:
+    ctx = _ssl_context()
+    # Python 3.13 added strict certificate checks; a company proxy's root certificate often lacks the
+    # "Authority Key Identifier" field and fails them. The chain and the host name are still verified.
+    if hasattr(ssl, "VERIFY_X509_STRICT"):
+        ctx.verify_flags &= ~ssl.VERIFY_X509_STRICT
+    return ctx
+
+
+def _ssl_context() -> ssl.SSLContext:
     """The default one, unless this Python has no certificate bundle (a Python from python.org on a Mac has none): then the first
     bundle that is on the computer. A company certificate goes in SSL_CERT_FILE."""
     paths = ssl.get_default_verify_paths()
