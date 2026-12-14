@@ -2,6 +2,7 @@ import { apiFetch } from "./http";
 import { seg, serve } from "./serve";
 import type {
   ApiReport,
+  ApiReportListItem,
   ApiVersion,
   EntityKind,
   Id,
@@ -19,9 +20,28 @@ export function getReport(reportId: Id): Promise<ApiReport> {
   return serve("reports", "getReport", () => apiFetch(`/reports/${seg(reportId)}`));
 }
 
-/** D1 */
+/**
+ * D1. The API sends the whole list, newest first, with no pages yet: it comes back as one page, so
+ * the screen needs no change once the API pages it (the cursor is passed through).
+ */
 export function listReports(cursor?: string): Promise<Page<ReportListItem>> {
-  return serve("reports", "listReports", () => apiFetch("/reports", { query: { cursor } }));
+  return serve("reports", "listReports", async () => {
+    const answer = await apiFetch<ApiReportListItem[] | { items: ApiReportListItem[]; next_cursor?: string | null }>(
+      "/reports",
+      { query: { cursor } }
+    );
+    const items = Array.isArray(answer) ? answer : answer.items;
+    return {
+      items: items.map((report) => ({
+        id: report.id,
+        title: report.title,
+        status: report.status,
+        updatedAt: report.updated_at,
+        verified: report.verified,
+      })),
+      nextCursor: Array.isArray(answer) ? null : (answer.next_cursor ?? null),
+    };
+  });
 }
 
 /** D5, optional */

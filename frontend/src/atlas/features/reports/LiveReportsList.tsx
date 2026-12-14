@@ -6,7 +6,7 @@ import { formatDateTime } from "@/atlas/features/evidence/format";
 import { closeReport, openReport } from "@/atlas/live/backend";
 import { messages } from "@/atlas/platform/messages";
 import { ROUTES } from "@/atlas/platform/routes";
-import { deleteReport, listReports, openVersion } from "@/atlas/services";
+import { deleteReport, listReports } from "@/atlas/services";
 import type { ReportListItem } from "@/atlas/services/types";
 import { Button } from "@/components/ui/button";
 
@@ -18,8 +18,7 @@ const FOCUS =
 type Load = "loading" | "ready" | "failed";
 
 // The reports the API keeps for the signed-in person (D1), in live mode. Nothing here is held in the
-// browser: Open puts the report on the canvas (C1), Open version makes a new draft from a finalised
-// version (D4), and Delete removes the report (D5).
+// browser: Open puts the report on the canvas (C1), and Delete removes the report (D5).
 export function LiveReportsList() {
   const router = useRouter();
   const [items, setItems] = useState<ReportListItem[]>([]);
@@ -75,14 +74,6 @@ export function LiveReportsList() {
       return ok;
     });
 
-  const openLatest = (report: ReportListItem, versionId: string) =>
-    run(report.id, async () => {
-      const { reportId } = await openVersion(versionId);
-      const ok = await openReport(reportId);
-      if (ok) await router.push(ROUTES.workspace);
-      return ok;
-    });
-
   const remove = (report: ReportListItem) => {
     if (!window.confirm(m.deleteConfirm(report.title))) return;
     void run(report.id, async () => {
@@ -106,29 +97,29 @@ export function LiveReportsList() {
       {items.length > 0 ? (
         <ul className="flex flex-col gap-2">
           {items.map((report) => {
-            const version = report.latestVersion;
+            const finalised = report.status === "finalised";
             const busy = busyId === report.id;
             return (
               <li
                 key={report.id}
-                className={`flex flex-wrap items-center gap-3 rounded-lg border bg-card p-4 ${report.hasUnfinalisedChanges ? "border-dashed border-border" : "border-border"}`}
+                className={`flex flex-wrap items-center gap-3 rounded-lg border bg-card p-4 ${finalised ? "border-border" : "border-dashed border-border"}`}
               >
-                {report.hasUnfinalisedChanges ? (
-                  <FilePen aria-hidden className="size-5 shrink-0 text-ink-muted" />
-                ) : (
+                {finalised ? (
                   <FileCheck2 aria-hidden className="size-5 shrink-0 text-primary" />
+                ) : (
+                  <FilePen aria-hidden className="size-5 shrink-0 text-ink-muted" />
                 )}
                 <div className="min-w-0 flex-1">
                   <p className="truncate font-semibold text-ink-heading">{report.title}</p>
                   <p className="text-sm text-ink-muted">
-                    {version ? t.latest(version.number, version.claimsVerified, version.claimsTotal) : t.noVersion}
+                    {t.verified(report.verified.n, report.verified.m)}
                     {" · "}
                     {t.updated(formatDateTime(report.updatedAt))}
                   </p>
                 </div>
-                {report.hasUnfinalisedChanges ? (
-                  <span className="rounded-sm bg-surface-2 px-2 py-0.5 text-xs font-medium text-ink-muted">{t.draft}</span>
-                ) : null}
+                <span className="rounded-sm bg-surface-2 px-2 py-0.5 text-xs font-medium text-ink-muted">
+                  {t.status[report.status] ?? report.status}
+                </span>
                 <Button
                   type="button"
                   size="sm"
@@ -140,19 +131,6 @@ export function LiveReportsList() {
                 >
                   {m.delete}
                 </Button>
-                {version ? (
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    disabled={busy}
-                    aria-label={t.openVersionLabel(version.number, report.title)}
-                    className={FOCUS}
-                    onClick={() => void openLatest(report, version.id)}
-                  >
-                    {t.openVersion(version.number)}
-                  </Button>
-                ) : null}
                 <Button
                   type="button"
                   size="sm"
@@ -188,7 +166,6 @@ export function LiveReportsList() {
         </Button>
       ) : null}
 
-      {items.some((report) => report.latestVersion) ? <p className="text-[0.8125rem] text-ink-muted">{t.versionNote}</p> : null}
     </section>
   );
 }

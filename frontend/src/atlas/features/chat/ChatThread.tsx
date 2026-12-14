@@ -210,9 +210,11 @@ export function ChatThread({
                   data-last-reply={message.id === last?.id || undefined}
                   className="flex flex-col gap-2"
                 >
-                  <p className="text-sm font-semibold text-ink-muted">
-                    {message.agent}
-                  </p>
+                  {message.agent ? (
+                    <p className="text-sm font-semibold text-ink-muted">
+                      {message.agent}
+                    </p>
+                  ) : null}
                   {/* Until the first words arrive, the reply says it is being written (owner
                       request 2026-12-11): three dots that pulse under motion-safe, and the words.
                       The finished reply is announced by the status below (R-19). */}
@@ -287,7 +289,8 @@ export function ChatThread({
                   {message.status === "streaming" ? null : (
                     <div className="flex flex-wrap items-center gap-2 text-xs text-ink-muted">
                       <span>
-                        {time.format(message.at)} · {message.model}
+                        {time.format(message.at)}
+                        {message.model ? ` · ${message.model}` : ""}
                         {message.status === "stopped"
                           ? ` · ${m.stoppedNote}`
                           : ""}

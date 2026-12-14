@@ -446,8 +446,10 @@ export const useChatStore = create<ChatState>()((set, get) => {
     documents: DOCUMENTS_LIVE ? [] : SAMPLE_DOCUMENTS,
     chats: [first],
     activeId: first.id,
-    agent: CHAT_AGENTS[0],
-    model: CHAT_MODELS[0],
+    // Live chat has no choice of agent or model: the API names both on each reply, so a reply being
+    // made shows none until it does.
+    agent: CHAT_LIVE ? "" : CHAT_AGENTS[0],
+    model: CHAT_LIVE ? "" : CHAT_MODELS[0],
     busyChatId: null,
     undo: null,
     setAgent: (agent) => set({ agent }),
@@ -457,7 +459,11 @@ export const useChatStore = create<ChatState>()((set, get) => {
       if (CHAT_LIVE) void openMessages(activeId);
     },
     newChat: (documentId) => {
-      const existing = get().chats.find((c) => !c.archived && !c.messages.length && c.documentId === documentId);
+      // Reuse a chat only when it is known to be empty: a chat from the server has no messages
+      // until they are read, and may well have some (live chat).
+      const existing = get().chats.find(
+        (c) => !c.archived && !c.messages.length && (!c.remoteId || c.loaded) && c.documentId === documentId
+      );
       if (existing) return set({ activeId: existing.id });
       const chat = emptyChat(documentId);
       set((s) => ({ chats: [chat, ...s.chats], activeId: chat.id }));

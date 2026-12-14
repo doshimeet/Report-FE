@@ -40,7 +40,7 @@ const eslintConfig = defineConfig([
     ignores: DEMO_SEAMS,
     rules: { "no-restricted-imports": ["error", { patterns: [DEMO_IMPORT] }] },
   },
-  globalIgnores([".next/**", ".next-live/**", "out/**", "build/**", "next-env.d.ts", "docs/**"]),
+  globalIgnores([".next/**", ".next-live/**", ".next-api/**", "playwright-report/**", "out/**", "build/**", "next-env.d.ts", "docs/**"]),
 ]);
 
 export default eslintConfig;

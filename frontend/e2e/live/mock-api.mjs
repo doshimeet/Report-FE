@@ -65,26 +65,35 @@ function reply(text) {
 
 const pending = new Map(); // message id -> full reply
 
-// D1 items: one report with a finalised version and later changes, one never finalised.
+// D1 items, in the shape the real API sends (a plain list, newest first).
 function seedReports() {
   reports = [
-    {
-      id: "rpt_kenya",
-      title: "Kenya since 2019: income per person",
-      updatedAt: "2026-12-12T09:30:00Z",
-      hasUnfinalisedChanges: true,
-      latestVersion: { id: "ver_kenya_2", reportId: "rpt_kenya", number: 2, createdAt: "2026-12-11T16:00:00Z", claimsVerified: 11, claimsTotal: 12 },
-    },
-    {
-      id: "rpt_trade",
-      title: "Trade in East Africa",
-      updatedAt: "2026-12-10T14:05:00Z",
-      hasUnfinalisedChanges: true,
-      latestVersion: null,
-    },
+    { id: "rpt_kenya", title: "Kenya since 2019: income per person", status: "draft", updated_at: "2026-12-12T09:30:00Z", verified: { n: 11, m: 12 } },
+    { id: "rpt_trade", title: "Trade in East Africa", status: "outline", updated_at: "2026-12-10T14:05:00Z", verified: { n: 0, m: 0 } },
   ];
 }
-seedReports();
+
+// Two earlier chats with messages, as the API lists them: a chat's messages are only read when it
+// opens, so the second stays unread until then.
+function seedChats() {
+  for (const [key, title, at] of [
+    ["earlier", "Inflation in Kenya", "2026-12-12T08:00:00Z"],
+    ["older", "Inflation in Uganda", "2026-12-11T08:00:00Z"],
+  ]) {
+    const chat = { id: `cht_${key}`, title, updated_at: at, archived: false, report_id: null, document_id: null };
+    chats.set(chat.id, chat);
+    messages.set(chat.id, [
+      { id: `msg_${key}_q`, role: "user", at, text: `${title}, 2019 to 2021` },
+      { id: `msg_${key}_a`, ...reply(`${title}, 2019 to 2021`), at },
+    ]);
+  }
+}
+
+function seed() {
+  seedReports();
+  seedChats();
+}
+seed();
 
 function send(res, status, body) {
   res.writeHead(status, { "Content-Type": "application/json" });
@@ -109,16 +118,16 @@ const server = http.createServer(async (req, res) => {
     messages.clear();
     documents.length = 0;
     pending.clear();
-    seedReports();
+    seed();
     return send(res, 204);
   }
-  if (req.method === "GET" && path === "/reports") return send(res, 200, { items: reports, nextCursor: null });
+  if (req.method === "GET" && path === "/reports") return send(res, 200, reports);
   if ((m = path.match(/^\/reports\/([^/]+)$/)) && req.method === "DELETE") {
     reports = reports.filter((report) => report.id !== m[1]);
     return send(res, 204);
   }
   if (req.method === "GET" && path === "/me") {
-    return send(res, 200, { id: "u1", displayName: "Live tester", email: "tester@example.org", role: "admin", killSwitch: false });
+    return send(res, 200, { id: "u1", name: "Live tester", email: "tester@example.org", roles: ["author"] });
   }
   if (req.method === "GET" && path === "/chats") {
     const archived = url.searchParams.get("archived") === "true";

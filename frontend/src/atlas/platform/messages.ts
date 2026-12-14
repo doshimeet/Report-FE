@@ -329,12 +329,16 @@ export const messages = {
       more: "Show more",
       actionFailed: "That could not be done. Try again.",
       updated: (when: string) => `Changed ${when}`,
-      draft: "Not finalised",
-      latest: (n: number, verified: number, total: number) => `Version ${n}: ${verified} of ${total} verified`,
-      noVersion: "Not finalised yet",
-      openVersion: (n: number) => `Open version ${n}`,
-      openVersionLabel: (n: number, name: string) => `Open version ${n} of ${name} as a new draft`,
-      versionNote: "Opening a version makes a new draft from it. The version itself does not change.",
+      verified: (n: number, m: number) => (m === 0 ? "No numbers yet" : `${n} of ${m} numbers verified`),
+      // The stages of a report (GET /reports status).
+      status: {
+        intake: "Request in progress",
+        planning: "Planning",
+        outline: "Outline ready",
+        generating: "Generating",
+        draft: "Draft",
+        finalised: "Finalised",
+      } as Record<string, string>,
     },
   },
   editorShell: {

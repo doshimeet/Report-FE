@@ -247,12 +247,31 @@ export interface VersionSummary {
   claimsVerified: number;
   claimsTotal: number;
 }
+/** The stages of a report, in order (GET /reports, GET /reports/{id}). */
+export type ReportStatus = "intake" | "planning" | "outline" | "generating" | "draft" | "finalised";
+/** One report of GET /reports, as the API sends it. */
+export interface ApiReportListItem {
+  id: Id;
+  title: string;
+  status: ReportStatus;
+  updated_at: string;
+  verified: { n: number; m: number };
+}
+/** One report of the list, as the screens read it. */
 export interface ReportListItem {
   id: Id;
   title: string;
+  status: ReportStatus;
   updatedAt: string;
-  hasUnfinalisedChanges: boolean;
-  latestVersion: VersionSummary | null;
+  /** n of the m numbers it shows match their claim. */
+  verified: { n: number; m: number };
+}
+/** GET /me, as the API sends it. */
+export interface ApiMe {
+  id: Id;
+  name: string;
+  email: string;
+  roles: string[];
 }
 export interface Page<T> {
   items: T[];
