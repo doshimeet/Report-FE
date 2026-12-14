@@ -1,6 +1,6 @@
-# Atlas Studio frontend
+# Development DataWorkBench frontend
 
-The report-building interface for Atlas Studio: a single canvas where a user requests a
+The report-building interface for Development DataWorkBench: a single canvas where a user requests a
 report, arranges widgets on pages, generates the content and prints it to PDF.
 
 **Status:** Phase 1 prototype.
@@ -18,7 +18,7 @@ npm run dev
 
 Then open <http://localhost:3000>.
 
-### Run it against the shared Atlas Studio API (one command)
+### Run it against the shared Development DataWorkBench API (one command)
 
 To use the front end with a back end that someone else runs and shares (no back end on your computer), use `run.py`. It needs
 Python 3.9+ and Node.js 20.9+ and nothing else.

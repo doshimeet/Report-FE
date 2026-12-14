@@ -1,10 +1,10 @@
-# Atlas Studio frontend
+# Development DataWorkBench frontend
 
-The report-building interface for Atlas Studio. It is a single canvas where a user
+The report-building interface for Development DataWorkBench. It is a single canvas where a user
 requests a report, arranges widgets on a page, and generates the content.
 
 > **Status: Phase 1 prototype.** Report data and generation are simulated in the browser
-> unless the editor is connected to the Atlas Studio API (see below). The chat is simulated.
+> unless the editor is connected to the Development DataWorkBench API (see below). The chat is simulated.
 
 **Where the code lives.** The frontend is the `frontend/` folder of this repository. It is a
 self-contained Next.js app with its own `package.json`, so every command below is run from
@@ -92,7 +92,7 @@ route: it is the shared-token design, fine for a team, not for the open internet
 
 ### Against an API on this machine
 
-Point the editor at the Atlas Studio API in `.env.local`:
+Point the editor at the Development DataWorkBench API in `.env.local`:
 
 ```bash
 NEXT_PUBLIC_API_BASE_URL=http://localhost:8000/api/v1
@@ -164,7 +164,7 @@ src/
       shell/      App bar, side navigation, footer
       widget-shell/  Widget frame and loading states
       widgets/    Individual widget types
-    live/         Connection of the editor to the Atlas Studio API
+    live/         Connection of the editor to the Development DataWorkBench API
     platform/     User-facing text (messages.ts)
     registries/   Widget, page template and proposal registries
     services/     The one place that calls the API (HTTP, errors, one file per service)

@@ -1,4 +1,4 @@
-# Progress: connecting Atlas Studio to the live API
+# Progress: connecting Development DataWorkBench to the live API
 
 Where the work stands, so a new session (or a new person) can pick it up. Last updated 2026-12-14.
 Read this first, then check `git status` and `git log --oneline -5`: they are the truth if this file is out of date.
@@ -100,6 +100,8 @@ Notes on the tests:
   3. Tests for both, in `tests/test_chats.py` and `tests/test_canvas.py`.
 
 ## Decisions taken
+
+- **The app is called Development DataWorkBench** (renamed from Atlas Studio, 2026-12-14). Kept on purpose: the code folder `src/atlas/`, the browser storage keys `atlas-*`, the `ATLAS_API_*` settings in `.env`, and the shared API's address `atlas-studio-api.vercel.app`.
 
 - **The token goes through a server-side proxy**, never into the browser.
 - **Live mode never shows sample data.** The live tests watch for the words sample, simulat and fixture at any moment.

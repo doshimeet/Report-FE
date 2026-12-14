@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Runs the Atlas Studio front end against an Atlas Studio API that someone else runs and shares through a tunnel.
+"""Runs the Development DataWorkBench front end against a Development DataWorkBench API that someone else runs and shares through a tunnel.
 
     1. python3 run.py   The first time it makes a file .env here and stops.
     2. Open .env and put the token in it: ATLAS_API_TOKEN=<the token> (the person who runs the back end sends it to you).

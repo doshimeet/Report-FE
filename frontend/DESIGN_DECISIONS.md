@@ -1,6 +1,6 @@
 # Frontend spec sheet
 
-What the Atlas Studio frontend is, how it is laid out, and the values it uses. This covers
+What the Development DataWorkBench frontend is, how it is laid out, and the values it uses. This covers
 the user interface only. For setup and scripts see [README.md](README.md).
 
 **Labels.** *Decided* means required by the Phase 1 spec or chosen by the project owner.
