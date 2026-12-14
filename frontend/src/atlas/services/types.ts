@@ -332,3 +332,175 @@ export interface KillSwitchState {
   changedBy: string | null;
   changedAt: string | null;
 }
+
+// --- Data360 integration (docs/api/data360-integration.md). PROVISIONAL like the rest of this file.
+
+/** A Data360 indicator, by its database and its id. */
+export interface IndicatorKey {
+  database_id: Id;
+  indicator_id: Id;
+}
+/** L3 GET /indicators/{database_id}/{indicator_id} */
+export interface IndicatorDetail {
+  database: { id: Id; name: string };
+  id: Id;
+  name: string;
+  unit: string | null;
+  definition: string | null;
+  methodology: string | null;
+  source_organisation: string | null;
+  citation: string | null;
+  source_url: string | null;
+  license: string | null;
+  last_updated: string | null;
+  /** Served from the MCP's snapshot: the metadata may be out of date. */
+  stale: boolean;
+}
+/** The years with values for one economy (L4, and D1's coverage). */
+export interface Coverage {
+  economy: string;
+  from: number;
+  to: number;
+}
+/** D1 POST /data/query */
+export interface DataQuery {
+  indicators: IndicatorKey[];
+  economies: string[];
+  period: { from: number; to: number };
+  /** Dimension filters such as { SEX: "_T" }. Left out for totals. */
+  filters?: Record<string, string>;
+  /** The last year with a value, per economy (stat cards). */
+  latest_only?: boolean;
+}
+export interface DataPoint {
+  year: number;
+  value: number;
+  claim_id: Id;
+}
+export interface DataSeries {
+  indicator: { database_id: Id; id: Id; name: string };
+  economy: { code: string; name: string };
+  unit: string | null;
+  points: DataPoint[];
+}
+export interface DataResult {
+  /** Empty when there is no data at all: not an error. */
+  series: DataSeries[];
+  coverage: Coverage[];
+  missing: { economy: string; years: number[] }[];
+  citation: string | null;
+  source_url: string | null;
+  retrieved_at: string;
+  query_id: Id;
+}
+
+/** R1 POST /requests/parse */
+export type RequestTopic = "economies" | "indicators" | "period";
+export interface ParseInput {
+  messages: { role: "user" | "assistant"; text: string }[];
+  /** The report the chat sits beside: its economies and years hold until others are named. */
+  context?: { economies?: string[]; period?: { from: number; to: number } | null };
+}
+export interface ParsedFields {
+  economies: { code: string; name: string }[];
+  indicators: { database_id: Id; id: Id; name: string }[];
+  period: { from: number; to: number } | null;
+}
+export interface ParsedQuestion {
+  topic: RequestTopic;
+  suggestions: string[];
+  /** The last message added nothing readable, so the same question is asked again. */
+  unclear: boolean;
+}
+export type ParseResult =
+  | { complete: false; fields: ParsedFields; question: ParsedQuestion }
+  | {
+      complete: true;
+      fields: ParsedFields;
+      assumed: RequestTopic[];
+      from_report: RequestTopic[];
+      limited: boolean;
+      unresolved: { kind: "economy" | "indicator"; name: string }[];
+    };
+
+/** H1, H2, H3 */
+export interface ApiChat {
+  id: Id;
+  /** Empty until the first message: the backend names the chat after the first question. */
+  title: string;
+  updated_at: string;
+  archived: boolean;
+  report_id: Id | null;
+  document_id: Id | null;
+}
+export interface ChatPatch {
+  title?: string;
+  archived?: boolean;
+  document_id?: Id | null;
+}
+export interface ApiQuote {
+  text: string;
+  document_id: Id | null;
+  source: string;
+  verdict: "verified" | null;
+}
+/** A chat widget: a canvas widget (section 7), with the D1 query it was filled from. */
+export type ApiChatWidget = ApiWidget & { query_id?: Id | null };
+/** H5. An assistant message carries the rest while streaming ends, or once it is done. */
+export type ApiChatMessage =
+  | { id: Id; role: "user"; at: string; text: string }
+  | {
+      id: Id;
+      role: "assistant";
+      at: string;
+      status: "streaming" | "done" | "stopped" | "failed";
+      agent: string;
+      model: string;
+      text: string;
+      quotes: ApiQuote[];
+      question: ParsedQuestion | null;
+      request: ParsedFields | null;
+      widgets: ApiChatWidget[];
+      /** Where each widget went, by its id here. */
+      added: Record<Id, { report_id: Id; widget_id: Id }[]>;
+      /** Set when the reply failed. */
+      error?: { code: string } | null;
+    };
+/** H6: the reply's stream. */
+export type ChatEvent =
+  | { event: "token"; data: { text: string } }
+  | { event: "question"; data: ParsedQuestion }
+  | { event: "quotes"; data: ApiQuote[] }
+  | { event: "widgets"; data: ApiChatWidget[] }
+  | { event: "done"; data: ApiChatMessage }
+  | { event: "error"; data: { code: string } };
+/** H10 */
+export interface FromChatInput {
+  chat_id: Id;
+  message_id: Id;
+  widget_ids: Id[];
+  page_id: Id | null;
+}
+export interface FromChatResult {
+  report_id: Id;
+  widgets: ApiWidget[];
+}
+
+/** F1, F2 */
+export interface ApiDocument {
+  id: Id;
+  name: string;
+  type: string;
+  size_bytes: number;
+  status: "processing" | "ready" | "failed";
+  failure_code?: "unreadable" | "too_large" | "unsupported_type" | null;
+  created_at: string;
+}
+/** F4 */
+export interface DocumentPassage {
+  document_id: Id;
+  source: string;
+  text: string;
+  page: number | null;
+  verdict: "verified" | null;
+}

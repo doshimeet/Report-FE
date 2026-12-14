@@ -9,6 +9,8 @@ import type {
   EconomyMatch,
   IndicatorMatch,
   NewReportInput,
+  ParseInput,
+  ParseResult,
 } from "./types";
 
 /** Start a report (modal, step 1). Returns the whole report, in status intake. */
@@ -51,4 +53,13 @@ export function resolveIndicatorNames(name: string, economy?: string): Promise<I
   return serve("intake", "resolveIndicatorNames", () =>
     apiFetch("/lookup/indicators", { method: "GET", query: { q: name, economy } })
   );
+}
+
+/**
+ * R1: free text (a chat or the canvas's "describe your report") turned into the request's fields, or
+ * the next question while one is missing. Replaces the browser's own parser (domain/report-plan.ts)
+ * once it is live.
+ */
+export function parseRequest(input: ParseInput): Promise<ParseResult> {
+  return serve("intake", "parseRequest", () => apiFetch("/requests/parse", { method: "POST", body: input }));
 }

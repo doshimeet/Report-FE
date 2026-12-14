@@ -1,6 +1,37 @@
-// Chat store (R-30). Kept in memory only: a reload clears it, until there is a chat service.
+// Chat store (R-30). While the chats service is off, kept in memory only (a reload clears it) and
+// the replies are simulated. With it live (NEXT_PUBLIC_API_LIVE=chats), each action also goes to the
+// API: chats and their messages are saved, and the backend writes the replies (live/chat-live.ts).
 
 import { create } from "zustand";
+
+import {
+  CHAT_LIVE,
+  DOCUMENTS_LIVE,
+  chatOf,
+  documentOf,
+  failureText,
+  messageOf,
+} from "@/atlas/live/chat-live";
+import { LIVE as CANVAS_LIVE, openReport, useLive } from "@/atlas/live/backend";
+import {
+  ApiError,
+  addFromChat,
+  clearChatMessages,
+  createChat,
+  deleteChat as deleteRemoteChat,
+  getChatMessages,
+  listChats,
+  listDocuments,
+  patchChat as patchRemoteChat,
+  restoreChat,
+  sendChatMessage,
+  stopReply,
+  subscribeReply,
+  uploadDocument as uploadRemoteDocument,
+  type ChatEvent,
+  type ChatPatch,
+} from "@/atlas/services";
+import { useSessionStore } from "@/atlas/state/session-store";
 
 import {
   CHAT_AGENTS,
@@ -114,9 +145,30 @@ interface ChatState {
   deleteChat: (id: string) => void;
   runUndo: () => void;
   dismissUndo: () => void;
+  /** What the API could not do, as the catalogue says it. Live only. */
+  notice: string | null;
+  dismissNotice: () => void;
+  /** Live only: sends the file to the backend, which reads and indexes it (F1). */
+  uploadDocument: (file: File) => Promise<boolean>;
+  /** Live only: Add to report through the API (H10). `reportId` null makes a new report, which then
+   *  opens on the live canvas. Returns the report's id on the server and the new widget id of each chat
+   *  widget, or null when it failed. The caller records where they went (markAdded). */
+  addLive: (
+    chatId: string,
+    messageId: string,
+    widgetIds: string[],
+    reportId: string | null
+  ) => Promise<{ reportId: string; ids: Record<string, string> } | null>;
 }
 
-const first = emptyChat(SAMPLE_DOCUMENTS[0].id);
+// Live: the samples are not offered, since the backend reads only what was uploaded.
+const first = emptyChat(DOCUMENTS_LIVE ? null : SAMPLE_DOCUMENTS[0].id);
+
+/** The reply on its way from the API: its chat, the ids on the server, and how to stop its stream. */
+let streaming: { chatId: string; remoteId: string | null; messageId: string; close: () => void } | null = null;
+
+const noticeOf = (error: unknown, fallback: string) =>
+  error instanceof ApiError && error.code ? failureText(error.code) : fallback;
 
 export const useChatStore = create<ChatState>()((set, get) => {
   const update = (id: string, change: (chat: Chat) => Chat) =>
@@ -134,6 +186,8 @@ export const useChatStore = create<ChatState>()((set, get) => {
   const settle = (status: "done" | "stopped", full?: string) => {
     const id = get().busyChatId;
     clearInterval(timer);
+    streaming?.close();
+    streaming = null;
     if (!id) return;
     update(id, (c) => ({
       ...c,
@@ -221,8 +275,180 @@ export const useChatStore = create<ChatState>()((set, get) => {
     }, STEP_MS);
   };
 
+  // --- Live (the chats service on). Each change shows at once and is then sent; what the API refuses
+  // is said in `notice`.
+
+  const report = (error: unknown, fallback = messages.chatPage.live.actionFailed) =>
+    set({ notice: noticeOf(error, fallback) });
+
+  /** The document a chat sends: only one the API holds. */
+  const remoteDocument = (documentId: string | null | undefined) => (DOCUMENTS_LIVE ? (documentId ?? null) : null);
+
+  /** Reads a chat's messages from the API, once. */
+  const openMessages = async (id: string) => {
+    const chat = get().chats.find((c) => c.id === id);
+    if (!chat?.remoteId || chat.loaded) return;
+    try {
+      const list = await getChatMessages(chat.remoteId);
+      update(id, (c) => ({ ...c, loaded: true, messages: list.map(messageOf) }));
+    } catch (error) {
+      report(error, messages.chatPage.live.loadFailed);
+    }
+  };
+
+  /** The chat on the server, made on its first message. Beside the live canvas, it names that report. */
+  const ensureRemote = async (id: string): Promise<string> => {
+    const chat = get().chats.find((c) => c.id === id);
+    if (chat?.remoteId) return chat.remoteId;
+    const made = await createChat({
+      report_id: CANVAS_LIVE ? (useLive.getState().report?.id ?? null) : null,
+      document_id: remoteDocument(chat?.documentId),
+    });
+    update(id, (c) => ({ ...c, remoteId: made.id, loaded: true }));
+    return made.id;
+  };
+
+  /** Changes the reply on its way, found by its id. */
+  const patchReply = (chatId: string, messageId: string, change: (m: ChatMessage & { role: "assistant" }) => ChatMessage) =>
+    update(chatId, (c) => ({
+      ...c,
+      messages: c.messages.map((m) => (m.id === messageId && m.role === "assistant" ? change(m) : m)),
+    }));
+
+  /** The reply ends: as the API holds it (done), or with why it failed. */
+  const finish = (chatId: string, messageId: string, done: ChatMessage | null, code?: string | null) => {
+    streaming?.close();
+    streaming = null;
+    update(chatId, (c) => ({
+      ...c,
+      updatedAt: Date.now(),
+      messages: c.messages.map((m) =>
+        m.id !== messageId || m.role !== "assistant"
+          ? m
+          : (done ?? { ...m, status: "stopped", text: failureText(code), quotes: [] })
+      ),
+    }));
+    set({ busyChatId: null });
+  };
+
+  /** H6: sends the message and follows the reply's stream. The user's message is already on show. */
+  const replyLive = async (chatId: string, text: string) => {
+    const { agent, model } = get();
+    let messageId = newId();
+    update(chatId, (c) => ({
+      ...c,
+      messages: [
+        ...c.messages,
+        { id: messageId, role: "assistant", at: Date.now(), agent, model, text: "", quotes: [], status: "streaming" },
+      ],
+    }));
+    set({ busyChatId: chatId });
+    try {
+      const remoteId = await ensureRemote(chatId);
+      const chat = get().chats.find((c) => c.id === chatId);
+      const sent = await sendChatMessage(remoteId, { text, document_id: remoteDocument(chat?.documentId) });
+      // Stopped while it was sent: the API stops it too.
+      if (get().busyChatId !== chatId) {
+        void stopReply(remoteId, sent.message_id).catch(() => {});
+        return;
+      }
+      const local = messageId;
+      messageId = sent.message_id;
+      patchReply(chatId, local, (m) => ({ ...m, id: messageId }));
+      const onEvent = (event: ChatEvent) => {
+        switch (event.event) {
+          case "token":
+            return patchReply(chatId, messageId, (m) => ({ ...m, text: m.text + event.data.text }));
+          case "question":
+            return patchReply(chatId, messageId, (m) => ({ ...m, question: event.data }));
+          case "quotes":
+            return patchReply(chatId, messageId, (m) => ({
+              ...m,
+              quotes: event.data.map((q) => ({ text: q.text, source: q.source, verdict: q.verdict })),
+            }));
+          case "widgets":
+            // Drawn with the whole message, once it is done: a widget needs the request it answers.
+            return;
+          case "done":
+            return finish(chatId, messageId, messageOf(event.data));
+          case "error":
+            return finish(chatId, messageId, null, event.data.code);
+        }
+      };
+      streaming = {
+        chatId,
+        remoteId,
+        messageId,
+        close: subscribeReply(remoteId, messageId, onEvent, (error) => {
+          // The stream ended before the reply did.
+          if (streaming?.messageId === messageId) finish(chatId, messageId, null, error?.code);
+        }),
+      };
+    } catch (error) {
+      finish(chatId, messageId, null, error instanceof ApiError ? error.code : null);
+    }
+  };
+
+  /** Sends a change of the chat's own fields (H3). A chat not on the server yet has nothing to change. */
+  const sendPatch = (id: string, patch: Partial<Pick<Chat, "title" | "documentId" | "archived">>) => {
+    const remoteId = get().chats.find((c) => c.id === id)?.remoteId;
+    if (!remoteId) return;
+    const body: ChatPatch = {};
+    if (patch.title !== undefined) body.title = patch.title;
+    if (patch.archived !== undefined) body.archived = patch.archived;
+    if (patch.documentId !== undefined && DOCUMENTS_LIVE) body.document_id = patch.documentId;
+    if (Object.keys(body).length > 0) void patchRemoteChat(remoteId, body).catch((error) => report(error));
+  };
+
+  /** H1 and F2: the person's chats and documents. A chat begun before they came stays. */
+  const loadLive = async () => {
+    try {
+      const [open, archived] = await Promise.all([listChats(false), listChats(true)]);
+      const remote = [...open.items, ...archived.items].map(chatOf);
+      set((s) => {
+        const local = s.chats.filter((c) => !c.remoteId && (c.messages.length > 0 || c.draft));
+        const chats = [...local, ...remote];
+        if (!chats.some((c) => !c.archived)) chats.unshift(emptyChat(null));
+        const activeId = chats.some((c) => c.id === s.activeId)
+          ? s.activeId
+          : (chats.find((c) => !c.archived)?.id ?? chats[0].id);
+        return { chats, activeId };
+      });
+      await openMessages(get().activeId);
+    } catch (error) {
+      report(error, messages.chatPage.live.loadFailed);
+    }
+    if (DOCUMENTS_LIVE) {
+      try {
+        set({ documents: (await listDocuments()).map(documentOf) });
+      } catch (error) {
+        report(error, messages.chatPage.live.loadFailed);
+      }
+    }
+  };
+
+  if (CHAT_LIVE && typeof window !== "undefined") {
+    // Read once a person is signed in and allowed in (GET /me), and again for another person: the
+    // chats are theirs. Before that a call would carry no token.
+    let person: string | null = null;
+    const load = (state: ReturnType<typeof useSessionStore.getState>) => {
+      const id = state.access === "granted" ? state.user?.id : undefined;
+      if (!id || id === person) return;
+      if (person !== null) {
+        // Another person: nothing of the one before stays.
+        settle("stopped");
+        const fresh = emptyChat(null);
+        set({ chats: [fresh], activeId: fresh.id, documents: DOCUMENTS_LIVE ? [] : SAMPLE_DOCUMENTS, undo: null, notice: null });
+      }
+      person = id;
+      void loadLive();
+    };
+    useSessionStore.subscribe(load);
+    queueMicrotask(() => load(useSessionStore.getState()));
+  }
+
   return {
-    documents: SAMPLE_DOCUMENTS,
+    documents: DOCUMENTS_LIVE ? [] : SAMPLE_DOCUMENTS,
     chats: [first],
     activeId: first.id,
     agent: CHAT_AGENTS[0],
@@ -231,7 +457,10 @@ export const useChatStore = create<ChatState>()((set, get) => {
     undo: null,
     setAgent: (agent) => set({ agent }),
     setModel: (model) => set({ model }),
-    select: (activeId) => set({ activeId }),
+    select: (activeId) => {
+      set({ activeId });
+      if (CHAT_LIVE) void openMessages(activeId);
+    },
     newChat: (documentId) => {
       const existing = get().chats.find((c) => !c.archived && !c.messages.length && c.documentId === documentId);
       if (existing) return set({ activeId: existing.id });
@@ -241,6 +470,7 @@ export const useChatStore = create<ChatState>()((set, get) => {
     setDraft: (draft) => update(get().activeId, (c) => ({ ...c, draft })),
     patchChat: (id, patch) => {
       update(id, (c) => ({ ...c, ...patch }));
+      if (CHAT_LIVE) sendPatch(id, patch);
       ensureActive();
     },
     addDocument: (document) => {
@@ -274,7 +504,8 @@ export const useChatStore = create<ChatState>()((set, get) => {
         report: c.messages.length > 0 ? c.report : beside,
         messages: [...c.messages, { id: newId(), role: "user", at: Date.now(), text }],
       }));
-      reply(chat.id);
+      if (CHAT_LIVE) void replyLive(chat.id, text);
+      else reply(chat.id);
     },
     retry: () => {
       const { chats, activeId, busyChatId } = get();
@@ -282,14 +513,28 @@ export const useChatStore = create<ChatState>()((set, get) => {
       const question = chat?.messages.findLast((m) => m.role === "user");
       if (!chat || !question || busyChatId) return;
       update(chat.id, (c) => ({ ...c, messages: c.messages.slice(0, -1) }));
-      reply(chat.id);
+      // Live: the question is sent again, as the API has no retry of its own. The failed reply stays
+      // in the chat on the server (OPEN: a retry endpoint, docs/api/data360-integration.md Q-D11).
+      if (CHAT_LIVE) void replyLive(chat.id, question.text);
+      else reply(chat.id);
     },
-    stop: () => settle("stopped"),
+    stop: () => {
+      const live = streaming;
+      if (CHAT_LIVE && live?.remoteId) void stopReply(live.remoteId, live.messageId).catch(() => {});
+      settle("stopped");
+    },
     clearMessages: (id) => {
-      if (get().busyChatId === id) settle("stopped");
-      const old = get().chats.find((c) => c.id === id)?.messages ?? [];
+      if (get().busyChatId === id) get().stop();
+      const chat = get().chats.find((c) => c.id === id);
+      const old = chat?.messages ?? [];
       if (!old.length) return;
       update(id, (c) => ({ ...c, messages: [] }));
+      if (CHAT_LIVE) {
+        // The API has no way to bring cleared messages back, so there is no Undo (OPEN: Q-D11).
+        if (chat?.remoteId) void clearChatMessages(chat.remoteId).catch((error) => report(error));
+        set({ undo: null, notice: messages.chatPage.cleared });
+        return;
+      }
       set({
         undo: {
           label: messages.chatPage.cleared,
@@ -298,18 +543,21 @@ export const useChatStore = create<ChatState>()((set, get) => {
       });
     },
     deleteChat: (id) => {
-      if (get().busyChatId === id) settle("stopped");
+      if (get().busyChatId === id) get().stop();
       const index = get().chats.findIndex((c) => c.id === id);
       const chat = get().chats[index];
       if (!chat) return;
       set((s) => ({ chats: s.chats.filter((c) => c.id !== id) }));
       ensureActive();
+      // Live: a soft delete on the server (H4), so Undo can restore it.
+      if (CHAT_LIVE && chat.remoteId) void deleteRemoteChat(chat.remoteId).catch((error) => report(error));
       set({
         undo: {
           label: messages.chatPage.deleted,
           run: () => {
             set((s) => ({ chats: s.chats.toSpliced(index, 0, chat) }));
             if (!chat.archived) set({ activeId: chat.id });
+            if (CHAT_LIVE && chat.remoteId) void restoreChat(chat.remoteId).catch((error) => report(error));
           },
         },
       });
@@ -319,5 +567,38 @@ export const useChatStore = create<ChatState>()((set, get) => {
       set({ undo: null });
     },
     dismissUndo: () => set({ undo: null }),
+    notice: null,
+    dismissNotice: () => set({ notice: null }),
+    uploadDocument: async (file) => {
+      try {
+        const document = documentOf(await uploadRemoteDocument(file));
+        set((s) => ({ documents: [document, ...s.documents] }));
+        get().newChat(document.id);
+        return true;
+      } catch (error) {
+        report(error, messages.chatPage.live.uploadFailed);
+        return false;
+      }
+    },
+    addLive: async (chatId, messageId, widgetIds, reportId) => {
+      const remoteId = get().chats.find((c) => c.id === chatId)?.remoteId;
+      if (!remoteId) return null;
+      try {
+        const result = await addFromChat(reportId ?? "new", {
+          chat_id: remoteId,
+          message_id: messageId,
+          widget_ids: widgetIds,
+          page_id: null,
+        });
+        // The report goes on the canvas, or is read again there, so the new widgets show.
+        if (CANVAS_LIVE) await openReport(result.report_id);
+        // The API returns the new widgets in the order of widget_ids.
+        const ids = Object.fromEntries(widgetIds.map((id, index) => [id, result.widgets[index]?.id ?? ""]));
+        return { reportId: result.report_id, ids };
+      } catch (error) {
+        report(error);
+        return null;
+      }
+    },
   };
 });

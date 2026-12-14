@@ -2,7 +2,9 @@ import { ArrowUp, BadgeCheck, FileText, Square } from "lucide-react";
 import { useEffect, useRef } from "react";
 
 import type { Chat, ChatMessage } from "@/atlas/domain/chat";
+import { CHAT_LIVE } from "@/atlas/live/chat-live";
 import { messages } from "@/atlas/platform/messages";
+import { exportChat } from "@/atlas/services";
 import { useChatStore } from "@/atlas/state/chat-store";
 import { useRequestStore } from "@/atlas/state/request-store";
 import { Button } from "@/components/ui/button";
@@ -23,23 +25,31 @@ export function VerifiedBadge() {
   return (
     <span className="inline-flex items-center gap-1 rounded-full border border-success px-2 text-xs font-semibold text-success">
       <BadgeCheck aria-hidden className="size-3" />
-      {m.verified}
+      {CHAT_LIVE ? m.live.verified : m.verified}
     </span>
   );
 }
 
-/** Saves the chat as JSON. Called from the chat row's menu in the chat page sidebar. */
-export function downloadChat(chat: Chat) {
-  const url = URL.createObjectURL(
-    new Blob([JSON.stringify({ note: m.sample, chat }, null, 2)], {
-      type: "application/json",
-    }),
-  );
-  Object.assign(document.createElement("a"), {
-    href: url,
-    download: "chat-transcript.json",
-  }).click();
+function save(blob: Blob, name: string) {
+  const url = URL.createObjectURL(blob);
+  Object.assign(document.createElement("a"), { href: url, download: name }).click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+/** Saves the chat. Called from the chat row's menu in the chat page sidebar. Live, the API writes the
+ *  transcript (H9); otherwise the browser saves the simulated chat as JSON. */
+export function downloadChat(chat: Chat) {
+  if (CHAT_LIVE && chat.remoteId) {
+    void exportChat(chat.remoteId, "md").then(
+      (blob) => save(blob, "chat-transcript.md"),
+      () => useChatStore.setState({ notice: m.live.actionFailed }),
+    );
+    return;
+  }
+  save(
+    new Blob([JSON.stringify({ note: m.sample, chat }, null, 2)], { type: "application/json" }),
+    "chat-transcript.json",
+  );
 }
 
 interface Props {
@@ -412,7 +422,7 @@ export function ChatThread({
               <span className={compact ? "sr-only" : undefined}>
                 {m.inputHint}{" "}
               </span>
-              {m.sample}
+              {CHAT_LIVE ? m.live.note : m.sample}
             </p>
           </div>
         </form>

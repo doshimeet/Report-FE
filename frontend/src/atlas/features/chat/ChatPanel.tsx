@@ -18,6 +18,7 @@ import {
   UPLOAD_TYPES,
   type Chat,
 } from "@/atlas/domain/chat";
+import { DOCUMENTS_LIVE } from "@/atlas/live/chat-live";
 import { messages } from "@/atlas/platform/messages";
 import { useChatStore } from "@/atlas/state/chat-store";
 import { Button } from "@/components/ui/button";
@@ -154,11 +155,19 @@ function DocumentList({
   // While a file is read, Upload says so and takes no second file (owner request 2026-12-11).
   const [reading, setReading] = useState<string | null>(null);
 
-  // Read in the browser for now. The real upload goes through a service once it exists.
+  // Read in the browser while the documents service is off; sent to the backend once it is live.
   async function upload(picked: File) {
     const type = picked.name.split(".").pop()?.toLowerCase() ?? "";
     if (!UPLOAD_TYPES.includes(type)) return onNotice(m.uploadType);
     if (picked.size > UPLOAD_MAX_BYTES) return onNotice(m.uploadSize);
+    // Live: the backend reads the file (F1). It checks the type and size again.
+    if (DOCUMENTS_LIVE) {
+      setReading(picked.name);
+      const sent = await useChatStore.getState().uploadDocument(picked);
+      setReading(null);
+      if (sent) onNotice(m.live.uploaded(picked.name));
+      return;
+    }
     let content = "";
     setReading(picked.name);
     try {

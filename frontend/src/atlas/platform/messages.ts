@@ -1104,6 +1104,22 @@ export const messages = {
       open: "Show the report",
     },
     stoppedEmpty: "Stopped before any text.",
+    // With the chats service live (NEXT_PUBLIC_API_LIVE): replies come from the backend and are saved.
+    live: {
+      note: "Replies use Data360 data. Chats are saved to your account.",
+      verified: "Verified",
+      uploaded: (name: string) => `Added ${name}. Its text is being read.`,
+      uploadFailed: "The file could not be uploaded. Try again.",
+      loadFailed: "Your chats could not be loaded. Reload the page to try again.",
+      actionFailed: "That change could not be saved. Try again.",
+      // A reply that failed, by the code the backend sends (docs/api/data360-integration.md, section 11).
+      failed: {
+        data_source_unavailable: "Data360 cannot be reached at the moment. Try again in a few minutes.",
+        rate_limited: "Too many requests at once. Wait a moment, then try again.",
+        kill_switch: "Responses are switched off at the moment.",
+        other: "The response could not be completed. Try again.",
+      } as Record<string, string>,
+    },
     stoppedNote: "Stopped",
     replyReady: "Response ready.",
     upload: "Upload document",

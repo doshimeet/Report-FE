@@ -23,6 +23,7 @@ const m = messages.chatPage;
 export function ChatScreen() {
   const chat = useChatStore((s) => s.chats.find((c) => c.id === s.activeId));
   const undo = useChatStore((s) => s.undo);
+  const liveNotice = useChatStore((s) => s.notice);
   const [tab, setTab] = useState<PanelTab>("chats");
   const [sourceId, setSourceId] = useState<string | null>(null);
   const [panelOpen, setPanelOpen] = useState(false);
@@ -111,8 +112,8 @@ export function ChatScreen() {
             }}
           />
           <div className="border-t border-border px-3 py-2 text-sm empty:hidden">
-            <p role="status">{undo?.label ?? notice}</p>
-            {undo || notice ? (
+            <p role="status">{undo?.label ?? (notice || liveNotice)}</p>
+            {undo || notice || liveNotice ? (
               <div className="flex gap-2">
                 {undo ? (
                   <Button
@@ -131,6 +132,7 @@ export function ChatScreen() {
                   className={FOCUS}
                   onClick={() => {
                     useChatStore.getState().dismissUndo();
+                    useChatStore.getState().dismissNotice();
                     setNotice("");
                   }}
                 >

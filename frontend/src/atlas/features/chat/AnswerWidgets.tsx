@@ -6,6 +6,8 @@ import type { RequestFields } from "@/atlas/domain/request";
 import { cardToneFor, type WidgetKind, type WidgetModel } from "@/atlas/domain/widget";
 import { WidgetBody } from "@/atlas/features/editor/WidgetBody";
 import { WidgetShell } from "@/atlas/features/widget-shell/WidgetShell";
+import { LIVE as CANVAS_LIVE, useLive } from "@/atlas/live/backend";
+import { CHAT_LIVE } from "@/atlas/live/chat-live";
 import { messages } from "@/atlas/platform/messages";
 import { ROUTES } from "@/atlas/platform/routes";
 import { useChatStore } from "@/atlas/state/chat-store";
@@ -177,6 +179,8 @@ export function AnswerWidgets({
 
   // `reportId` null: a new report, made from the request behind this answer.
   function add(chosen: WidgetModel[], reportId: string | null) {
+    // Chat and canvas live: the API copies the widgets into the report (H10) and the canvas shows it.
+    if (CHAT_LIVE && CANVAS_LIVE) return void addLive(chosen, reportId);
     if (reportId === null) startEmptyReport(fields);
     const target = reportId ?? useRequestStore.getState().reportId;
     const there = new Set(reports.find((report) => report.id === target)?.widgetIds);
@@ -192,6 +196,21 @@ export function AnswerWidgets({
     );
     const title = reports.find((report) => report.id === target)?.title ?? fields.request;
     setAnnouncement(r.announceAdded(messages.layout.widgets(missing.length), title));
+  }
+
+  async function addLive(chosen: WidgetModel[], reportId: string | null) {
+    // The canvas holds one report from the API. Any other choice makes a new one.
+    const open = useRequestStore.getState().reportId;
+    const onCanvas = useLive.getState().report?.id ?? null;
+    const done = await useChatStore
+      .getState()
+      .addLive(chatId, messageId, chosen.map((widget) => widget.id), reportId === open ? onCanvas : null);
+    if (!done) return;
+    // The report list knows the report by the canvas's own id, so the places are recorded under it.
+    const here = useRequestStore.getState().reportId;
+    useChatStore.getState().markAdded(chatId, messageId, here, done.ids);
+    const title = useLive.getState().report?.title ?? fields.request;
+    setAnnouncement(r.announceAdded(messages.layout.widgets(chosen.length), title));
   }
 
   return (

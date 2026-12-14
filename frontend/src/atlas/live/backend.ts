@@ -7,8 +7,7 @@ import { create } from "zustand";
 import type { EvidenceRecord } from "@/atlas/domain/evidence";
 import type { RunStage } from "@/atlas/domain/generation";
 import type { RequestFields } from "@/atlas/domain/request";
-import { WIDGET_GAP, WIDGET_HEIGHT, type WidgetModel } from "@/atlas/domain/widget";
-import { EMPTY_TAGS, newAnatomy } from "@/atlas/domain/widget-anatomy";
+import type { WidgetModel } from "@/atlas/domain/widget";
 import { messages } from "@/atlas/platform/messages";
 import {
   ApiError,
@@ -51,6 +50,7 @@ import { useViewStore } from "@/atlas/state/view-store";
 
 import { LIVE } from "./mode";
 import { textOf } from "./text";
+import { toModel } from "./widget-model";
 
 export { LIVE };
 const m = messages.live;
@@ -170,44 +170,6 @@ async function attempt(action: () => Promise<void>): Promise<boolean> {
   } finally {
     useLive.setState({ busy: false });
   }
-}
-
-function toModel(api: ApiWidget, index: number, startsPage: boolean): WidgetModel {
-  const { plan } = api;
-  return {
-    id: api.id,
-    position: { x: 40, y: 40 + index * (WIDGET_HEIGHT + WIDGET_GAP) },
-    size: api.width,
-    title: api.title,
-    // Until the data is there, the plan says what the widget will show.
-    description:
-      api.content === null && plan
-        ? m.plan(
-            plan.indicator.name ?? plan.indicator.id,
-            plan.economies.join(", "),
-            plan.period.from,
-            plan.period.to
-          )
-        : "",
-    citation: api.source_line ?? "",
-    content: { kind: api.type, api },
-    isSample: false,
-    hidden: api.state === "hidden",
-    // No data yet: the editor shows it as a proposed widget.
-    proposed: api.content === null,
-    // The anatomy (design 6.3). The API returns no widget version, creator, reviewer or data
-    // version yet, so those stay null (R-39). A widget with a plan was generated from a source; one
-    // without is a text written by hand.
-    anatomy: newAnatomy({
-      authorship: plan ? "generated" : "user-authored",
-      createdBy: null,
-      createdAt: null,
-      tags: plan
-        ? { topics: [], economies: plan.economies, indicators: [plan.indicator.name ?? plan.indicator.id] }
-        : EMPTY_TAGS,
-    }),
-    ...(startsPage ? { pageBreakBefore: true } : {}),
-  };
 }
 
 function stageOf(state: ApiWidget["state"], stage?: "claims" | "write" | null): RunStage | null {
@@ -491,6 +453,26 @@ export function createReport(fields: RequestFields): Promise<boolean> {
 export async function resume(): Promise<boolean> {
   const id = kept();
   if (!id || useLive.getState().report || useLive.getState().busy) return false;
+  return open(id);
+}
+
+/**
+ * Puts a report the API holds on the canvas, as one made elsewhere: by Add to report in the chat
+ * (H10). Waits for the edits of the report on the canvas before, so none is lost.
+ */
+export async function openReport(id: string): Promise<boolean> {
+  if (useLive.getState().report?.id === id) {
+    await reload();
+    return true;
+  }
+  await settled();
+  removed.clear();
+  pending.clear();
+  keep(id);
+  return open(id);
+}
+
+async function open(id: string): Promise<boolean> {
   // Busy meanwhile, so the form that opens by itself on a reload says that work is going on.
   useLive.setState({ busy: true });
   try {

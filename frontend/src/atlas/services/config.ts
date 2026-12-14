@@ -16,6 +16,10 @@ export const SERVICE_NAMES = [
   "versions",
   "usage",
   "admin",
+  // Data360 integration (docs/api/data360-integration.md): the data call and lookups, chats, documents.
+  "data",
+  "chats",
+  "documents",
 ] as const;
 export type ServiceName = (typeof SERVICE_NAMES)[number];
 

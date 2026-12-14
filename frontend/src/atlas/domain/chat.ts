@@ -56,6 +56,11 @@ export interface Chat {
   /** The report the chat was started beside, whose economies and years hold until others are named. */
   report: Pick<RequestFields, "economies" | "period"> | null;
   messages: ChatMessage[];
+  /** With the chats service live: the chat's id on the server, null until its first message is
+   *  sent. Absent while the chat simulates. */
+  remoteId?: string | null;
+  /** Its messages have been read from the server. */
+  loaded?: boolean;
 }
 
 export const CHAT_AGENTS = ["Document synthesis (sample)", "Indicator extraction (sample)", "Citation audit (sample)"];

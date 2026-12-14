@@ -87,6 +87,7 @@ export function WorkspaceSidebar({
   const chats = useChatStore((s) => s.chats);
   const activeId = useChatStore((s) => s.activeId);
   const undo = useChatStore((s) => s.undo);
+  const liveNotice = useChatStore((s) => s.notice);
   const { newChat, runUndo, dismissUndo } = useChatStore.getState();
   const chat = chats.find((c) => c.id === activeId);
   const [searching, setSearching] = useState(false);
@@ -372,7 +373,7 @@ export function WorkspaceSidebar({
             role="status"
             className="px-3 pb-2 text-xs text-ink-muted empty:hidden"
           >
-            {notice}
+            {notice || liveNotice}
           </p>
         </div>,
         <button

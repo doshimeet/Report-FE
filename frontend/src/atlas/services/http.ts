@@ -21,6 +21,8 @@ export interface RequestOptions {
   method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
   query?: Record<string, string | number | boolean | undefined>;
   body?: unknown;
+  /** Sent as multipart/form-data instead of JSON (uploads). The browser sets its boundary. */
+  form?: FormData;
   /** Row version the edit is based on. A stale write returns 409 with the current content. */
   rowVersion?: number;
   /** Reuse the same key when retrying a mutation, so it is never applied twice. */
@@ -44,7 +46,7 @@ async function send(path: string, options: RequestOptions): Promise<Response> {
   const headers: Record<string, string> = { Accept: "application/json" };
   const token = await tokenProvider();
   if (token) headers.Authorization = `Bearer ${token}`;
-  if (options.body !== undefined) headers["Content-Type"] = "application/json";
+  if (options.body !== undefined && !options.form) headers["Content-Type"] = "application/json";
   if (method !== "GET") headers["Idempotency-Key"] = options.idempotencyKey ?? crypto.randomUUID();
   if (options.rowVersion !== undefined) headers["If-Match"] = String(options.rowVersion); // OPEN: header or body field
 
@@ -53,7 +55,7 @@ async function send(path: string, options: RequestOptions): Promise<Response> {
     response = await fetch(buildUrl(path, options.query), {
       method,
       headers,
-      body: options.body === undefined ? undefined : JSON.stringify(options.body),
+      body: options.form ?? (options.body === undefined ? undefined : JSON.stringify(options.body)),
       signal: options.signal,
     });
   } catch (error) {
