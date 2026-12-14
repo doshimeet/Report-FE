@@ -29,7 +29,7 @@ export interface ReportTextContext {
 
 export const messages = {
   app: {
-    name: "Atlas Studio",
+    name: "Development Data Workbench",
   },
   // Shell strings (owner review: the disclaimer is design.md section 8 with the product name
   // substituted).
@@ -46,13 +46,13 @@ export const messages = {
     navReportGenerator: "Workspace",
     navReports: "Reports",
     disclaimer:
-      "Atlas Studio is an independent demo built on Entity Bank open data. It is not an Entity Bank product, and Entity Bank has not reviewed or endorsed it.",
+      "Development Data Workbench is an independent demo built on Entity Bank open data. It is not an Entity Bank product, and Entity Bank has not reviewed or endorsed it.",
   },
   landing: {
-    pageTitle: "Atlas Studio: reports that explain the world",
+    pageTitle: "Development Data Workbench: reports that explain the world",
     skipToMain: "Skip to main content",
     navLabel: "Primary",
-    heroEyebrow: "Atlas Studio",
+    heroEyebrow: "Development Data Workbench",
     heroTitle: "Reports that explain the world",
     // The headline in three parts: the middle word is shown in the accent colour.
     heroTitleParts: ["Reports that ", "explain", " the world"] as const,
@@ -67,7 +67,7 @@ export const messages = {
       chip: "Every number shows whether it was checked",
       count: "3 sources · 9 widgets",
       // The hero's 3D scene (owner request 2026-12-11: one 3D that shows the whole product).
-      sceneLabel: "How Atlas Studio works",
+      sceneLabel: "How Development Data Workbench works",
       sceneDescription:
         "An illustration in three layers. At the bottom, data sources. In the middle, a canvas of widgets built from them: a chart, key figures, a table and a map. On top, the finished report. Data flows upward from the sources to the report.",
       layers: { sources: "Sources", canvas: "Canvas", report: "Report" },
@@ -98,7 +98,7 @@ export const messages = {
     },
     hero: {
       // Decorative window chrome (aria-hidden), except the sample-data label (R-37).
-      chromeUrl: "atlas.studio / workspace",
+      chromeUrl: "development-data-workbench / workspace",
       sampleData: ILLUSTRATION,
       modeFreeform: "Freeform Canvas",
       modeSingle: "Single-Page Report",
@@ -109,9 +109,9 @@ export const messages = {
       modeMultiShort: "Multi-page",
       modeAnnouncement: (mode: string) => `${mode} layout`,
       // This hero control was called "Knowledge Engine" (owner decision, 2026-11-18) and is now
-      // labelled "Atlas Studio" (owner request). The specs do not define it, and it has no
+      // labelled "Development Data Workbench" (owner request). The specs do not define it, and it has no
       // behaviour beyond cycling the layout mode (R-39).
-      knowledgeEngine: "Atlas Studio",
+      knowledgeEngine: "Development Data Workbench",
       replay: "Replay",
       replayLabel: "Replay the storyboard from scene 1",
       // Storyboard controller (the only place with visible scene names; the stage is textless).
@@ -123,7 +123,7 @@ export const messages = {
       scenesLabel: "Scenes",
       sceneNames: [
         "Sources",
-        "Atlas Studio",
+        "Development Data Workbench",
         "Widgets",
         "Pages",
         "Download",
@@ -195,7 +195,7 @@ export const messages = {
       productLabel: "Product",
       linksLabel: "Footer",
     },
-    valuesLabel: "What Atlas Studio offers",
+    valuesLabel: "What Development Data Workbench offers",
     valuesEyebrow: "How it works",
     valuesHeading: "Three things every report gets",
     // The dark band under the values.
@@ -227,8 +227,8 @@ export const messages = {
     ],
     // With the API, the editor's figures and verdicts are real ones (see atlas/live).
     closingNote: LIVE
-      ? "Atlas Studio is in development. The figures on this page are an illustration. In the app, figures come from the data source and verdicts are verifier output."
-      : "Atlas Studio is in development. Any figure shown in the app is sample data, not production data, and verdicts are fixtures, not verifier output.",
+      ? "Development Data Workbench is in development. The figures on this page are an illustration. In the app, figures come from the data source and verdicts are verifier output."
+      : "Development Data Workbench is in development. Any figure shown in the app is sample data, not production data, and verdicts are fixtures, not verifier output.",
   },
   flow: {
     generate: "Generate report",
@@ -292,7 +292,7 @@ export const messages = {
     killedAnnounce: "Generation switched off",
   },
   reports: {
-    pageTitle: "Reports: Atlas Studio",
+    pageTitle: "Reports: Development Data Workbench",
     heading: "Reports",
     intro: "Your reports in this session: those in progress and every finalised version.",
     draftHeading: "Current draft",
@@ -343,7 +343,7 @@ export const messages = {
   },
   editorShell: {
     backToReports: "Back to reports",
-    homeLabel: "Atlas Studio home",
+    homeLabel: "Development Data Workbench home",
     untitled: "Describe your report",
     paramsTitle: "Report parameters",
     activeRequest: "Active request",
@@ -542,7 +542,7 @@ export const messages = {
     send: "Send message",
     // The workspace's left sidebar (owner request 2026-12-10: chat, then the report tools).
     sidebarLabel: "Workspace sidebar",
-    sidebarTitle: "Atlas Studio",
+    sidebarTitle: "Development Data Workbench",
     searchChats: "Search chats",
     searchPlaceholder: "Search chats",
     widgets: "Widgets",
@@ -572,13 +572,13 @@ export const messages = {
   // At /guided and embedded on the home page.
   // The way into the workspace: Guided or Freeform (owner request 2026-12-11).
   startChoice: {
-    pageTitle: "Start a report · Atlas Studio",
+    pageTitle: "Start a report · Development Data Workbench",
     eyebrow: "Workspace",
     title: "How do you want to build your report?",
     intro: "Pick a way to start. You can switch to the canvas at any time.",
     guided: {
       title: "Guided",
-      body: "Answer a few questions and Atlas proposes the report for you.",
+      body: "Answer a few questions and the workbench proposes the report for you.",
       points: ["What the report explains and who reads it", "Scope, period and sources", "A proposed structure to review"],
       action: "Start guided",
     },
@@ -591,7 +591,7 @@ export const messages = {
     skip: "Go straight to the canvas",
   },
   guidedFlow: {
-    pageTitle: "Guided report · Atlas Studio",
+    pageTitle: "Guided report · Development Data Workbench",
     eyebrow: "Guided report",
     trackerLabel: "Guided report progress",
     stepNames: ["Report", "Audience", "Scope", "Sources", "Template", "Layout"] as const,
@@ -667,7 +667,7 @@ export const messages = {
     openFlow: "Answer step by step",
   },
   journey: {
-    pageTitle: "Get started: Atlas Studio",
+    pageTitle: "Get started: Development Data Workbench",
     eyebrow: "Get started",
     trackerLabel: "Progress",
     stepOf: (step: number, total: number) => `Step ${step} of ${total}`,
@@ -1014,7 +1014,7 @@ export const messages = {
   },
   // The full-screen document chat (/chat). Replies are simulated until there is a chat service.
   chatPage: {
-    pageTitle: "Atlas Studio: document chat",
+    pageTitle: "Development Data Workbench: document chat",
     heading: "Document chat",
     sample: "Simulated replies and sample data. Nothing is sent or saved.",
     untitled: "New chat",
@@ -1213,7 +1213,7 @@ export const messages = {
     sampleNote: "Simulated run: the timings and the failure are a demonstration.",
   },
   canvasPage: {
-    pageTitle: "Report canvas: Atlas Studio",
+    pageTitle: "Report canvas: Development Data Workbench",
   },
   canvas: {
     label: "Report canvas",
@@ -1446,7 +1446,7 @@ export const messages = {
     failed: (format: string) => `The ${format} file could not be made. Try again.`,
     // The document itself.
     untitled: "Untitled report",
-    brand: "Entity Bank Troop · Atlas Studio",
+    brand: "Entity Bank Troop · Development Data Workbench",
     economies: "Economies",
     period: "Period",
     version: "Version",
@@ -1459,7 +1459,7 @@ export const messages = {
     sampleNote: "Contains sample data for the demo: placeholders until the results data is connected.",
     sampleFooter: "Sample data",
     source: (citation: string) => `Source: ${citation}`,
-    titleSlideNote: "Prepared with Atlas Studio",
+    titleSlideNote: "Prepared with Development Data Workbench",
     emptyReport: "This report has no visible widgets yet.",
   },
   outline: {
@@ -1500,7 +1500,7 @@ export const messages = {
   // Loading states (owner request 2026-12-11).
   loading: {
     page: "Loading the page…",
-    app: "Loading Atlas Studio…",
+    app: "Loading Development Data Workbench…",
   },
   palette: {
     backHome: "Back to home",
@@ -1796,12 +1796,12 @@ export const messages = {
     signedInAs: (name: string) => `Signed in as ${name}`,
     hello: (name: string) => `Hello, ${name}`,
     checking: "Checking your access",
-    deniedTitle: "You do not have access to Atlas Studio",
+    deniedTitle: "You do not have access to Development Data Workbench",
     deniedBody:
       "You signed in, but your account is not on the list of people who can use this tool. Ask your administrator to add you, then sign in again.",
     errorTitle: "We could not check your access",
     errorBody: "Something went wrong while checking your account. Try again, or sign out and sign in later.",
-    unavailableTitle: "Atlas Studio is not available right now",
+    unavailableTitle: "Development Data Workbench is not available right now",
     unavailableBody: "The service could not be reached. Nothing has been lost. Try again in a few minutes.",
     retry: "Try again",
     reference: (id: string) => `Reference: ${id}`,

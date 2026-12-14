@@ -1,6 +1,6 @@
-# Atlas Studio frontend
+# Development Data Workbench frontend
 
-The report-building interface for Atlas Studio. It is a single canvas where a user
+The report-building interface for the Development Data Workbench. It is a single canvas where a user
 requests a report, arranges widgets on a page, and generates the content.
 
 > **Status: Phase 1 prototype.** Report data and generation are simulated in the browser

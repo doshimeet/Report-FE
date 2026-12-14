@@ -5,7 +5,7 @@ import type { Page } from "@playwright/test";
 import { Atlas, GUIDED_STEPS, expect, test } from "./atlas";
 
 async function seriousProblems(page: Page) {
-  await expect(page.getByText("Loading Atlas Studio")).toHaveCount(0);
+  await expect(page.getByText("Loading Development Data Workbench")).toHaveCount(0);
   await expect(page.getByRole("main").or(page.getByRole("dialog")).first()).toBeVisible();
   await page.waitForTimeout(1000);
   const { violations } = await new AxeBuilder({ page })
@@ -27,7 +27,7 @@ for (const path of PAGES) {
     test(`P01 ${path} loads on ${device} with no sideways scrolling`, async ({ page }) => {
       await page.setViewportSize({ width, height });
       await page.goto(path);
-      await expect(page.getByText("Loading Atlas Studio")).toHaveCount(0);
+      await expect(page.getByText("Loading Development Data Workbench")).toHaveCount(0);
       await expect(page.getByRole("main").or(page.getByRole("dialog")).first()).toBeVisible();
       await page.waitForTimeout(500);
       expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);

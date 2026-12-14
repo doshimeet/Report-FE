@@ -218,7 +218,7 @@ test.describe("when the API cannot be reached", () => {
   test("L4 the app says so and never falls back to sample data", async ({ page }) => {
     await page.route(`${API}/me`, (route) => route.abort("connectionrefused"));
     await page.goto("/chat");
-    await expect(page.getByRole("heading", { name: "Atlas Studio is not available right now" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Development Data Workbench is not available right now" })).toBeVisible();
     await expect(page.getByRole("textbox", { name: "Message" })).toHaveCount(0);
     await expect(page.locator("body")).not.toContainText(SAMPLE);
 
