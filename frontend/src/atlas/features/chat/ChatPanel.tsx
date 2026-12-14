@@ -18,7 +18,7 @@ import {
   UPLOAD_TYPES,
   type Chat,
 } from "@/atlas/domain/chat";
-import { DOCUMENTS_LIVE } from "@/atlas/live/chat-live";
+import { CHAT_LIVE, DOCUMENTS_LIVE } from "@/atlas/live/chat-live";
 import { messages } from "@/atlas/platform/messages";
 import { useChatStore } from "@/atlas/state/chat-store";
 import { Button } from "@/components/ui/button";
@@ -310,12 +310,12 @@ function Sources({
         >
           <p className="text-sm break-words">{q.text}</p>
           <p className="text-xs break-words text-ink-muted">
-            {m.sourceLine(q.source)}
+            {CHAT_LIVE ? m.live.sourceLine(q.source) : m.sourceLine(q.source)}
           </p>
           {q.verdict === "verified" ? <VerifiedBadge /> : null}
         </div>
       ))}
-      <p className="text-xs text-ink-muted">{m.sourcesNote}</p>
+      <p className="text-xs text-ink-muted">{CHAT_LIVE ? m.live.sourcesNote : m.sourcesNote}</p>
     </>
   );
 }
@@ -385,11 +385,13 @@ export function ChatPanel({
   onNotice,
 }: Props) {
   const [focusSearch, setFocusSearch] = useState(0);
+  // The agent and model lists are samples with no endpoint behind them, so live chat leaves the tab
+  // out: the backend picks both, and each reply shows which it used.
   const tabs: [PanelTab, string, LucideIcon][] = [
     ["chats", m.tabChats, MessagesSquare],
     ["documents", m.tabDocuments, FileText],
     ["sources", m.tabSources, Library],
-    ["agent", m.tabAgent, Bot],
+    ...(CHAT_LIVE ? [] : [["agent", m.tabAgent, Bot] as [PanelTab, string, LucideIcon]]),
   ];
   const current = tabs.find(([value]) => value === tab)?.[1];
   const pick = (value: PanelTab) => {

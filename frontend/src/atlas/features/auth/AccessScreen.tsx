@@ -10,12 +10,15 @@ import { UserAvatar } from "./UserAvatar";
 const m = messages.auth;
 
 // A clear access error instead of a blank page. "denied" is a person who signed in with Entra ID
-// but is not on the allow-list (GET /me answered 403). "error" is any other failure of the check.
+// but is not on the allow-list (GET /me answered 403). "unavailable" is a backend that could not be
+// reached. "error" is any other failure of the check.
 // The app bar keeps Sign out, so they can leave or switch account.
-export function AccessScreen({ kind }: { kind: "denied" | "error" }) {
+export function AccessScreen({ kind }: { kind: "denied" | "unavailable" | "error" }) {
   const correlationId = useSessionStore((state) => state.accessCorrelationId);
   const retryAccess = useSessionStore((state) => state.retryAccess);
   const denied = kind === "denied";
+  const title = denied ? m.deniedTitle : kind === "unavailable" ? m.unavailableTitle : m.errorTitle;
+  const body = denied ? m.deniedBody : kind === "unavailable" ? m.unavailableBody : m.errorBody;
 
   return (
     <div className="flex min-h-screen flex-col">
@@ -24,8 +27,8 @@ export function AccessScreen({ kind }: { kind: "denied" | "error" }) {
       </AppBar>
       <main id="main" className="flex flex-1 items-center justify-center px-4 py-16">
         <div role="alert" className="max-w-lg text-center">
-          <h1 className="text-2xl font-bold text-ink">{denied ? m.deniedTitle : m.errorTitle}</h1>
-          <p className="mt-3 text-base text-ink-muted">{denied ? m.deniedBody : m.errorBody}</p>
+          <h1 className="text-2xl font-bold text-ink">{title}</h1>
+          <p className="mt-3 text-base text-ink-muted">{body}</p>
           {correlationId ? <p className="mt-3 text-sm text-ink-muted">{m.reference(correlationId)}</p> : null}
           {denied ? null : (
             <button

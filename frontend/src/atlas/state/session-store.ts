@@ -18,8 +18,12 @@ export interface SessionUser {
 // Placeholder identity shown until MSAL verifies the real account. A fixture, not a real account.
 const MOCK_USER: SessionUser = { id: "demo-user", name: "Demo user", email: "demo.user@example.org" };
 
-/** Result of GET /me for the signed-in user. "denied" is a user who signed in but is not allowed. */
-export type AccessStatus = "idle" | "checking" | "granted" | "denied" | "error";
+/**
+ * Result of GET /me for the signed-in user. "denied" is a user who signed in but is not allowed;
+ * "unavailable" is a backend that could not be reached (network, 502, 503, 504); "error" is any
+ * other failure.
+ */
+export type AccessStatus = "idle" | "checking" | "granted" | "denied" | "unavailable" | "error";
 
 interface SessionState {
   user: SessionUser | null;
@@ -86,6 +90,6 @@ export function useSessionResolved(): boolean {
   return useSessionStore(
     (state) =>
       state.ready &&
-      (state.user === null || state.access === "granted" || state.access === "denied" || state.access === "error")
+      (state.user === null || state.access === "granted" || state.access === "denied" || state.access === "unavailable" || state.access === "error")
   );
 }

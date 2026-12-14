@@ -1108,6 +1108,8 @@ export const messages = {
     live: {
       note: "Replies use Data360 data. Chats are saved to your account.",
       verified: "Verified",
+      sourceLine: (name: string) => `Source: ${name}.`,
+      sourcesNote: "Verdicts come from the verifier.",
       uploaded: (name: string) => `Added ${name}. Its text is being read.`,
       uploadFailed: "The file could not be uploaded. Try again.",
       loadFailed: "Your chats could not be loaded. Reload the page to try again.",
@@ -1458,8 +1460,35 @@ export const messages = {
     add: "Add",
     addLabel: (name: string) => `Add ${name}`,
   },
+  // A text widget's words fit its card (owner request 2026-12-13): no scrolling in the downloads.
+  textFit: {
+    full: "The widget is full. Shorten the text or make the widget bigger.",
+    overflow: "Text doesn't fit",
+    overflowLong: "Some text runs past the widget and is left out of downloads. Shorten it or make the widget bigger.",
+  },
+  // The image widget (owner request 2026-12-13).
+  image: {
+    empty: "No image yet",
+    choose: "Choose an image",
+    replace: "Replace image",
+    remove: "Remove image",
+    reading: "Preparing the image…",
+    formats: "PNG, JPEG, WebP or GIF, up to 10 MB.",
+    wrongType: "That file is not an image this widget can show. Choose a PNG, JPEG, WebP or GIF.",
+    tooLarge: "That image is larger than 10 MB. Choose a smaller one.",
+    unreadable: "That image could not be read. Try another file.",
+    added: (name: string) => `Image ${name} added.`,
+    fieldImage: "Image",
+    fieldAlt: "Alt text",
+    altHint: "Say what the image shows, for people who cannot see it. Leave it empty only for a decorative image.",
+    altMissing: "No alt text yet: screen readers will skip this image.",
+    fieldFit: "Fit",
+    fits: { contain: "Show the whole image", cover: "Fill the widget (may crop)" },
+    creditHint: "Put the image's credit or source in the widget's Source.",
+  },
   kinds: {
     text: { label: "Text", defaultTitle: "Text block" },
+    image: { label: "Image", defaultTitle: "Image" },
     richtext: { label: "Rich text", defaultTitle: "Rich text" },
     bar: { label: "Bar chart", defaultTitle: "Bar chart" },
     scatter: { label: "Scatter plot", defaultTitle: "Scatter plot" },
@@ -1562,6 +1591,7 @@ export const messages = {
       rowGroup: (n: number) => `Row ${n}`,
     },
     fieldBody: "Text",
+    fieldBodyHint: "The text must fit the widget. Type in the widget to see where it ends.",
     // Owner request 2026-12-11: Small, Medium, Large (a third, a half and the full page width).
     sizes: {
       third: "Small",
@@ -1701,6 +1731,8 @@ export const messages = {
       "You signed in, but your account is not on the list of people who can use this tool. Ask your administrator to add you, then sign in again.",
     errorTitle: "We could not check your access",
     errorBody: "Something went wrong while checking your account. Try again, or sign out and sign in later.",
+    unavailableTitle: "Atlas Studio is not available right now",
+    unavailableBody: "The service could not be reached. Nothing has been lost. Try again in a few minutes.",
     retry: "Try again",
     reference: (id: string) => `Reference: ${id}`,
   },

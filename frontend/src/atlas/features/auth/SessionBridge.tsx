@@ -11,7 +11,8 @@ import { isAuthBypassed } from "./auth-config";
 // 1. Mirror the MSAL account into the store once MSAL has one (skipped with the dev bypass). With no
 //    MSAL account the demo user stays: the UI has no Sign in or Sign out.
 // 2. Whenever there is a signed-in user, ask GET /me whether they are allowed in. 403 means not on
-//    the allow-list ("denied"); anything else that fails is "error" with a retry.
+//    the allow-list ("denied"); a backend that cannot be reached is "unavailable"; anything else
+//    that fails is "error". Both of those offer a retry.
 export function SessionBridge() {
   const { accounts } = useMsal();
   const account = accounts[0] ?? null;
@@ -39,9 +40,10 @@ export function SessionBridge() {
       .catch((error: unknown) => {
         if (cancelled) return;
         const denied = error instanceof ApiError && error.status === 403;
+        const unavailable = error instanceof ApiError && error.kind === "unavailable";
         useSessionStore.setState({
           me: null,
-          access: denied ? "denied" : "error",
+          access: denied ? "denied" : unavailable ? "unavailable" : "error",
           accessCorrelationId: error instanceof ApiError ? error.correlationId : null,
         });
       });

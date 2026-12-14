@@ -236,7 +236,7 @@ export function ChatThread({
                         >
                           <p className="break-words">{quote.text}</p>
                           <footer className="mt-1 flex flex-wrap items-center gap-2 text-xs text-ink-muted">
-                            {m.sourceLine(quote.source)}
+                            {CHAT_LIVE ? m.live.sourceLine(quote.source) : m.sourceLine(quote.source)}
                             {quote.verdict === "verified" ? (
                               <VerifiedBadge />
                             ) : null}
