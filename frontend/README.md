@@ -68,6 +68,30 @@ sample data and the sign-in uses placeholder Entra values.
 
 ## Connecting to the API
 
+### The short way: `run.py`
+
+From the repository root, `python3 run.py` does everything below for an API that someone shares with you. Put the token in `.env`
+(it makes the file on the first run and tells you), and run it again. It checks that the API answers and accepts the token,
+installs the packages the first time, picks a free port and starts the app. The root [README](../README.md) has the steps.
+
+### By hand, against a shared API
+
+The app calls its own `/api/v1`. A route of the app (`src/pages/api/v1/[...path].ts`) adds the shared token on the server and
+forwards the call to the API, so the token never reaches the browser. Put these in `frontend/.env.local`:
+
+```bash
+API_UPSTREAM=https://atlas-studio-api.vercel.app/api/v1   # where the API lives
+API_TOKEN=<the token>                                      # sent as "Authorization: Bearer <token>"
+NEXT_PUBLIC_DATA_MODE=live                                 # every service calls the API, no sample data
+NEXT_PUBLIC_AUTH_BYPASS=true                               # the sign-in button signs in a local user (dev only)
+```
+
+Leave `NEXT_PUBLIC_API_BASE_URL` unset. Then `npm run dev`. A wrong or missing token shows as 401, and a missing `API_UPSTREAM` or
+`API_TOKEN` as "The API is not configured" (the server log says which). Anyone who can load the app can use the API through that
+route: it is the shared-token design, fine for a team, not for the open internet.
+
+### Against an API on this machine
+
 Point the editor at the Atlas Studio API in `.env.local`:
 
 ```bash
