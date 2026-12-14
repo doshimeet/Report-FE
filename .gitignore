@@ -238,3 +238,6 @@ ai-context/
 
 # Claude Code local settings and agents
 .claude/
+
+# Markdown notes and docs stay local (owner request 2026-12-14).
+*.md

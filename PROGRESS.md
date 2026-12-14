@@ -94,6 +94,11 @@ Notes on the tests:
     - The Reports list no longer crashes on a report the API has no count for.
     - Test L8: Freeform, the overlay and Edit the request.
     - Chat checked against the local backend (rules, no AI model: `MODEL_URL` is empty): replies with Data360 numbers and ticks, Add to report makes a report. Fixed: the corner buttons covered the conversation (now their own row); large axis numbers were cut off (now short: 27.8T, `charts/axis-ticks.ts`).
+- **Sidebar layout and brighter blues (2026-12-14, uncommitted).** After a design canvas the owner approved (https://claude.ai/artifact/JLaNNavEXGNoH9CSuHGLys):
+    - New `shell/AppSidebar.tsx` and `shell/AppShell.tsx`. Home, Reports, Workspace, Guided report and Chat sit in a left sidebar from 1024px up; below that, the Menu sheet. The top bar is white (it was navy), and `TopTabs.tsx` is removed.
+    - Home, Reports, Start, Guided and Chat are inside the shell. The workspace keeps its own full-width layout, now with a white header and a lighter sky rail.
+    - Colours stay on the defined ones: `--brand` is the brighter `#0071bc` (it was `#004370`), `--chosen` follows it, `--page` is `#f5f9fc`, and the new `--sidebar-active` marks the current page.
+    - Landing: the editor band and the footer are light (they were navy). Guided and Start are off the navy band.
 - **Uncommitted, in `~/Desktop/KG-Report-BE`.** The same change is saved as `Report-FE/backend-fixes.patch` for the backend team:
   1. **Chat replies run their numbers through the backend's number checker.** Before this, every chat number came back `verified: false` and showed a red warning mark. File: `app/chat.py`.
   2. **An image widget accepts its picture in an edit** (`PATCH /widgets/{id}/draft` with `{image_id, alt, fit}`), checking that the picture is the author's own. Files: `app/api/widgets.py`, `app/schemas.py`.
