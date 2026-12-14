@@ -3,7 +3,8 @@
 
 import { create } from "zustand";
 
-import { EMPTY_REQUEST, SAMPLE_REQUEST, type RequestFields } from "@/atlas/domain/request";
+import { EMPTY_REQUEST, type RequestFields } from "@/atlas/domain/request";
+import { SAMPLE_REQUEST } from "@/atlas/demo/request";
 import { DEFAULT_ARRANGEMENT, type PageArrangementId } from "@/atlas/domain/page-layout";
 import type { PageTemplateId } from "@/atlas/domain/page-template";
 import { LIVE } from "@/atlas/live/mode";

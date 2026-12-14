@@ -3,7 +3,7 @@ import { ArrowUp } from "lucide-react";
 
 import { BUILDER_SECTION, DEPTH_SECTIONS, depthSectionDomId, isDepthSection, type DepthSectionId } from "@/atlas/domain/depth";
 import { scopedAnswers } from "@/atlas/domain/lens";
-import { depthWidgets } from "@/atlas/domain/depth-widgets";
+import { depthWidgets } from "@/atlas/demo/depth-widgets";
 import { lensParts, scorecardYear } from "@/atlas/domain/scorecard";
 import { messages } from "@/atlas/platform/messages";
 import { useJourneyStore } from "@/atlas/state/journey-store";

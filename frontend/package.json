@@ -5,6 +5,7 @@
   "scripts": {
     "dev": "next dev",
     "test:e2e": "playwright test",
+    "test:e2e:live": "playwright test -c playwright.live.config.ts",
     "build": "next build",
     "start": "next start",
     "lint": "eslint .",

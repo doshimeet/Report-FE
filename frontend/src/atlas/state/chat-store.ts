@@ -33,19 +33,14 @@ import {
 } from "@/atlas/services";
 import { useSessionStore } from "@/atlas/state/session-store";
 
-import {
-  CHAT_AGENTS,
-  CHAT_MODELS,
-  findPassages,
-  SAMPLE_DOCUMENTS,
-  type Chat,
-  type ChatDocument,
-  type ChatMessage,
-} from "@/atlas/domain/chat";
-import { REQUEST_TOPICS, readChatRequest, reportCommandIn, type ChatRequest, type DataRequest } from "@/atlas/domain/report-plan";
+import type { Chat, ChatDocument, ChatMessage } from "@/atlas/domain/chat";
+import { REQUEST_TOPICS, type ChatRequest, type DataRequest } from "@/atlas/domain/report-plan";
+// The demo chat (R-37). Each use below is in a branch that live chat never takes.
+import { CHAT_AGENTS, CHAT_MODELS, findPassages, SAMPLE_DOCUMENTS } from "@/atlas/demo/chat";
+import { readChatRequest, reportCommandIn } from "@/atlas/demo/chat-request";
 import { FIRST_YEAR, LAST_YEAR, SOURCES, formatPeriod, parseEconomies, parseIndicators, type RequestFields } from "@/atlas/domain/request";
 import { messages } from "@/atlas/platform/messages";
-import { createAnswerWidgets, visualsNamed } from "@/atlas/registries/chat-answer-registry";
+import { createAnswerWidgets, visualsNamed } from "@/atlas/demo/chat-answers";
 import { useDraftStore } from "@/atlas/state/draft-store";
 import { useRequestStore } from "@/atlas/state/request-store";
 

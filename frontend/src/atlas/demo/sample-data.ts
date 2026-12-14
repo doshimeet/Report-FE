@@ -1,7 +1,7 @@
 // SAMPLE DATA ONLY (R-37). These numbers are invented for the scaffold. They are not production
 // data and do not come from any source.
 
-import type { CategoryDatum, ScatterDatum, WidgetModel } from "./widget";
+import type { CategoryDatum, ScatterDatum, WidgetModel } from "@/atlas/domain/widget";
 
 export const SAMPLE_CITATION = "Sample data, not production";
 

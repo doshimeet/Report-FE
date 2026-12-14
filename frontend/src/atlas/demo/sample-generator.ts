@@ -8,10 +8,10 @@
 // agrees: the key figure for Kenya in 2023 is the last point of Kenya's line chart and Kenya's tile
 // on the map.
 
-import type { RequestFields } from "./request";
-import { NO_SHAPE } from "./geo-codes";
-import { MAP_TILES, findTile } from "./tile-map";
-import type { CategoryDatum, ScatterDatum, WidgetContent } from "./widget";
+import type { RequestFields } from "@/atlas/domain/request";
+import { NO_SHAPE } from "@/atlas/domain/geo-codes";
+import { MAP_TILES, findTile } from "@/atlas/domain/tile-map";
+import type { CategoryDatum, ScatterDatum, WidgetContent } from "@/atlas/domain/widget";
 
 export interface SampleEconomy {
   /** ISO3 code, for example KEN. */

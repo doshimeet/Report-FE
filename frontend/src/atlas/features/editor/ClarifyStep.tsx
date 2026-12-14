@@ -1,12 +1,9 @@
 import { useMemo, useState, type FormEvent } from "react";
 import { Send } from "lucide-react";
 
-import {
-  buildQuestions,
-  resolveEconomies,
-  type ClarifyOption,
-  type Resolution,
-} from "@/atlas/domain/clarify";
+import type { ClarifyOption, Resolution } from "@/atlas/domain/clarify";
+// FIXTURE until the step reads the questions from the intake (B3) instead of making them here.
+import { buildQuestions, resolveEconomies } from "@/atlas/demo/clarify";
 import type { RequestFields } from "@/atlas/domain/request";
 import { messages } from "@/atlas/platform/messages";
 import { Button } from "@/components/ui/button";

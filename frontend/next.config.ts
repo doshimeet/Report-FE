@@ -1,6 +1,9 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  // The live-mode tests run a second dev server beside the usual one, so it builds into its own
+  // folder (playwright.live.config.ts). Unset, it is the default .next.
+  ...(process.env.NEXT_DIST_DIR ? { distDir: process.env.NEXT_DIST_DIR } : {}),
   // A stray package-lock.json in the home folder confuses Turbopack's root detection.
   turbopack: { root: process.cwd() },
   // The landing page is /home and the canvas editor is /workspace (atlas/platform/routes.ts). The

@@ -3,7 +3,7 @@
 // Generate run uses (R-37), so a figure is the same in the chat and in the report.
 
 import { parseIndicators, type RequestFields } from "@/atlas/domain/request";
-import { sampleContentFor, sampleContext, type SampleContext } from "@/atlas/domain/sample-generator";
+import { sampleContentFor, sampleContext, type SampleContext } from "@/atlas/demo/sample-generator";
 import { ADD_ORIGIN, createWidgetId, type WidgetKind, type WidgetModel } from "@/atlas/domain/widget";
 import { anatomyAfterGeneration, newAnatomy } from "@/atlas/domain/widget-anatomy";
 import { messages } from "@/atlas/platform/messages";

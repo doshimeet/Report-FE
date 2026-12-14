@@ -1,4 +1,4 @@
-import { buildQuestions, resolveEconomies } from "@/atlas/domain/clarify";
+import { buildQuestions, resolveEconomies } from "@/atlas/demo/clarify";
 import { apiFetch } from "./http";
 import { seg, serve } from "./serve";
 import type {

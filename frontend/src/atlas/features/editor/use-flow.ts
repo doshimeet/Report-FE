@@ -10,7 +10,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { reportSignature } from "@/atlas/domain/report-signature";
-import { sampleContentFor, sampleContext } from "@/atlas/domain/sample-generator";
+import { sampleContentFor, sampleContext } from "@/atlas/demo/sample-generator";
 import { widgetCostUsd } from "@/atlas/domain/cost";
 import {
   MOCK_CLAIM_COUNT,
@@ -36,6 +36,7 @@ import { messages } from "@/atlas/platform/messages";
 import { useGenerationStore } from "@/atlas/state/generation-store";
 import { useRequestStore } from "@/atlas/state/request-store";
 import { createPlannedPages, createProposal } from "@/atlas/registries/proposal-registry";
+import { getWidgetDefinition } from "@/atlas/registries/widget-registry";
 import { useViewStore } from "@/atlas/state/view-store";
 import { useDraftStore } from "@/atlas/state/draft-store";
 import { useSpendStore } from "@/atlas/state/spend-store";
@@ -275,9 +276,12 @@ export function useFlow(widgets: WidgetModel[]) {
     const covered = widgets.filter((w) => !w.hidden);
     if (covered.length === 0) return;
     begin(covered.map((w) => w.id));
-    const failAt = failingIndex(covered.map((w) => w.content.kind === "text"));
+    // The simulated failure never lands on a widget whose content is the person's own (an image):
+    // there is nothing to fetch for it (owner request 2026-12-13).
+    const fetched = covered.filter((w) => getWidgetDefinition(w.content.kind).ownContent !== true);
+    const failId = fetched[failingIndex(fetched.map((w) => w.content.kind === "text"))]?.id;
     covered.forEach((w, index) => {
-      play(w.id, widgetSchedule(index, w.content.kind === "text", index === failAt));
+      play(w.id, widgetSchedule(index, w.content.kind === "text", w.id === failId));
     });
   }, [killed, widgets, begin, clearTimers, play]);
 

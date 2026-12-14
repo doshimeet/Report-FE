@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useState } from "react";
 
-import { depthIdsInReport, reportWidgetFrom, type DepthWidget } from "@/atlas/domain/depth-widgets";
+import { depthIdsInReport, reportWidgetFrom, type DepthWidget } from "@/atlas/demo/depth-widgets";
 import { createWidgetId } from "@/atlas/domain/widget";
 import { messages } from "@/atlas/platform/messages";
 import { getWidgetDefinition } from "@/atlas/registries/widget-registry";

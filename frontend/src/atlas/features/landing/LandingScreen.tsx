@@ -12,6 +12,7 @@ import { LandingFooter } from "./LandingFooter";
 import { LandingHero } from "./LandingHero";
 import { LandingSources } from "./LandingSources";
 import { StatsBand } from "./StatsBand";
+import { SAMPLES_ALLOWED } from "@/atlas/services/config";
 import { ValueStatements } from "./ValueStatements";
 
 // Presentational (R-27): static content only, so no screen hook is needed yet.
@@ -39,7 +40,8 @@ export function LandingScreen() {
         <LandingSources />
         {signedIn ? <GuidedBand /> : null}
         <ValueStatements />
-        <StatsBand />
+        {/* Its figures are those of the sample report, which live mode does not have. */}
+        {SAMPLES_ALLOWED ? <StatsBand /> : null}
         <EditorBand />
       </main>
       <LandingFooter />

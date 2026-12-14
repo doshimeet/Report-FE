@@ -11,13 +11,9 @@ import {
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
-import {
-  CHAT_AGENTS,
-  CHAT_MODELS,
-  UPLOAD_MAX_BYTES,
-  UPLOAD_TYPES,
-  type Chat,
-} from "@/atlas/domain/chat";
+import { UPLOAD_MAX_BYTES, UPLOAD_TYPES, type Chat } from "@/atlas/domain/chat";
+// The demo's agent tab only: live chat leaves the tab out.
+import { CHAT_AGENTS, CHAT_MODELS } from "@/atlas/demo/chat";
 import { CHAT_LIVE, DOCUMENTS_LIVE } from "@/atlas/live/chat-live";
 import { messages } from "@/atlas/platform/messages";
 import { useChatStore } from "@/atlas/state/chat-store";

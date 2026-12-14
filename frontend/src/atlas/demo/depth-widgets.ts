@@ -5,9 +5,9 @@
 // sample (R-37). The figures are derived from the economy codes, so a lens always draws the same
 // picture. PROPOSED (R-35): which widget fits which section.
 
-import type { DepthSectionId } from "./depth";
-import { tileForName } from "./tile-map";
-import { ADD_ORIGIN, lowestFreeY, type WidgetContent, type WidgetDraft, type WidgetModel, type WidgetSize } from "./widget";
+import type { DepthSectionId } from "@/atlas/domain/depth";
+import { tileForName } from "@/atlas/domain/tile-map";
+import { ADD_ORIGIN, lowestFreeY, type WidgetContent, type WidgetDraft, type WidgetModel, type WidgetSize } from "@/atlas/domain/widget";
 
 export interface DepthWidget {
   id: string;

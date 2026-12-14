@@ -9,6 +9,12 @@ import type { PageTemplateId } from "@/atlas/domain/page-template";
 import type { WidgetKind, WidgetSize } from "@/atlas/domain/widget";
 import { LIVE } from "@/atlas/live/mode";
 import type { ErrorKind } from "@/atlas/services";
+import { SAMPLES_ALLOWED } from "@/atlas/services/config";
+
+// The landing page draws a made-up report to show what the product does. In demo mode it is called
+// sample data, like every other figure in the app. In live mode the app shows no sample data, so the
+// landing page calls it what it is there: an illustration, not figures from the data source.
+const ILLUSTRATION = SAMPLES_ALLOWED ? "Sample data" : "Illustration";
 
 /** What the sample text of a made report says about its request. */
 export interface ReportTextContext {
@@ -54,7 +60,7 @@ export const messages = {
     // The hero's right side (design refresh 2026-12-11): two sample widgets on decorative shapes.
     // Invented values, labelled as sample data (R-37); no verdict, so no badge (R-02).
     preview: {
-      label: "Sample report preview",
+      label: SAMPLES_ALLOWED ? "Sample report preview" : "Report preview, an illustration",
       chartTitle: "Indicator one, 2015 to 2023",
       chartAlt: "Line chart of invented values for indicator one: it rises from 2015 to 2023, with a dip in 2020.",
       figuresTitle: "Key figures",
@@ -69,9 +75,9 @@ export const messages = {
     sourcesHeading: "Draws on sources you can check",
     // The side panel of the hero: invented figures that show what a report summary looks like.
     glance: {
-      label: "Sample report summary",
+      label: SAMPLES_ALLOWED ? "Sample report summary" : "Report summary, an illustration",
       heading: "A report, at a glance",
-      sample: "Sample data",
+      sample: ILLUSTRATION,
       rows: [
         { label: "Indicator one", period: "2023", value: 5.6, format: "percent" },
         { label: "Indicator two", period: "2023", value: 44, format: "number" },
@@ -93,7 +99,7 @@ export const messages = {
     hero: {
       // Decorative window chrome (aria-hidden), except the sample-data label (R-37).
       chromeUrl: "atlas.studio / workspace",
-      sampleData: "Sample data",
+      sampleData: ILLUSTRATION,
       modeFreeform: "Freeform Canvas",
       modeSingle: "Single-Page Report",
       modeMulti: "Multi-Page Report",
@@ -221,7 +227,7 @@ export const messages = {
     ],
     // With the API, the editor's figures and verdicts are real ones (see atlas/live).
     closingNote: LIVE
-      ? "Atlas Studio is in development. The figures on this page are sample data. In the editor, figures come from the data source and verdicts are verifier output."
+      ? "Atlas Studio is in development. The figures on this page are an illustration. In the app, figures come from the data source and verdicts are verifier output."
       : "Atlas Studio is in development. Any figure shown in the app is sample data, not production data, and verdicts are fixtures, not verifier output.",
   },
   flow: {
@@ -312,6 +318,24 @@ export const messages = {
     deleteConfirm: (name: string) => `Delete “${name}”? This cannot be undone.`,
     replaceNote: "Opening a version puts it on the canvas as a draft and keeps your other reports. Finalise it again to export it.",
     sample: "Held in this browser tab only. The server will keep reports later.",
+    // The list from the API (GET /reports), in live mode.
+    live: {
+      intro: "Every report saved to your account, the most recently changed first.",
+      heading: "Your reports",
+      loading: "Loading your reports",
+      none: "No reports yet. Start one from the workspace or the chat.",
+      loadFailed: "Your reports could not be loaded.",
+      retry: "Try again",
+      more: "Show more",
+      actionFailed: "That could not be done. Try again.",
+      updated: (when: string) => `Changed ${when}`,
+      draft: "Not finalised",
+      latest: (n: number, verified: number, total: number) => `Version ${n}: ${verified} of ${total} verified`,
+      noVersion: "Not finalised yet",
+      openVersion: (n: number) => `Open version ${n}`,
+      openVersionLabel: (n: number, name: string) => `Open version ${n} of ${name} as a new draft`,
+      versionNote: "Opening a version makes a new draft from it. The version itself does not change.",
+    },
   },
   editorShell: {
     backToReports: "Back to reports",

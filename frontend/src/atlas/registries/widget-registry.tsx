@@ -10,6 +10,7 @@ import {
   ChartScatter,
   FileText,
   Hash,
+  Image as ImageIcon,
   Map as MapIcon,
   Table,
   Type,
@@ -26,7 +27,7 @@ import {
   sampleMapData,
   sampleStatData,
   sampleStatsData,
-} from "@/atlas/domain/sample-data";
+} from "@/atlas/demo/sample-data";
 import type {
   CategoryDatum,
   CategoryKind,
@@ -37,6 +38,7 @@ import type {
   WidgetSize,
 } from "@/atlas/domain/widget";
 import { BarWidgetBody } from "@/atlas/features/widgets/bar-widget";
+import { ImageWidgetBody, ImageWidgetEditor } from "@/atlas/features/widgets/image-widget";
 import { LineWidgetBody } from "@/atlas/features/widgets/line-widget";
 import { MapWidgetBody } from "@/atlas/features/widgets/map-widget";
 import { RichTextEditor, RichTextWidgetBody, starterBlocks } from "@/atlas/features/widgets/richtext-widget";
@@ -85,6 +87,9 @@ export interface WidgetDefinition {
   }>;
   /** The description and the citation come from the API, so the forms do not offer them. */
   apiText?: boolean;
+  /** The content is the person's own (an uploaded image), so a new widget is ready at once and
+   *  never a proposal waiting for Generate (owner request 2026-12-13). */
+  ownContent?: boolean;
 }
 
 const API_ICONS = { narrative: Type, kpi: Hash, chart: ChartLine, table: Table };
@@ -151,6 +156,23 @@ export const widgetRegistry: readonly WidgetDefinition[] = [
     }),
     Body: RichTextWidgetBody,
     Editor: RichTextEditor,
+  },
+  {
+    // A picture the person uploads (owner request 2026-12-13). Not sample data: it is theirs.
+    kind: "image",
+    label: messages.kinds.image.label,
+    icon: ImageIcon,
+    create: () => ({
+      title: messages.kinds.image.defaultTitle,
+      description: "",
+      citation: "",
+      content: { kind: "image", src: "", alt: "", fit: "contain" },
+      isSample: false,
+      hidden: false,
+    }),
+    Body: ImageWidgetBody,
+    Editor: ImageWidgetEditor,
+    ownContent: true,
   },
   {
     kind: "bar",

@@ -1,7 +1,7 @@
 import { Check, Plus } from "lucide-react";
 import { cn } from "cn";
 
-import type { DepthWidget } from "@/atlas/domain/depth-widgets";
+import type { DepthWidget } from "@/atlas/demo/depth-widgets";
 import { cardToneFor, type WidgetModel } from "@/atlas/domain/widget";
 import { messages } from "@/atlas/platform/messages";
 import { getWidgetDefinition } from "@/atlas/registries/widget-registry";

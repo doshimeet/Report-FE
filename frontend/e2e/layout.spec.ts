@@ -11,7 +11,7 @@ import {
   type ResizeEdge,
 } from "@/atlas/domain/layout";
 import { PAGE_ARRANGEMENTS, applyArrangement, arrangementCount } from "@/atlas/domain/page-layout";
-import { reportCommandIn } from "@/atlas/domain/report-plan";
+import { reportCommandIn } from "@/atlas/demo/chat-request";
 import {
   MIN_WIDGET_HEIGHT,
   MIN_WIDGET_WIDTH,

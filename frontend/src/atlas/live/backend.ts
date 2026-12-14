@@ -1004,6 +1004,13 @@ function arrange() {
     );
 }
 
+/** Clears the canvas if it holds this report, as when the report was deleted (D5). */
+export async function closeReport(id: string): Promise<void> {
+  if (useLive.getState().report?.id !== id && kept() !== id) return;
+  await settled();
+  forget();
+}
+
 /** Forgets the report on the canvas and all that goes with it. */
 function forget() {
   known.clear();

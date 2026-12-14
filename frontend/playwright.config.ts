@@ -5,6 +5,8 @@ import { defineConfig, devices } from "@playwright/test";
 // is started otherwise.
 export default defineConfig({
   testDir: "./e2e",
+  // The live-mode suite has its own servers: npm run test:e2e:live (playwright.live.config.ts).
+  testIgnore: "live.spec.ts",
   fullyParallel: true,
   // One approved copy for every system.
   snapshotPathTemplate: "{testDir}/approved/{arg}{ext}",
