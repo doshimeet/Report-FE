@@ -7,7 +7,6 @@ import { ReportGeneratorLink } from "@/atlas/features/shell/ReportGeneratorLink"
 import { AppBar } from "@/atlas/features/shell/AppBar";
 
 import { EditorBand } from "./EditorBand";
-import { GuidedBand } from "./GuidedBand";
 import { LandingFooter } from "./LandingFooter";
 import { LandingHero } from "./LandingHero";
 import { LandingSources } from "./LandingSources";
@@ -38,7 +37,6 @@ export function LandingScreen() {
       <main id="main" className="flex-1">
         <LandingHero />
         <LandingSources />
-        {signedIn ? <GuidedBand /> : null}
         <ValueStatements />
         {/* Its figures are those of the sample report, which live mode does not have. */}
         {SAMPLES_ALLOWED ? <StatsBand /> : null}

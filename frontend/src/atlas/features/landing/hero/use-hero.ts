@@ -46,22 +46,12 @@ export function useHero() {
     };
   }, []);
 
-  const onPrevious = useCallback(() => playerRef.current?.previous(), []);
-  const onNext = useCallback(() => playerRef.current?.next(), []);
-  const onGoTo = useCallback((index: number) => playerRef.current?.goTo(index), []);
-  const onToggle = useCallback(() => playerRef.current?.toggle(), []);
-  const onReplay = useCallback(() => playerRef.current?.replay(), []);
   const onShowEngine = useCallback(() => playerRef.current?.showEngine(), []);
 
   return {
     ...state,
     stageRef,
     dockItemRefs,
-    onPrevious,
-    onNext,
-    onGoTo,
-    onToggle,
-    onReplay,
     onShowEngine,
   };
 }

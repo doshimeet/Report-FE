@@ -112,15 +112,7 @@ export const messages = {
       // labelled "Development DataWorkBench" (owner request). The specs do not define it, and it has no
       // behaviour beyond cycling the layout mode (R-39).
       knowledgeEngine: "Development DataWorkBench",
-      replay: "Replay",
-      replayLabel: "Replay the storyboard from scene 1",
-      // Storyboard controller (the only place with visible scene names; the stage is textless).
-      controllerLabel: "Storyboard controls",
-      previousScene: "Previous scene",
-      nextScene: "Next scene",
-      play: "Play the storyboard",
-      pause: "Pause the storyboard",
-      scenesLabel: "Scenes",
+      // The scene names, announced to screen readers (the stage is textless).
       sceneNames: [
         "Sources",
         "Development DataWorkBench",
@@ -129,8 +121,6 @@ export const messages = {
         "Download",
         "Result",
       ],
-      sceneButtonLabel: (name: string, number: number, total: number) =>
-        `${name}, scene ${number} of ${total}`,
       sceneAnnouncement: (name: string, number: number, total: number) =>
         `Scene ${number} of ${total}: ${name}`,
       // Alt text of the third-party logo shown in scene 1.
@@ -660,9 +650,8 @@ export const messages = {
     },
     finish: "Build the report",
     building: "Building the report…",
-    // The home page's section around the embedded flow.
+    // The footer's link to the guided flow.
     homeTitle: "Build a report step by step",
-    homeIntro: "Complete six short steps, and the finished report opens on the canvas.",
     // In the New report form: the way to the flow.
     openFlow: "Answer step by step",
   },

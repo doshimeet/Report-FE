@@ -1,7 +1,6 @@
 "use client";
 
 import { HeroChrome } from "./hero/HeroChrome";
-import { HeroController } from "./hero/HeroController";
 import { HeroCursor } from "./hero/HeroCursor";
 import { HeroDock } from "./hero/HeroDock";
 import { HeroMap } from "./hero/HeroMap";
@@ -19,16 +18,15 @@ import styles from "./hero/hero.module.css";
 import { useHero } from "./hero/use-hero";
 
 // Landing hero: a six-scene storyboard (sources, Knowledge Engine, widgets, pages, download,
-// result) in a sample window, with a music-player controller under the stage. The headline, body,
-// search and links sit in a dark band above the window so they stay visible and usable in every scene. The stage
-// is decorative and textless (the logo image carries alt text); the controller holds the only
-// visible scene names. The same storyboard, player and controller run at every width: the stage is
-// landscape from 961px and a portrait 3:4 stage (re-laid-out scenes, container query units) below.
+// result) in a sample window. It plays once and stops on the result, with no controls (owner request
+// 2026-12-14). The headline, body, search and links sit in a dark band above the window so they stay
+// visible and usable in every scene. The stage is decorative and textless (the logo image carries alt
+// text). The same storyboard runs at every width: the stage is landscape from 961px and a portrait
+// 3:4 stage (re-laid-out scenes, container query units) below.
 export function LandingHero() {
   const {
     scene,
     playing,
-    ended,
     mode,
     runs,
     tileRun,
@@ -37,11 +35,6 @@ export function LandingHero() {
     announcement,
     stageRef,
     dockItemRefs,
-    onPrevious,
-    onNext,
-    onGoTo,
-    onToggle,
-    onReplay,
     onShowEngine,
   } = useHero();
   const sceneId = SCENE_IDS[scene];
@@ -97,16 +90,6 @@ export function LandingHero() {
                 itemRefs={dockItemRefs}
               />
             </div>
-            <HeroController
-              scene={scene}
-              playing={playing}
-              ended={ended}
-              onPrevious={onPrevious}
-              onNext={onNext}
-              onGoTo={onGoTo}
-              onToggle={onToggle}
-              onReplay={onReplay}
-            />
           </div>
         </div>
         <div role="status" aria-live="polite" className="sr-only">

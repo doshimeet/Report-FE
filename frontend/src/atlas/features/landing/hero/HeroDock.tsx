@@ -15,8 +15,7 @@ const modes: { mode: HeroMode; label: string; short: string }[] = [
 
 // Floating mode switcher, purely visual on the landing page: the three items are spans, hidden
 // from assistive technology and not focusable. The simulated cursor "clicks" them, and the filled
-// pill follows the layout mode, so the state is not colour alone (R-20). Replay moved to the
-// storyboard controller. Below 961px the short labels show (the phone stage is about 290px wide).
+// pill follows the layout mode, so the state is not colour alone (R-20). Below 961px the short labels show (the phone stage is about 290px wide).
 export function HeroDock({
   mode,
   pressedItem,

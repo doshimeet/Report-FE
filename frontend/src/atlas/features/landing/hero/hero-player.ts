@@ -56,7 +56,7 @@ const labels: Record<HeroMode, string> = {
 export interface HeroState {
   scene: number;
   playing: boolean;
-  /** True once the last scene has finished (the controller then offers Replay). */
+  /** True once the last scene has finished (the storyboard then stays on the last scene). */
   ended: boolean;
   mode: HeroMode;
   /** Per-scene entry counters. A scene layer is keyed by its counter, so entering replays it. */
