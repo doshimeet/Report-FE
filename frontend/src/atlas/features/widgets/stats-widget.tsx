@@ -34,7 +34,7 @@ export function StatsWidgetBody({ widget }: { widget: WidgetModel }) {
         {shown.map((row, index) => (
           <li
             key={`${row.label}-${index}`}
-            className="@container/tile flex min-w-0 flex-col justify-between gap-1.5 rounded-xl bg-tint p-2"
+            className="@container/tile flex min-w-0 flex-col justify-between gap-1.5 rounded-[var(--widget-radius-inner)] bg-tint p-2"
           >
             <span className="line-clamp-2 text-xs font-semibold break-words text-ink-muted">
               {row.label}

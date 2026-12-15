@@ -7,14 +7,14 @@ export default function Document() {
   return (
     <Html lang="en" suppressHydrationWarning>
       <Head>
-        {/* Urbanist is the interface font (owner choice, design refresh 2026-12-11). Open Sans stays
+        {/* IBM Plex Sans is the interface font (owner choice 2026-12-14; it was Urbanist). Open Sans stays
             for report content and exports, Roboto Mono for code (design.md section 3). All SIL OFL,
             loaded from Google Fonts for now; the owner decides whether to self-host. */}
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
         <link
           rel="stylesheet"
-          href="https://fonts.googleapis.com/css2?family=Urbanist:ital,wght@0,400;0,500;0,600;0,700;0,800;1,400&family=Open+Sans:ital,wght@0,300;0,400;0,600;0,700;0,800;1,400&family=Roboto+Mono:wght@400;500&display=swap"
+          href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400&family=Open+Sans:ital,wght@0,300;0,400;0,600;0,700;0,800;1,400&family=Roboto+Mono:wght@400;500&display=swap"
         />
       </Head>
       <body>

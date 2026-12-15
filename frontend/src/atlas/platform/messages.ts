@@ -1694,7 +1694,7 @@ export const messages = {
     addDescription: "Add a description",
     addSource: "Add a source",
     bodyLabel: "Text",
-    families: { sans: "Urbanist", serif: "Serif", mono: "Roboto Mono" } satisfies Record<FontFamily, string>,
+    families: { sans: "IBM Plex Sans", serif: "Serif", mono: "Roboto Mono" } satisfies Record<FontFamily, string>,
     aligns: { start: "Align left", center: "Centre", end: "Align right", justify: "Justify" } satisfies Record<TextAlign, string>,
     colors: { ink: "Body text", muted: "Muted", primary: "Blue", navy: "Navy" } satisfies Record<TextColor, string>,
     moveEarlier: (title: string) => `Move ${title} earlier in the report`,

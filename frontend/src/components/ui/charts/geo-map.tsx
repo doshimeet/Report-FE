@@ -153,7 +153,7 @@ export function GeoMap({
 
   return (
     <div className={cn("flex flex-col gap-2", stack ? "flex-1" : "h-full min-h-0")}>
-      <div ref={box} className={cn("relative flex-1 overflow-hidden rounded-xl bg-page", stack ? "min-h-32" : "min-h-0")}>
+      <div ref={box} className={cn("relative flex-1 overflow-hidden rounded-[var(--widget-radius-inner)] bg-page", stack ? "min-h-32" : "min-h-0")}>
         {failed ? (
           <p className="absolute inset-0 grid place-items-center text-xs text-ink-muted">{labels.failed}</p>
         ) : !drawn ? (

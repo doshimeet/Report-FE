@@ -9,7 +9,7 @@
   --canvas-ease: cubic-bezier(0.22, 1, 0.36, 1);
   --canvas-glide: 0.7s;
   --canvas-sheet-in: 0.55s;
-  --canvas-radius-sheet: 32px;
+  --canvas-radius-sheet: 0; /* square since 2026-12-14 (owner request); it was 32px */
   --canvas-shade: color-mix(in srgb, var(--accent-foreground) 14%, transparent);
   --canvas-shade-soft: color-mix(in srgb, var(--accent-foreground) 6%, transparent);
   --canvas-shadow-sheet:
@@ -247,7 +247,7 @@
   inset-block: 0;
   inset-inline-start: 0;
   border: 2px dashed var(--ring);
-  border-radius: 12px;
+  border-radius: var(--widget-radius);
   background: color-mix(in srgb, var(--ring) 6%, transparent);
   pointer-events: none;
   z-index: 1;

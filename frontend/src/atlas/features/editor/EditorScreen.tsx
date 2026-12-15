@@ -339,7 +339,7 @@ export function EditorScreen() {
                     // line on every side; while the pointer or focus is inside, the frame turns primary
                     // with a soft ring, so it is clear the workspace is active. Not colour alone: the
                     // frame also thickens (R-20). Primary on the page 9.9:1.
-                    className="workspace-frame relative m-2 flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-2xl border border-line-strong/40 outline-none"
+                    className="workspace-frame relative m-2 flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-none border border-line-strong/40 outline-none"
                   >
                     <div className="relative min-h-0 flex-1">
                       <GenerationOverlay />

@@ -6,8 +6,9 @@
 @custom-variant dark (&:is(.dark *):not([data-print-report] *));
 
 @theme inline {
-  /* Urbanist for the interface (owner choice, design refresh 2026-12-11). */
-  --font-sans: "Urbanist", "Open Sans", "Helvetica Neue", Arial, sans-serif;
+  /* IBM Plex Sans for the interface (owner choice 2026-12-14; it was Urbanist): distinct letters and
+     even digits for data. It has no 800 weight, so extrabold falls back to its 700. */
+  --font-sans: "IBM Plex Sans", "Open Sans", "Helvetica Neue", Arial, sans-serif;
   --font-heading: var(--font-sans);
   --font-mono: "Roboto Mono", Menlo, Consolas, monospace;
   --color-page: var(--page);
@@ -160,9 +161,11 @@
        docs/ui/designs/canvas-widgets (?frame=ios). No visible border; the card stands out by
        surface tone against a light page and a very soft navy-tinted shadow. Built from existing
        tokens only (R-34). Inner radius = card radius - 16px padding (WIDGET_LAYOUT W-03). */
-    --widget-radius: 20px;
-    --widget-radius-inner: 8px;
-    --widget-shadow: 0 10px 30px color-mix(in srgb, var(--navy) 6%, transparent);
+    /* Sleeker cards (owner request 2026-12-14): small corners, a thin line and a light shadow. They
+       were 20px corners with a large soft shadow and no line. */
+    --widget-radius: 8px;
+    --widget-radius-inner: 4px;
+    --widget-shadow: 0 1px 2px color-mix(in srgb, var(--navy) 6%, transparent), 0 4px 12px -6px color-mix(in srgb, var(--navy) 10%, transparent);
     --widget-page: var(--page); /* #f5f7f9; the canvas around pages is one step darker, surface-2 */
     --bar-height: 3.5rem; /* PROPOSED, 56px (design.md section 4) */
     --rail-width: 4rem; /* 64px */
@@ -227,9 +230,6 @@
     }
   html {
     @apply font-sans;
-    /* Urbanist sets words close together; a little extra space between words reads more easily
-       (owner request 2026-12-11). Headings keep their tight letter spacing. */
-    word-spacing: 0.08em;
     scroll-padding-top: calc(var(--bar-height) + 1rem);
     }
   /* design.md: tabular numerals for data. Applied where components opt in with tabular-nums. */
@@ -305,31 +305,17 @@
 
 .widget-card {
   background: var(--card);
-  border: 1px solid transparent;
+  border: 1px solid var(--border);
   border-radius: var(--widget-radius);
   box-shadow: var(--widget-shadow);
 }
 
-/* The smoother iOS-like corner where the browser supports it; a squircle needs a larger radius to
-   look as round as the circular one. Other browsers keep the 24px circular corner. */
-@supports (corner-shape: squircle) {
-  .widget-card {
-    border-radius: calc(var(--widget-radius) * 1.6);
-    corner-shape: squircle;
-  }
-}
 
-/* The same continuous corner on other surfaces (landing cards), without the card's surface. */
+/* The card's corner on other surfaces (landing cards, empty slots), without the card's surface. */
 .soft-corners {
   border-radius: var(--widget-radius);
 }
 
-@supports (corner-shape: squircle) {
-  .soft-corners {
-    border-radius: calc(var(--widget-radius) * 1.6);
-    corner-shape: squircle;
-  }
-}
 
 /* Card tones (owner requests 2026-12-09): every card is white, and an "inset" card shows its content
    on a pale blue panel, the stats card's pairing (cardToneFor in domain/widget.ts). On the panel,
