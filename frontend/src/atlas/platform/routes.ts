@@ -11,3 +11,6 @@ export const ROUTES = {
   reports: "/reports",
   chat: "/chat",
 } as const;
+
+export const reportEditorPath = (id: string) => `${ROUTES.workspace}?report=${encodeURIComponent(id)}`;
+export const publishedReportPath = (id: string) => `/read/${encodeURIComponent(id)}`;

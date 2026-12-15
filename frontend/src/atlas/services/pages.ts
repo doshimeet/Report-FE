@@ -9,7 +9,7 @@ export function getPage(pageId: Id): Promise<PageSummary> {
 
 /** C4 */
 export function addPage(reportId: Id): Promise<PageSummary> {
-  return serve("pages", "addPage", () => apiFetch(`/reports/${seg(reportId)}/pages`, { method: "POST" }));
+  return serve("pages", "addPage", () => apiFetch(`/reports/${seg(reportId)}/pages`, { method: "POST", body: {} }));
 }
 
 /** C5: layout only. Never creates a widget version. */

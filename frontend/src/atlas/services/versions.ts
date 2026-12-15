@@ -31,3 +31,7 @@ export function getExport(exportId: Id): Promise<ExportStatus> {
 export function downloadExport(exportId: Id): Promise<Blob> {
   return serve("versions", "downloadExport", () => apiFetchBlob(`/exports/${seg(exportId)}/download`));
 }
+
+export function getExportEvidence(versionId: Id): Promise<Record<Id, { label: string; url: string }[]>> {
+  return serve("versions", "getExportEvidence", () => apiFetch(`/versions/${seg(versionId)}/evidence-links`));
+}

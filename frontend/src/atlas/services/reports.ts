@@ -19,6 +19,10 @@ export function getReport(reportId: Id): Promise<ApiReport> {
   return serve("reports", "getReport", () => apiFetch(`/reports/${seg(reportId)}`));
 }
 
+export function createBlankReport(): Promise<ApiReport> {
+  return apiFetch("/reports/blank", { method: "POST" });
+}
+
 /** D1 */
 export function listReports(cursor?: string): Promise<Page<ReportListItem>> {
   return serve("reports", "listReports", () => apiFetch("/reports", { query: { cursor } }));

@@ -1,6 +1,7 @@
 import { apiFetch } from "./http";
 import { seg, serve } from "./serve";
 import type {
+  ApiReport,
   ApiWidget,
   Id,
   JobAccepted,
@@ -10,6 +11,10 @@ import type {
   WidgetFlagsPatch,
   WidgetSummary,
 } from "./types";
+
+export function moveWidgetToSection(id: Id, sectionId: Id | null, beforeId?: Id): Promise<ApiReport> {
+  return apiFetch(`/widgets/${seg(id)}/section`, { method: "PATCH", body: { section_id: sectionId, before_id: beforeId } });
+}
 
 /** C3 */
 export function getWidget(widgetId: Id): Promise<WidgetSummary> {

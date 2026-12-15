@@ -49,6 +49,7 @@ export interface Intake {
   economies: string[];
   indicators: IndicatorRef[];
   period: { from: number; to: number };
+  mode?: "freeform" | "guided";
 }
 /** With no source, the indicator is from data360. */
 export interface IndicatorRef {
@@ -131,6 +132,16 @@ export interface AddWidgetInput {
   by_hand?: boolean;
   /** Left out, the first indicator of the request. */
   indicator?: IndicatorRef;
+  additional_indicators?: IndicatorRef[];
+  display?: WidgetDisplay;
+  year?: number;
+  period?: { from: number; to: number };
+  economies?: string[];
+  rich_text?: boolean;
+  studio?: import("@/atlas/domain/studio-widget").StudioContent;
+  section_id?: Id;
+  after_widget_id?: Id;
+  add_to_outline?: boolean;
   instruction?: string;
 }
 export interface WidgetDraftResponse {
@@ -147,26 +158,54 @@ export interface WidgetFlagsPatch {
 }
 
 // The report as GET /reports/{id} returns it, with the fields the editor reads.
-export type ApiType = "narrative" | "kpi" | "chart" | "table";
+export type ApiType = "narrative" | "kpi" | "chart" | "table" | "studio";
+export type WidgetDisplay = "line" | "bar" | "area" | "pie" | "scatter" | "map" | "stats";
 /** A number that names its claim. */
+export interface TextStyle {
+  bold?: boolean; italic?: boolean; underline?: boolean; strike?: boolean;
+  size?: number; color?: string; family?: "sans" | "serif" | "mono";
+}
 export interface Mark {
   claim: Id;
   display: string;
   verified: boolean;
+  style?: TextStyle;
 }
-export type Piece = { text: string } | Mark;
+export type Piece = { text: string; style?: TextStyle } | Mark;
 export interface TextContent {
-  blocks: { type: "paragraph" | "heading"; children: Piece[] }[];
+  blocks: { type: "paragraph" | "heading" | "heading1" | "heading2" | "quote" | "bullets" | "numbered" | "rule";
+    children: Piece[]; align?: "start" | "center" | "end" | "justify" }[];
+  format?: "richtext";
 }
 export interface KpiContent {
   items: { label: string; value: Mark; unit: string; period: string }[];
 }
-export interface ChartContent {
-  chart_type: "line" | "bar";
-  allowed_chart_types: ("line" | "bar")[];
-  y: { title: string };
-  series: { name: string; points: (Mark & { x: string; y: number })[] }[];
+interface ChartAxis {
+  title: string;
+  unit?: string;
 }
+export interface SeriesChartContent {
+  chart_type: "line" | "bar" | "area";
+  allowed_chart_types: ("line" | "bar" | "area")[];
+  y: ChartAxis;
+  series: { name: string; economy?: string; points: (Mark & { x: string; y: number })[] }[];
+}
+export interface SnapshotChartContent {
+  chart_type: "map" | "pie";
+  allowed_chart_types: ("map" | "pie")[];
+  y: ChartAxis;
+  items: { economy: string; name: string; period: string; number: number; value: Mark }[];
+  missing: string[];
+}
+export interface ScatterChartContent {
+  chart_type: "scatter";
+  allowed_chart_types: ["scatter"];
+  x: ChartAxis;
+  y: ChartAxis;
+  points: { economy: string; name: string; period: string; x: number; y: number; x_value: Mark; y_value: Mark }[];
+  unmatched: number;
+}
+export type ChartContent = SeriesChartContent | SnapshotChartContent | ScatterChartContent;
 export interface TableContent {
   columns: { key: string; label: string }[];
   rows: Record<string, string | Mark>[];
@@ -182,8 +221,16 @@ export interface ApiWidget {
   verified: { n: number; m: number } | null;
   /** retryable is false when another try fails the same way, as when the source has no values. */
   failure: { reason: string; retryable: boolean } | null;
-  plan: { indicator: { name?: string; id: Id }; economies: string[]; period: { from: number; to: number } } | null;
-  content: TextContent | KpiContent | ChartContent | TableContent | null;
+  plan: {
+    indicator: IndicatorRef & { name?: string };
+    additional_indicators?: (IndicatorRef & { name?: string })[];
+    display?: WidgetDisplay;
+    economies: string[];
+    period: { from: number; to: number };
+    unit?: string | null;
+    query?: { tool: string; arguments: Record<string, string | number> };
+  } | null;
+  content: TextContent | KpiContent | ChartContent | TableContent | import("@/atlas/domain/studio-widget").StudioContent | null;
   insight: { children: Piece[] } | null;
 }
 export interface ApiPage {
@@ -191,6 +238,7 @@ export interface ApiPage {
   title: string;
   columns: number;
   widgets: ApiWidget[];
+  sections?: import("./report-document").LayoutSection[];
 }
 export interface ApiReport {
   id: Id;
@@ -201,7 +249,7 @@ export interface ApiReport {
   verified: { n: number; m: number } | null;
   current_version: { id: Id; number: number } | null;
   /** Each claim in short, by its ID. indicator is the name of its indicator. */
-  claims: Record<string, { indicator: string }>;
+  claims: Record<string, { indicator: string; source?: string; dataset?: string; evidence_url?: string | null }>;
   pages: ApiPage[];
 }
 /** PUT /reports/{id}/outline: one page, with its widgets in order. */
@@ -220,7 +268,7 @@ export interface WidgetDraftInput {
   title?: string;
   state?: "draft" | "hidden";
   /** A text takes its blocks, a chart its chart type. */
-  content?: TextContent | Pick<ChartContent, "chart_type">;
+  content?: TextContent | Pick<ChartContent, "chart_type"> | import("@/atlas/domain/studio-widget").StudioContent;
   /** Null removes it. */
   insight?: { children: Piece[] } | null;
 }
@@ -299,6 +347,8 @@ export interface JobAccepted {
 export interface ApiJob {
   id: Id;
   status: "queued" | "running" | "succeeded" | "failed" | "cancelled";
+  progress?: { done: number; total: number };
+  published_version_id?: string;
   widgets: { widget_id: Id; state: ApiWidget["state"]; stage: "claims" | "write" | null }[];
   error: { code: string; message: string } | null;
 }

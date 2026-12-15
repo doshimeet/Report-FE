@@ -5,6 +5,7 @@ import type { ApiType, ApiWidget } from "@/atlas/services";
 
 import type { TextBlock } from "./rich-text";
 import type { WidgetAnatomy } from "./widget-anatomy";
+import { STUDIO_KINDS, type StudioKind } from "./studio-widget";
 
 // The last four are the types of the API. They are made there, not in the browser.
 // "line", "area", "stat", "stats", "datatable" and "map" are sample-data kinds like bar and pie (no API type
@@ -25,6 +26,7 @@ export const WIDGET_KINDS = [
   "kpi",
   "chart",
   "table",
+  ...STUDIO_KINDS,
 ] as const;
 export type WidgetKind = (typeof WIDGET_KINDS)[number];
 
@@ -64,7 +66,7 @@ export type WidgetContent =
   | { kind: "datatable"; data: CategoryDatum[] }
   /** A country tile map: label is an economy code (ISO3 or ISO2), value its figure. */
   | { kind: "map"; data: CategoryDatum[] }
-  | { kind: ApiType; api: ApiWidget };
+  | { kind: Exclude<ApiType, "studio"> | StudioKind; api: ApiWidget };
 
 export interface WidgetModel {
   id: string;
