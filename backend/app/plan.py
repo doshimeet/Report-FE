@@ -1,17 +1,22 @@
 """The plan job: proposes the pages and widgets of a report from its intake."""
-from app import catalog, db, sources
+from app import catalog, data360, db, sources
 from app.errors import Failure
 
 
 def widget(type: str, title: str, width: str, target: dict | None) -> db.Widget:
-    return db.Widget(id=db.new_id("wid"), type=type, title=title, state="planned", width=width, row_version=1,
+    return db.Widget(id=db.new_id("wid"), type=type, title=title[:200], state="planned", width=width, row_version=1,
                      schema_version=1, plan=target)
 
 
-def target(intake: dict, chosen: dict) -> dict:
+def target(intake: dict, chosen: dict, *, metadata: dict | None = None) -> dict:
     """What a data widget shows: one indicator of the request, for its economies and years."""
-    name = sources.of(chosen).indicator(chosen["database"], chosen["id"])["name"]
-    return {"indicator": {**chosen, "name": name}, "economies": intake["economies"], "period": intake["period"]}
+    about = metadata if metadata is not None else sources.of(chosen).indicator(chosen["database"], chosen["id"])
+    indicator, period, economies = {**chosen, "name": about["name"]}, intake["period"], intake["economies"]
+    result = {"indicator": indicator, "economies": economies, "period": period, "unit": about.get("measurement_unit")}
+    if chosen.get("source", "data360") == "data360":
+        result["query"] = {"tool": "data360_get_data", "arguments": data360.asked(
+            chosen["database"], chosen["id"], economies, period["from"], period["to"])}
+    return result
 
 
 def title(type: str, shown: dict) -> str:

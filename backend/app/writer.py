@@ -164,9 +164,9 @@ def by_model(task: str, made: list[dict], reader: dict | None = None, instructio
     raise refused
 
 
-def write(made: list[dict], reader: dict | None = None, instruction: str | None = None) -> dict:
+def write(made: list[dict], reader: dict | None = None, instruction: str | None = None, *, allow_model=True) -> dict:
     """The content of a text widget, from the claims it may use. The model writes it, or else the template."""
-    if model.on():
+    if allow_model and model.on():
         try:
             return {"blocks": [{"type": "paragraph", "children": pieces}
                                for pieces in by_model("text", made, reader, instruction)[1]]}
@@ -176,13 +176,14 @@ def write(made: list[dict], reader: dict | None = None, instruction: str | None 
     return {"blocks": [paragraph(list(series)) for _, series in groupby(in_order(made), key=subject)]}
 
 
-def insight(type: str, series: list[dict], reader: dict | None = None, instruction: str | None = None) -> dict | None:
+def insight(type: str, series: list[dict], reader: dict | None = None, instruction: str | None = None,
+            *, allow_model=True) -> dict | None:
     """What stands out in the claims of a key figure, a chart or a table. The model writes it, or else the template.
 
     The template types no value. It gives None when there is nothing short and true to say: one period, several
     economies, or two periods that share the highest or the lowest value.
     """
-    if model.on():
+    if allow_model and model.on():
         try:
             return {"children": by_model(type, series, reader, instruction)[1][0], "origin": "model"}
         except Failure as error:

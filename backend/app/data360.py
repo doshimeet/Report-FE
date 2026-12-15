@@ -12,6 +12,7 @@ import threading
 import time
 import urllib.request
 from datetime import UTC, datetime
+from decimal import Decimal, InvalidOperation
 from email.utils import parsedate_to_datetime
 from pathlib import Path
 
@@ -134,15 +135,25 @@ def asked(database: str, indicator: str, economies: list[str], first: int, last:
             "start_year": first, "end_year": last}
 
 
-def rows(database: str, indicator: str, economies: list[str], first: int, last: int) -> list[dict]:
+def rows(database: str, indicator: str, economies: list[str], first: int, last: int, *, check_filters=False,
+         query: dict | None = None, refresh=False) -> list[dict]:
     """The values of one indicator for some economies and years, oldest first. A value stays the text Data360 sent."""
-    wanted, found, offset = asked(database, indicator, economies, first, last), [], 0
+    wanted, found, offset = query if query is not None else asked(database, indicator, economies, first, last), [], 0
+    get = live if refresh and settings.data360_url else fetch
     for _ in range(MOST_PAGES):
-        saved = fetch("data360_get_data", wanted | ({"offset": offset, "limit": PAGE} if offset else {}))
+        saved = get("data360_get_data", wanted | ({"offset": offset, "limit": PAGE} if offset else {}))
         reply = saved["reply"]
-        if reply.get("error") or not (reply.get("data") or found):
+        if check_filters and (reply.get("error") or any(
+            not str(message).startswith("ref_area_filter=member_economies_only applies only when REF_AREA is unpinned")
+            for message in reply.get("failed_validation") or []
+        )):
+            raise Data360Error("source-unavailable", "Data360 could not apply the requested scope.")
+        batch = reply.get("data") or []
+        if reply.get("error") or not (batch or found):
             raise Data360Error("no-data", reply.get("error") or f"Data360 has no values for {indicator}, {first} to {last}.")
-        found += [{**row, "retrieved_at": saved["saved_at"]} for row in reply["data"]]
+        if not isinstance(batch, list) or any(not isinstance(row, dict) or not {"REF_AREA", "TIME_PERIOD"} <= row.keys() for row in batch):
+            raise Data360Error("source-unavailable", "Data360 returned incomplete observation records.")
+        found += [{**row, "retrieved_at": saved["saved_at"]} for row in batch]
         if not reply.get("has_more"):
             return sorted(found, key=lambda row: (row["REF_AREA"], row["TIME_PERIOD"]))
         offset = len(found)
@@ -155,11 +166,26 @@ def link(database: str, indicator: str, economies: list[str], first: int, last: 
     return call("data360_get_data_api_url", asked(database, indicator, economies, first, last))["result"]
 
 
-def claims(about: dict, economies: list[str], first: int, last: int) -> list[dict]:
+def claims(about: dict, economies: list[str], first: int, last: int, *, query: dict | None = None,
+           refresh=False) -> list[dict]:
     """The values of one indicator as claims, oldest first. about is what indicator() gave."""
     wanted = (about["database_id"], about["idno"], economies, first, last)
-    address = link(*wanted)
-    return [from_row(row, about, address) for row in rows(*wanted)]
+    result = []
+    try:
+        address = link(*wanted)
+        for row in rows(*wanted, query=query, refresh=refresh):
+            value = row.get("OBS_VALUE")
+            if value is None or value == "":
+                continue
+            if not Decimal(str(value)).is_finite():
+                raise InvalidOperation
+            if row["REF_AREA"] in economies and first <= int(str(row["TIME_PERIOD"])[:4]) <= last:
+                result.append(from_row(row, about, address))
+    except (InvalidOperation, KeyError, ValueError, TypeError) as error:
+        raise Data360Error("source-unavailable", "Data360 returned unusable observations.") from error
+    if not result:
+        raise Data360Error("no-data", f"Data360 has no values for {about['name']} in the requested scope.")
+    return result
 
 
 def economies(text: str) -> list[dict]:
