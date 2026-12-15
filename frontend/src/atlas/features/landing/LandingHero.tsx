@@ -18,7 +18,7 @@ import { HeroWidgets } from "./hero/HeroWidgets";
 import styles from "./hero/hero.module.css";
 import { useHero } from "./hero/use-hero";
 
-// Landing hero: a six-scene storyboard (sources, Knowledge Engine, widgets, pages, download,
+// Landing hero: a six-scene storyboard (sources, Development Data Workbench, widgets, pages, download,
 // result) in a sample window, with a music-player controller under the stage. The headline, body,
 // search and links sit in a dark band above the window so they stay visible and usable in every scene. The stage
 // is decorative and textless (the logo image carries alt text); the controller holds the only

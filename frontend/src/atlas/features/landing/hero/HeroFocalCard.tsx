@@ -16,7 +16,7 @@ const m = messages.landing;
 // keeps its old name). Left: a plain label, the one h1 of the page (R-18, referenced by the
 // section's aria-labelledby) with its key word in a solid primary pill, the lead, the search and
 // two actions. Right: two sample widgets on blue shapes (HeroPreview).
-// "Knowledge Engine" is a demo button that jumps the storyboard to scene 2 (R-39). "Get started" and
+// "Development Data Workbench" is a demo button that jumps the storyboard to scene 2 (R-39). "Get started" and
 // "Explore the widgets" stay separate links on purpose: the owner will refine each destination.
 export function HeroFocalCard({
   onShowEngine,

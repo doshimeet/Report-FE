@@ -81,7 +81,7 @@ export function SourcesScene(props: SceneProps) {
   );
 }
 
-// ---- 2. Knowledge Engine: sources flow into a glowing hub, charts start to appear.
+// ---- 2. Development Data Workbench: sources flow into a glowing hub, charts start to appear.
 const SOURCE_DOTS = [
   { x: 60, y: 70 },
   { x: 150, y: 160 },

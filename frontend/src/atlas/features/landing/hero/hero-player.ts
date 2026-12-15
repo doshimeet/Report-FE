@@ -229,7 +229,7 @@ export function createHeroPlayer(env: PlayerEnv) {
     if (play) schedule(0);
   };
 
-  // Navigation (previous, next, jump, Knowledge Engine button, replay) always starts the target
+  // Navigation (previous, next, jump, Development Data Workbench button, replay) always starts the target
   // scene from its first frame, and plays it, except under reduced motion, where it stays paused.
   const goTo = (index: number) => {
     const clamped = Math.min(Math.max(index, 0), LAST_SCENE);

@@ -16,9 +16,9 @@ export function LandingHeader() {
         >
           <span
             aria-hidden
-            className="grid size-8 place-items-center rounded-md bg-primary text-base font-bold text-primary-foreground"
+            className="grid size-8 shrink-0 place-items-center rounded-md bg-primary text-base font-bold text-primary-foreground"
           >
-            A
+            {messages.app.name[0]}
           </span>
           {messages.app.name}
         </Link>

@@ -680,7 +680,7 @@
   transform: translateY(0);
 }
 
-/* Knowledge Engine mark in the middle of the freeform canvas: the tiles are its output. */
+/* Development Data Workbench mark in the middle of the freeform canvas: the tiles are its output. */
 .hub {
   display: block;
   position: absolute;
@@ -1061,7 +1061,7 @@
     inline-size: 22%;
   }
 
-  /* ---- Scene 2, Knowledge Engine ---- */
+  /* ---- Scene 2, Development Data Workbench ---- */
   .s2Glow {
     left: 50%;
     top: 50%;
@@ -1340,7 +1340,7 @@
     inline-size: 34cqw;
   }
 
-  /* ---- Scene 2, Knowledge Engine: six sources on an arc across the top fan into the hub in the
+  /* ---- Scene 2, Development Data Workbench: six sources on an arc across the top fan into the hub in the
      middle (SVG, 400 by 533), three charts in a row below it. ---- */
   .s2Glow {
     left: 50%;

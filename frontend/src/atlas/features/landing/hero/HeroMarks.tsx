@@ -3,7 +3,7 @@ import Image from "next/image";
 import { messages } from "@/atlas/platform/messages";
 
 // Marks used by the storyboard scenes. Everything except the logo image is decorative SVG drawn for
-// this project (no third-party icon): the dataset mark, the Knowledge Engine mark and the PDF
+// this project (no third-party icon): the dataset mark, the Development Data Workbench mark and the PDF
 // document. Fills and strokes use the existing colour tokens. Coordinates are rounded integers or
 // one-decimal values so server and browser render the same markup (no float drift).
 
@@ -75,7 +75,7 @@ const round1 = (n: number) => Math.round(n * 10) / 10;
 const NODE_TURNS = [0, 1, 2, 3, 4, 5].map((i) => i / 6);
 const NODE_FILLS = ["fill-chart-1", "fill-chart-2", "fill-chart-3", "fill-chart-4", "fill-chart-6", "fill-chart-5"];
 
-/** Knowledge Engine mark: a hub with six spokes and nodes in the series colours. viewBox 120. */
+/** Development Data Workbench mark: a hub with six spokes and nodes in the series colours. viewBox 120. */
 export function EngineMark() {
   const points = NODE_TURNS.map((turn) => {
     const angle = turn * Math.PI * 2 - Math.PI / 2;

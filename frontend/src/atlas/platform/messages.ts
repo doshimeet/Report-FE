@@ -10,9 +10,11 @@ import type { WidgetKind, WidgetSize } from "@/atlas/domain/widget";
 import { LIVE } from "@/atlas/live/mode";
 import type { ErrorKind } from "@/atlas/services";
 
+const productName = "Development Data Workbench";
+
 export const messages = {
   app: {
-    name: "Atlas Studio",
+    name: productName,
   },
   // Shell strings (owner review: the disclaimer is design.md section 8 with the product name
   // substituted).
@@ -29,13 +31,13 @@ export const messages = {
     navReportGenerator: "Workspace",
     navReports: "Reports",
     disclaimer:
-      "Atlas Studio is an independent demo built on Entity Bank open data. It is not an Entity Bank product, and Entity Bank has not reviewed or endorsed it.",
+      `${productName} is an independent demo built on Entity Bank open data. It is not an Entity Bank product, and Entity Bank has not reviewed or endorsed it.`,
   },
   landing: {
-    pageTitle: "Atlas Studio: reports that explain the world",
+    pageTitle: `${productName}: reports that explain the world`,
     skipToMain: "Skip to main content",
     navLabel: "Primary",
-    heroEyebrow: "Atlas Studio",
+    heroEyebrow: productName,
     heroTitle: "Reports that explain the world",
     // The headline in three parts: the middle word is shown in the accent colour.
     heroTitleParts: ["Reports that ", "explain", " the world"] as const,
@@ -50,7 +52,7 @@ export const messages = {
       chip: "Every number shows whether it was checked",
       count: "3 sources · 9 widgets",
       // The hero's 3D scene (owner request 2026-12-11: one 3D that shows the whole product).
-      sceneLabel: "How Atlas Studio works",
+      sceneLabel: `How ${productName} works`,
       sceneDescription:
         "An illustration in three layers. At the bottom, data sources. In the middle, a canvas of widgets built from them: a chart, key figures, a table and a map. On top, the finished report. Data flows upward from the sources to the report.",
       layers: { sources: "Sources", canvas: "Canvas", report: "Report" },
@@ -81,7 +83,7 @@ export const messages = {
     },
     hero: {
       // Decorative window chrome (aria-hidden), except the sample-data label (R-37).
-      chromeUrl: "atlas.studio / workspace",
+      chromeUrl: "/workspace",
       sampleData: "Sample data",
       modeFreeform: "Freeform Canvas",
       modeSingle: "Single-Page Report",
@@ -91,10 +93,8 @@ export const messages = {
       modeSingleShort: "Single page",
       modeMultiShort: "Multi-page",
       modeAnnouncement: (mode: string) => `${mode} layout`,
-      // This hero control was called "Knowledge Engine" (owner decision, 2026-11-18) and is now
-      // labelled "Atlas Studio" (owner request). The specs do not define it, and it has no
-      // behaviour beyond cycling the layout mode (R-39).
-      knowledgeEngine: "Atlas Studio",
+      // This control opens the workbench scene in the storyboard.
+      knowledgeEngine: productName,
       replay: "Replay",
       replayLabel: "Replay the storyboard from scene 1",
       // Storyboard controller (the only place with visible scene names; the stage is textless).
@@ -106,7 +106,7 @@ export const messages = {
       scenesLabel: "Scenes",
       sceneNames: [
         "Sources",
-        "Atlas Studio",
+        productName,
         "Widgets",
         "Pages",
         "Download",
@@ -178,7 +178,7 @@ export const messages = {
       productLabel: "Product",
       linksLabel: "Footer",
     },
-    valuesLabel: "What Atlas Studio offers",
+    valuesLabel: `What ${productName} offers`,
     valuesEyebrow: "How it works",
     valuesHeading: "Three things every report gets",
     // The dark band under the values.
@@ -210,8 +210,8 @@ export const messages = {
     ],
     // With the API, the editor's figures and verdicts are real ones (see atlas/live).
     closingNote: LIVE
-      ? "Atlas Studio is in development. The figures on this page are sample data. In the editor, figures come from the data source and verdicts are verifier output."
-      : "Atlas Studio is in development. Any figure shown in the app is sample data, not production data, and verdicts are fixtures, not verifier output.",
+      ? `${productName} is in development. The figures on this page are sample data. In the editor, figures come from the data source and verdicts are verifier output.`
+      : `${productName} is in development. Any figure shown in the app is sample data, not production data, and verdicts are fixtures, not verifier output.`,
   },
   flow: {
     generate: "Generate report",
@@ -275,7 +275,7 @@ export const messages = {
     killedAnnounce: "Generation switched off",
   },
   reports: {
-    pageTitle: "Reports: Atlas Studio",
+    pageTitle: `Reports: ${productName}`,
     heading: "Reports",
     intro: "Your reports in this session: the current draft and every finalised version.",
     draftHeading: "Current draft",
@@ -302,7 +302,7 @@ export const messages = {
   },
   editorShell: {
     backToReports: "Back to reports",
-    homeLabel: "Atlas Studio home",
+    homeLabel: `${productName} home`,
     untitled: "Describe your report",
     paramsTitle: "Report parameters",
     activeRequest: "Active request",
@@ -479,7 +479,7 @@ export const messages = {
     send: "Send message",
     // The workspace's left sidebar (owner request 2026-12-10: chat, then the report tools).
     sidebarLabel: "Workspace sidebar",
-    sidebarTitle: "Atlas Studio",
+    sidebarTitle: productName,
     searchChats: "Search chats",
     searchPlaceholder: "Search chats",
     widgets: "Widgets",
@@ -509,7 +509,7 @@ export const messages = {
   // flow (tracker, one card per step, Back and Continue) with the request's questions in four steps.
   // At /guided and embedded on the home page.
   guidedFlow: {
-    pageTitle: "Guided report · Atlas Studio",
+    pageTitle: `Guided report · ${productName}`,
     eyebrow: "Guided report",
     trackerLabel: "Guided report progress",
     stepNames: ["Report", "Reader", "Scope", "Sources"] as const,
@@ -546,9 +546,9 @@ export const messages = {
     stepNames: ["Question", "Data", "Review"] as const,
     titles: ["Start with a question", "Choose your data", "Review your request"] as const,
     intros: [
-      "Describe what you want to learn. Studio will suggest economies, years and indicators to check.",
+      "Describe what you want to learn. The app suggests economies, years and indicators to check.",
       "Confirm the economies, indicators and years for your report.",
-      "Check the scope and available data before Studio creates the outline.",
+      "Check the scope and available data before the app creates the outline.",
     ] as const,
     actions: ["Choose data", "Review request", "Create outline"] as const,
     question: "What should the report answer?",
@@ -598,12 +598,12 @@ export const messages = {
     allYears: "All requested years",
     commonYears: (years: string) => `Common years: ${years}`,
     noCommonYears: "No year has data for all selected economies. Change the indicator, economies or years.",
-    ambiguous: "Studio needs a single number for each economy and year. Choose a different series.",
+    ambiguous: "The app needs a single number for each economy and year. Choose a different series.",
     needsTwo: "A comparative analysis needs at least two economies.",
     missing: "Some years have no observations. The report will keep these gaps.",
   },
   journey: {
-    pageTitle: "Get started: Atlas Studio",
+    pageTitle: `Get started: ${productName}`,
     eyebrow: "Get started",
     trackerLabel: "Progress",
     stepOf: (step: number, total: number) => `Step ${step} of ${total}`,
@@ -946,7 +946,7 @@ export const messages = {
   },
   // The full-screen document chat (/chat). Replies are simulated until there is a chat service.
   chatPage: {
-    pageTitle: "Atlas Studio: document chat",
+    pageTitle: `${productName}: document chat`,
     heading: "Document chat",
     sample: "Simulated replies and sample data. Nothing is sent or saved.",
     untitled: "New chat",
@@ -1048,7 +1048,7 @@ export const messages = {
     sampleNote: "Simulated run: the timings and the failure are a demonstration.",
   },
   canvasPage: {
-    pageTitle: "Report canvas: Atlas Studio",
+    pageTitle: `Report canvas: ${productName}`,
   },
   canvas: {
     label: "Report canvas",
@@ -1286,7 +1286,7 @@ export const messages = {
     failed: (format: string) => `The ${format} file could not be made. Try again.`,
     // The document itself.
     untitled: "Untitled report",
-    brand: "Entity Bank Troop · Atlas Studio",
+    brand: `Entity Bank Troop · ${productName}`,
     economies: "Economies",
     period: "Period",
     version: "Version",
@@ -1299,7 +1299,7 @@ export const messages = {
     sampleNote: "Contains sample data for the demo: placeholders until the results data is connected.",
     sampleFooter: "Sample data",
     source: (citation: string) => `Source: ${citation}`,
-    titleSlideNote: "Prepared with Atlas Studio",
+    titleSlideNote: `Prepared with ${productName}`,
     emptyReport: "This report has no visible widgets yet.",
   },
   outline: {
@@ -1628,7 +1628,7 @@ export const messages = {
     signedInAs: (name: string) => `Signed in as ${name}`,
     hello: (name: string) => `Hello, ${name}`,
     checking: "Checking your access",
-    deniedTitle: "You do not have access to Atlas Studio",
+    deniedTitle: `You do not have access to ${productName}`,
     deniedBody:
       "You signed in, but your account is not on the list of people who can use this tool. Ask your administrator to add you, then sign in again.",
     errorTitle: "We could not check your access",

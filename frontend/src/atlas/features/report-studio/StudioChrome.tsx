@@ -5,6 +5,7 @@ import { useRouter } from "next/router";
 import type { MouseEvent } from "react";
 
 import { UserAvatar } from "@/atlas/features/auth/UserAvatar";
+import { messages } from "@/atlas/platform/messages";
 import { ROUTES } from "@/atlas/platform/routes";
 
 import styles from "./studio.module.css";
@@ -29,7 +30,7 @@ export function StudioBrand({ children, beforeNavigate }: { children?: ReactNode
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src="/brand/world-bank-group-white.svg" width={124} height={24} alt="World Bank Group" />
       </Link>
-      <span className={styles.product}>Knowledge Engine</span>
+      <span className={styles.product}>{messages.app.name}</span>
       <nav className={styles.studioNav} aria-label="Main navigation">
         {navigation.map(({ title, href }) => <Link key={href} href={href} onClick={(event) => guard(event, href)}
           aria-current={router.pathname === href ? "page" : undefined}>{title}</Link>)}

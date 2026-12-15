@@ -44,7 +44,7 @@ export function HeroPageBar() {
   );
 }
 
-// The Knowledge Engine mark in the middle of the freeform canvas: the widgets are its output.
+// The Development Data Workbench mark in the middle of the freeform canvas: the widgets are its output.
 export function HeroHub() {
   return (
     <div aria-hidden className={styles.hub}>
