@@ -9,6 +9,7 @@ from pydantic import Field, StringConstraints, ValidationError
 
 from app import catalog, data360, db, model, plan
 from app.errors import Failure
+from app.report_intent import OutputLayout, infer_layout
 from app.schemas import Model, StudioContent
 
 log = logging.getLogger(__name__)
@@ -49,10 +50,16 @@ class IndicatorChoice(Series):
 class Discovery(Model):
     economies: list[EconomyChoice]
     indicators: list[IndicatorChoice]
+    recommended: list[IndicatorChoice]
+    unmatched_topics: list[str]
     query: str
     years: list[int]
     report_type: str
+    output_layout: OutputLayout
     search_issue: bool
+    audience: str | None = None
+    tone: str | None = None
+    length: str | None = None
 
 
 class Coverage(Series):
@@ -60,6 +67,21 @@ class Coverage(Series):
     unit: str | None
     years: dict[str, list[int]]
     ambiguous: bool
+
+
+class ReviewedSeries(Series):
+    coverage: Coverage | None = None
+    error: str | None = None
+
+
+class OutlinePreviewPage(Model):
+    title: str
+    widgets: list[Literal["kpi", "narrative", "chart", "table"]]
+
+
+class Review(Model):
+    pages: list[OutlinePreviewPage]
+    series: list[ReviewedSeries]
 
 
 class PlannedWidget(Model):
@@ -80,11 +102,11 @@ class Outline(Model):
 
 
 def suggest_type(question: str, economies: list) -> str:
-    if re.search(r"\b(compar\w+|versus|vs\.?|against)\b", question, re.I):
+    if len(economies) > 1 or re.search(r"\b(?:comparative analysis|cross[- ]country comparison)\b", question, re.I):
         return "comparative_analysis"
-    if re.search(r"\b(brief\w*|policy|recommend\w*|implications)\b", question, re.I):
+    if re.search(r"\b(?:policy brief|thematic brief|briefing paper|policy implications)\b", question, re.I):
         return "thematic_brief"
-    return "comparative_analysis" if len(economies) > 1 else "country_profile"
+    return "country_profile"
 
 
 def indicator_choices(query: str, economies: list[str]) -> list[dict]:
@@ -97,6 +119,49 @@ def indicator_choices(query: str, economies: list[str]) -> list[dict]:
         "name": item["name"], "definition": item.get("truncated_definition"),
         "unit": item.get("measurement_unit"),
     } for item in reply.get("indicators") or []]
+
+
+def writing_preferences(question: str) -> dict:
+    audience = re.search(r"\baudience\s*[:=]\s*([^.!?;\n]{1,200})", question, re.I)
+    if not audience:
+        audience = re.search(r"\bfor\s+(?:an?\s+|the\s+)?(policy[- ]?makers|policy teams?|students?|researchers?|"
+                             r"economists?|analysts?|executives?|investors?|general public|general audience)\b", question, re.I)
+    tone = re.search(r"\b(plain language|analytical|formal|briefing)\b", question, re.I)
+    length = re.search(r"\b(short|medium|long)\s+(?:(?:policy|country)\s+)?(?:report|document|brief)\b|"
+                       r"\blength\s*[:=]\s*(short|medium|long)\b", question, re.I)
+    return {"audience": audience[1].strip() if audience else None,
+            "tone": tone[1].capitalize() if tone else None,
+            "length": next((value.capitalize() for value in length.groups() if value), None) if length else None}
+
+
+def search_terms(topic: str) -> str:
+    clean = re.sub(r"\b(?:\d+[- ]+pages?|open canvas|free[- ]?form canvas|report document|policy brief|"
+                   r"thematic brief|briefing paper|country profile|comparative analysis|print[- ]ready|word document|"
+                   r"documents?|pdfs?|docx|dashboards?|whiteboards?|canvases|canvas|paginated|pages?)\b", " ", topic)
+    clean = re.sub(r"\b(?:income|gdp) per (?:person|head)\b", "gdp per capita", clean)
+    clean = re.sub(r"\b(?:how|what|why|which|did|does|has|have|had|the|a|an|in|of|and|or|from|to|"
+                   r"between|since|over|for|during|changed?|compare|comparison|versus|vs|trends?|show|"
+                   r"reports?|i|want|need|please|write|create|build|make|draft|prepare|produce|showing|printable|"
+                   r"as|about|evolved|evolution|short|medium|long|analytical|formal|briefing|present|"
+                   r"with|include|add|charts?|tables?|figures?|latest|most recent|starting|through|until)\b", " ", clean)
+    return " ".join(re.findall(r"\w+", clean)[:10])[:100]
+
+
+def recommend(query: str, candidates: list[dict], multi_year: bool) -> dict | None:
+    if multi_year and query == "gdp per capita":
+        real = next((item for item in candidates if item["id"] == "WB_WDI_NY_GDP_PCAP_KD"), None)
+        if real:
+            return real
+    words = {word for word in query.split() if len(word) >= 3}
+    if not words or not candidates:
+        return None
+
+    def score(item: dict) -> int:
+        name = item["name"].casefold()
+        return sum(word in name for word in words)
+
+    best = max(candidates, key=score)
+    return best if score(best) >= min(2, len(words)) else None
 
 
 def discover(question: str, hints: list[str]) -> dict:
@@ -113,21 +178,46 @@ def discover(question: str, hints: list[str]) -> dict:
             continue
         if found and found["code"] not in {item["code"] for item in economies}:
             economies.append({"code": found["code"], "name": found["name"]})
-    years = sorted({int(year) for year in re.findall(r"\b(?:18|19|20|21)\d{2}\b", question)})
-    # Keep terms about the measure, including units such as US dollars, in the catalog query.
-    topic = re.sub(r"\b(?:18|19|20|21)\d{2}\b", " ", topic)
-    topic = re.sub(r"\b(?:how|what|why|which|did|does|has|have|had|the|a|an|in|of|and|or|from|to|"
-                   r"between|since|over|for|during|changed?|compare|comparison|versus|vs|trends?|show|"
-                   r"report|write|create|about|evolved|evolution)\b", " ", topic)
-    query = " ".join(re.findall(r"\w+", topic)[:10])[:100]
-    candidates = []
-    if len(query) >= 2:
+    years: set[int] = set()
+
+    def remove_period(match: re.Match[str]) -> str:
+        if match["year"] is None:
+            return match[0]
+        years.add(int(match["year"]))
+        return " "
+
+    # Keep base years in the indicator name and collect the requested periods separately.
+    topic = re.sub(r"\b(?:(?:constant|current|base)\s+(?:18|19|20|21)\d{2}|(?P<year>(?:18|19|20|21)\d{2}))\b",
+                   remove_period, topic)
+    writing = writing_preferences(question)
+    if writing["audience"]:
+        topic = topic.replace(writing["audience"].casefold(), " ")
+    topic = re.sub(r"\b(?:audience|tone|length)\s*[:=][^.!?;\n]*", " ", topic)
+    topic = re.sub(r"\bplain language\b", " ", topic)
+    separator = r"\band\b|;|,(?!\s*(?:constant|current|annual|percent|per|in|from|to|ppp)\b)"
+    queries = list(dict.fromkeys(term for part in re.split(separator, topic) if len(term := search_terms(part)) >= 2))
+    candidates, selected, unmatched = {}, {}, queries[4:]
+    codes = [item["code"] for item in economies]
+    for query in queries[:4]:
         try:
-            candidates = indicator_choices(query, [item["code"] for item in economies])
+            found = indicator_choices(query, codes)
+            if not found and codes:
+                found = indicator_choices(query, [])
         except Failure:
             search_issue = True
-    return {"economies": economies, "indicators": candidates, "query": query, "years": years,
-            "report_type": suggest_type(question, economies), "search_issue": search_issue}
+            unmatched.append(query)
+            continue
+        for item in found:
+            candidates[item["database"], item["id"]] = item
+        choice = recommend(query, found, len(years) > 1)
+        if choice:
+            selected[choice["database"], choice["id"]] = choice
+        else:
+            unmatched.append(query)
+    return {"economies": economies, "indicators": list(candidates.values()), "recommended": list(selected.values()),
+            "unmatched_topics": unmatched, "query": queries[0] if queries else "", "years": sorted(years),
+            "report_type": suggest_type(question, economies), "output_layout": infer_layout(question),
+            "search_issue": search_issue, **writing}
 
 
 def coverage(scope: Scope) -> list[dict]:
@@ -158,7 +248,7 @@ def coverage(scope: Scope) -> list[dict]:
                 unsupported_period = True
                 continue
             value = row.get("OBS_VALUE")
-            if value is not None:
+            if value not in (None, ""):
                 try:
                     numeric = Decimal(str(value)).is_finite()
                 except InvalidOperation:
@@ -191,6 +281,34 @@ def issues(results: list[dict], comparative: bool) -> list[str]:
     return problems
 
 
+def lead_widget(question: str) -> str | None:
+    return next((kind for pattern, kind in (
+        (r"\b(?:table|data points|values by year)\b", "table"),
+        (r"\b(?:latest|most recent|current level)\b", "kpi"),
+        (r"\b(?:trend\w*|chang\w+|compar\w+|over time)\b", "chart"),
+    ) if re.search(pattern, question, re.I)), None)
+
+
+def preview(question: str, report_type: str, scope: Scope | None) -> dict:
+    recipe = next((item for item in catalog.REPORT_TYPES if item.id == report_type and item.enabled
+                   and item.id != "scratch"), None)
+    if recipe is None:
+        raise Failure("report-type-not-found", "Choose an available report type.")
+    lead = lead_widget(question)
+    pages = [{"title": page.title, "widgets": sorted((widget.type for widget in page.widgets), key=lambda kind: kind != lead)}
+             for page in recipe.pages]
+    checks = []
+    if scope:
+        for series in scope.indicators:
+            row = series.model_dump()
+            try:
+                row["coverage"] = coverage(scope.model_copy(update={"indicators": [series]}))[0]
+            except Failure as error:
+                row["error"] = error.message
+            checks.append(row)
+    return {"pages": pages, "series": checks}
+
+
 PLANNER = """Plan a report outline from the editor's question, format, writing preferences and the confirmed Data360 series.
 Use the question to choose the order and titles of the pages and widgets. Do not answer the question or invent findings.
 Return JSON with pages. Each page has title, columns (1, 2 or 3), and widgets. Each widget has title, type, width,
@@ -211,11 +329,7 @@ def apply(report: db.Report, use_model: bool) -> None:
             log.info("Guided outline uses the report format after %s", type(error).__name__)
     plan.apply(report)
     question = report.intake["request"]
-    lead = next((kind for pattern, kind in (
-        (r"\b(?:table|data points|values by year)\b", "table"),
-        (r"\b(?:latest|most recent|current level)\b", "kpi"),
-        (r"\b(?:trend\w*|chang\w+|compar\w+|over time)\b", "chart"),
-    ) if re.search(pattern, question, re.I)), None)
+    lead = lead_widget(question)
     for page in report.pages:
         ordered = sorted(page.widgets, key=lambda widget: (widget.type != lead, widget.position))
         for position, widget in enumerate(ordered):

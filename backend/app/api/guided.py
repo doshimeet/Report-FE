@@ -11,6 +11,7 @@ from app import db, guided
 from app.api.reports import not_in_the_catalog, start_job
 from app.auth import Caller
 from app.errors import Failure, Problem, invalid
+from app.report_intent import infer_layout
 from app.schemas import CreateReport, JobAccepted, Model
 
 router = APIRouter(prefix="/guided")
@@ -25,6 +26,12 @@ class Question(Model):
 
 class GuidedAccepted(JobAccepted):
     report_id: str
+
+
+class ReviewRequest(Model):
+    question: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=2000)]
+    report_type: str
+    scope: guided.Scope | None = None
 
 
 @router.post("/discover", response_model=guided.Discovery)
@@ -54,6 +61,14 @@ def coverage(body: guided.Scope):
     return check_scope(body)
 
 
+@router.post("/review", response_model=guided.Review)
+def review(body: ReviewRequest):
+    try:
+        return guided.preview(body.question, body.report_type, body.scope)
+    except Failure as error:
+        raise invalid([{"field": "report_type", "message": error.message}]) from error
+
+
 def latest_plan(session: db.Db, report: db.Report):
     return session.scalar(select(db.Job).where(db.Job.report_id == report.id, db.Job.kind == "plan",
                                                db.Job.instruction == guided.PLAN_INSTRUCTION)
@@ -70,10 +85,11 @@ def create_report(body: CreateReport, request: Request, user: Caller, session: d
     if errors:
         raise invalid(errors)
     stored = intake.model_dump(by_alias=True)
+    stored.setdefault("output_layout", infer_layout(intake.request))
     report_id = "rep_" + hashlib.sha256(f"{user.id}\0{key}".encode()).hexdigest()[:24] if key else db.new_id("rep")
     report = session.get(db.Report, report_id)
     if report:
-        if report.owner_id != user.id or report.intake != stored:
+        if report.owner_id != user.id or not same_request(report.intake, stored):
             raise Problem(409, "wrong-state", "The request changed", "Start a new outline request.")
         previous = latest_plan(session, report)
         if previous and previous.status != "failed":
@@ -97,7 +113,14 @@ def create_report(body: CreateReport, request: Request, user: Caller, session: d
     except IntegrityError:
         session.rollback()
         report = session.get(db.Report, report_id)
-        if report and report.owner_id == user.id and report.intake == stored and (previous := latest_plan(session, report)):
+        if report and report.owner_id == user.id and same_request(report.intake, stored) and (previous := latest_plan(session, report)):
             return {"report_id": report_id, "job_id": previous.id}
         raise
     return {"report_id": report_id, **job}
+
+
+def same_request(saved: dict, incoming: dict) -> bool:
+    # Older submissions can retry with their original key after this field was introduced.
+    return saved == incoming or ("output_layout" not in saved and saved == {
+        key: value for key, value in incoming.items() if key != "output_layout"
+    })
