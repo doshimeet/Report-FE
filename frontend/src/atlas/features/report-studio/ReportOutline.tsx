@@ -41,19 +41,27 @@ function targetFor(item: DragItem | null, row: Row): Destination | undefined {
     (level === "group" && row.level === "section") || (level === "section" && row.level === "page")) return { parent: row.id };
 }
 
-export function ReportOutline({ layout, widgets, selected, drag, canEdit, onSelect, onAdd, onDrag, onEnd, onDrop, onMove }: {
-  layout: DocumentLayout; widgets: Map<string, ApiWidget>; selected: string[]; drag: DragItem | null; canEdit: boolean;
-  onSelect: (id: string, multiple: boolean) => void; onAdd: () => void; onDrag: (item: DragItem, transfer: DataTransfer) => void;
-  onEnd: () => void; onDrop: (target: Destination) => void; onMove: (id: string, step: -1 | 1, cross: boolean) => void;
+export function ReportOutline({ layout, widgets, selected, onSelect, editing }: {
+  layout: DocumentLayout; widgets: Map<string, ApiWidget>; selected: string[];
+  onSelect: (id: string, multiple: boolean) => void;
+  editing?: {
+    drag: DragItem | null;
+    onAdd: () => void;
+    onDrag: (item: DragItem, transfer: DataTransfer) => void;
+    onEnd: () => void;
+    onDrop: (target: Destination) => void;
+    onMove: (id: string, step: -1 | 1, cross: boolean) => void;
+  };
 }) {
   const [collapsed, setCollapsed] = useState<string[]>([]);
   const [hover, setHover] = useState<{ id: string; before: boolean } | null>(null);
+  const drag = editing?.drag ?? null;
 
   function keyboard(event: KeyboardEvent<HTMLButtonElement>, row: Row) {
     const step = event.key === "ArrowUp" || event.key === "ArrowLeft" ? -1 : 1;
-    if (canEdit && event.altKey && ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(event.key)) {
+    if (editing && event.altKey && ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(event.key)) {
       event.preventDefault();
-      onMove(row.id, step, event.key === "ArrowLeft" || event.key === "ArrowRight");
+      editing.onMove(row.id, step, event.key === "ArrowLeft" || event.key === "ArrowRight");
       requestAnimationFrame(() => document.getElementById(`outline-${row.id}`)?.focus());
       return;
     }
@@ -70,12 +78,12 @@ export function ReportOutline({ layout, widgets, selected, drag, canEdit, onSele
     const Icon = row.Icon;
     const receive = (event: DragEvent, drop: boolean) => {
       const target = targetFor(drag, row);
-      if (!canEdit || !target) return;
+      if (!editing || !target) return;
       event.preventDefault();
       event.stopPropagation();
       if (drop) {
         setHover(null);
-        onDrop(target);
+        editing.onDrop(target);
       } else {
         event.dataTransfer.dropEffect = drag?.kind === "insert" ? "copy" : "move";
         setHover({ id: row.id, before: Boolean(target.before) });
@@ -95,9 +103,9 @@ export function ReportOutline({ layout, widgets, selected, drag, canEdit, onSele
         </button> : <span className={styles.disclosureSpacer} />}
         <button type="button" className={styles.treeItem} id={`outline-${row.id}`} data-outline-row
           aria-current={selected.includes(row.id) ? "true" : undefined} title={row.title}
-          onClick={(event) => onSelect(row.id, event.shiftKey)} onKeyDown={(event) => keyboard(event, row)} draggable={canEdit}
-          onDragStart={(event) => onDrag({ kind: "move", id: row.id, level: row.level }, event.dataTransfer)}
-          onDragEnd={onEnd}>
+          onClick={(event) => onSelect(row.id, event.shiftKey)} onKeyDown={(event) => keyboard(event, row)} draggable={Boolean(editing)}
+          onDragStart={editing && ((event) => editing.onDrag({ kind: "move", id: row.id, level: row.level }, event.dataTransfer))}
+          onDragEnd={editing?.onEnd}>
           <Icon size={15} aria-hidden /><span>{row.title}</span>
           {row.state === "failed" && <span className={styles.issueDot} aria-label="Query failed" />}
           {row.state === "generating" && <i className={styles.statusDot} aria-label="Generating" />}
@@ -109,9 +117,9 @@ export function ReportOutline({ layout, widgets, selected, drag, canEdit, onSele
 
   return (
     <div className={styles.outline}>
-      <div className={styles.panelHeading}><h2>Layers</h2>{canEdit && <IconButton icon={Plus} label={layout.outputLayout === "document" ? "Add page" : "Add section"} onClick={onAdd} />}</div>
+      <div className={styles.panelHeading}><h2>Layers</h2>{editing && <IconButton icon={Plus} label={layout.outputLayout === "document" ? "Add page" : "Add section"} onClick={editing.onAdd} />}</div>
       <ul aria-label="Report outline">{rows(layout, widgets).map((row) => render(row, 0))}</ul>
-      {canEdit && <div className={styles.outlineHint}>
+      {editing && <div className={styles.outlineHint}>
         <p><kbd>Alt</kbd> + arrow keys to move items</p>
         <p><kbd>Shift</kbd> + click to select widgets</p>
       </div>}

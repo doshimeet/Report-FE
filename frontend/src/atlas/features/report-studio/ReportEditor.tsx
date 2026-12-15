@@ -464,9 +464,10 @@ export function ReportEditor({ id }: { id: string }) {
             {editable && <button type="button" aria-pressed={tab === "insert"} onClick={() => setTab("insert")}><Plus size={17} />Insert</button>}
           </div>
           {tab === "insert" && editable ? <InsertLibrary dataReady={canInsertData} add={add} startDrag={beginDrag} stopDrag={() => setDrag(null)} /> :
-            <ReportOutline layout={layout} widgets={widgets} selected={selected} drag={drag} canEdit={editable}
-              onSelect={(id, multiple) => select(id, multiple, true)} onAdd={() => add(documentMode ? "page" : "section")} onDrag={beginDrag} onEnd={() => setDrag(null)}
-              onDrop={drop} onMove={moveRelative} />}
+            <ReportOutline layout={layout} widgets={widgets} selected={selected}
+              onSelect={(id, multiple) => select(id, multiple, true)}
+              editing={editable ? { drag, onAdd: () => add(documentMode ? "page" : "section"),
+                onDrag: beginDrag, onEnd: () => setDrag(null), onDrop: drop, onMove: moveRelative } : undefined} />}
         </aside>}
         <main className={styles.canvasArea} id="main">
           <div className={styles.canvasBar}>

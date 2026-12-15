@@ -105,7 +105,7 @@ export function PublishedScreen({ id }: { id: string }) {
       <div className={styles.publishedCanvas}>
         <aside aria-label="Published report outline" className={styles.sidebar}>
           <ReportOutline layout={layout} widgets={new Map([...widgets].filter(([, widget]) => widget.state !== "hidden"))}
-            selected={focus ? [focus.id] : []} drag={null} canEdit={false}
+            selected={focus ? [focus.id] : []}
             onSelect={(id) => setFocus((last) => ({ id, revision: (last?.revision ?? 0) + 1 }))} />
         </aside>
         <OpenReportCanvas report={report} layout={layout} widgets={widgets} sources={version.sources}
