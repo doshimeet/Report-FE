@@ -12,17 +12,16 @@ const m = messages.guidedIntake;
 const inputStyle = "h-11 text-base";
 
 function Search<T>({
-  id, label, placeholder, initialQuery = "", suggestions = [], find, render,
+  id, label, placeholder, suggestions = [], find, render,
 }: {
   id: string;
   label: string;
   placeholder: string;
-  initialQuery?: string;
   suggestions?: T[];
   find: (query: string) => Promise<T[]>;
   render: (items: T[]) => ReactNode;
 }) {
-  const [query, setQuery] = useState(initialQuery);
+  const [query, setQuery] = useState("");
   const [results, setResults] = useState<T[] | null>(null);
   const [pending, setPending] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -128,11 +127,11 @@ function IndicatorChoices({ items, flow }: { items: GuidedIndicator[]; flow: Gui
 }
 
 export function GuidedData({ flow }: { flow: GuidedIntakeFlow }) {
-  const ask = flow.mode === "freeform" ? flow.missing : null;
+  const suggestions = flow.suggested.filter((item) =>
+    !flow.indicators.some((selected) => guidedSeriesKey(selected) === guidedSeriesKey(item)));
   return (
     <>
       {flow.discoveryIssue ? <p role="status" className="text-sm text-ink-muted">{m.guidanceUnavailable}</p> : null}
-      {(!ask || ask.economy) && (
       <fieldset className="flex min-w-0 flex-col gap-3">
         <legend className="mb-2 text-base font-bold text-ink-heading">{m.economies}</legend>
         <Selected items={flow.economies.map((item) => ({
@@ -160,39 +159,34 @@ export function GuidedData({ flow }: { flow: GuidedIntakeFlow }) {
           )}
         />
       </fieldset>
-      )}
-      {(!ask || ask.period) && (
       <fieldset className="flex min-w-0 flex-col gap-3">
         <legend className="mb-2 text-base font-bold text-ink-heading">{m.years}</legend>
         <div className="grid grid-cols-2 gap-3 sm:max-w-xs">
           <label className="flex flex-col gap-1 text-sm font-semibold">
             {m.firstYear}
             <Input id="guided-intake-first-year" className={inputStyle} inputMode="numeric" maxLength={4} value={flow.from}
-              onChange={(event) => flow.setFrom(event.target.value)} aria-describedby="guided-intake-years-help" />
+              onChange={(event) => flow.changeDetails({ from: event.target.value })} aria-describedby="guided-intake-years-help" />
           </label>
           <label className="flex flex-col gap-1 text-sm font-semibold">
             {m.lastYear}
             <Input id="guided-intake-last-year" className={inputStyle} inputMode="numeric" maxLength={4} value={flow.to}
-              onChange={(event) => flow.setTo(event.target.value)} aria-describedby="guided-intake-years-help" />
+              onChange={(event) => flow.changeDetails({ to: event.target.value })} aria-describedby="guided-intake-years-help" />
           </label>
         </div>
         <p id="guided-intake-years-help" className="text-sm text-ink-muted">{m.yearsHint}</p>
       </fieldset>
-      )}
-      {(!ask || ask.indicator) && (
       <fieldset className="flex min-w-0 flex-col gap-3">
         <legend className="mb-2 text-base font-bold text-ink-heading">{m.indicators}</legend>
         <Selected items={flow.indicators.map((item) => ({
           key: guidedSeriesKey(item), title: item.name, detail: item.dataset,
           remove: () => flow.removeIndicator(guidedSeriesKey(item)),
         }))} />
-        <Search key={flow.indicatorQuery} id="guided-intake-indicator" label={m.indicatorQuery} placeholder={m.indicatorPlaceholder}
-          initialQuery={flow.indicatorQuery} suggestions={flow.suggested}
+        <Search id="guided-intake-indicator" label={m.indicatorQuery} placeholder={m.indicatorPlaceholder}
+          suggestions={suggestions}
           find={(query) => findGuidedIndicators(query, flow.economies.map(({ code }) => code))}
           render={(items) => <IndicatorChoices items={items} flow={flow} />}
         />
       </fieldset>
-      )}
     </>
   );
 }
