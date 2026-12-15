@@ -2,14 +2,14 @@ import Head from "next/head";
 import { useRouter } from "next/router";
 import { useEffect } from "react";
 
-import { StartChoiceScreen } from "@/atlas/features/start/StartChoiceScreen";
-import { messages } from "@/atlas/platform/messages";
-import { ROUTES } from "@/atlas/platform/routes";
-import { useIsSignedIn, useSessionResolved } from "@/atlas/state/session-store";
-import { PageLoading } from "@/atlas/features/shell/PageLoading";
+import { StartChoiceScreen } from "@/development-dataworkbench/features/start/StartChoiceScreen";
+import { messages } from "@/development-dataworkbench/platform/messages";
+import { ROUTES } from "@/development-dataworkbench/platform/routes";
+import { useIsSignedIn, useSessionResolved } from "@/development-dataworkbench/state/session-store";
+import { PageLoading } from "@/development-dataworkbench/features/shell/PageLoading";
 
 // The way into the workspace (owner request 2026-12-11): Guided or Freeform. Pages Router entries
-// stay thin and import from `atlas`. Both choices lead to signed-in pages, so it has their UI-only
+// stay thin and import from `development-dataworkbench`. Both choices lead to signed-in pages, so it has their UI-only
 // guard.
 export default function StartPage() {
   const router = useRouter();

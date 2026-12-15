@@ -2,34 +2,34 @@ import { defineConfig, globalIgnores } from "eslint/config";
 import nextVitals from "eslint-config-next/core-web-vitals";
 import nextTs from "eslint-config-next/typescript";
 
-// Sample data and simulations live in src/atlas/demo (R-37). Live mode must never show them, so only
+// Sample data and simulations live in src/development-dataworkbench/demo (R-37). Live mode must never show them, so only
 // the files below may import from there: each one reaches demo code only in a branch that live mode
 // does not take. A new file that needs demo code is added here on purpose, in review, never by
 // accident. The live-mode test (e2e/live.spec.ts) checks the result in the browser.
 const DEMO_SEAMS = [
-  "src/atlas/demo/**",
+  "src/development-dataworkbench/demo/**",
   // Fixture branches of the services: serve() never runs them in live mode.
-  "src/atlas/services/**",
+  "src/development-dataworkbench/services/**",
   // The demo chat's branches, and its agent tab (hidden when the chat is live).
-  "src/atlas/state/chat-store.ts",
-  "src/atlas/features/chat/ChatPanel.tsx",
+  "src/development-dataworkbench/state/chat-store.ts",
+  "src/development-dataworkbench/features/chat/ChatPanel.tsx",
   // The simulated generation run, and the sample request (both off when the editor is live).
-  "src/atlas/features/editor/use-flow.ts",
-  "src/atlas/state/request-store.ts",
+  "src/development-dataworkbench/features/editor/use-flow.ts",
+  "src/development-dataworkbench/state/request-store.ts",
   // Sample data of the palette's own widget kinds; live mode offers only the API's kinds.
-  "src/atlas/registries/widget-registry.tsx",
+  "src/development-dataworkbench/registries/widget-registry.tsx",
   // FIXTURE until the step reads its questions from the intake (B3).
-  "src/atlas/features/editor/ClarifyStep.tsx",
+  "src/development-dataworkbench/features/editor/ClarifyStep.tsx",
   // The In depth screen: not reachable from any route.
-  "src/atlas/features/depth/**",
+  "src/development-dataworkbench/features/depth/**",
   // Tests may check demo logic directly.
   "e2e/**",
 ];
 
 const DEMO_IMPORT = {
-  group: ["@/atlas/demo", "@/atlas/demo/*", "**/demo/*", "**/demo"],
+  group: ["@/development-dataworkbench/demo", "@/development-dataworkbench/demo/*", "**/demo/*", "**/demo"],
   message:
-    "Sample data and simulations (src/atlas/demo) must not reach live mode. Use the live source, or add this file to DEMO_SEAMS in eslint.config.mjs with a reason.",
+    "Sample data and simulations (src/development-dataworkbench/demo) must not reach live mode. Use the live source, or add this file to DEMO_SEAMS in eslint.config.mjs with a reason.",
 };
 
 const eslintConfig = defineConfig([

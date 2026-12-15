@@ -24,7 +24,7 @@ npm-debug.log*
 next-env.d.ts
 
 # The repo root .gitignore ignores "lib/" (Python). Re-include the shadcn utils folder.
-!/src/atlas/ui/lib/
+!/src/development-dataworkbench/ui/lib/
 
 # playwright
 /test-results/

@@ -1,0 +1,65 @@
+import { buildQuestions, resolveEconomies } from "@/development-dataworkbench/demo/clarify";
+import { apiFetch } from "./http";
+import { seg, serve } from "./serve";
+import type {
+  ApiReport,
+  ClarifyAnswer,
+  ClarifyResponse,
+  CreateReportInput,
+  EconomyMatch,
+  IndicatorMatch,
+  NewReportInput,
+  ParseInput,
+  ParseResult,
+} from "./types";
+
+/** Start a report (modal, step 1). Returns the whole report, in status intake. */
+export function createReport(input: NewReportInput): Promise<ApiReport> {
+  return serve("intake", "createReport", () => apiFetch("/reports", { method: "POST", body: input }));
+}
+
+/** Clarifying questions (modal, step 2). */
+export function clarifyReport(reportId: string, input: CreateReportInput): Promise<ClarifyResponse> {
+  return serve(
+    "intake",
+    "clarifyReport",
+    () => apiFetch(`/reports/${seg(reportId)}/clarify`, { method: "POST", body: input }),
+    () => ({
+      questions: buildQuestions(input.fields),
+      resolved: resolveEconomies(input.fields.economies).map((item) => ({
+        kind: "economy" as const,
+        name: item.name,
+        code: item.code ?? null,
+      })),
+    })
+  );
+}
+
+export function answerClarifications(reportId: string, answers: ClarifyAnswer[]): Promise<void> {
+  return serve("intake", "answerClarifications", () =>
+    apiFetch(`/reports/${seg(reportId)}/clarify/answers`, { method: "POST", body: { answers } })
+  );
+}
+
+/** The ten best matches for one economy name, each with its code. One name per call. */
+export function resolveEconomyNames(name: string): Promise<EconomyMatch[]> {
+  return serve("intake", "resolveEconomyNames", () =>
+    apiFetch("/lookup/economies", { method: "GET", query: { q: name } })
+  );
+}
+
+/** The ten best matches for one indicator name. With an economy, each says if it has values there. */
+export function resolveIndicatorNames(name: string, economy?: string): Promise<IndicatorMatch[]> {
+  return serve("intake", "resolveIndicatorNames", () =>
+    apiFetch("/lookup/indicators", { method: "GET", query: { q: name, economy } })
+  );
+}
+
+/**
+ * R1: free text (a chat or the canvas's "describe your report") turned into the request's fields, or
+ * the next question while one is missing. Replaces the browser's own parser (domain/report-plan.ts)
+ * once it is live.
+ */
+export function parseRequest(input: ParseInput): Promise<ParseResult> {
+  return serve("intake", "parseRequest", () => apiFetch("/requests/parse", { method: "POST", body: input }));
+}

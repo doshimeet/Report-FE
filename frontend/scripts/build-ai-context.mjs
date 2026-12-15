@@ -155,9 +155,9 @@ WHAT IT IS
 STACK
   Next.js 16 (Pages Router, src/pages) + React 19 + TypeScript
   Tailwind CSS 4 (tokens in src/styles/globals.css) + shadcn/ui (Radix) in src/components/ui
-  @xyflow/react (React Flow) for the canvas: imported ONLY in src/atlas/canvas/reactflow
+  @xyflow/react (React Flow) for the canvas: imported ONLY in src/development-dataworkbench/canvas/reactflow
   Recharts for charts: imported ONLY in src/components/ui/charts and src/components/ui/chart.tsx
-  Zustand for state (src/atlas/state), lucide-react icons, MSAL (@azure/msal-*) for Entra sign-in
+  Zustand for state (src/development-dataworkbench/state), lucide-react icons, MSAL (@azure/msal-*) for Entra sign-in
   Fonts: Open Sans (300/400/600/700/800) and Roboto Mono, loaded in src/pages/_document.tsx
 
 COMMANDS (run inside frontend/)
@@ -165,7 +165,7 @@ COMMANDS (run inside frontend/)
   .env.local: NEXT_PUBLIC_API_BASE_URL, NEXT_PUBLIC_API_LIVE (all | comma list of services),
   NEXT_PUBLIC_AUTH_BYPASS=true (dev only: skip Entra), NEXT_PUBLIC_API_SCOPE.
 
-ROUTES (src/pages, each a thin wrapper that renders a screen from src/atlas/features)
+ROUTES (src/pages, each a thin wrapper that renders a screen from src/development-dataworkbench/features)
   /          LandingScreen  (dark hero with search, animated storyboard window, value cards)
   /canvas    EditorScreen   (signed-in only) the report editor
   /reports   ReportsScreen  (signed-in only)
@@ -181,24 +181,24 @@ SOURCE LAYOUT (frontend/src)
   components/ui/         shadcn components (button, sheet, toggle-group, input...) and the chart
                          wrappers (charts/*.tsx). claim-value.tsx = ClaimValue, which renders every
                          data number (Intl formatting + verified badge).
-  atlas/domain/          Pure TypeScript, NO React. Types and logic: widget.ts (WidgetModel,
+  development-dataworkbench/domain/          Pure TypeScript, NO React. Types and logic: widget.ts (WidgetModel,
                          WIDGET_KINDS, sizes), layout.ts (row packing, pages, reflowResize),
                          request.ts, outline.ts, generation.ts, evidence.ts, sample-data.ts ...
-  atlas/state/           Zustand stores: draft-store (the report: widgets/pages), view-store (zoom,
+  development-dataworkbench/state/           Zustand stores: draft-store (the report: widgets/pages), view-store (zoom,
                          selection, UI only), request-store (new-report form), session-store (user;
                          MOCK_USER "Demo user" by default), chat-store, generation-store,
                          evidence-store, finalise-store, spend-store, pane-prefs (open panes).
-  atlas/services/        The ONLY place that calls fetch (http.ts). One module per API area;
-                         import from "@/atlas/services". config.ts decides which services are live;
+  development-dataworkbench/services/        The ONLY place that calls fetch (http.ts). One module per API area;
+                         import from "@/development-dataworkbench/services". config.ts decides which services are live;
                          serve.ts returns fixtures when a service is off.
-  atlas/live/            Wiring of the editor to the real API when every service is live
+  development-dataworkbench/live/            Wiring of the editor to the real API when every service is live
                          (mode.ts exports LIVE). backend.ts maps API data to domain models.
-  atlas/platform/        messages.ts = the message catalogue. EVERY user-facing string lives here.
-  atlas/registries/      widget-registry.tsx (one entry per widget kind: label, icon, body
+  development-dataworkbench/platform/        messages.ts = the message catalogue. EVERY user-facing string lives here.
+  development-dataworkbench/registries/      widget-registry.tsx (one entry per widget kind: label, icon, body
                          component, data editor), page-template-registry, proposal-registry.
-  atlas/canvas/          Canvas adapter. reactflow/ReactFlowCanvas.tsx renders widgets and page
+  development-dataworkbench/canvas/          Canvas adapter. reactflow/ReactFlowCanvas.tsx renders widgets and page
                          sheets as React Flow nodes; ResizeHandle, CanvasControls, canvas.module.css.
-  atlas/features/        Screens and their parts, one folder per feature:
+  development-dataworkbench/features/        Screens and their parts, one folder per feature:
     editor/              EditorScreen (layout: ChatSidebar | canvas | ReportPanel), its single hook
                          use-editor-screen.tsx (all editor state and intents), EditorHeader (layout
                          mode pills), EditorSubBar (chat toggle, orientation, panel toggle),
@@ -223,13 +223,13 @@ DATA FLOW IN THE EDITOR
   Resizing goes through domain/layout.ts reflowResize so neighbours in a row share the width.
 
 RECIPES (where a typical change goes)
-  New UI text ............ add a key in atlas/platform/messages.ts, read it as messages.<area>.<key>
+  New UI text ............ add a key in development-dataworkbench/platform/messages.ts, read it as messages.<area>.<key>
   New widget kind ........ domain/widget.ts (WIDGET_KINDS + content type) -> a body in
                            features/widgets/ -> a chart wrapper in components/ui/charts if it needs
                            Recharts -> one entry in registries/widget-registry.tsx -> messages.kinds
   New colour/radius ...... a token in styles/globals.css (mark PROPOSED), then use its class
   New screen/route ....... features/<name>/<Name>Screen.tsx + a thin src/pages/<route>.tsx
-  New API call ........... atlas/services/<area>.ts (types in services/types.ts), never fetch elsewhere
+  New API call ........... development-dataworkbench/services/<area>.ts (types in services/types.ts), never fetch elsewhere
   Editor behaviour ....... state/intent in features/editor/use-editor-screen.tsx, pure logic in domain/
   Landing look ........... features/landing/* and hero/hero.module.css
 

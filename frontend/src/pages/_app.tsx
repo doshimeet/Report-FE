@@ -1,12 +1,12 @@
 import type { AppProps } from "next/app";
 import { useRouter } from "next/router";
-import { useSessionHydration } from "@/atlas/state/session-store";
-import { useFinaliseHydration } from "@/atlas/state/finalise-store";
-import { useDraftSession } from "@/atlas/state/draft-session";
-import { useThemeHydration } from "@/atlas/state/theme-store";
-import { REDIRECT_PATH } from "@/atlas/features/auth/auth-config";
-import { AuthProvider } from "@/atlas/features/auth/AuthProvider";
-import { RouteProgress } from "@/atlas/features/shell/RouteProgress";
+import { useSessionHydration } from "@/development-dataworkbench/state/session-store";
+import { useFinaliseHydration } from "@/development-dataworkbench/state/finalise-store";
+import { useDraftSession } from "@/development-dataworkbench/state/draft-session";
+import { useThemeHydration } from "@/development-dataworkbench/state/theme-store";
+import { REDIRECT_PATH } from "@/development-dataworkbench/features/auth/auth-config";
+import { AuthProvider } from "@/development-dataworkbench/features/auth/AuthProvider";
+import { RouteProgress } from "@/development-dataworkbench/features/shell/RouteProgress";
 import "@/styles/globals.css";
 
 export default function App({ Component, pageProps }: AppProps) {

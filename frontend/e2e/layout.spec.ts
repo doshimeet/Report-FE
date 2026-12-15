@@ -9,9 +9,9 @@ import {
   resizeReport,
   type LayoutResult,
   type ResizeEdge,
-} from "@/atlas/domain/layout";
-import { PAGE_ARRANGEMENTS, applyArrangement, arrangementCount } from "@/atlas/domain/page-layout";
-import { reportCommandIn } from "@/atlas/demo/chat-request";
+} from "@/development-dataworkbench/domain/layout";
+import { PAGE_ARRANGEMENTS, applyArrangement, arrangementCount } from "@/development-dataworkbench/domain/page-layout";
+import { reportCommandIn } from "@/development-dataworkbench/demo/chat-request";
 import {
   MIN_WIDGET_HEIGHT,
   MIN_WIDGET_WIDTH,
@@ -22,7 +22,7 @@ import {
   widgetWidth,
   type WidgetModel,
   type WidgetSize,
-} from "@/atlas/domain/widget";
+} from "@/development-dataworkbench/domain/widget";
 
 // The rules of the report's pages, checked on the layout itself: no browser is needed.
 

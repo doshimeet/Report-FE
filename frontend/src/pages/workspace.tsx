@@ -2,14 +2,14 @@ import Head from "next/head";
 import { useRouter } from "next/router";
 import { useEffect } from "react";
 
-import { EditorScreen } from "@/atlas/features/editor/EditorScreen";
-import { messages } from "@/atlas/platform/messages";
-import { useIsSignedIn, useSessionResolved } from "@/atlas/state/session-store";
-import { ROUTES } from "@/atlas/platform/routes";
-import { PageLoading } from "@/atlas/features/shell/PageLoading";
+import { EditorScreen } from "@/development-dataworkbench/features/editor/EditorScreen";
+import { messages } from "@/development-dataworkbench/platform/messages";
+import { useIsSignedIn, useSessionResolved } from "@/development-dataworkbench/state/session-store";
+import { ROUTES } from "@/development-dataworkbench/platform/routes";
+import { PageLoading } from "@/development-dataworkbench/features/shell/PageLoading";
 
 // The workspace: the report canvas editor (ROUTES.workspace; /canvas redirects here). Pages Router
-// entries stay thin and import from `atlas`.
+// entries stay thin and import from `development-dataworkbench`.
 export default function WorkspacePage() {
   const router = useRouter();
   const resolved = useSessionResolved();

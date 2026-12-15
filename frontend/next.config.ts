@@ -6,7 +6,7 @@ const nextConfig: NextConfig = {
   ...(process.env.NEXT_DIST_DIR ? { distDir: process.env.NEXT_DIST_DIR } : {}),
   // A stray package-lock.json in the home folder confuses Turbopack's root detection.
   turbopack: { root: process.cwd() },
-  // The landing page is /home and the canvas editor is /workspace (atlas/platform/routes.ts). The
+  // The landing page is /home and the canvas editor is /workspace (development-dataworkbench/platform/routes.ts). The
   // old paths redirect, temporarily, so they can still be repointed.
   async redirects() {
     return [
