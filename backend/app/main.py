@@ -26,7 +26,7 @@ logging.getLogger("azure").setLevel(logging.WARNING)
 log = logging.getLogger(__name__)
 calls = logging.getLogger("app.requests")
 
-app = FastAPI(title="Atlas Studio API", version="0.1.0", openapi_url=f"{API}/openapi.json", docs_url=f"{API}/docs",
+app = FastAPI(title=f"{catalog.BRAND.name} API", version="0.1.0", openapi_url=f"{API}/openapi.json", docs_url=f"{API}/docs",
               redoc_url=None)
 for group in (config, lookups, reports, guided, pages, jobs, claims, widgets, usage, check_runs, report_document):
     app.include_router(group.router, prefix=API, dependencies=[Depends(current_user)])
