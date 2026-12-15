@@ -1,10 +1,10 @@
-# Atlas Studio back end
+# Development Data Workbench back end
 
-FastAPI service behind Atlas Studio. It builds reports from World Bank Data360 data and keeps the evidence for every number in them.
+FastAPI service behind Development Data Workbench. It builds reports from World Bank Data360 data and keeps the evidence for every number in them.
 
 ## Architecture
 
-![Atlas Studio on Azure: the browser and Entra ID, a Container Apps environment with the web app, the API and the two workers, Service Bus, Azure SQL Database, Blob Storage, Key Vault, Application Insights and Container Registry, with Data360 and the LLM gateway outside](docs/architecture/azure.png)
+![Development Data Workbench on Azure: the browser and Entra ID, a Container Apps environment with the web app, the API and the two workers, Service Bus, Azure SQL Database, Blob Storage, Key Vault, Application Insights and Container Registry, with Data360 and the LLM gateway outside](docs/architecture/azure.png)
 
 Solid parts are Phase 1 and dashed parts come later. The line under each part is what stands in for it on a laptop, and the blue path is one press of Generate. Sign-in through Entra ID, Key Vault, Application Insights, the virtual network and the short-lived download link are not built yet: `deploy/azure.sh` keeps keys as Container Apps secrets, both apps write their log lines to the console, and the API passes a PDF through itself. The export worker is the same program started for the export queue alone, as `python -m app.worker export-jobs`. The script starts one worker for all three queues.
 

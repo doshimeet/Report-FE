@@ -1,6 +1,6 @@
 # Front-end handoff
 
-Screens and API contract for the Atlas Studio front end.
+Screens and API contract for the Development Data Workbench front end.
 
 | Path | What it is |
 |---|---|

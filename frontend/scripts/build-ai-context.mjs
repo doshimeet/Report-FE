@@ -105,7 +105,7 @@ try {
 } catch {}
 const dirty = sh("git status --porcelain").trim() ? " (plus uncommitted changes)" : "";
 
-const GUIDE = `ATLAS STUDIO (Report-FE): CONTEXT PACK FOR AN AI ASSISTANT
+const GUIDE = `DEVELOPMENT DATA WORKBENCH (Report-FE): CONTEXT PACK FOR AN AI ASSISTANT
 Generated ${today} from commit ${commit}${dirty}.
 Regenerate with: cd frontend && npm run ai-context
 
@@ -146,10 +146,10 @@ ${RULE}
 PART 1. PROJECT GUIDE
 ${RULE}
 WHAT IT IS
-  Atlas Studio is a report-building web app (World Bank data). A user describes a report, the app
+  Development Data Workbench is a report-building web app (World Bank data). A user describes a report, the app
   proposes pages and widgets (charts, key figures, tables, text) on a canvas, generates content,
   and every data number shows whether it was verified against its source. Phase 1 prototype:
-  data and generation are simulated in the browser unless the Atlas Studio API is switched on.
+  data and generation are simulated in the browser unless the Development Data Workbench API is switched on.
   The backend is a separate service; this repo is the frontend only (frontend/).
 
 STACK

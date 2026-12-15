@@ -1,4 +1,4 @@
-# Knowledge Engine design references
+# Development Data Workbench design references
 
 An **insight widget** combines data, an explanation, and a source. A **section** groups widgets that answer one question. Sections form pages in a report, sections on a website, or content on slides.
 
@@ -38,7 +38,7 @@ Use these product screenshots and short demo segments to compare how the editors
 | How should sections adapt to HTML? | **Framer and Shorthand** | Framer shows how a stack gives content room to grow and reflow across screen sizes. Shorthand shows how charts, text, and media form sections in a finished web story. [Framer layout video](https://www.framer.com/academy/lessons/frames-vs-stacks) · [Shorthand editor](https://shorthand.com/features/editor-and-layout/) · [Chart editor and example](https://shorthand.com/the-craft/introducing-charts-transform-numbers-into-narratives/index.html) |
 | What should a published World Bank story look like? | **Atlas of Global Development** | Study how the authors pace the story. Give each chart a clear question and enough space for the reader to examine it. [Tracking Progress in Global Development](https://data360.worldbank.org/en/atlas/global-progress/) |
 
-## How these patterns fit the Knowledge Engine
+## How these patterns fit the Development Data Workbench
 
 - **Insight widget.** Show the finding, the data, and the source together. Let authors find an existing insight and place it from the same library in reports, HTML pages, and slides. [Datawrapper chart anatomy](https://www.datawrapper.de/docs/annotate-tab) · [Foleon chart picker](https://www.foleon.com/knowledge/data-viz)
 - **Section.** Give each section a name and an outline when the author selects it. Let authors move the whole section or select one widget inside it. Use a layout that keeps the widgets aligned as their content grows. [Foleon selection hierarchy](https://www.foleon.com/knowledge/pages-blocks-columns-and-elements) · [Framer stacks](https://www.framer.com/academy/lessons/frames-vs-stacks)

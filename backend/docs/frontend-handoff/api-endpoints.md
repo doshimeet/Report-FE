@@ -1,6 +1,6 @@
 # API endpoints
 
-The Atlas Studio back end in Phase 1. Base path `/api/v1`. The browser only talks to this API. It never calls a data source
+The Development Data Workbench back end in Phase 1. Base path `/api/v1`. The browser only talks to this API. It never calls a data source
 or a model itself.
 
 | Part | Endpoints | Status |

@@ -1,4 +1,4 @@
-# Knowledge Engine editor design direction
+# Development Data Workbench editor design direction
 
 Put the report page at the center of the editor. Give authors a clear view of their content, where a new insight will go, and how the result will look. Use the same editor for report pages, web sections, and slides.
 

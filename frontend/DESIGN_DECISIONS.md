@@ -1,6 +1,6 @@
 # Frontend spec sheet
 
-What the Atlas Studio frontend is, how it is laid out, and the values it uses. This covers
+What the Development Data Workbench frontend is, how it is laid out, and the values it uses. This covers
 the user interface only. For setup and scripts see [README.md](README.md).
 
 **Labels.** *Decided* means required by the Phase 1 spec or chosen by the project owner.
@@ -274,7 +274,7 @@ Zoom, selection, open panels and layout mode are view state and are never part o
 
 | Item | Spec |
 | --- | --- |
-| Design system | Knowledge Engine: World Bank-style palette, Open Sans for text, Roboto Mono for numbers |
+| Design system | Development Data Workbench: World Bank-style palette, Open Sans for text, Roboto Mono for numbers |
 | Surfaces | Grey frame with white working panels; navy only in the app bar; one blue for action |
 | Label | Says plainly it is an independent demo, not an official World Bank product |
 | Tokens (R-34) | Colour and type come from `src/styles/globals.css`; never hardcoded in a component |

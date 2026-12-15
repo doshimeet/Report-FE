@@ -59,7 +59,7 @@ function ToVersion([string]$Text) {
   try { return [version]($Text.TrimStart('v') -replace '[^0-9.].*$', '') } catch { return [version]'0.0' }
 }
 
-Log "Atlas Studio frontend setup, log folder: $LogDir" 'Cyan'
+Log "Development Data Workbench frontend setup, log folder: $LogDir" 'Cyan'
 Log ("Windows {0}, PowerShell {1}" -f [Environment]::OSVersion.Version, $PSVersionTable.PSVersion)
 
 # ---------------------------------------------------------------- project folder

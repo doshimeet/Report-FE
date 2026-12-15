@@ -1,10 +1,10 @@
-# Atlas Studio frontend
+# Development Data Workbench frontend
 
-The report-building interface for Atlas Studio. It is a single canvas where a user
+The report-building interface for Development Data Workbench. It is a single canvas where a user
 requests a report, arranges widgets on a page, and generates the content.
 
 > **Status: Phase 1 prototype.** Report data and generation are simulated in the browser
-> unless the editor is connected to the Atlas Studio API (see below). The chat is simulated.
+> unless the editor is connected to the Development Data Workbench API (see below). The chat is simulated.
 
 **Where the code lives.** The frontend is the `frontend/` folder of this repository. It is a
 self-contained Next.js app with its own `package.json`, so every command below is run from
@@ -68,7 +68,7 @@ sample data and the sign-in uses placeholder Entra values.
 
 ## Connecting to the API
 
-Point the editor at the Atlas Studio API in `.env.local`:
+Point the editor at the Development Data Workbench API in `.env.local`:
 
 ```bash
 NEXT_PUBLIC_API_BASE_URL=http://localhost:8000/api/v1
@@ -140,7 +140,7 @@ src/
       shell/      App bar, side navigation, footer
       widget-shell/  Widget frame and loading states
       widgets/    Individual widget types
-    live/         Connection of the editor to the Atlas Studio API
+    live/         Connection of the editor to the Development Data Workbench API
     platform/     User-facing text (messages.ts)
     registries/   Widget, page template and proposal registries
     services/     The one place that calls the API (HTTP, errors, one file per service)
@@ -159,7 +159,7 @@ for it, or read [DESIGN_DECISIONS.md](DESIGN_DECISIONS.md), which is self-contai
 
 ## Design
 
-The look follows the Knowledge Engine design system: a World Bank-style palette, Open
+The look follows the Development Data Workbench design system: a World Bank-style palette, Open
 Sans and Roboto Mono, a 56px app bar, and a left navigation rail. Design tokens are
 defined in `src/styles/globals.css`.
 

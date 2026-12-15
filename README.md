@@ -1,4 +1,4 @@
-# Atlas Studio
+# Development Data Workbench
 
 Use the guided form to create a report outline. Use the canvas to edit the outline and generate the report.
 
