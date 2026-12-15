@@ -3,6 +3,8 @@ import { useRouter } from "next/router";
 import { useEffect } from "react";
 
 import { ReportsScreen } from "@/atlas/features/reports/ReportsScreen";
+import { ReportLibrary } from "@/atlas/features/report-studio/ReportLibrary";
+import { LIVE } from "@/atlas/live/mode";
 import { messages } from "@/atlas/platform/messages";
 import { useIsSignedIn, useSessionResolved } from "@/atlas/state/session-store";
 import { ROUTES } from "@/atlas/platform/routes";
@@ -21,7 +23,7 @@ export default function ReportsPage() {
       <Head>
         <title>{messages.reports.pageTitle}</title>
       </Head>
-      {signedIn ? <ReportsScreen /> : null}
+      {signedIn ? (LIVE ? <ReportLibrary /> : <ReportsScreen />) : null}
     </>
   );
 }
