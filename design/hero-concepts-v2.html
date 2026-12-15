@@ -1,0 +1,375 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Development Data Workbench: hero concepts, round 2</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Serif:ital,wght@0,500;0,600;1,500&family=IBM+Plex+Mono:wght@500&display=swap" rel="stylesheet" />
+<style>
+  :root {
+    --navy: #002244; --deep: #050f1f; --blue: #0071bc; --sky: #009fda; --ice: #cde8f8;
+    --green: #00ab51; --teal: #00a0a0; --amber: #f2a83b; --lilac: #8a7cf0; --rose: #e86a8a;
+    --ink: #0d2238; --muted: #5a6b7d; --page: #f5f9fc; --line: #dbe6ef;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: "IBM Plex Sans", system-ui, sans-serif; background: #e9eef3; color: var(--ink); }
+  .intro { max-width: 1240px; margin: 0 auto; padding: 48px 24px 8px; }
+  .intro h1 { margin: 0 0 8px; font-size: 28px; }
+  .intro p { margin: 0 0 8px; color: var(--muted); max-width: 820px; line-height: 1.55; }
+  .concept { max-width: 1240px; margin: 40px auto 0; padding: 0 24px; }
+  .concept header { display: flex; align-items: baseline; gap: 14px; margin-bottom: 12px; }
+  .concept header .tag { font-size: 12px; font-weight: 700; letter-spacing: .08em; color: var(--blue); }
+  .concept header h2 { margin: 0; font-size: 22px; }
+  .concept header button { margin-left: auto; font: inherit; font-size: 13px; font-weight: 600; border: 1px solid var(--line); background: #fff; border-radius: 999px; padding: 6px 14px; cursor: pointer; color: var(--ink); }
+  .notes { display: grid; grid-template-columns: 1.4fr 1fr; gap: 24px; margin-top: 14px; font-size: 14px; line-height: 1.55; color: var(--muted); }
+  .notes b { color: var(--ink); }
+  .notes ul { margin: 6px 0 0; padding-left: 18px; }
+  .fit { position: relative; }
+  .frame { position: absolute; left: 0; top: 0; width: 1192px; height: 660px; transform-origin: 0 0; border-radius: 16px; overflow: hidden; box-shadow: 0 30px 60px -30px rgba(0, 34, 68, .45); }
+  .illus { position: absolute; right: 18px; bottom: 12px; font-size: 10.5px; font-weight: 600; letter-spacing: .06em; opacity: .5; z-index: 9; }
+  .nav { position: absolute; inset: 0 0 auto; height: 64px; display: flex; align-items: center; gap: 12px; padding: 0 40px; z-index: 8; font-size: 14px; font-weight: 600; }
+  .nav img { width: 28px; height: 28px; }
+  .nav .links { display: flex; gap: 26px; margin-left: 36px; font-weight: 500; font-size: 13.5px; opacity: .7; }
+  .nav .sp { flex: 1; }
+  .nav .pill { border-radius: 999px; padding: 9px 16px; font-size: 13px; }
+  .ask { display: flex; align-items: center; gap: 10px; height: 54px; border-radius: 14px; padding: 0 6px 0 18px; font-size: 15px; }
+  .ask .typed { flex: 1; white-space: nowrap; overflow: hidden; }
+  .ask .typed::after { content: ""; display: inline-block; width: 2px; height: 1.1em; margin-left: 2px; vertical-align: -3px; background: currentColor; animation: blink 1s steps(1) infinite; }
+  .ask .go { border: 0; border-radius: 10px; height: 42px; padding: 0 18px; font: inherit; font-weight: 600; font-size: 14px; display: inline-flex; align-items: center; gap: 8px; }
+  @keyframes blink { 50% { opacity: 0; } }
+  .tick { display: inline-grid; place-items: center; width: 14px; height: 14px; border-radius: 50%; background: var(--green); color: #fff; font-size: 9px; font-weight: 700; vertical-align: 2px; margin-left: 3px; }
+
+  /* ---------- Product miniatures (shared) ---------- */
+  .prod { position: relative; background: #fff; color: var(--ink); border-radius: 8px; overflow: hidden; box-shadow: 0 1px 0 rgba(0, 34, 68, .06), 0 18px 36px -16px rgba(0, 20, 50, .35); }
+  .prod .lab { position: absolute; left: 0; right: 0; bottom: 0; padding: 7px 10px; font-size: 10.5px; font-weight: 700; letter-spacing: .04em; color: var(--navy); background: linear-gradient(transparent, #fff 40%); display: flex; justify-content: space-between; }
+  .prod .lab span { font-weight: 600; color: var(--muted); letter-spacing: 0; }
+  .serif { font-family: "IBM Plex Serif", serif; }
+  .ln { height: 5px; border-radius: 3px; background: #e6edf3; margin-top: 5px; }
+  .kp { font-size: 15px; font-weight: 700; color: var(--navy); line-height: 1.1; }
+  .kp small { display: block; font-size: 8px; font-weight: 500; color: var(--muted); }
+
+  /* ---------- A: The prism ---------- */
+  #a .frame { background: radial-gradient(800px 500px at 64% 52%, rgba(0, 113, 188, .28), transparent 70%), radial-gradient(500px 340px at 12% 8%, rgba(0, 159, 218, .18), transparent 70%), var(--deep); color: #fff; }
+  #a .frame::before { content: ""; position: absolute; inset: 0; background-image: linear-gradient(rgba(255, 255, 255, .035) 1px, transparent 1px), linear-gradient(90deg, rgba(255, 255, 255, .035) 1px, transparent 1px); background-size: 48px 48px; mask-image: radial-gradient(700px 420px at 62% 55%, #000, transparent 80%); }
+  #a .nav .pill { background: #fff; color: var(--navy); }
+  #a .copy { position: absolute; left: 56px; top: 138px; width: 430px; z-index: 5; }
+  #a .eyebrow { display: inline-flex; align-items: center; gap: 8px; font-family: "IBM Plex Mono", monospace; font-size: 12px; letter-spacing: .12em; color: #7fd3f7; }
+  #a .eyebrow i { width: 18px; height: 1px; background: #7fd3f7; }
+  #a h3 { margin: 18px 0 18px; font-size: 56px; line-height: 1.02; letter-spacing: -.03em; font-weight: 700; }
+  #a h3 em { font-family: "IBM Plex Serif", serif; font-weight: 500; font-style: italic; background: linear-gradient(95deg, #9fe3ff, #7fd3f7 30%, #b3f0c9 55%, #ffd79a 80%, #c9b8ff); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  #a .sub { color: rgba(255, 255, 255, .7); font-size: 16.5px; line-height: 1.55; margin: 0 0 26px; }
+  #a .ask { background: rgba(255, 255, 255, .07); border: 1px solid rgba(255, 255, 255, .18); backdrop-filter: blur(10px); }
+  #a .ask .go { background: #fff; color: var(--navy); }
+  #a .made { margin-top: 16px; font-size: 12.5px; color: rgba(255, 255, 255, .5); }
+  #a svg.light { position: absolute; left: 0; top: 0; width: 1192px; height: 660px; z-index: 2; overflow: visible; }
+  #a .beam-in { stroke: url(#inGrad); stroke-width: 3; fill: none; filter: url(#soft); }
+  #a .beam-in.core { stroke: #fff; stroke-width: 1.2; filter: none; }
+  #a .token { font-family: "IBM Plex Mono", monospace; font-size: 10.5px; fill: rgba(205, 232, 248, .85); }
+  #a .wedge { opacity: 0; }
+  #a.play .wedge { animation: wedge 1s ease forwards; }
+  @keyframes wedge { to { opacity: 1; } }
+  #a .flow { fill: none; stroke-width: 1.6; stroke-dasharray: 3 14; animation: flow 1.4s linear infinite; opacity: .9; }
+  @keyframes flow { to { stroke-dashoffset: -34; } }
+  #a .prism-label { position: absolute; left: 610px; top: 452px; width: 160px; text-align: center; z-index: 4; }
+  #a .prism-label b { display: block; font-size: 13px; letter-spacing: .02em; }
+  #a .prism-label small { font-family: "IBM Plex Mono", monospace; font-size: 10.5px; color: rgba(255, 255, 255, .55); }
+  #a .outs { position: absolute; left: 902px; top: 92px; width: 252px; z-index: 5; display: grid; gap: 12px; }
+  #a .out { display: flex; gap: 12px; align-items: center; padding: 9px; border-radius: 12px; background: rgba(255, 255, 255, .06); border: 1px solid rgba(255, 255, 255, .13); backdrop-filter: blur(10px); opacity: 0; transform: translateX(-16px); }
+  #a.play .out { animation: slide .7s cubic-bezier(.2, .8, .2, 1) forwards; }
+  @keyframes slide { to { opacity: 1; transform: none; } }
+  #a .out .mini { width: 74px; height: 66px; flex: none; border-radius: 6px; }
+  #a .out b { display: block; font-size: 13.5px; }
+  #a .out small { font-size: 11.5px; color: rgba(255, 255, 255, .55); }
+  #a .out .sw { width: 6px; align-self: stretch; border-radius: 3px; flex: none; }
+
+  /* ---------- B: The engine ---------- */
+  #b .frame { background: radial-gradient(900px 420px at 50% 100%, #d6ecfa 0%, transparent 70%), radial-gradient(600px 300px at 80% 0%, #eef7fd, transparent 70%), #fbfdff; }
+  #b .nav .pill { background: var(--navy); color: #fff; }
+  #b .head { position: absolute; top: 88px; left: 0; right: 0; text-align: center; z-index: 6; }
+  #b .eyebrow { display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px 6px 6px; border-radius: 999px; background: #fff; border: 1px solid var(--line); font-size: 13px; font-weight: 600; color: var(--navy); box-shadow: 0 6px 16px -10px rgba(0, 34, 68, .3); }
+  #b .eyebrow span { background: var(--navy); color: #fff; border-radius: 999px; padding: 2px 9px; font-size: 11.5px; }
+  #b h3 { margin: 16px 0 10px; font-size: 50px; line-height: 1.02; letter-spacing: -.03em; color: var(--navy); }
+  #b h3 em { font-family: "IBM Plex Serif", serif; font-style: italic; font-weight: 500; color: var(--blue); }
+  #b .sub { margin: 0 auto 20px; max-width: 700px; color: var(--muted); font-size: 16.5px; line-height: 1.55; }
+  #b .ask { width: 560px; margin: 0 auto; background: #fff; border: 1px solid var(--line); box-shadow: 0 16px 36px -18px rgba(0, 34, 68, .35); text-align: left; }
+  #b .ask .go { background: var(--navy); color: #fff; }
+  #b .stage { position: absolute; left: 0; right: 0; top: 330px; height: 330px; }
+  #b .orbit { position: absolute; left: 50%; top: 158px; width: 940px; height: 160px; margin-left: -470px; margin-top: -80px; border-radius: 50%; border: 1px dashed rgba(0, 113, 188, .28); }
+  #b .core { position: absolute; left: 50%; top: 158px; width: 150px; height: 150px; margin: -75px 0 0 -75px; z-index: 50; }
+  #b .core .orb { position: absolute; inset: 22px; border-radius: 50%; background: radial-gradient(circle at 34% 28%, #3aa0e0, #0a4f8f 55%, #002244); box-shadow: 0 20px 50px -10px rgba(0, 71, 140, .6), inset 0 -10px 24px rgba(0, 0, 0, .25), inset 0 6px 14px rgba(255, 255, 255, .3); display: grid; place-items: center; }
+  #b .core .orb img { width: 58px; filter: brightness(0) invert(1); }
+  #b .core svg { position: absolute; inset: 0; animation: spin 18s linear infinite; }
+  #b .core svg.r2 { animation-duration: 28s; animation-direction: reverse; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  #b .core .name { position: absolute; top: 152px; left: 50%; transform: translateX(-50%); white-space: nowrap; font-size: 12px; font-weight: 700; letter-spacing: .08em; color: var(--navy); }
+  #b .card { position: absolute; left: 0; top: 0; will-change: transform; }
+  #b .chip { position: absolute; font-family: "IBM Plex Mono", monospace; font-size: 10.5px; color: var(--blue); background: #fff; border: 1px solid var(--line); border-radius: 999px; padding: 3px 8px; white-space: nowrap; z-index: 40; opacity: 0; }
+
+  /* ---------- C: The press ---------- */
+  #c .frame { background: radial-gradient(700px 520px at 78% 40%, #dff0fb 0%, transparent 65%), radial-gradient(520px 420px at 98% 100%, #e9e4fb, transparent 70%), radial-gradient(500px 380px at 52% 110%, #dff5ea, transparent 70%), #fbfcfe; }
+  #c .nav .pill { background: var(--navy); color: #fff; }
+  #c .copy { position: absolute; left: 56px; top: 142px; width: 470px; z-index: 6; }
+  #c .eyebrow { font-size: 12.5px; font-weight: 700; letter-spacing: .1em; color: var(--blue); }
+  #c h3 { margin: 16px 0 18px; font-size: 58px; line-height: 1.02; letter-spacing: -.03em; color: var(--navy); }
+  #c h3 em { font-family: "IBM Plex Serif", serif; font-style: italic; font-weight: 500; color: var(--blue); }
+  #c .sub { color: var(--muted); font-size: 16.5px; line-height: 1.55; margin: 0 0 26px; }
+  #c .ask { background: #fff; border: 1px solid var(--line); box-shadow: 0 16px 36px -18px rgba(0, 34, 68, .35); }
+  #c .ask .go { background: var(--navy); color: #fff; }
+  #c .kinds { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
+  #c .kinds span { font-size: 12.5px; font-weight: 600; color: var(--navy); background: rgba(255, 255, 255, .8); border: 1px solid var(--line); border-radius: 999px; padding: 5px 11px; transition: background .4s, color .4s; }
+  #c .kinds span.on { background: var(--navy); color: #fff; border-color: var(--navy); }
+  #c .bench { position: absolute; left: 600px; top: 120px; width: 540px; height: 470px; }
+  #c .slab { position: absolute; left: 0; right: 0; bottom: 0; height: 84px; border-radius: 18px; background: linear-gradient(180deg, rgba(255, 255, 255, .85), rgba(255, 255, 255, .6)); border: 1px solid rgba(255, 255, 255, .9); box-shadow: 0 30px 50px -24px rgba(0, 34, 68, .45), inset 0 1px 0 #fff; backdrop-filter: blur(14px); z-index: 20; display: flex; align-items: center; gap: 14px; padding: 0 20px; }
+  #c .slab::before { content: ""; position: absolute; left: 24px; right: 24px; top: -1px; height: 2px; border-radius: 2px; background: linear-gradient(90deg, transparent, var(--sky), #7fe0b0, var(--sky), transparent); background-size: 200% 100%; animation: sweep 2.4s linear infinite; }
+  @keyframes sweep { to { background-position: -200% 0; } }
+  #c .slab .logo { width: 44px; height: 44px; border-radius: 12px; background: var(--navy); display: grid; place-items: center; flex: none; }
+  #c .slab .logo img { width: 28px; filter: brightness(0) invert(1); }
+  #c .slab b { display: block; font-size: 14px; color: var(--navy); }
+  #c .slab small { font-family: "IBM Plex Mono", monospace; font-size: 11.5px; color: var(--muted); }
+  #c .slab .bar { margin-left: auto; width: 120px; height: 6px; border-radius: 3px; background: #e3edf5; overflow: hidden; }
+  #c .slab .bar i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, var(--blue), var(--sky)); border-radius: 3px; }
+  #c .slot { position: absolute; transition: transform 1.1s cubic-bezier(.2, .85, .25, 1), opacity .8s; }
+  #c .slot.down { transform: translateY(330px) scale(.92) !important; opacity: 0; }
+
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition: none !important; } }
+</style>
+</head>
+<body>
+<div class="intro">
+  <h1>Hero concepts, round 2: the Knowledge Engine</h1>
+  <p>The engine is the subject; what it makes are <b>products</b>, not one report. Every product shown is one the app makes today: the three planned types (country profile, comparative analysis, thematic brief) and the deliveries (slide deck, Word document, PDF, the canvas as a dashboard, charts and data). All values are invented. Each concept replays from its button.</p>
+</div>
+
+<!-- ================= A ================= -->
+<section class="concept" id="a">
+  <header><span class="tag">CONCEPT A</span><h2>The prism</h2><button onclick="replay('a')">Replay</button></header>
+  <div class="fit"><div class="frame">
+    <div class="nav"><img data-logo alt="" style="filter:brightness(0) invert(1)" />Development Data Workbench<div class="links"><span>Products</span><span>Data</span><span>How it works</span></div><span class="sp"></span><span class="pill">Open the workbench</span></div>
+    <div class="copy">
+      <div class="eyebrow"><i></i>THE KNOWLEDGE ENGINE</div>
+      <h3>One engine. <em>Every</em> development product.</h3>
+      <p class="sub">Open data goes in. Country profiles, briefs, slide decks and dashboards come out, each number checked against its source.</p>
+      <div class="ask"><span class="typed" data-text="A country profile of Kenya for the Board, 2015 to 2023"></span><button class="go">Create ✦</button></div>
+      <div class="made">Built on Data360 · World Development Indicators · your documents</div>
+    </div>
+    <svg class="light" viewBox="0 0 1192 660">
+      <defs>
+        <filter id="soft" x="-20%" y="-50%" width="140%" height="200%"><feGaussianBlur stdDeviation="3" /></filter>
+        <filter id="bloom" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="14" /></filter>
+        <linearGradient id="inGrad" x1="0" x2="1"><stop offset="0" stop-color="#fff" stop-opacity="0" /><stop offset=".5" stop-color="#cde8f8" stop-opacity=".6" /><stop offset="1" stop-color="#fff" /></linearGradient>
+        <linearGradient id="glass" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffffff" stop-opacity=".34" /><stop offset=".5" stop-color="#7fd3f7" stop-opacity=".12" /><stop offset="1" stop-color="#ffffff" stop-opacity=".22" /></linearGradient>
+      </defs>
+      <!-- Data in -->
+      <path id="inPath" d="M478 250 L 652 334" class="beam-in" />
+      <path d="M478 250 L 652 334" class="beam-in core" />
+      <g id="tokens"></g>
+      <!-- Spectrum out: filled in by script -->
+      <g id="wedges"></g>
+      <!-- The prism -->
+      <ellipse cx="690" cy="330" rx="80" ry="80" fill="#7fd3f7" opacity=".25" filter="url(#bloom)" />
+      <polygon points="690,226 780,400 600,400" fill="url(#glass)" stroke="rgba(255,255,255,.75)" stroke-width="1.4" />
+      <polygon points="690,226 720,400 600,400" fill="rgba(255,255,255,.07)" />
+      <line x1="690" y1="226" x2="690" y2="400" stroke="rgba(255,255,255,.25)" />
+      <circle cx="690" cy="340" r="5" fill="#fff" filter="url(#soft)" />
+    </svg>
+    <div class="prism-label" style="top:414px"><b>Knowledge Engine</b><small>plans · fetches · checks · writes</small></div>
+    <div class="outs" id="outs"></div>
+    <span class="illus">ILLUSTRATION</span>
+  </div></div>
+  <div class="notes">
+    <div><b>Idea.</b> The Knowledge Engine as a glass prism. A beam of raw data (indicator codes, countries, years) enters from the left; the engine splits it into a spectrum, and each colour lands as a different product: country profile, thematic brief, comparative analysis, slide deck, dashboard. One input, many products, in a single image.</div>
+    <div><b>Feels like</b> a science-meets-editorial launch page: dark, precise, luminous.<ul><li>The clearest "engine creates products" metaphor</li><li>The spectrum doubles as a colour code for product types</li><li>SVG and CSS only; light to build</li></ul></div>
+  </div>
+</section>
+
+<!-- ================= B ================= -->
+<section class="concept" id="b">
+  <header><span class="tag">CONCEPT B</span><h2>The engine at the centre</h2><button onclick="replay('b')">Replay</button></header>
+  <div class="fit"><div class="frame">
+    <div class="nav"><img data-logo alt="" />Development Data Workbench<div class="links"><span>Products</span><span>Data</span><span>How it works</span></div><span class="sp"></span><span class="pill">Open the workbench</span></div>
+    <div class="head">
+      <span class="eyebrow"><span>New</span>The Knowledge Engine</span>
+      <h3>The engine behind every <em>development product</em></h3>
+      <p class="sub">Ask a question. The Knowledge Engine gathers the data, checks every number, and creates the product you need.</p>
+      <div class="ask"><span class="typed" data-text="Compare inflation in Kenya and Uganda since 2015, as slides"></span><button class="go">Create</button></div>
+    </div>
+    <div class="stage" id="bStage">
+      <div class="orbit"></div>
+      <div class="core">
+        <svg viewBox="0 0 150 150"><circle cx="75" cy="75" r="72" fill="none" stroke="#0071bc" stroke-opacity=".35" stroke-width="1.5" stroke-dasharray="2 7" /></svg>
+        <svg class="r2" viewBox="0 0 150 150"><circle cx="75" cy="75" r="64" fill="none" stroke="#009fda" stroke-width="2" stroke-dasharray="40 26 6 26" stroke-linecap="round" /></svg>
+        <div class="orb"><img data-logo alt="" /></div>
+        <div class="name">KNOWLEDGE ENGINE</div>
+      </div>
+    </div>
+    <span class="illus">ILLUSTRATION</span>
+  </div></div>
+  <div class="notes">
+    <div><b>Idea.</b> A centred headline over the engine itself: a glowing core with turning rings. Data chips drift in from both sides and are drawn into it, and the products it has made circle it on a slow orbit, coming forward and receding in depth. The engine is literally the centre of the page.</div>
+    <div><b>Feels like</b> a modern AI product page, in the light, World Bank blue palette.<ul><li>Engine-first, unmistakably</li><li>Shows the full range of products at once</li><li>Products are small, so less detail per product</li></ul></div>
+  </div>
+</section>
+
+<!-- ================= C ================= -->
+<section class="concept" id="c">
+  <header><span class="tag">CONCEPT C</span><h2>The press</h2><button onclick="replay('c')">Replay</button></header>
+  <div class="fit"><div class="frame">
+    <div class="nav"><img data-logo alt="" />Development Data Workbench<div class="links"><span>Products</span><span>Data</span><span>How it works</span></div><span class="sp"></span><span class="pill">Open the workbench</span></div>
+    <div class="copy">
+      <div class="eyebrow">THE KNOWLEDGE ENGINE</div>
+      <h3>Development data, made into <em>products</em></h3>
+      <p class="sub">Describe what you need. The Knowledge Engine creates it from open data, with every number checked against its source.</p>
+      <div class="ask"><span class="typed" data-text="A thematic brief on access to electricity in South Asia"></span><button class="go">Create</button></div>
+      <div class="kinds" id="kinds"><span>Country profile</span><span>Thematic brief</span><span>Comparative analysis</span><span>Slide deck</span><span>Dashboard</span></div>
+    </div>
+    <div class="bench" id="bench">
+      <div class="slab"><div class="logo"><img data-logo alt="" /></div><div><b>Knowledge Engine</b><small id="status">Ready</small></div><div class="bar"><i id="barFill"></i></div></div>
+    </div>
+    <span class="illus">ILLUSTRATION</span>
+  </div></div>
+  <div class="notes">
+    <div><b>Idea.</b> The engine as a sleek glass workbench at the bottom right. As it works, its status line reads out the real steps (reading indicators, checking values, laying out pages) and finished products rise out of it and settle into a composed group: a slide deck behind, a brief and a dashboard in front. Every few seconds the set sinks and a new set rises, and the matching product chip on the left lights up.</div>
+    <div><b>Feels like</b> a product showroom: light, crafted, calm.<ul><li>Products are large enough to admire</li><li>The status line explains what the engine does</li><li>Closest to today's light look</li></ul></div>
+  </div>
+</section>
+<div style="height:60px"></div>
+
+<script>
+  // ---- Product miniatures. Each returns HTML for a product of the given size. ----
+  const CHART = (w, h, c = "#0071bc", k = 0) => `<svg width="${w}" height="${h}" viewBox="0 0 100 40" preserveAspectRatio="none"><path d="M0 34 C 18 ${30 - k}, 30 26, 46 ${20 + k} S 78 10, 100 ${6 + k}" fill="none" stroke="${c}" stroke-width="2.2" vector-effect="non-scaling-stroke"/></svg>`;
+  const BARS = (n, c = "#cde8f8", c2 = "#0071bc") => `<div style="display:flex;align-items:flex-end;gap:3px;height:100%">${Array.from({ length: n }, (_, i) => `<i style="flex:1;height:${30 + ((i * 37) % 60)}%;background:${i === n - 2 ? c2 : c};border-radius:2px 2px 0 0"></i>`).join("")}</div>`;
+  const P = {
+    profile: (w = 150, h = 196, label = true) => `<div class="prod" style="width:${w}px;height:${h}px;padding:12px"><div style="height:5px;width:36px;border-radius:3px;background:linear-gradient(90deg,#000 33%,#bb0000 33% 66%,#006600 66%)"></div><div class="serif" style="font-size:${w / 11}px;font-weight:600;color:#002244;margin:7px 0 2px;line-height:1.15">Kenya at a glance</div><div style="font-size:8px;color:#5a6b7d">Country profile · 2015 to 2023</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:9px"><div class="kp">6.6%<span class="tick">✓</span><small>Inflation, 2023</small></div><div class="kp">2.1k<span class="tick">✓</span><small>GDP per person</small></div></div><div style="margin-top:8px">${CHART(w - 24, h * 0.17)}</div><div class="ln"></div><div class="ln" style="width:80%"></div>${label ? `<div class="lab">COUNTRY PROFILE<span>PDF</span></div>` : ""}</div>`,
+    brief: (w = 150, h = 196, label = true) => `<div class="prod" style="width:${w}px;height:${h}px;padding:12px"><div style="font-size:7.5px;font-weight:700;letter-spacing:.1em;color:#0071bc">THEMATIC BRIEF</div><div class="serif" style="font-size:${w / 12}px;font-weight:600;color:#002244;margin:5px 0 8px;line-height:1.2">Lighting up South Asia</div><div class="ln"></div><div class="ln"></div><div class="ln" style="width:70%"></div><div style="display:flex;gap:8px;margin:9px 0"><div style="flex:1;height:${h * 0.2}px">${BARS(6)}</div><div class="kp" style="font-size:13px">94.6%<small>Nepal, 2023</small></div></div><div class="ln"></div><div class="ln" style="width:85%"></div>${label ? `<div class="lab">THEMATIC BRIEF<span>WORD</span></div>` : ""}</div>`,
+    compare: (w = 150, h = 196, label = true) => `<div class="prod" style="width:${w}px;height:${h}px;padding:12px"><div class="serif" style="font-size:${w / 12}px;font-weight:600;color:#002244;line-height:1.2">Kenya and Uganda, side by side</div><div style="font-size:8px;color:#5a6b7d;margin:3px 0 8px">Comparative analysis · inflation</div><div style="position:relative">${CHART(w - 24, h * 0.24)}<div style="position:absolute;inset:0">${CHART(w - 24, h * 0.24, "#00a0a0", 8)}</div></div><div style="display:flex;gap:10px;margin-top:8px"><div class="kp" style="font-size:13px">6.6%<small>Kenya</small></div><div class="kp" style="font-size:13px">5.4%<small>Uganda</small></div></div><div class="ln"></div>${label ? `<div class="lab">COMPARATIVE ANALYSIS<span>PDF</span></div>` : ""}</div>`,
+    deck: (w = 230, h = 140, label = true) => `<div class="prod" style="width:${w}px;height:${h}px;padding:14px;background:linear-gradient(135deg,#002244,#0a4f8f);color:#fff"><div style="font-size:8px;letter-spacing:.12em;opacity:.7">INFLATION · KENYA AND UGANDA</div><div style="display:flex;gap:14px;margin-top:8px;align-items:flex-end"><div><div style="font-size:${w / 7.5}px;font-weight:700;line-height:1">6.6%<span class="tick">✓</span></div><div style="font-size:8.5px;opacity:.7;margin-top:3px">Kenya, 2023</div></div><div style="flex:1;height:${h * 0.42}px">${BARS(7, "rgba(255,255,255,.25)", "#7fd3f7")}</div></div><div style="display:flex;gap:4px;margin-top:10px">${[1, 2, 3, 4, 5].map((i) => `<i style="flex:1;height:3px;border-radius:2px;background:rgba(255,255,255,${i === 2 ? .9 : .25})"></i>`).join("")}</div>${label ? `<div class="lab" style="background:none;color:#fff">SLIDE DECK<span style="color:rgba(255,255,255,.6)">POWERPOINT</span></div>` : ""}</div>`,
+    dash: (w = 230, h = 150, label = true) => `<div class="prod" style="width:${w}px;height:${h}px;padding:10px;background:#f5f9fc"><div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px">${[["94.6%", "Access"], ["+20", "pts"], ["8/8", "checked"]].map(([a, b]) => `<div style="background:#fff;border:1px solid #dbe6ef;border-radius:5px;padding:5px"><div class="kp" style="font-size:12px">${a}<small>${b}</small></div></div>`).join("")}</div><div style="display:grid;grid-template-columns:1.4fr 1fr;gap:6px;margin-top:6px"><div style="background:#fff;border:1px solid #dbe6ef;border-radius:5px;padding:6px;height:${h * 0.4}px">${CHART(w * 0.5, h * 0.3)}</div><div style="background:#fff;border:1px solid #dbe6ef;border-radius:5px;padding:6px;height:${h * 0.4}px">${BARS(5)}</div></div>${label ? `<div class="lab" style="background:linear-gradient(transparent,#f5f9fc 40%)">DASHBOARD<span>CANVAS</span></div>` : ""}</div>`,
+  };
+  // The World Bank globe, embedded so the page works on its own.
+  document.querySelectorAll("img[data-logo]").forEach((i) => (i.src = "data:image/png;base64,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"));
+
+  // ---- Shared: typing, replay timers, fit-to-width. ----
+  const timers = { list: [] };
+  function typeInto(el, delay, speed = 36) {
+    const text = el.dataset.text; el.textContent = "";
+    [...text].forEach((ch, i) => timers.list.push(setTimeout(() => (el.textContent += ch), delay + i * speed)));
+  }
+  function fit() {
+    document.querySelectorAll(".fit").forEach((box) => {
+      const k = Math.min(1, box.clientWidth / 1192);
+      box.firstElementChild.style.transform = `scale(${k})`;
+      box.style.height = 660 * k + "px";
+    });
+  }
+  addEventListener("resize", fit);
+
+  // ---- A: the prism ----
+  const SPECTRUM = [
+    { c: "#7fd3f7", name: "Country profile", meta: "PDF · 6 pages", p: "profile" },
+    { c: "#5fe0a8", name: "Thematic brief", meta: "Word · 2 pages", p: "brief" },
+    { c: "#ffd27a", name: "Comparative analysis", meta: "PDF · 4 pages", p: "compare" },
+    { c: "#c3b2ff", name: "Slide deck", meta: "PowerPoint · 12 slides", p: "deck" },
+    { c: "#ff9fb6", name: "Dashboard", meta: "Live canvas · 9 widgets", p: "dash" },
+  ];
+  function buildA() {
+    const wedges = document.getElementById("wedges"), outs = document.getElementById("outs");
+    // Exit point on the prism's right face, and the card rows' centres.
+    const ex = 735, ey = 322, rows = [134, 236, 338, 440, 542];
+    wedges.innerHTML = SPECTRUM.map((s, i) => {
+      const y = rows[i];
+      return `<g class="wedge" style="animation-delay:${0.5 + i * 0.18}s">
+        <polygon points="${ex},${ey - 3} ${ex},${ey + 3} 900,${y + 20} 900,${y - 20}" fill="${s.c}" opacity=".16" />
+        <path d="M${ex} ${ey} L 900 ${y}" stroke="${s.c}" stroke-width="1.4" opacity=".9" />
+        <path class="flow" d="M${ex} ${ey} L 900 ${y}" stroke="${s.c}" style="animation-delay:${-i * 0.3}s" />
+      </g>`;
+    }).join("");
+    outs.innerHTML = SPECTRUM.map((s, i) => {
+      const big = P[s.p](s.p === "deck" || s.p === "dash" ? 230 : 150, s.p === "deck" ? 140 : s.p === "dash" ? 150 : 196, false);
+      const k = 74 / (s.p === "deck" || s.p === "dash" ? 230 : 150);
+      return `<div class="out" style="animation-delay:${0.8 + i * 0.18}s"><span class="sw" style="background:${s.c}"></span><div class="mini" style="overflow:hidden;position:relative;background:#fff"><div style="transform:scale(${k});transform-origin:0 0;position:absolute">${big}</div></div><div><b>${s.name}</b><small>${s.meta}</small></div></div>`;
+    }).join("");
+    // Data tokens travelling up the incoming beam.
+    const toks = ["NY.GDP.PCAP.CD", "KEN", "2015–2023", "FP.CPI.TOTL", "UGA", "EG.ELC.ACCS.ZS", "your_brief.pdf", "NPL"];
+    document.getElementById("tokens").innerHTML = toks.map((t, i) => `<text class="token" text-anchor="middle"><textPath href="#inPath" startOffset="0%">${t}<animate attributeName="startOffset" from="-10%" to="105%" dur="6s" begin="${-i * 0.75}s" repeatCount="indefinite"/></textPath></text>`).join("");
+  }
+
+  // ---- B: the engine with orbiting products ----
+  let bRaf, bT0;
+  function buildB() {
+    const st = document.getElementById("bStage");
+    st.querySelectorAll(".card,.chip").forEach((e) => e.remove());
+    const kinds = ["profile", "deck", "brief", "dash", "compare", "deck"];
+    const cards = kinds.map((k, i) => {
+      const d = document.createElement("div"); d.className = "card";
+      d.innerHTML = k === "deck" || k === "dash" ? P[k](172, k === "deck" ? 104 : 112) : P[k](106, 138, false);
+      st.appendChild(d); return { d, k, a: (i / kinds.length) * Math.PI * 2 };
+    });
+    const chipText = ["NY.GDP.PCAP.CD", "Kenya", "2015–2023", "FP.CPI.TOTL", "Uganda", "your_note.pdf", "EG.ELC.ACCS.ZS", "Nepal"];
+    const chips = chipText.map((t, i) => { const c = document.createElement("span"); c.className = "chip"; c.textContent = t; st.appendChild(c); return { c, side: i % 2 ? 1 : -1, y: 70 + ((i * 47) % 180), off: i * 0.13 }; });
+    cancelAnimationFrame(bRaf); bT0 = performance.now();
+    const cx = 596, cy = 158, ax = 470, ay = 80;
+    const tick = (now) => {
+      const t = (now - bT0) / 1000;
+      cards.forEach(({ d, a }) => {
+        const ang = a + t * 0.16, x = cx + Math.cos(ang) * ax, y = cy + Math.sin(ang) * ay, depth = (Math.sin(ang) + 1) / 2;
+        const s = 0.6 + depth * 0.45, w = d.firstElementChild.offsetWidth, h = d.firstElementChild.offsetHeight;
+        d.style.transform = `translate(${x - w / 2}px, ${y - h / 2}px) scale(${s})`;
+        d.style.zIndex = depth > 0.5 ? 60 + Math.round(depth * 10) : 10 + Math.round(depth * 10);
+        d.style.opacity = 0.45 + depth * 0.55;
+        d.style.filter = depth < 0.35 ? `blur(${(0.35 - depth) * 4}px)` : "none";
+      });
+      chips.forEach(({ c, side, y, off }) => {
+        const p = ((t * 0.18 + off) % 1);
+        const x0 = side < 0 ? 20 : 1110, x = x0 + (cx - x0) * p, yy = y + (cy - y) * p;
+        c.style.transform = `translate(${x - c.offsetWidth / 2}px, ${yy}px) scale(${1 - p * 0.6})`;
+        c.style.opacity = p < 0.12 ? p / 0.12 : p > 0.8 ? (1 - p) / 0.2 : 1;
+      });
+      bRaf = requestAnimationFrame(tick);
+    };
+    bRaf = requestAnimationFrame(tick);
+  }
+
+  // ---- C: the press ----
+  const SETS = [
+    { kind: 1, status: ["Reading 4 indicators for 3 economies…", "Checking 112 values against Data360…", "Writing the brief…", "Ready: thematic brief"], items: [["deck", 250, 152, 150, 40, -4], ["brief", 170, 222, 40, 120, -7], ["dash", 236, 154, 280, 196, 5]] },
+    { kind: 0, status: ["Reading 9 indicators for Kenya…", "Checking 86 values against Data360…", "Laying out 6 pages…", "Ready: country profile"], items: [["dash", 250, 162, 240, 30, 5], ["profile", 176, 230, 60, 110, -6], ["deck", 232, 142, 270, 210, 3]] },
+    { kind: 3, status: ["Reading inflation for Kenya and Uganda…", "Checking 64 values against Data360…", "Designing 12 slides…", "Ready: slide deck"], items: [["compare", 170, 222, 40, 60, -7], ["deck", 270, 164, 190, 110, 2], ["brief", 160, 210, 380, 150, 7]] },
+  ];
+  let cTimer, cIndex = 0;
+  function showSet(i) {
+    const bench = document.getElementById("bench"), set = SETS[i % SETS.length];
+    bench.querySelectorAll(".slot").forEach((s) => { s.classList.add("down"); setTimeout(() => s.remove(), 1100); });
+    document.querySelectorAll("#kinds span").forEach((s, j) => s.classList.toggle("on", j === set.kind));
+    const status = document.getElementById("status"), fill = document.getElementById("barFill");
+    fill.style.transition = "none"; fill.style.width = "0"; void fill.offsetWidth;
+    fill.style.transition = "width 2.6s ease"; fill.style.width = "100%";
+    set.status.forEach((s, j) => timers.list.push(setTimeout(() => (status.textContent = s), j * 750)));
+    timers.list.push(setTimeout(() => {
+      set.items.forEach(([k, w, h, x, y, r], j) => {
+        const s = document.createElement("div"); s.className = "slot down";
+        s.style.left = x + "px"; s.style.top = y + "px"; s.style.zIndex = 10 - j + (k === "deck" && j === 0 ? -5 : 0);
+        s.innerHTML = P[k](w, h); s.style.transform = `rotate(${r}deg)`;
+        bench.appendChild(s);
+        timers.list.push(setTimeout(() => { s.classList.remove("down"); }, 80 + j * 260));
+      });
+    }, 2400));
+  }
+
+  function replay(id) {
+    timers.list.forEach(clearTimeout); timers.list = [];
+    const root = document.getElementById(id);
+    root.classList.remove("play"); void root.offsetWidth; root.classList.add("play");
+    typeInto(root.querySelector(".typed"), 300);
+    if (id === "a") buildA();
+    if (id === "b") buildB();
+    if (id === "c") { clearInterval(cTimer); cIndex = 0; showSet(cIndex); cTimer = setInterval(() => showSet(++cIndex), 7200); }
+  }
+
+  fit();
+  const io = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting && !e.target.dataset.seen) { e.target.dataset.seen = 1; replay(e.target.id); } }), { threshold: 0.3 });
+  ["a", "b", "c"].forEach((id) => io.observe(document.getElementById(id)));
+</script>
+</body>
+</html>
