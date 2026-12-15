@@ -6,10 +6,10 @@ from urllib.parse import quote
 from fastapi import APIRouter, Request, Response
 from sqlalchemy import select
 
-from app import catalog, checks, db, files, model, queue, suggest, usage, versions
+from app import catalog, checks, db, files, model, plan, queue, suggest, usage, versions
 from app.auth import Caller
 from app.errors import Problem, invalid
-from app.schemas import (CreateReport, ExportAccepted, Intake, JobAccepted, OutlineEdit, Report, ReportSummary,
+from app.schemas import (CreateReport, ExportAccepted, Intake, JobAccepted, OutlineEdit, Report, ReportSummary, StudioContent,
                          Suggestion, Version)
 
 router = APIRouter()
@@ -21,7 +21,7 @@ def not_in_the_catalog(intake: Intake) -> list[dict]:
     kind = next((t for t in catalog.REPORT_TYPES if t.id == intake.report_type and t.enabled), None)
     if kind is None:
         errors.append({"field": "intake.report_type", "message": "This report type is not available."})
-    elif len(intake.economies) < kind.min_economies:
+    elif len(intake.economies) < kind.min_economies and (kind.id != "scratch" or intake.indicators):
         errors.append({"field": "intake.economies",
                        "message": f"This report type needs at least {kind.min_economies} economies."})
     on = {source.id for source in catalog.SOURCES if source.enabled}
@@ -98,6 +98,27 @@ def read_report(id: str, user: Caller, session: db.Db) -> Report:
     return own_report(session, user, id)
 
 
+@router.post("/reports/blank", status_code=201)
+def blank_report(user: Caller, session: db.Db, empty_canvas: bool = False) -> Report:
+    """Start an editable page without a source query or an outline job."""
+    now, persona = db.now(), catalog.PERSONAS[0]
+    title = "Untitled report"
+    intake = Intake(request=title, report_type="scratch", persona={"id": persona.id, "version": persona.version},
+                    audience="", tone="", length="", economies=[], indicators=[],
+                    period={"from": now.year, "to": now.year})
+    report = db.Report(id=db.new_id("rep"), owner_id=user.id, owner_name=user.name, title=title, status="draft",
+                       created_at=now, updated_at=now, intake=intake.model_dump(by_alias=True))
+    report.pages.append(db.Page(id=db.new_id("pg"), title="Page 1", position=0, columns=2))
+    if not empty_canvas:
+        section = plan.widget("studio", "Section 1", "full", None)
+        section.state, section.position, section.verified = "draft", 0, {"n": 0, "m": 0}
+        section.content = StudioContent(kind="container").model_dump()
+        report.pages[0].widgets.append(section)
+    session.add(report)
+    session.commit()
+    return report
+
+
 @router.get("/reports/{id}/versions")
 def list_versions(id: str, user: Caller, session: db.Db) -> list[Version]:
     return own_report(session, user, id).versions
@@ -108,7 +129,7 @@ def finalise(id: str, user: Caller, session: db.Db) -> Version:
     """Closes the report: a version that never changes, and no more edits."""
     report = own_report(session, user, id)
     widgets = [widget for page in report.pages for widget in page.widgets]
-    if report.status != "draft" or any(widget.state == "generating" or widget.proposal for widget in widgets):
+    if report.status != "draft" or any(widget.state in ("planned", "generating") or widget.proposal for widget in widgets):
         raise Problem(409, "wrong-state", "The report cannot be finalised now",
                       f"The report is in status {report.status}. A draft is finalised when no job runs on a widget "
                       "and no proposal waits for an answer.")
@@ -118,6 +139,10 @@ def finalise(id: str, user: Caller, session: db.Db) -> Version:
     report.status, report.updated_at = "finalised", db.now()
     version = versions.create(report, "finalised")
     checks.run(version)
+    versions.save_document(session, report)
+    if catalog.CHECKS.enforce and version.checks["decision"] == "fail":
+        raise Problem(409, "checks-blocking", "The checks stop publication of this version",
+                      "Resolve the blocking report checks before publishing.")
     session.commit()
     return version
 
@@ -138,6 +163,15 @@ def start_export(id: str, request: Request, user: Caller, session: db.Db) -> Exp
     export.name = f"{export.id}.pdf"
     session.add(export)
     return {"export_id": export.id, **start_job(session, request, report, "export", 1, report.status, export=export)}
+
+
+@router.get("/versions/{id}/evidence-links")
+def export_evidence_links(id: str, user: Caller, session: db.Db) -> dict:
+    version = session.get(db.Version, id)
+    if version is None:
+        raise Problem(404, "not-found", "Version not found", "No version has this ID.")
+    own_report(session, user, version.report_id)
+    return versions.evidence_links(version)
 
 
 @router.get("/exports/{id}/download")
@@ -165,10 +199,13 @@ def start_plan_job(id: str, request: Request, user: Caller, session: db.Db) -> J
 @router.post("/reports/{id}/generate", status_code=202)
 def start_generate_job(id: str, request: Request, user: Caller, session: db.Db) -> JobAccepted:
     report = own_report(session, user, id)
-    if report.status != "outline":
+    if report.status not in ("outline", "draft"):
         raise Problem(409, "wrong-state", "The report cannot be generated now",
-                      f"The report is in status {report.status}. Generating starts from outline.")
-    total = sum(len(page.widgets) for page in report.pages)
+                      f"The report is in status {report.status}. Generation starts from an outline or a draft.")
+    total = sum(widget.state in ("planned", "failed") and widget.type != "studio"
+                for page in report.pages for widget in page.widgets)
+    if any(widget.state == "generating" for page in report.pages for widget in page.widgets):
+        raise Problem(409, "wrong-state", "A widget job is running", "Wait for it to finish before generating the report.")
     return start_job(session, request, report, "generate", total, "generating")
 
 

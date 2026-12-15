@@ -91,7 +91,8 @@ class Report(Base):
         """Each claim in short, enough to label a number without another call."""
         return {row.id: {"id": row.id, "value": claim["value"], "unit": claim["unit"]["name"],
                          "indicator": claim["indicator"]["name"], "economy": claim["economy"]["name"],
-                         "period": claim["period"], "source": claim["source"]["name"]}
+                         "period": claim["period"], "source": claim["source"]["name"],
+                         "dataset": claim["database"]["name"], "evidence_url": claim.get("evidence_url")}
                 for row in self.claim_rows for claim in [row.data]}
 
     @property
@@ -108,6 +109,20 @@ class Page(Base):
     title: Mapped[str] = mapped_column(String(200))
     columns: Mapped[int]
     widgets: Mapped[list["Widget"]] = relationship(order_by="Widget.position", cascade="all, delete-orphan")
+
+    @property
+    def sections(self):
+        from app.report_layout import sections
+
+        return sections(self)
+
+
+class ReportDocument(Base):
+    """The latest saved report JSON. Published JSON belongs in the immutable versions table."""
+    __tablename__ = "report_documents"
+
+    report_id: Mapped[str] = mapped_column(ForeignKey("reports.id", ondelete="CASCADE"), primary_key=True)
+    document: Mapped[dict] = mapped_column(JSON)
 
 
 class Widget(Base):
@@ -299,6 +314,14 @@ class Job(Base):
     @property
     def progress(self):
         return {"done": self.done, "total": self.total}
+
+    @property
+    def published_version_id(self):
+        if self.status == "succeeded" and self.kind == "refresh":
+            from app.published import version_id
+
+            return version_id(self.id)
+        return None
 
     @property
     def widgets(self):

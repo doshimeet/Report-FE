@@ -81,9 +81,17 @@ def no_missing_values(report, claims):
 
 def charts_labelled(report, claims):
     for widget in on_show(report):
+        if widget["type"] != "chart":
+            continue
         content = widget["content"]
-        if widget["type"] == "chart" and not (content["x"].get("title") and content["y"].get("title")
-                                              and content["y"].get("unit")):
+        mode = content.get("chart_type")
+        x, y = content.get("x", {}), content.get("y", {})
+        labelled = y.get("title") and y.get("unit")
+        if mode in ("map", "pie"):
+            labelled = labelled and all(item.get("name") and item.get("period") for item in content.get("items", []))
+        else:
+            labelled = labelled and x.get("title") and (mode != "scatter" or x.get("unit"))
+        if not labelled:
             yield {"widget_id": widget["id"], "message": f"The chart \"{widget['title']}\" lacks an axis title or a unit."}
 
 
