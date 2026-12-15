@@ -4,6 +4,7 @@ from pathlib import Path
 from azure.core.exceptions import ResourceExistsError
 from azure.storage.blob import BlobServiceClient
 
+from app import db
 from app.settings import settings
 
 CONTAINER = "exports"
@@ -24,7 +25,10 @@ def container():
 
 
 def put(name: str, data: bytes) -> None:
-    if (local := folder()) is not None:
+    if settings.files_connection == "database":
+        with db.open_session.begin() as session:
+            session.merge(db.ExportFile(name=name, data=data))
+    elif (local := folder()) is not None:
         local.mkdir(parents=True, exist_ok=True)
         (local / name).write_bytes(data)
     else:
@@ -32,6 +36,12 @@ def put(name: str, data: bytes) -> None:
 
 
 def get(name: str) -> bytes:
+    if settings.files_connection == "database":
+        with db.open_session() as session:
+            file = session.get(db.ExportFile, name)
+            if file is None:
+                raise FileNotFoundError(name)
+            return file.data
     if (local := folder()) is not None:
         return (local / name).read_bytes()
     return container().download_blob(name).readall()

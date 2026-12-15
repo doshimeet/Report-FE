@@ -10,9 +10,9 @@ class Settings(BaseSettings):
     auth_mode: Literal["dev", "entra"]
     cors_origins: list[str]
     database_url: str
-    # A Service Bus connection string, "local" (the jobs wait in the database and one worker reads them: no container needed) or "memory" (tests).
+    # A Service Bus connection string, "local", "vercel", or "memory" for tests.
     queue_connection: str
-    # Where exported files go: a Blob Storage connection string, or folder:<path> for a folder on this machine.
+    # Where exports go: "database", a Blob Storage connection string or folder:<path>.
     files_connection: str
     # The three below may be empty. Without an address no model is called and the template writes.
     model_url: str
@@ -25,9 +25,11 @@ class Settings(BaseSettings):
 def load() -> Settings:
     # APP_ENV picks the file: .env.local on a laptop, .env.azure in Azure. An environment variable wins over the file.
     env_file = f".env.{os.getenv('APP_ENV', 'local')}"
-    if os.getenv("ATLAS_LOCAL_STACK") == "1":
-        return Settings(_env_file=(".env.example", env_file))
-    return Settings(_env_file=env_file)
+    files = (".env.example", env_file) if os.getenv("ATLAS_LOCAL_STACK") == "1" else env_file
+    config = Settings(_env_file=files)
+    if os.getenv("VERCEL") == "1" and config.auth_mode == "dev":
+        raise RuntimeError("The local development identity is unavailable on Vercel.")
+    return config
 
 
 settings = load()

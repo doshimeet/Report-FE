@@ -4,7 +4,7 @@ import time
 from fastapi import APIRouter
 from fastapi.responses import StreamingResponse
 
-from app import db
+from app import db, queue
 from app.auth import Caller
 from app.errors import Problem
 from app.schemas import Job
@@ -20,6 +20,8 @@ def own_job(session, user, id: str) -> db.Job:
     job = session.get(db.Job, id)
     if job is None or job.owner_id != user.id:
         raise Problem(404, "not-found", "Job not found", "No job has this ID.")
+    if queue.hosted() and not job.sent and job.status == "queued":
+        queue.dispatch(session, job)
     return job
 
 

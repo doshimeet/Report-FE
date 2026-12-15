@@ -35,8 +35,7 @@ if unknown := [rule.id for rule in catalog.CHECKS.rules if rule.id not in checks
     raise SystemExit(f"config/checks.json names rules that do not exist: {unknown}")
 
 # Enough while no deployed database holds data. After that, schema changes go through migrations.
-db.check(db.engine)
-db.Base.metadata.create_all(db.engine)
+db.create_tables()
 
 
 @app.get(f"{API}/health", include_in_schema=False)

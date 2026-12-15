@@ -4,13 +4,16 @@ from datetime import UTC, datetime
 from typing import Annotated
 
 from fastapi import Depends
-from sqlalchemy import JSON, ForeignKey, String, create_engine, inspect, update
+from sqlalchemy import JSON, ForeignKey, LargeBinary, String, create_engine, inspect, make_url, text, update
 from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column, relationship, sessionmaker
 
 from app.settings import settings
 
 # A connection the database closed while it sat idle is replaced before use.
-engine = create_engine(settings.database_url, pool_pre_ping=True)
+database_url = make_url(settings.database_url)
+if database_url.drivername in ("postgres", "postgresql"):
+    database_url = database_url.set(drivername="postgresql+psycopg")
+engine = create_engine(database_url, pool_pre_ping=True)
 # Changes reach the database once, at commit, so one request adds exactly one to a report's row_version.
 open_session = sessionmaker(engine, autoflush=False)
 
@@ -32,9 +35,9 @@ def session():
 Db = Annotated[Session, Depends(session)]
 
 
-def check(engine) -> None:
+def check(bind) -> None:
     """Stops the start when a table was made by older code. Tables are created at start and never altered."""
-    found = inspect(engine)
+    found = inspect(bind)
     for table in Base.metadata.sorted_tables:
         if found.has_table(table.name):
             missing = {column.name for column in table.columns} - {column["name"] for column in found.get_columns(table.name)}
@@ -45,6 +48,21 @@ def check(engine) -> None:
 
 class Base(DeclarativeBase):
     pass
+
+
+def create_tables() -> None:
+    with engine.begin() as connection:
+        if engine.dialect.name == "postgresql":
+            connection.execute(text("SELECT pg_advisory_xact_lock(712684, 1)"))
+        check(connection)
+        Base.metadata.create_all(connection)
+
+
+class ExportFile(Base):
+    __tablename__ = "export_files"
+
+    name: Mapped[str] = mapped_column(String(255), primary_key=True)
+    data: Mapped[bytes] = mapped_column(LargeBinary)
 
 
 def touch(session, report: "Report", **changed) -> None:

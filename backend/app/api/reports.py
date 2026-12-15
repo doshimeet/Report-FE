@@ -1,6 +1,4 @@
 """Reports: create one from an intake, list the caller's own, read one, and plan and edit its outline."""
-import logging
-
 from urllib.parse import quote
 
 from fastapi import APIRouter, Request, Response
@@ -14,7 +12,6 @@ from app.schemas import (CreateReport, ExportAccepted, Intake, JobAccepted, Outl
                          Suggestion, Version)
 
 router = APIRouter()
-log = logging.getLogger(__name__)
 
 
 def not_in_the_catalog(intake: Intake) -> list[dict]:
@@ -63,15 +60,7 @@ def start_job(session, request: Request, report: db.Report, kind: str, total: in
     report.status, report.updated_at = status, now
     # Stored before the message is sent, so the worker always finds the job it is told about.
     session.commit()
-    try:
-        queue.send(kind, job.id)
-        job.sent = True
-        session.commit()
-    except Exception as error:
-        # The job stays stored as not sent. The worker sends its message once the queue answers again.
-        session.rollback()
-        log.warning("job %s waits: the queue at %s cannot be used: %s", job.id, queue.address(),
-                    " ".join(str(error).split()))
+    queue.dispatch(session, job)
     return {"job_id": job.id}
 
 

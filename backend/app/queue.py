@@ -1,4 +1,5 @@
 """The job queues, one per kind of job. The API puts a job ID on one and the worker takes one at a time."""
+import logging
 import threading
 from collections import deque
 from datetime import timedelta
@@ -13,6 +14,7 @@ from app.settings import settings
 QUEUES = {"plan": "plan-jobs", "generate": "generate-jobs", "assist": "generate-jobs", "suggest": "generate-jobs",
           "refresh": "generate-jobs", "export": "export-jobs"}
 NAMES = tuple(dict.fromkeys(QUEUES.values()))
+log = logging.getLogger(__name__)
 pending: deque[str] = deque()
 senders = {}
 lock = threading.Lock()
@@ -24,10 +26,16 @@ def local() -> bool:
     return settings.queue_connection == "local"
 
 
+def hosted() -> bool:
+    return settings.queue_connection == "vercel"
+
+
 def address() -> str:
     """Where the queue is, without its key."""
     if local():
         return "the database (QUEUE_CONNECTION=local)"
+    if hosted():
+        return "Vercel Queues"
     parts = settings.queue_connection.split(";")
     return next((part.removeprefix("Endpoint=") for part in parts if part.startswith("Endpoint=")), "QUEUE_CONNECTION")
 
@@ -38,6 +46,11 @@ def send(kind: str, job_id: str) -> None:
     if settings.queue_connection == "memory":
         pending.append(job_id)
         return
+    if hosted():
+        from app.vercel_jobs import publish
+
+        publish(job_id)
+        return
     name = QUEUES[kind]
     # One sender per queue for the process, opened on first use. Opening one takes about a second, and it is not thread-safe.
     with lock:
@@ -47,6 +60,17 @@ def send(kind: str, job_id: str) -> None:
             senders[name] = client.get_queue_sender(name)
         # The job ID is the message ID too, so a queue with duplicate detection drops a message that is sent twice.
         senders[name].send_messages(ServiceBusMessage(job_id, message_id=job_id))
+
+
+def dispatch(session, job: db.Job) -> None:
+    """The job is committed before dispatch so a consumer can load it."""
+    try:
+        send(job.kind, job.id)
+        job.sent = True
+        session.commit()
+    except Exception as error:
+        session.rollback()
+        log.warning("job %s could not reach %s (%s)", job.id, address(), type(error).__name__)
 
 
 def send_waiting(session, older_than: float = 0) -> None:
