@@ -3,7 +3,6 @@ import { useRouter } from "next/router";
 import { useEffect } from "react";
 
 import { GuidedScreen } from "@/atlas/features/guided/GuidedScreen";
-import { messages } from "@/atlas/platform/messages";
 import { ROUTES } from "@/atlas/platform/routes";
 import { useIsSignedIn, useSessionResolved } from "@/atlas/state/session-store";
 
@@ -19,7 +18,7 @@ export default function GuidedPage() {
   return (
     <>
       <Head>
-        <title>{messages.guidedFlow.pageTitle}</title>
+        <title>Create a report | Knowledge Engine</title>
       </Head>
       {signedIn ? <GuidedScreen /> : null}
     </>

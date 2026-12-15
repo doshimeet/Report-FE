@@ -8,7 +8,7 @@ import { ROUTES } from "@/atlas/platform/routes";
 export default function StartPage() {
   const router = useRouter();
   useEffect(() => {
-    void router.replace(ROUTES.workspace);
+    void router.replace(ROUTES.guided);
   }, [router]);
   return null;
 }

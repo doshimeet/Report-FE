@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 
 import styles from "./hero.module.css";
 import { ROUTES } from "@/atlas/platform/routes";
+import { LIVE } from "@/atlas/live/mode";
 
 const m = messages.landing.search;
 
@@ -25,8 +26,11 @@ export function HeroSearch() {
     event.preventDefault();
     const text = query.trim();
     if (!text) return;
-    startFromSearch(text);
-    void router.push(ROUTES.workspace);
+    if (LIVE) void router.push({ pathname: ROUTES.guided, query: { request: text } });
+    else {
+      startFromSearch(text);
+      void router.push(ROUTES.workspace);
+    }
   }
 
   return (
