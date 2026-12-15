@@ -26,7 +26,7 @@ const FOCUS =
 export function StartChoiceScreen() {
   return (
     // No sidebar on the start choice (owner request 2026-12-14): only the two ways in.
-    <AppShell bar={<UserAvatar />} sidebar={false}>
+    <AppShell bar={<UserAvatar />}>
       <main
         id="main"
         className="flex min-h-0 flex-1 flex-col overflow-y-auto px-4 py-10"

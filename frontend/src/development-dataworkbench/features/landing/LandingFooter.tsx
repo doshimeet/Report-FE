@@ -7,7 +7,7 @@ import { Reveal } from "@/development-dataworkbench/features/shell/Reveal";
 const m = messages.landing.footer;
 
 const LINKS = [
-  { href: ROUTES.start, label: messages.shell.navReportGenerator },
+  { href: ROUTES.chat, label: messages.shell.navReportGenerator },
   { href: ROUTES.reports, label: messages.shell.navReports },
   { href: ROUTES.guided, label: messages.guidedFlow.homeTitle },
 ] as const;

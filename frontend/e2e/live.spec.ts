@@ -97,6 +97,63 @@ test("L5 New chat starts a chat of its own, not one whose messages are not read 
   await expect(page.getByText("Response ready.")).toBeAttached();
 });
 
+test("L10 the message box stays in place while the first answer is prepared, then drops to the bottom", async ({ page }) => {
+  // The answer's stream is held back until the waiting state has been looked at.
+  let release = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await page.route("**/messages/*/events", async (route) => {
+    await held;
+    await route.continue();
+  });
+  await page.goto("/chat");
+  const box = page.getByRole("textbox", { name: "Message" });
+  const top = async () => (await box.boundingBox())!.y;
+  await expect(page.getByText("Which data would you like to explore?")).toBeVisible();
+  const start = await top();
+  await box.fill("Inflation in Kenya and Uganda, 2019 to 2021");
+  await box.press("Enter");
+  const waiting = page.getByText("Preparing a response…");
+  await expect(waiting).toBeVisible();
+  expect(Math.abs((await top()) - start)).toBeLessThan(2);
+  // The starting points are gone, though their place is kept.
+  await expect(page.getByText("Compare economies")).toBeHidden();
+  const line = (await waiting.boundingBox())!;
+  expect(start - (line.y + line.height)).toBeLessThan(80);
+  if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT });
+  release();
+  await expect(page.getByText("Response ready.")).toBeAttached();
+  expect(await top()).toBeGreaterThan(start + 100);
+});
+
+test("L11 the chats sidebar stays open from chat to chat, and has its own close button", async ({ page }) => {
+  await page.goto("/chat");
+  const rail = page.getByRole("button", { name: "Chats", exact: true });
+  await rail.click();
+  const panel = page.getByRole("region", { name: "Chats" });
+  const rows = panel.getByRole("listitem");
+  await expect(rows.nth(2)).toBeVisible();
+  for (const index of [1, 2]) {
+    await rows.nth(index).getByRole("button").first().click();
+    await expect(panel).toBeVisible();
+  }
+  await panel.getByRole("button", { name: "Close Chats" }).click();
+  await expect(panel).toHaveCount(0);
+  await expect(rail).toBeFocused();
+});
+
+test("L9 the top bar's Workspace opens the chat, and from the chat the canvas", async ({ page }) => {
+  await page.goto("/reports");
+  const nav = page.getByRole("navigation", { name: "Main" });
+  await expect(nav.getByRole("link")).toHaveText(["Reports", "Guided report", "Workspace"]);
+  await expect(page.getByRole("button", { name: "Menu", exact: true })).toHaveCount(0);
+  await nav.getByRole("link", { name: "Workspace" }).click();
+  await expect(page).toHaveURL(/\/chat/);
+  await nav.getByRole("link", { name: "Workspace" }).click();
+  await expect(page).toHaveURL(/\/workspace/);
+  await page.getByRole("link", { name: "Chat", exact: true }).click();
+  await expect(page).toHaveURL(/\/chat/);
+});
+
 // The designs the Add widget menu offers with the API on: all but rich text, whose formatting the API does not keep.
 const LIVE_MENU = ["Text", "Key figure", "Stats card", "Bar chart", "Line chart", "Area chart", "Scatter plot", "Pie chart", "Table", "Country map", "Image"];
 
@@ -115,8 +172,14 @@ async function guidedReport(page: import("@playwright/test").Page, { freeform = 
   await next.click();
   await expect(page.getByText("Found in your request: Kenya.")).toBeVisible();
   await expect(page.getByRole("button", { name: "Remove Kenya" })).toBeVisible();
-  await page.getByRole("combobox", { name: "From" }).selectOption("2021");
-  await page.getByRole("combobox", { name: "To" }).selectOption("2023");
+  // The period is a slider in a small pop-up: arrows move a year, Page Up and Page Down ten.
+  await page.getByRole("button", { name: /^Period:/ }).click();
+  const from = page.getByRole("slider", { name: "Period: from year" });
+  for (const key of ["Home", "PageUp", "PageUp", "PageUp", "ArrowRight"]) await from.press(key);
+  const to = page.getByRole("slider", { name: "Period: to year" });
+  for (const key of ["ArrowLeft", "ArrowLeft"]) await to.press(key);
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("button", { name: "Period: 2021 to 2023" })).toBeVisible();
   // GDP growth is named in the request, so it is chosen too.
   await expect(page.getByText("Found in your request: GDP growth.")).toBeVisible();
   await next.click();

@@ -54,7 +54,8 @@ const TOPICS: readonly { topic: Topic; pattern: RegExp }[] = [
 
 // When the request gives no topic: one or two from each of the widest areas.
 const COMMON = ["GDP growth", "GDP per capita", "Inflation", "Unemployment rate", "Poverty rate", "Life expectancy"];
-const SUGGESTED = 6;
+// A few to start from; the rest are in the list (owner request 2026-12-15).
+const SUGGESTED = 4;
 
 export const INDICATOR_NAMES: readonly string[] = INDICATORS.map((indicator) => indicator.name).sort((a, b) =>
   a.localeCompare(b)
@@ -79,10 +80,16 @@ export function indicatorsIn(text: string): string[] {
   return [...new Set(found.sort((a, b) => a.at - b.at).map((hit) => hit.name))];
 }
 
-/** Indicators to offer for a text: those of the topics it mentions, then the ones its document
- *  names, then the common ones. */
+/** Indicators to offer for a text: the ones it names, those of the topics it mentions, the ones its
+ *  document names, then others on the topics of those named, then the common ones. */
 export function suggestIndicators(text: string, document: string): string[] {
   const topics = TOPICS.filter(({ pattern }) => pattern.test(text)).map(({ topic }) => topic);
-  const onTopic = topics.flatMap((topic) => INDICATORS.filter((i) => i.topic === topic).map((i) => i.name));
-  return [...new Set([...onTopic, ...indicatorsIn(document).slice(0, 3), ...COMMON])].slice(0, SUGGESTED);
+  const on = (wanted: readonly Topic[]) =>
+    wanted.flatMap((topic) => INDICATORS.filter((i) => i.topic === topic).map((i) => i.name));
+  const named = indicatorsIn(text);
+  const related = INDICATORS.filter((i) => named.includes(i.name)).map((i) => i.topic);
+  return [...new Set([...named, ...on(topics), ...indicatorsIn(document).slice(0, 3), ...on(related), ...COMMON])].slice(
+    0,
+    SUGGESTED
+  );
 }

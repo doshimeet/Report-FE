@@ -1,4 +1,4 @@
-import { Minimize2, PanelRight } from "lucide-react";
+import { PanelRight } from "lucide-react";
 import { useState } from "react";
 
 import { UserAvatar } from "@/development-dataworkbench/features/auth/UserAvatar";
@@ -11,7 +11,6 @@ import { Button } from "@/components/ui/button";
 import { ChatPanel, type PanelTab } from "./ChatPanel";
 import { ChatThread } from "./ChatThread";
 import { ReportPane } from "./ReportPane";
-import { useOpenWorkspace } from "./AnswerWidgets";
 import { FOCUS } from "./styles";
 
 const m = messages.chatPage;
@@ -32,14 +31,13 @@ export function ChatScreen() {
   const [notice, setNotice] = useState("");
   const reportOpen = useChatStore((s) => s.reportOpen);
   const { setReportOpen } = useChatStore.getState();
-  const openWorkspace = useOpenWorkspace();
   const hasReport = useReportList().length > 0;
   const showReport = reportOpen && hasReport;
   if (!chat) return null;
 
   return (
-    // No app sidebar in the chat (owner request 2026-12-14): the chat keeps its own rail.
-    <AppShell bar={<UserAvatar />} sidebar={false}>
+    // The way to the canvas is Workspace in the top bar (owner request 2026-12-15).
+    <AppShell bar={<UserAvatar />}>
       <main id="main" className="flex min-h-0 flex-1 flex-col bg-page lg:flex-row">
         <h1 className="sr-only">{m.heading}</h1>
         <div className={`flex justify-end gap-2 px-3 pt-2 lg:hidden ${showReport ? "hidden" : ""}`}>
@@ -55,7 +53,7 @@ export function ChatScreen() {
         </div>
         <aside
           aria-label={m.panelLabel}
-          className={`${panelOpen && !showReport ? "flex" : "hidden lg:flex"} min-h-0 flex-1 flex-col border-e border-line bg-page lg:flex-none`}
+          className={`${panelOpen && !showReport ? "flex" : "hidden lg:flex"} min-h-0 flex-1 flex-col border-e border-line bg-card lg:flex-none`}
         >
           <ChatPanel
             chat={chat}
@@ -69,12 +67,11 @@ export function ChatScreen() {
           />
         </aside>
         <section
-          // The conversation in the workspace's frame on the landing sky with the canvas dots (owner
-          // request 2026-12-11).
-          className={`${panelOpen || showReport ? "hidden lg:flex" : "flex"} workspace-frame chat-stage relative m-2 min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-none border border-line-strong/40`}
+          // One calm background, with no frame, sky or dots (layout B, owner request 2026-12-15).
+          className={`${panelOpen || showReport ? "hidden lg:flex" : "flex"} relative min-h-0 min-w-0 flex-1 flex-col overflow-hidden`}
         >
-          {/* No bar above the conversation (owner request 2026-12-11): the buttons sit in the corner with no
-              background or border. They take their own row, so the conversation never scrolls under them. */}
+          {/* No bar above the conversation (owner request 2026-12-11): the button sits in the corner with no
+              background or border. It takes its own row, so the conversation never scrolls under it. */}
           <div className={`flex shrink-0 flex-wrap justify-end gap-2 px-4 pt-3 ${showReport ? "hidden" : ""}`}>
             {hasReport && !showReport ? (
               <Button
@@ -88,16 +85,6 @@ export function ChatScreen() {
                 {m.report.open}
               </Button>
             ) : null}
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              className={`rounded-full bg-card/90 shadow-sm ${FOCUS}`}
-              onClick={openWorkspace}
-            >
-              <Minimize2 aria-hidden />
-              {m.exitFullScreen}
-            </Button>
           </div>
           <ChatThread
             chat={chat}
@@ -109,7 +96,7 @@ export function ChatScreen() {
               setPanelOpen(true);
             }}
           />
-          <div className="border-t border-border px-3 py-2 text-sm empty:hidden">
+          <div className={undo || notice || liveNotice ? "border-t border-border px-3 py-2 text-sm" : undefined}>
             <p role="status">{undo?.label ?? (notice || liveNotice)}</p>
             {undo || notice || liveNotice ? (
               <div className="flex gap-2">

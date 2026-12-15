@@ -36,18 +36,12 @@ export const messages = {
   shell: {
     logoAlt: "World Bank logo",
     skipToMain: "Skip to main content",
-    menu: "Menu",
-    closeMenu: "Close the menu",
     mainNavLabel: "Main",
-    expandSidebar: "Expand the sidebar",
-    collapseSidebar: "Collapse the sidebar",
-    navHome: "Home",
     navEditor: "Workspace",
     navReportGenerator: "Workspace",
     navReports: "Reports",
     navGuided: "Guided report",
-    navChat: "Chat with the data",
-    sidebarLabel: "Sections",
+    navChat: "Chat",
     disclaimer:
       "Development Data Workbench is an independent demo built on World Bank open data. It is not a World Bank product, and the World Bank has not reviewed or endorsed it.",
   },
@@ -57,8 +51,22 @@ export const messages = {
     navLabel: "Primary",
     heroEyebrow: "Development Data Workbench",
     heroTitle: "The platform behind every development product",
-    // The headline in three parts: the middle words are shown in the accent style (owner request 2026-12-15).
-    heroTitleParts: ["The platform behind every ", "development product", ""] as const,
+    heroOpen: "Open workspace",
+    // The hero's picture, top to bottom (owner's choice 2026-12-15: the glass tower).
+    flow: {
+      description:
+        "Data from around the world goes to a data source, then through the Development Data Workbench, which gathers it, checks it and creates a product: a report, a slide deck, a dashboard, a widget, a template or a structure.",
+      scaleTitle: "People with electricity, 2024",
+      scaleNote: "few to all · World Bank",
+      source: "Data source",
+      workbench: ["Development", "Data Workbench"] as const,
+      jobs: ["Gathers", "Checks", "Creates"] as const,
+      products: { report: "Report", slides: "Slide deck", dashboard: "Dashboard", widget: "Widget", template: "Template", structure: "Structure" },
+      sampleTitle: ["Lighting up", "Bangladesh"] as const,
+      sampleClaim: "of Bangladeshis have electricity",
+      templateSlots: ["Title", "Chart", "Figure", "Text"] as const,
+      structure: ["Lighting up Bangladesh", "Summary", "Progress since 1991", "Access by year", "Sources"] as const,
+    },
     heroLabel: "Evidence-backed reports",
     // The hero's right side (design refresh 2026-12-11): two sample widgets on decorative shapes.
     // Invented values, labelled as sample data (R-37); no verdict, so no badge (R-02).
@@ -100,8 +108,6 @@ export const messages = {
       hint: "Your search starts a new report, with the request filled in.",
     },
     hero: {
-      // The label of the data node above the globe in the hero's 3D scene (owner request 2026-12-15).
-      dataLabel: "Data",
       // Decorative window chrome (aria-hidden), except the sample-data label (R-37).
       chromeUrl: "dataworkbench / workspace",
       sampleData: ILLUSTRATION,
@@ -450,6 +456,8 @@ export const messages = {
     periodTo: "To",
     periodFromLabel: "Period: from year",
     periodToLabel: "Period: to year",
+    periodAny: "Any years",
+    periodClear: "Clear",
     economiesChoose: "Choose economies",
     economiesCount: (n: number) => (n === 1 ? "1 economy" : `${n} economies`),
     economiesSearch: "Search economies",
@@ -497,6 +505,13 @@ export const messages = {
         // With the API on, a report needs at least one: the API plans its widgets from them.
         indicatorsLive: "Which indicators should the report present?",
         indicatorsError: "Choose at least one indicator. The report's widgets are planned from them.",
+        indicatorsMore: "Or search all indicators",
+        indicatorPicker: {
+          choose: "Choose indicators",
+          count: (n: number) => (n === 1 ? "1 indicator" : `${n} indicators`),
+          search: "Search indicators",
+          none: "No indicator matches",
+        },
         indicatorsFound: (names: string) => `Found in your request: ${names}.`,
         sources: "Which sources may be used, and is the report intended for external publication?",
       },
@@ -591,6 +606,23 @@ export const messages = {
     pageTitle: "Guided report · Development Data Workbench",
     eyebrow: "Guided report",
     trackerLabel: "Guided report progress",
+    stepTitle: (n: number, name: string) => `Step ${n}: ${name}`,
+    stepCount: (n: number, total: number) => `${n} of ${total}`,
+    // The panel beside the questions (owner's reference, 2026-12-15).
+    summaryLabel: "Your report so far",
+    summaryTitle: "Building your report",
+    summaryDone: (done: number, total: number) => `${done} of ${total} steps complete`,
+    stillNeeded: "Still needed",
+    needed: {
+      request: "A description of the report",
+      indicators: "At least one indicator",
+      sources: "A data source",
+      template: "A page template, or Freeform",
+    },
+    summaryGroups: [
+      { title: "Request", steps: ["report", "reader", "scope", "sources"] },
+      { title: "Design", steps: ["template", "layout"] },
+    ] as readonly { title: string; steps: readonly string[] }[],
     stepNames: ["Report", "Audience", "Scope", "Sources", "Template", "Layout"] as const,
     steps: {
       report: {
@@ -611,7 +643,7 @@ export const messages = {
       },
       template: {
         title: "Select the page templates",
-        intro: "The suggested templates are based on your answers and are already selected. Their widgets are placed in the report in the order selected.",
+        intro: "Three templates are recommended on the basis of your answers and are already selected. Pages follow the order of selection.",
       },
       layout: {
         title: "Select the page layout",
@@ -622,8 +654,10 @@ export const messages = {
     freeformMeta: "No page templates. The widgets are placed freely on the canvas.",
     freeformGroup: "Or start without templates",
     freeformChosen: "Freeform is chosen, so the report has no page templates and opens on a freeform canvas.",
-    templatesSuggested: "Suggested for your report",
+    templatesSuggested: "Recommended for your report",
     templatesOther: "Other templates",
+    templatesMore: (n: number) => `Show ${n} more templates`,
+    templatesFewer: "Show fewer templates",
     templatesError: "Select at least one page template.",
     templatesChosen: (n: number) => (n === 1 ? "1 template selected" : `${n} templates selected`),
     templateOrder: (n: number) => `No. ${n}`,
@@ -756,7 +790,6 @@ export const messages = {
       jobs: "Your lens, told as the jobs story: jobs are the North Star",
       full: "Every client economy and outcome area, World Bank Group",
     },
-    reportBuilder: "Workspace",
     theme: "Colour theme",
     themes: { ocean: "Ocean (World Bank blue)", forest: "Forest", plum: "Plum" },
     mode: "Light or dark",
@@ -1017,7 +1050,6 @@ export const messages = {
     noDocument: "No document",
     showPanel: "Show panel",
     showChat: "Show chat",
-    exitFullScreen: "Exit full screen",
     panelLabel: "Chat tools",
     tabChats: "Chats",
     tabDocuments: "Documents",
@@ -1031,6 +1063,7 @@ export const messages = {
     recent: "Recent",
     archived: "Archived",
     noMatches: "Nothing matches your search.",
+    closePanel: (name: string) => `Close ${name}`,
     messageCount: (n: number) => (n === 1 ? "1 message" : `${n} messages`),
     rename: "Rename",
     renameLabel: "Chat title",
@@ -1049,14 +1082,10 @@ export const messages = {
     undo: "Undo",
     dismiss: "Dismiss",
     welcome: "Which data would you like to explore?",
-    // The chat page's headline, drawn like the landing hero: the key words in a pill.
-    welcomeEyebrow: "Document chat",
     writing: "Preparing a response…",
     reading: "Reading the file…",
     readingFile: (name: string) => `Reading ${name}…`,
-    welcomeLead: "Which data would you like to",
-    welcomeAccent: "explore?",
-    welcomeBody: "Describe the data you require, or select a starting point. The assistant asks for the economies, indicators and years, then answers with data and visuals that you can add to your report.",
+    welcomeBody: "Describe the data you require. The assistant asks for the economies, indicators and years, then answers with data and visuals you can add to your report.",
     prompts: [
       { title: "Prepare a country profile", text: "Prepare a country profile of Kenya from 2019 to 2023, covering GDP growth and inflation." },
       { title: "Explore a topic", text: "Prepare a report on health." },
@@ -1294,16 +1323,16 @@ export const messages = {
     description: "Arranges your widgets into this grid. You can still resize any widget.",
     groupLabel: "Page layout",
     none: "No layout",
-    // The preset names are PROPOSED (R-35).
+    // Named for what the page does, as the templates are (owner request 2026-12-15).
     presets: {
-      full: "Full page",
-      two: "Two across",
-      three: "Three across",
-      "hero-two": "Hero and two",
-      "hero-three": "Hero and three",
-      "grid-2x2": "Grid 2 by 2",
-      "grid-3x2": "Grid 3 by 2",
-      "two-three": "Two and three",
+      full: "Full-page feature",
+      two: "Paired comparison",
+      three: "Three-way comparison",
+      "hero-two": "Lead with two details",
+      "hero-three": "Lead with three details",
+      "grid-2x2": "Four-part overview",
+      "grid-3x2": "Six-part overview",
+      "two-three": "Pair with three details",
     } satisfies Record<PageLayoutId, string>,
     // English plurals by hand until the i18n library is chosen (open question in RULES.md).
     slots: (count: number) => (count === 1 ? "1 slot" : `${count} slots`),
@@ -1336,13 +1365,22 @@ export const messages = {
     hint: "Adds a ready-made page at the end. Switches off the page layout.",
     // The template names are PROPOSED (R-35).
     names: {
-      "header-charts": "Header, two charts and text",
-      "key-figures": "Key figures",
-      "data-table": "Data table",
-      text: "Text page",
-      chart: "Chart page",
-      "text-chart": "Text and chart",
-      "text-diagram": "Text and diagram",
+      "header-charts": "Executive overview",
+      "key-figures": "Key indicators summary",
+      "data-table": "Statistical table",
+      text: "Narrative section",
+      chart: "Principal chart",
+      "text-chart": "Analytical commentary",
+      "text-diagram": "Illustrated commentary",
+    } satisfies Record<PageTemplateId, string>,
+    descriptions: {
+      "header-charts": "Introduces the subject, supported by two charts.",
+      "key-figures": "Presents the headline indicators at a glance.",
+      "data-table": "Sets out the underlying statistics in full.",
+      text: "Provides written context and findings.",
+      chart: "Gives prominence to one chart.",
+      "text-chart": "Pairs a written interpretation with a chart.",
+      "text-diagram": "Pairs written commentary with a visual.",
     } satisfies Record<PageTemplateId, string>,
     // One polite announcement per action (R-19). The widget count comes from `layout.widgets`.
     announce: (name: string, widgets: string) => `Added page template: ${name}, ${widgets}`,
@@ -1698,7 +1736,7 @@ export const messages = {
     addDescription: "Add a description",
     addSource: "Add a source",
     bodyLabel: "Text",
-    families: { sans: "IBM Plex Sans", serif: "Serif", mono: "Roboto Mono" } satisfies Record<FontFamily, string>,
+    families: { sans: "Geist", serif: "Serif", mono: "Geist Mono" } satisfies Record<FontFamily, string>,
     aligns: { start: "Align left", center: "Centre", end: "Align right", justify: "Justify" } satisfies Record<TextAlign, string>,
     colors: { ink: "Body text", muted: "Muted", primary: "Blue", navy: "Navy" } satisfies Record<TextColor, string>,
     moveEarlier: (title: string) => `Move ${title} earlier in the report`,
@@ -1887,7 +1925,7 @@ export const messages = {
       numbered: "Numbered list",
       quote: "Quote",
     },
-    families: { sans: "Open Sans", serif: "Serif", mono: "Roboto Mono" },
+    families: { sans: "Geist", serif: "Serif", mono: "Geist Mono" },
     aligns: { start: "Align left", center: "Centre", end: "Align right", justify: "Justify" },
     colors: { ink: "Body text", muted: "Muted", primary: "Blue", navy: "Navy" },
     // The sections a new rich text widget starts with.

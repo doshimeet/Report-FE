@@ -1,34 +1,32 @@
-import type { FormEvent } from "react";
+import { useEffect, type FormEvent } from "react";
 import { cn } from "cn";
 
 import {
   LENGTHS,
-  PERIOD_YEARS,
   PERSONAS,
   REPORT_TYPES,
   TONES,
   formatEconomies,
   formatIndicators,
-  formatPeriod,
   formatToneLength,
   parseEconomies,
   parseIndicators,
-  parsePeriod,
   parseToneLength,
 } from "@/development-dataworkbench/domain/request";
 import { INDICATOR_NAMES } from "@/development-dataworkbench/domain/indicators";
 import { economyNames } from "@/development-dataworkbench/domain/tile-map";
 import { ChoiceChips } from "@/development-dataworkbench/features/editor/ChoiceChips";
 import { EconomyPicker } from "@/development-dataworkbench/features/editor/EconomyPicker";
-import { MultiChips } from "@/development-dataworkbench/features/editor/MultiChips";
+import { PeriodPicker } from "@/development-dataworkbench/features/editor/PeriodPicker";
 import { SourcesField } from "@/development-dataworkbench/features/editor/SourcesField";
 import { JourneyFooter, JourneyForm, JourneyHeading } from "@/development-dataworkbench/features/journey/JourneyParts";
-import { StepTracker } from "@/development-dataworkbench/features/journey/StepTracker";
 import { messages } from "@/development-dataworkbench/platform/messages";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { LIVE } from "@/development-dataworkbench/live/mode";
 
+import { GUIDED_CARD, GuidedProgress, GuidedSummary } from "./GuidedProgress";
+import { IndicatorChoices } from "./IndicatorChoices";
 import { LayoutChoices, TemplateChoices } from "./PageChoices";
 import { useGuidedFlow } from "./use-guided-flow";
 
@@ -38,14 +36,14 @@ const r = messages.request;
 
 const FOCUS =
   "focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-ring";
-const LABEL = "text-base font-bold text-ink-heading";
-const SELECT = `h-11 w-full rounded-md border border-input bg-card px-3 text-base text-ink ${FOCUS}`;
+const LABEL = "text-base font-semibold text-ink-heading";
 
 const asChips = (items: readonly string[]) => items.map((item) => ({ id: item, label: item }));
 
 // The guided report as a flow of its own (owner request 2026-12-10). It follows the Get started
-// journey's flow: the tracker on the light page (it was the navy band until 2026-12-14), one white card per step with its heading, and Back
-// and Continue at the card's foot of every step; the last step builds the report and opens the canvas. The
+// journey's flow: the progress card, then each step in a card of its own, with the report so far beside
+// them on a wide screen (owner's reference, 2026-12-15). The page scrolls, never the card. Back and
+// Continue end every step; the last step builds the report and opens the canvas. The
 // questions are the New report form's, in four steps, then the page templates and the page layout
 // (reviewer feedback 2026-12-12), with suggestions from the answers so far. "page" fills the /guided screen under the
 // app bar; "embedded" sits in a section of the home page, with an h2 and no focus move on load
@@ -55,9 +53,13 @@ export function GuidedFlow({ variant = "page" }: { variant?: "page" | "embedded"
   const { step, values, onChange, error } = flow;
   const embedded = variant === "embedded";
   const tone = parseToneLength(values.toneLength);
-  const period = parsePeriod(values.period);
   const copy = g.steps[step];
   const indicators = parseIndicators(values.indicators);
+
+  // The page scrolls, not the step: each step opens from the top.
+  useEffect(() => {
+    if (!embedded) document.getElementById("main")?.scrollTo({ top: 0 });
+  }, [step, embedded]);
 
   function submit(event: FormEvent) {
     event.preventDefault();
@@ -74,27 +76,24 @@ export function GuidedFlow({ variant = "page" }: { variant?: "page" | "embedded"
     document.getElementById(id)?.focus();
   }
 
-  return (
-    <div className={cn("flex min-h-0 w-full flex-col gap-4", !embedded && "flex-1")}>
-      <div className="flex w-full shrink-0 justify-center">
-        <StepTracker
-          step={flow.index + 1} names={flow.stepNames} label={g.trackerLabel} tone="light"
-          onStep={flow.goTo}
-        />
-      </div>
+  const questions = (
+    <div className="flex min-h-0 min-w-0 flex-col gap-4 sm:gap-5">
+      <GuidedProgress steps={flow.stepStates} index={flow.index} onStep={flow.goTo} />
       <div
         className={cn(
-          "flex min-h-0 flex-col overflow-hidden rounded-[24px] bg-card text-ink sm:rounded-[32px]",
-          "border border-line shadow-[0_16px_40px_-16px_color-mix(in_srgb,var(--navy)_25%,transparent)]",
-          embedded ? "h-[min(40rem,calc(100dvh-10rem))]" : "flex-1"
+          GUIDED_CARD,
+          "flex flex-col text-ink",
+          embedded ? "h-[min(40rem,calc(100dvh-10rem))] min-h-0 overflow-hidden" : "p-5 sm:p-7"
         )}
       >
         {/* Keyed by step, so each step's heading mounts and takes focus after Back or Continue. */}
         <JourneyForm
           key={step}
           onSubmit={submit}
+          inPage={!embedded}
           footer={
             <JourneyFooter
+              inPage={!embedded}
               onBack={flow.back}
               action={flow.index === flow.total - 1 ? g.finish : messages.journey.continue}
               pending={flow.building ? g.building : undefined}
@@ -105,6 +104,7 @@ export function GuidedFlow({ variant = "page" }: { variant?: "page" | "embedded"
             intro={copy.intro}
             level={embedded ? 2 : 1}
             focusOnMount={!embedded || flow.moved}
+            compact
           >
             {copy.title}
           </JourneyHeading>
@@ -162,6 +162,7 @@ export function GuidedFlow({ variant = "page" }: { variant?: "page" | "embedded"
               </div>
               <ChoiceChips
                 legend={q.reportType}
+                rows
                 legendClassName={LABEL}
                 options={REPORT_TYPES}
                 value={values.reportTypeId}
@@ -174,6 +175,7 @@ export function GuidedFlow({ variant = "page" }: { variant?: "page" | "embedded"
             <>
               <ChoiceChips
                 legend={q.persona}
+                rows
                 legendClassName={LABEL}
                 options={PERSONAS}
                 value={values.personaId}
@@ -210,62 +212,36 @@ export function GuidedFlow({ variant = "page" }: { variant?: "page" | "embedded"
 
           {step === "scope" ? (
             <>
-              <div className="flex flex-col gap-2">
-                <label htmlFor="guided-economies" className={LABEL}>
-                  {q.economies}
-                </label>
-                {flow.foundEconomies.length > 0 ? (
-                  <p className="text-sm text-ink-muted">{q.economiesFound(flow.foundEconomies.join(", "))}</p>
-                ) : null}
-                <EconomyPicker
-                  id="guided-economies"
-                  options={economyNames()}
-                  value={parseEconomies(values.economies)}
-                  onChange={(names) => onChange("economies", formatEconomies(names))}
-                />
-              </div>
-              <fieldset className="flex min-w-0 flex-col gap-2">
-                <legend className={`${LABEL} mb-2`}>{q.period}</legend>
-                <div className="grid max-w-md grid-cols-2 gap-3">
-                  <select
-                    aria-label={r.periodFromLabel}
-                    value={period.from === null ? "" : String(period.from)}
-                    onChange={(event) =>
-                      onChange("period", formatPeriod(event.target.value ? Number(event.target.value) : null, period.to))
-                    }
-                    className={SELECT}
-                  >
-                    <option value="">{r.periodFrom}</option>
-                    {PERIOD_YEARS.filter((y) => period.to === null || y <= period.to).map((y) => (
-                      <option key={y} value={y}>
-                        {y}
-                      </option>
-                    ))}
-                  </select>
-                  <select
-                    aria-label={r.periodToLabel}
-                    value={period.to === null ? "" : String(period.to)}
-                    onChange={(event) =>
-                      onChange("period", formatPeriod(period.from, event.target.value ? Number(event.target.value) : null))
-                    }
-                    className={SELECT}
-                  >
-                    <option value="">{r.periodTo}</option>
-                    {PERIOD_YEARS.filter((y) => period.from === null || y >= period.from).map((y) => (
-                      <option key={y} value={y}>
-                        {y}
-                      </option>
-                    ))}
-                  </select>
+              <div className="grid items-start gap-6 sm:grid-cols-2">
+                <div className="flex min-w-0 flex-col gap-2">
+                  <label htmlFor="guided-economies" className={LABEL}>
+                    {q.economies}
+                  </label>
+                  <EconomyPicker
+                    id="guided-economies"
+                    options={economyNames()}
+                    value={parseEconomies(values.economies)}
+                    onChange={(names) => onChange("economies", formatEconomies(names))}
+                  />
+                  {flow.foundEconomies.length > 0 ? (
+                    <p className="text-sm text-ink-muted">{q.economiesFound(flow.foundEconomies.join(", "))}</p>
+                  ) : null}
                 </div>
-              </fieldset>
+                <div className="flex min-w-0 flex-col gap-2">
+                  <label htmlFor="guided-period" className={LABEL}>
+                    {q.period}
+                  </label>
+                  <PeriodPicker id="guided-period" value={values.period} onChange={(next) => onChange("period", next)} />
+                </div>
+              </div>
               {/* The chat asks for these as well, so a plan edited here keeps them in view. One the
                   list does not have (typed elsewhere) stays choosable. */}
               <div id="guided-indicators" tabIndex={-1} className="flex flex-col gap-2 outline-none">
-                <MultiChips
+                <IndicatorChoices
                   legend={LIVE ? q.indicatorsLive : q.indicators}
                   legendClassName={LABEL}
-                  options={[...new Set([...indicators, ...INDICATOR_NAMES])]}
+                  suggested={flow.suggestedIndicators}
+                  options={INDICATOR_NAMES}
                   value={indicators}
                   onChange={(names) => onChange("indicators", formatIndicators(names))}
                 />
@@ -310,6 +286,15 @@ export function GuidedFlow({ variant = "page" }: { variant?: "page" | "embedded"
             />
           ) : null}
         </JourneyForm>
+      </div>
+    </div>
+  );
+  if (embedded) return questions;
+  return (
+    <div className="grid w-full items-start gap-5 lg:grid-cols-[minmax(0,1fr)_20rem]">
+      {questions}
+      <div className="hidden lg:sticky lg:top-0 lg:block">
+        <GuidedSummary steps={flow.stepStates} missing={flow.missing} />
       </div>
     </div>
   );

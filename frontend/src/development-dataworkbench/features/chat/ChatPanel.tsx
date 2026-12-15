@@ -3,6 +3,7 @@ import {
   Library,
   LoaderCircle,
   MessagesSquare,
+  PanelLeftClose,
   Search,
   SquarePen,
   Upload,
@@ -367,8 +368,8 @@ const PANEL_ID = "chat-sidebar-panel";
 // buttons (icon over name) and, beside it, the panel of the open one. New chat and Search come
 // first; then Chats, Documents, Sources and Agent, each of which opens its panel and, pressed again,
 // closes it (aria-expanded says which is open; the open one is also a filled pill and bold, not
-// colour alone, R-20). Picking a chat or a document closes the panel, so the conversation has the
-// room. Search opens Chats with its search field focused.
+// colour alone, R-20). Picking a chat or a document keeps the panel open, so the person can go from
+// one to the next (owner request 2026-12-15); its own button closes it. Search opens Chats with its search field focused.
 export function ChatPanel({
   chat,
   tab,
@@ -397,15 +398,18 @@ export function ChatPanel({
     onTab(value);
     onShown(true);
   };
-  const picked = () => {
+  // Closed, the panel hands the focus back to the rail button that opened it.
+  const rail = useRef<HTMLElement>(null);
+  const close = () => {
+    rail.current?.querySelector<HTMLButtonElement>("[aria-expanded=true]")?.focus();
     onShown(false);
-    onOpen();
   };
   const content =
     "flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-3 pb-3";
   return (
     <div className="flex min-h-0 flex-1">
       <nav
+        ref={rail}
         aria-label={m.panelLabel}
         className="flex w-[4.5rem] shrink-0 flex-col items-center gap-1 py-3"
       >
@@ -413,7 +417,7 @@ export function ChatPanel({
           type="button"
           onClick={() => {
             useChatStore.getState().newChat(null);
-            picked();
+            onOpen();
           }}
           className={RAIL_BUTTON}
         >
@@ -457,17 +461,27 @@ export function ChatPanel({
           aria-labelledby={`${PANEL_ID}-title`}
           className="flex min-h-0 w-72 min-w-0 flex-1 flex-col border-s border-line lg:flex-none"
         >
-          <h2
-            id={`${PANEL_ID}-title`}
-            className="px-4 pt-4 pb-2 text-[0.9375rem] font-bold text-ink-heading"
-          >
-            {current}
-          </h2>
+          <div className="flex items-center justify-between gap-2 ps-4 pe-2 pt-2.5 pb-1">
+            <h2 id={`${PANEL_ID}-title`} className="text-[0.9375rem] font-bold text-ink-heading">
+              {current}
+            </h2>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              aria-label={m.closePanel(current ?? "")}
+              title={m.closePanel(current ?? "")}
+              className={`rounded-full ${FOCUS}`}
+              onClick={close}
+            >
+              <PanelLeftClose aria-hidden />
+            </Button>
+          </div>
           <div className={content}>
             {tab === "chats" ? (
-              <ChatList onOpen={picked} focusSearch={focusSearch} />
+              <ChatList onOpen={onOpen} focusSearch={focusSearch} />
             ) : tab === "documents" ? (
-              <DocumentList onOpen={picked} onNotice={onNotice} />
+              <DocumentList onOpen={onOpen} onNotice={onNotice} />
             ) : tab === "sources" ? (
               <Sources chat={chat} messageId={sourceId} />
             ) : (

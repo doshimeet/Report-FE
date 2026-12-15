@@ -25,15 +25,12 @@ export function HeroFocalCard({
 }) {
   // The canvas links show only once the person is signed in.
   const signedIn = useIsSignedIn();
-  const [before, accent, after] = m.heroTitleParts;
   return (
     <div className={styles.focal}>
       <div className={`${styles.copy} enter-seq`}>
         <p className={styles.eyebrow}>{m.heroLabel}</p>
         <h1 id="landing-hero-title" className={styles.title}>
-          {before}
-          <span className={styles.accent}>{accent}</span>
-          {after}
+          {m.heroTitle}
         </h1>
         <p className={styles.sub}>{m.heroBody}</p>
         <HeroSearch />

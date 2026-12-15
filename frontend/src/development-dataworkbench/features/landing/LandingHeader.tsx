@@ -24,7 +24,7 @@ export function LandingHeader() {
         </Link>
         <nav aria-label={messages.landing.navLabel}>
           <Button asChild variant="ghost" size="lg">
-            <Link href={ROUTES.start}>{messages.shell.navReportGenerator}</Link>
+            <Link href={ROUTES.chat}>{messages.shell.navReportGenerator}</Link>
           </Button>
         </nav>
       </div>

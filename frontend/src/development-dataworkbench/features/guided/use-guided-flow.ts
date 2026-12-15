@@ -3,10 +3,14 @@ import { useRouter } from "next/router";
 
 import { formatUsd, widgetCostUsd } from "@/development-dataworkbench/domain/cost";
 import { computeLayout } from "@/development-dataworkbench/domain/layout";
+import { arrangementCount, getArrangement } from "@/development-dataworkbench/domain/page-layout";
 import type { PageTemplateId } from "@/development-dataworkbench/domain/page-template";
 import { suggestTemplates } from "@/development-dataworkbench/domain/report-plan";
 import {
   PERIOD_YEARS,
+  PERSONAS,
+  SOURCES,
+  fieldLabelFor,
   formatEconomies,
   formatIndicators,
   formatPeriod,
@@ -15,7 +19,7 @@ import {
   type RequestFields,
 } from "@/development-dataworkbench/domain/request";
 import { economiesIn, indicatorsIn, periodIn } from "@/development-dataworkbench/domain/economies-in-text";
-import { INDICATOR_NAMES } from "@/development-dataworkbench/domain/indicators";
+import { INDICATOR_NAMES, suggestIndicators } from "@/development-dataworkbench/domain/indicators";
 import { economyNames } from "@/development-dataworkbench/domain/tile-map";
 import { LIVE } from "@/development-dataworkbench/live/mode";
 import { messages } from "@/development-dataworkbench/platform/messages";
@@ -24,6 +28,8 @@ import { createPlannedPages } from "@/development-dataworkbench/registries/propo
 import { parkOpenReport } from "@/development-dataworkbench/state/reports-store";
 import { useRequestStore } from "@/development-dataworkbench/state/request-store";
 import { useViewStore } from "@/development-dataworkbench/state/view-store";
+
+import type { GuidedStepState } from "./GuidedProgress";
 
 export const GUIDED_STEPS = ["report", "reader", "scope", "sources", "template", "layout"] as const;
 export type GuidedStep = (typeof GUIDED_STEPS)[number];
@@ -47,6 +53,7 @@ export function useGuidedFlow(variant: "page" | "embedded") {
   const setFreeform = useRequestStore((state) => state.setFreeform);
   // With Freeform there are no pages, so no page layout to choose: the template step is the last.
   const steps: readonly GuidedStep[] = freeform ? GUIDED_STEPS.filter((id) => id !== "layout") : GUIDED_STEPS;
+  const total = steps.length;
   // The suggestions follow the answers until the person changes the pages.
   const suggestedTemplates = useMemo(() => suggestTemplates(values), [values]);
   const templates = customTemplates ?? suggestedTemplates;
@@ -55,7 +62,7 @@ export function useGuidedFlow(variant: "page" | "embedded") {
   const asked = GUIDED_STEPS.findIndex((id) => id === router.query.step);
   // A link to a later step with no request yet starts at the first one.
   const index = Math.min(
-    steps.length - 1,
+    total - 1,
     variant === "embedded" ? localIndex : values.request.trim() === "" ? 0 : Math.max(0, asked)
   );
   const goToIndex = useCallback(
@@ -72,6 +79,37 @@ export function useGuidedFlow(variant: "page" | "embedded") {
   const [building, setBuilding] = useState(false);
 
   const step: GuidedStep = GUIDED_STEPS[index] ?? "report";
+
+  // The furthest step reached, so a step stays done while the person is back at an earlier one.
+  const [furthest, setFurthest] = useState(index);
+  if (index > furthest) setFurthest(index);
+
+  // The required answers still missing, by the step that asks for them.
+  const missing: Partial<Record<GuidedStep, string>> = {
+    ...(values.request.trim() === "" && { report: messages.guidedFlow.needed.request }),
+    // With the API on, the API plans the widgets from the indicators, so one is needed.
+    ...(LIVE && parseIndicators(values.indicators).length === 0 && { scope: messages.guidedFlow.needed.indicators }),
+    ...((values.sources ?? []).length === 0 && { sources: messages.guidedFlow.needed.sources }),
+    ...(templates.length === 0 && !freeform && { template: messages.guidedFlow.needed.template }),
+  };
+  const suggestedIndicators = useMemo(() => suggestIndicators(values.request, ""), [values.request]);
+  const answers: Record<GuidedStep, string> = {
+    report: values.request.trim(),
+    reader: [fieldLabelFor(PERSONAS, values.personaId), values.audience.trim(), values.toneLength].filter(Boolean).join(" · "),
+    scope: [values.economies, values.period, values.indicators].filter(Boolean).join(" · "),
+    sources: SOURCES.filter((source) => (values.sources ?? []).includes(source.id)).map((source) => source.label).join(", "),
+    template: freeform
+      ? messages.guidedFlow.freeformTitle
+      : templates.map((id) => messages.pageTemplate.names[id]).join(", "),
+    layout: messages.guidedFlow.perPageTitle(arrangementCount(getArrangement(layout))),
+  };
+  const stepStates: GuidedStepState[] = steps.map((id, at) => ({
+    id,
+    name: messages.guidedFlow.stepNames[GUIDED_STEPS.indexOf(id)],
+    state: at === index ? "current" : at < furthest && !missing[id] ? "done" : "todo",
+    open: at <= furthest && steps.slice(0, at).every((before) => !missing[before]),
+    answer: at <= furthest ? answers[id] : "",
+  }));
 
   // The economies the request names (owner request 2026-12-14): chosen for the person when they leave
   // step 1. Ones found in an earlier version of the request and no longer named are taken out again;
@@ -116,7 +154,6 @@ export function useGuidedFlow(variant: "page" | "embedded") {
       setError("request");
       return false;
     }
-    // With the API on, the API plans the widgets from the indicators, so one is needed.
     if (step === "scope" && LIVE && parseIndicators(values.indicators).length === 0) {
       setError("indicators");
       return false;
@@ -132,7 +169,7 @@ export function useGuidedFlow(variant: "page" | "embedded") {
     setError(null);
     setMoved(true);
     if (step === "report") chooseFoundEconomies();
-    if (index < steps.length - 1) {
+    if (index < total - 1) {
       goToIndex(index + 1);
       return true;
     }
@@ -150,7 +187,7 @@ export function useGuidedFlow(variant: "page" | "embedded") {
       () => setBuilding(false)
     );
     return true;
-  }, [index, step, steps, values, templates, layout, freeform, startReport, router, building, goToIndex, chooseFoundEconomies]);
+  }, [index, step, total, values, templates, layout, freeform, startReport, router, building, goToIndex, chooseFoundEconomies]);
 
   const back = useCallback(() => {
     setError(null);
@@ -160,7 +197,7 @@ export function useGuidedFlow(variant: "page" | "embedded") {
     else goToIndex(index - 1);
   }, [index, goToIndex, router]);
 
-  /** A done step of the tracker, from 1. */
+  /** A step of the progress card, from 1. */
   const goTo = useCallback(
     (step: number) => {
       setError(null);
@@ -203,6 +240,6 @@ export function useGuidedFlow(variant: "page" | "embedded") {
 
   return {
     pages: { templates, suggestedTemplates, toggleTemplate, layout, setLayout, summary, freeform, toggleFreeform },
-    stepNames: messages.guidedFlow.stepNames.filter((_, at) => steps.includes(GUIDED_STEPS[at])),
-    step, index, total: steps.length, values, onChange, next, back, goTo, error, moved, building, foundEconomies, foundIndicators };
+    stepStates, missing: steps.flatMap((id) => missing[id] ?? []), suggestedIndicators,
+    step, index, total, values, onChange, next, back, goTo, error, moved, building, foundEconomies, foundIndicators };
 }

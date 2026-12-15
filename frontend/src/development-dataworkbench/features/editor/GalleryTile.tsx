@@ -12,7 +12,7 @@ const FOCUS =
 /** The tile's own classes, for a button or a toggle item (the layouts are a single-choice group). */
 export function tileClass(tone: TileTone, className?: string) {
   return cn(
-    `tile-tone-${tone} group relative flex h-24 w-full min-w-0 items-stretch overflow-hidden rounded-2xl text-start`,
+    `tile-tone-${tone} group relative flex h-24 w-full min-w-0 items-stretch justify-start overflow-hidden rounded-2xl text-start whitespace-normal`,
     "transition-shadow hover:shadow-[0_8px_24px_-8px_rgb(0_34_68/0.25)]",
     FOCUS,
     className

@@ -18,11 +18,14 @@ export function JourneyHeading({
   intro,
   level = 1,
   focusOnMount = true,
+  compact = false,
 }: {
   children: ReactNode;
   intro?: ReactNode;
   level?: 1 | 2;
   focusOnMount?: boolean;
+  /** Smaller, for a step inside a card. */
+  compact?: boolean;
 }) {
   const ref = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
@@ -34,7 +37,7 @@ export function JourneyHeading({
       <Heading
         ref={ref}
         tabIndex={-1}
-        className="text-2xl leading-tight font-extrabold tracking-[-0.01em] text-ink-heading outline-none sm:text-3xl"
+        className={`leading-tight text-ink-heading outline-none ${compact ? "text-xl font-semibold" : "text-2xl font-extrabold tracking-[-0.01em] sm:text-3xl"}`}
       >
         {children}
       </Heading>
@@ -47,21 +50,25 @@ export function JourneyHeading({
 
 // A step's frame: the form fills the card, its questions scroll inside it when the screen is short
 // and the footer stays in view, so a step never runs past one screen (owner request 2026-12-10).
+// With `inPage`, the step is part of the page instead: no scroll box or padding of its own (the
+// guided report, owner request 2026-12-15).
 export function JourneyForm({
   onSubmit,
   footer,
   className,
+  inPage = false,
   children,
 }: {
   onSubmit: (event: FormEvent) => void;
   footer: ReactNode;
   className?: string;
+  inPage?: boolean;
   children: ReactNode;
 }) {
   return (
-    <form noValidate onSubmit={onSubmit} className="flex min-h-0 flex-1 flex-col">
+    <form noValidate onSubmit={onSubmit} className={inPage ? "flex flex-col gap-8" : "flex min-h-0 flex-1 flex-col"}>
       <div
-        className={`flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain px-5 pt-5 pb-4 sm:px-8 sm:pt-6 lg:px-10 ${className ?? "gap-6 sm:gap-8"}`}
+        className={`flex flex-col ${inPage ? "" : "min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pt-5 pb-4 sm:px-8 sm:pt-6 lg:px-10"} ${className ?? "gap-6 sm:gap-8"}`}
       >
         {children}
       </div>
@@ -80,14 +87,19 @@ export function JourneyFooter({
   action = m.continue,
   secondary,
   pending,
+  inPage = false,
 }: {
   onBack?: () => void;
   action?: string;
   secondary?: { label: string; onClick: () => void; icon?: ReactNode };
   pending?: string;
+  /** The footer of a step that is part of the page: no side padding of its own. */
+  inPage?: boolean;
 }) {
   return (
-    <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-border px-5 py-3 sm:px-8 sm:py-4 lg:px-10">
+    <div
+      className={`flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-border ${inPage ? "pt-5" : "px-5 py-3 sm:px-8 sm:py-4 lg:px-10"}`}
+    >
       <div className="flex flex-wrap items-center gap-3">
         {onBack ? (
           <Button

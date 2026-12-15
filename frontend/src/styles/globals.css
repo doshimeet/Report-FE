@@ -6,11 +6,11 @@
 @custom-variant dark (&:is(.dark *):not([data-print-report] *));
 
 @theme inline {
-  /* IBM Plex Sans for the interface (owner choice 2026-12-14; it was Urbanist): distinct letters and
-     even digits for data. It has no 800 weight, so extrabold falls back to its 700. */
-  --font-sans: "IBM Plex Sans", "Open Sans", "Helvetica Neue", Arial, sans-serif;
+  /* Geist for the whole app (owner choice 2026-12-15; it was IBM Plex Sans). It is loaded up to 700,
+     so extrabold shows as its 700. */
+  --font-sans: "Geist", "Helvetica Neue", Arial, sans-serif;
   --font-heading: var(--font-sans);
-  --font-mono: "Roboto Mono", Menlo, Consolas, monospace;
+  --font-mono: "Geist Mono", Menlo, Consolas, monospace;
   --color-page: var(--page);
   --color-surface: var(--surface);
   --color-surface-2: var(--surface-2);
@@ -54,6 +54,7 @@
   --color-sidebar-primary: var(--sidebar-primary);
   --color-sidebar-foreground: var(--sidebar-foreground);
   --color-sidebar: var(--sidebar);
+  --color-highlight: var(--highlight);
   --color-chart-7: var(--chart-7);
   --color-chart-6: var(--chart-6);
   --color-chart-5: var(--chart-5);
@@ -169,7 +170,6 @@
     --widget-page: var(--page); /* #f5f7f9; the canvas around pages is one step darker, surface-2 */
     --bar-height: 3.5rem; /* PROPOSED, 56px (design.md section 4) */
     --rail-width: 4rem; /* 64px */
-    --side-width: 14rem; /* 224px */
 
     /* shadcn variables */
     --background: var(--page);
@@ -190,13 +190,18 @@
     --border: var(--line);
     --input: var(--line-strong);
     --ring: var(--focus);
-    --chart-1: #0071BC; /* data/1-blue (FOUNDATIONS) */
-    --chart-2: #009FDA; /* data/2-cyan */
-    --chart-3: #00AB51; /* data/3-green */
-    --chart-4: #F78D28; /* data/4-orange */
-    --chart-5: #E4002B; /* data/5-red */
-    --chart-6: #7B4FA3; /* data/6-purple */
-    --chart-7: #F2C500; /* data/7-yellow */
+    /* Chart colours (owner request 2026-12-15: accessible to everyone). Each theme has its own seven,
+       light and dark. Every one is at least 3:1 against the cards it is drawn on (WCAG 1.4.11), and
+       the colours of one chart stay apart for people with red, green or blue colour blindness; the
+       first ones, used most, are the furthest apart. They replace FOUNDATIONS data/1-7, where
+       yellow was 1.4:1 and the first blues looked alike. */
+    --chart-1: #0071bc;
+    --chart-2: #8e2b02;
+    --chart-3: #0f275c;
+    --chart-4: #0a5e5a;
+    --chart-5: #d05e7f;
+    --chart-6: #5c0196;
+    --chart-7: #966d11;
     /* The chart colours of the PDF, in its order, and its grid lines (see development-dataworkbench/live) */
     --series-1: #106ca1;
     --series-2: #b65f0c;
@@ -520,7 +525,12 @@ html[data-theme="forest"] [data-print-report] {
   --accent-blue: #1aa673;
   --splash: #5ee6a8;
   --chart-1: #0b5c3f;
-  --chart-2: #1aa673;
+  --chart-2: #cd6b2f;
+  --chart-3: #1a89d0;
+  --chart-4: #430095;
+  --chart-5: #b72471;
+  --chart-6: #4f69a9;
+  --chart-7: #805f18;
 }
 html[data-theme="plum"],
 html[data-theme="plum"] [data-print-report] {
@@ -545,7 +555,12 @@ html[data-theme="plum"] [data-print-report] {
   --accent-blue: #a35fd6;
   --splash: #f0a8ff;
   --chart-1: #5b2a86;
-  --chart-2: #a35fd6;
+  --chart-2: #d15c00;
+  --chart-3: #08968b;
+  --chart-4: #186b94;
+  --chart-5: #a63a5b;
+  --chart-6: #152b5c;
+  --chart-7: #6f510a;
 }
 
 /* Gallery tiles for page templates and layouts, after Canva's template cards (owner request
@@ -623,8 +638,12 @@ html.dark {
   --primary-foreground: #00152b;
   --sidebar-primary-foreground: #00152b;
   --chart-1: #3d9fe0;
-  --chart-5: #ff5c78;
-  --chart-6: #a884cc;
+  --chart-2: #f3bf4b;
+  --chart-3: #db4873;
+  --chart-4: #7bf1ee;
+  --chart-5: #ec844c;
+  --chart-6: #8a64e4;
+  --chart-7: #bdf0a9;
   --series-1: #4ea9de;
   --series-2: #e08a35;
   --series-3: #9d86e6;
@@ -662,7 +681,12 @@ html.dark[data-theme="forest"] {
   --info: #86e6bd;
   --info-icon: #62d8a5;
   --chart-1: #35b583;
-  --chart-2: #86e6bd;
+  --chart-2: #f8dca1;
+  --chart-3: #b16fee;
+  --chart-4: #73d3fa;
+  --chart-5: #f4861d;
+  --chart-6: #bf5d94;
+  --chart-7: #6bfeef;
 }
 html.dark[data-theme="plum"] {
   --page: #140c1c;
@@ -689,7 +713,21 @@ html.dark[data-theme="plum"] {
   --info: #e2c6fb;
   --info-icon: #d2a8f7;
   --chart-1: #b07be6;
-  --chart-2: #e2c6fb;
+  --chart-2: #edd758;
+  --chart-3: #80fafd;
+  --chart-4: #f17b19;
+  --chart-5: #6bc7f4;
+  --chart-6: #be5e97;
+  --chart-7: #50b076;
+}
+/* People whose device asks for more contrast: darker quiet text and firm lines, in every theme. */
+@media (prefers-contrast: more) {
+  :root:root:root {
+    --ink-muted: var(--ink);
+    --line: var(--line-strong);
+    --sky-line: var(--line-strong);
+    --chart-grid: var(--line-strong);
+  }
 }
 /* Popovers opened from the navy bars, in the dark tokens. */
 .dark .chrome-navy .chrome-reset {
@@ -821,20 +859,7 @@ html.dark[data-theme="plum"] {
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 18%, transparent);
 }
 
-/* The chat page's conversation stage (owner request 2026-12-11): the landing hero's sky (a soft
-   blue glow over a tint-to-page fall) with the canvas's dot grid, inside the workspace frame, so the
-   chat reads as part of the same product. Decorative only: text sits on cards or on the light end of
-   the gradient. */
-.chat-stage {
-  background:
-    radial-gradient(circle, var(--canvas-dots) 1px, transparent 1.4px) 0 0 / 22px 22px,
-    radial-gradient(
-      60rem 30rem at 85% -10%,
-      color-mix(in srgb, var(--accent-blue) 10%, transparent),
-      transparent 70%
-    ),
-    linear-gradient(180deg, var(--tint) 0%, var(--tint-hover) 45%, var(--page) 100%);
-}
+/* The message box's soft lift on the chat page. */
 .chat-shadow {
   box-shadow:
     0 14px 36px -10px color-mix(in srgb, var(--accent-foreground) 14%, transparent),

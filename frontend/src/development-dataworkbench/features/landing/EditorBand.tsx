@@ -8,7 +8,7 @@ const m = messages.landing.band;
 // sky tint with white cards on a thin line, the eyebrow in the brand blue.
 export function EditorBand() {
   return (
-    <section aria-labelledby="landing-band-title" className="border-y border-sky-line bg-sky text-ink">
+    <section aria-labelledby="landing-band-title" className="overflow-x-clip border-y border-sky-line bg-sky text-ink">
       <div className="mx-auto grid max-w-[75rem] gap-10 px-4 py-16 sm:px-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)] lg:items-center">
         <Reveal from="left">
           <p className="text-xs font-bold tracking-[0.14em] text-primary uppercase">

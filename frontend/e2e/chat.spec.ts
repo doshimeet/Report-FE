@@ -274,7 +274,7 @@ test("C21 the chat with the report beside it has no serious accessibility proble
 
 test("C22 a chat in the workspace has the dot menu: rename, archive, restore, delete and undo", async ({ page }) => {
   await workbench.say(COMPLETE);
-  await workbench.button("Exit full screen").click();
+  await page.getByRole("link", { name: "Workspace", exact: true }).click();
   await expect(page).toHaveURL(/\/workspace/);
   await workbench.button("Back to the sidebar menu").click();
   const act = async (chat: RegExp, item: string) => {
@@ -306,7 +306,7 @@ test("C23 the chat list looks the same on the chat page and in the workspace", a
   await page.getByRole("button", { name: "Chats", exact: true }).click();
   const chatPage = await look();
   expect(chatPage[0]).toBe("0px");
-  await workbench.button("Exit full screen").click();
+  await page.getByRole("link", { name: "Workspace", exact: true }).click();
   await expect(page).toHaveURL(/\/workspace/);
   await workbench.button("Back to the sidebar menu").click();
   expect(await look()).toEqual(chatPage);

@@ -5,7 +5,7 @@
 // reading of messages is in demo/chat-request.ts.
 
 import type { PageTemplateId } from "./page-template";
-import { parseToneLength, type RequestFields } from "./request";
+import type { RequestFields } from "./request";
 
 // The templates that suit each report type, best first.
 const BY_TYPE: Record<string, readonly PageTemplateId[]> = {
@@ -23,16 +23,17 @@ const BY_PERSONA: Record<string, PageTemplateId> = {
   researcher: "text-chart",
 };
 
-const PAGES_BY_LENGTH: Record<string, number> = { Short: 2, Medium: 3, Long: 4 };
+/** How many templates are suggested (owner request 2026-12-15). */
+const SUGGESTED_TEMPLATES = 3;
 
-/** The pages suggested for a request, in page order: from its type, its persona and its length. */
+/** The pages suggested for a request, in page order: from its type and its persona. */
 export function suggestTemplates(
-  fields: Pick<RequestFields, "reportTypeId" | "personaId" | "toneLength">
+  fields: Pick<RequestFields, "reportTypeId" | "personaId">
 ): PageTemplateId[] {
   const [first, ...rest] = BY_TYPE[fields.reportTypeId] ?? BY_TYPE["country-profile"];
   const favourite = BY_PERSONA[fields.personaId];
   const ranked = new Set([first, ...(favourite ? [favourite] : []), ...rest]);
-  return [...ranked].slice(0, PAGES_BY_LENGTH[parseToneLength(fields.toneLength).length] ?? 3);
+  return [...ranked].slice(0, SUGGESTED_TEMPLATES);
 }
 
 /** What a report needs before it can be planned (owner request 2026-12-12), in the order asked. */

@@ -3,15 +3,12 @@ import { LoaderCircle } from "lucide-react";
 
 import {
   LENGTHS,
-  PERIOD_YEARS,
   PERSONAS,
   REPORT_TYPES,
   TONES,
   formatEconomies,
-  formatPeriod,
   formatToneLength,
   parseEconomies,
-  parsePeriod,
   parseToneLength,
   type RequestFields,
 } from "@/development-dataworkbench/domain/request";
@@ -25,6 +22,7 @@ import { Textarea } from "@/components/ui/textarea";
 
 import { ChoiceChips } from "./ChoiceChips";
 import { EconomyPicker } from "./EconomyPicker";
+import { PeriodPicker } from "./PeriodPicker";
 import { SourcesField } from "./SourcesField";
 
 const FOCUS =
@@ -96,7 +94,6 @@ export function RequestForm({
   const [error, setError] = useState(false);
   const [sourcesError, setSourcesError] = useState(false);
   const tone = parseToneLength(values.toneLength);
-  const period = parsePeriod(values.period);
   const requestRef = useRef<HTMLTextAreaElement>(null);
 
   function submit(event: FormEvent) {
@@ -223,44 +220,12 @@ export function RequestForm({
           />
         ) : null}
 
-        <fieldset className="flex min-w-0 flex-col gap-1">
-          <legend className={`mb-1 ${LABEL}`}>{messages.request.period}</legend>
-          <div className="grid grid-cols-2 gap-3">
-            <Select
-              id="request-period-from"
-              label={messages.request.periodFromLabel}
-              value={period.from === null ? "" : String(period.from)}
-              // The from year cannot pass the to year, nor the to year come before the from year.
-              options={asOptions(
-                PERIOD_YEARS.filter(
-                  (y) => period.to === null || y <= period.to,
-                ),
-              )}
-              onChange={(next) =>
-                onChange(
-                  "period",
-                  formatPeriod(next ? Number(next) : null, period.to),
-                )
-              }
-            />
-            <Select
-              id="request-period-to"
-              label={messages.request.periodToLabel}
-              value={period.to === null ? "" : String(period.to)}
-              options={asOptions(
-                PERIOD_YEARS.filter(
-                  (y) => period.from === null || y >= period.from,
-                ),
-              )}
-              onChange={(next) =>
-                onChange(
-                  "period",
-                  formatPeriod(period.from, next ? Number(next) : null),
-                )
-              }
-            />
-          </div>
-        </fieldset>
+        <div className="flex min-w-0 flex-col gap-1">
+          <Label htmlFor="request-period" className={LABEL}>
+            {messages.request.period}
+          </Label>
+          <PeriodPicker id="request-period" value={values.period} onChange={(next) => onChange("period", next)} />
+        </div>
 
         <SourcesField
           idPrefix="request"

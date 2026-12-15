@@ -7,6 +7,21 @@ import { messages } from "@/development-dataworkbench/platform/messages";
 
 const m = messages.request;
 
+/** The picker's words, so it can list other things than economies. */
+export interface PickerCopy {
+  choose: string;
+  count: (n: number) => string;
+  search: string;
+  none: string;
+}
+
+const ECONOMIES: PickerCopy = {
+  choose: m.economiesChoose,
+  count: m.economiesCount,
+  search: m.economiesSearch,
+  none: m.economiesNone,
+};
+
 const FOCUS =
   "focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-ring";
 
@@ -19,12 +34,17 @@ export function EconomyPicker({
   options,
   value,
   onChange,
+  copy = ECONOMIES,
+  listed = value,
 }: {
   /** The trigger's id, so the field's label names it. */
   id: string;
   options: readonly string[];
   value: readonly string[];
   onChange: (names: string[]) => void;
+  copy?: PickerCopy;
+  /** The chosen names shown under the dropdown, when some of them are already shown elsewhere. */
+  listed?: readonly string[];
 }) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -57,13 +77,13 @@ export function EconomyPicker({
         <Popover.Trigger
           id={id}
           className={cn(
-            "flex h-11 w-full items-center justify-between gap-2 rounded-md border border-input bg-card px-3 text-left text-base",
+            "flex h-11 w-full max-w-64 items-center justify-between gap-2 rounded-md border border-input bg-card px-3 text-left text-base",
             value.length ? "text-ink" : "text-ink-muted",
             FOCUS,
           )}
         >
           <span className="truncate">
-            {value.length ? m.economiesCount(value.length) : m.economiesChoose}
+            {value.length ? copy.count(value.length) : copy.choose}
           </span>
           <ChevronDown aria-hidden className="size-4 shrink-0 text-ink-muted" />
         </Popover.Trigger>
@@ -75,9 +95,9 @@ export function EconomyPicker({
           >
             <input
               type="search"
-              aria-label={m.economiesSearch}
+              aria-label={copy.search}
               aria-controls={listId}
-              placeholder={m.economiesSearch}
+              placeholder={copy.search}
               value={query}
               onChange={(event) => setQuery(event.target.value)}
               className={cn(
@@ -91,7 +111,7 @@ export function EconomyPicker({
             >
               {shown.length === 0 ? (
                 <li className="px-2.5 py-2 text-sm text-ink-muted">
-                  {m.economiesNone}
+                  {copy.none}
                 </li>
               ) : (
                 shown.map((name) => {
@@ -134,9 +154,9 @@ export function EconomyPicker({
           </Popover.Content>
         </Popover.Portal>
       </Popover.Root>
-      {value.length ? (
+      {listed.length ? (
         <ul className="flex flex-wrap gap-1.5">
-          {value.map((name) => (
+          {listed.map((name) => (
             <li key={name}>
               <span className="inline-flex items-center gap-1 rounded-full bg-tint py-1 ps-3 pe-1 text-sm font-medium text-ink-heading">
                 {name}

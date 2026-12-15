@@ -171,11 +171,11 @@ export function EditorHeader({
         </div>
       </div>
 
-      {/* The workspace navigation: the Workspace link and the colour theme (owner request 2026-12-10;
+      {/* The workspace navigation: the way back to the chat and the colour theme (owner request 2026-12-10;
           the lens switch and the At a glance / In depth switch are out for now). Below 1280px the
           bar is too full for it. */}
       <nav aria-label={messages.landing.navLabel} className="hidden shrink-0 items-center gap-2 xl:flex">
-        <ReportGeneratorLink label={messages.workspaceBar.reportBuilder} />
+        <ReportGeneratorLink />
         <span aria-hidden className="h-5 w-px bg-line" />
         <ThemeMenu />
       </nav>

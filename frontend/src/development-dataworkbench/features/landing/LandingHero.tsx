@@ -1,31 +1,26 @@
-"use client";
-
-import { useRef } from "react";
+import Link from "next/link";
 
 import { messages } from "@/development-dataworkbench/platform/messages";
+import { ROUTES } from "@/development-dataworkbench/platform/routes";
 
-import { HeroGlobe } from "./hero/HeroGlobe";
-import styles from "./hero/globe-hero.module.css";
+import { HeroFlow } from "./hero/HeroFlow";
+import styles from "./hero/hero-flow.module.css";
 
 const m = messages.landing;
 
-// Landing hero (owner request 2026-12-15, from design/hero-b-3d.html): the page's one h1 (R-18,
-// referenced by the section's aria-labelledby) and one line of text over a 3D scene. Data flows
-// into a turning globe and the products made from it orbit around it. No buttons here: the top
-// bar carries the way in.
+// Landing hero (owner request 2026-12-15): the page's one h1 (R-18, referenced by the section's
+// aria-labelledby), one line of text and one button on the left; on the right, how the platform
+// turns the world's data into a product.
 export function LandingHero() {
-  const copyRef = useRef<HTMLDivElement>(null);
-  const [before, accent, after] = m.heroTitleParts;
   return (
     <section aria-labelledby="landing-hero-title" className={styles.root}>
-      <HeroGlobe copyRef={copyRef} />
-      <div ref={copyRef} className={`${styles.copy} enter-seq`}>
-        <h1 id="landing-hero-title" className={styles.title}>
-          {before}
-          <span className={styles.accent}>{accent}</span>
-          {after}
-        </h1>
-        <p className={styles.sub}>{m.heroBody}</p>
+      <div className={styles.inner}>
+        <div className={`${styles.copy} enter-seq`}>
+          <h1 id="landing-hero-title" className={styles.title}>{m.heroTitle}</h1>
+          <p className={styles.sub}>{m.heroBody}</p>
+          <Link href={ROUTES.chat} className={styles.cta}>{m.heroOpen}</Link>
+        </div>
+        <HeroFlow />
       </div>
     </section>
   );

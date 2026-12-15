@@ -9,7 +9,7 @@
 export const BLOCK_TYPES = ["heading1", "heading2", "paragraph", "bullets", "numbered", "quote"] as const;
 export type BlockType = (typeof BLOCK_TYPES)[number];
 
-/** PROPOSED (R-34, R-35): Open Sans and Roboto Mono are FOUNDATIONS fonts; the serif is the
+/** PROPOSED (R-34, R-35): Geist and Geist Mono are the app's fonts (owner choice 2026-12-15); the serif is the
  *  system serif (Georgia first), a deviation offered for long-form text. */
 export const FONT_FAMILIES = ["sans", "serif", "mono"] as const;
 export type FontFamily = (typeof FONT_FAMILIES)[number];

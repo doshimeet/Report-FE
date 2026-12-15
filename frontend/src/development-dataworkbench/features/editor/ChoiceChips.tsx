@@ -18,6 +18,7 @@ export function ChoiceChips({
   onChange,
   describedBy,
   legendClassName,
+  rows = false,
 }: {
   legend: string;
   options: readonly ChipOption[];
@@ -25,6 +26,8 @@ export function ChoiceChips({
   onChange: (id: string) => void;
   describedBy?: string;
   legendClassName?: string;
+  /** Wide rows with a radio circle, for the main questions of a step, in place of pills. */
+  rows?: boolean;
 }) {
   const name = useId();
   return (
@@ -32,11 +35,11 @@ export function ChoiceChips({
       <legend className={cn("mb-2 text-[0.8125rem] leading-4 font-semibold text-ink-muted", legendClassName)}>
         {legend}
       </legend>
-      <div className="flex flex-wrap gap-2">
+      <div className={rows ? "grid gap-2.5 sm:grid-cols-2" : "flex flex-wrap gap-2"}>
         {options.map((option) => {
           const checked = option.id === value;
           return (
-            <label key={option.id} className="relative inline-flex">
+            <label key={option.id} className={cn("relative", rows ? "flex" : "inline-flex")}>
               <input
                 type="radio"
                 name={name}
@@ -47,11 +50,25 @@ export function ChoiceChips({
               />
               <span
                 className={cn(
-                  "inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-full border bg-card px-4 text-sm text-ink transition-colors",
+                  "cursor-pointer items-center border bg-card text-ink transition-colors",
+                  rows ? "flex min-h-13 w-full gap-3 rounded-xl px-4 text-base" : "inline-flex min-h-11 gap-1.5 rounded-full px-4 text-sm",
                   "peer-focus-visible:outline-2 peer-focus-visible:outline-solid peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ring",
-                  checked ? "border-chosen bg-chosen font-semibold text-white" : "border-line-strong hover:bg-tint-hover"
+                  checked
+                    ? "border-chosen bg-chosen font-semibold text-white"
+                    : cn("hover:bg-tint-hover", rows ? "border-line hover:border-line-strong" : "border-line-strong")
                 )}
               >
+                {rows ? (
+                  <span
+                    aria-hidden
+                    className={cn(
+                      "grid size-5 shrink-0 place-items-center rounded-full border-2",
+                      checked ? "border-white" : "border-line-strong/60"
+                    )}
+                  >
+                    {checked ? <span className="size-2 rounded-full bg-white" /> : null}
+                  </span>
+                ) : null}
                 {option.label}
               </span>
             </label>

@@ -15,15 +15,15 @@ import { ClaimValue } from "@/components/ui/claim-value"
 // the focused or hovered one is spelled out under the map with its value (ClaimValue, R-01), the
 // legend gives each shade's range, and the widget adds a data table (R-06).
 //
-// PROPOSED (R-35): five shades from a light cyan to navy built from tokens (--chart-2 at 25% and 55%
-// on the card, --chart-1, a 50/50 mix of --chart-1 and --navy, --navy); countries without data in
+// PROPOSED (R-35): five shades from pale to strong (dark on a light card, light on a dark one) built from tokens (--accent-blue at 25% and 55%
+// on the card, --chart-1, a 50/50 mix of --chart-1 and --brand-ink, --brand-ink); countries without data in
 // --muted; borders in --card at 0.6px; a 2px --ring outline on the active country.
 export const GEO_SHADES = [
-  "color-mix(in srgb, var(--chart-2) 25%, var(--card))",
-  "color-mix(in srgb, var(--chart-2) 55%, var(--card))",
+  "color-mix(in srgb, var(--accent-blue) 25%, var(--card))",
+  "color-mix(in srgb, var(--accent-blue) 55%, var(--card))",
   "var(--chart-1)",
-  "color-mix(in srgb, var(--chart-1) 50%, var(--navy))",
-  "var(--navy)",
+  "color-mix(in srgb, var(--chart-1) 50%, var(--brand-ink))",
+  "var(--brand-ink)",
 ]
 
 type CountryFeature = Feature<Geometry, { name?: string }>

@@ -72,7 +72,7 @@ const CLAMP =
 //
 // One edit control per widget: a pencil in a circle (the print copy has none). Off, it is a plain
 // outlined circle. On, the widget is being edited in place: the circle turns yellow (the
-// `data/7-yellow` token, chart-7; PROPOSED use, R-34), the button reads as pressed, and the header
+// `highlight` token, with text that reads on it in light and dark), the button reads as pressed, and the header
 // says "Editing", so the state is never colour alone (R-20). Edit mode types straight into the card
 // (owner request 2026-12-11, Canva-style): the title, description and source become fields, and a
 // text widget's own text too (its body, given by the caller as `children`, R-29). Size and data stay
@@ -391,7 +391,7 @@ export function WidgetShell({
           <div className="flex shrink-0 items-center gap-1">
             {/* Edit mode says so in words, not only with the yellow pencil (R-20). */}
             {editing ? (
-              <span className="inline-flex shrink-0 items-center rounded-full border border-foreground bg-chart-7 px-1.5 py-0.5 text-xs font-semibold text-foreground">
+              <span className="inline-flex shrink-0 items-center rounded-full border border-foreground bg-highlight px-1.5 py-0.5 text-xs font-semibold text-foreground">
                 {messages.widget.editing}
               </span>
             ) : null}
@@ -464,7 +464,7 @@ export function WidgetShell({
                 className={cn(
                   "nodrag inline-flex size-8 shrink-0 items-center justify-center rounded-full border transition-colors disabled:pointer-events-none disabled:opacity-50",
                   editing
-                    ? "border-foreground bg-chart-7 text-foreground"
+                    ? "border-foreground bg-highlight text-foreground"
                     : "border-border bg-card text-foreground hover:bg-accent",
                   FOCUS,
                 )}

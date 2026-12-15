@@ -15,7 +15,7 @@ export interface PieChartDatum {
   value: number
 }
 
-// FOUNDATIONS defines seven categorical colours (--chart-1 to --chart-7).
+// Seven categorical colours (--chart-1 to --chart-7).
 const SLICE_COLOR_COUNT = 7
 
 export function PieChartView({
@@ -53,7 +53,7 @@ export function PieChartView({
         <ChartTooltip
           content={<ChartTooltipContent hideLabel nameKey="slice" />}
         />
-        <Pie isAnimationActive={animate} data={slices} dataKey="value" nameKey="slice" innerRadius="45%" />
+        <Pie isAnimationActive={animate} data={slices} dataKey="value" nameKey="slice" innerRadius="45%" stroke="var(--card)" strokeWidth={2} />
         <ChartLegend content={<ChartLegendContent nameKey="slice" />} />
       </PieChart>
     </ChartContainer>

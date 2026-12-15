@@ -1,0 +1,102 @@
+/* Half text, half picture. The band is as high as the window under the top bar, within limits, so
+   the product at the foot of the picture stays in view on a short laptop screen. */
+.root {
+  --hero-bg: #fafafa;
+  --hero-card: #fff;
+  --hero-ink: #171717;
+  --hero-quiet: #5f5f5f;
+  --hero-line: #e8e8e8;
+  --hero-tint: #e3f0f9;
+  --hero-blue: #0071bc;
+  overflow: hidden;
+  background: var(--hero-bg);
+  color: var(--hero-ink);
+}
+:global(html.dark) .root {
+  --hero-bg: var(--page);
+  --hero-card: var(--surface);
+  --hero-ink: var(--ink-heading);
+  --hero-quiet: var(--ink-muted);
+  --hero-line: var(--line);
+  --hero-tint: var(--tint);
+  --hero-blue: #6cc4f2;
+}
+
+.inner { max-width: 90rem; margin-inline: auto; }
+
+.copy { padding: 2.75rem 1.25rem 0; }
+
+.title {
+  max-width: 7.2em;
+  margin: 0;
+  color: inherit;
+  font-size: clamp(2.5rem, 12vw, 4rem);
+  font-weight: 400;
+  line-height: 1;
+  letter-spacing: -0.06em;
+}
+
+.sub { max-width: 29.5rem; margin: 1.25rem 0 0; color: var(--hero-quiet); font-size: 1rem; line-height: 1.5; }
+
+.cta {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.875rem;
+  margin-top: 1.5rem;
+  padding-inline: 1.5rem;
+  border-radius: 999px;
+  background: var(--hero-ink);
+  color: var(--hero-bg);
+  font-size: 0.9375rem;
+  font-weight: 500;
+}
+.cta:hover { opacity: 0.85; }
+.cta:focus-visible { outline: 2px solid var(--ring); outline-offset: 3px; }
+
+/* Small screens: the picture under the text. Its side notes are dropped and it is drawn larger than
+   the screen, so only the empty edges are cut. */
+.stage { position: relative; overflow: hidden; padding-bottom: 1.5rem; }
+.picture { display: block; width: 143%; max-width: 46rem; height: auto; margin-left: 50%; transform: translateX(-50%); }
+.wide { display: none; }
+.note { margin: 0.75rem 1.25rem 0; color: var(--hero-quiet); font-size: 0.75rem; text-align: center; }
+
+.strong { font-weight: 600; fill: var(--hero-ink); letter-spacing: -0.02em; }
+.quiet { fill: var(--hero-quiet); }
+.job { font-size: 15px; font-weight: 500; fill: var(--hero-ink); }
+
+@media (min-width: 60rem) {
+  .inner { display: grid; grid-template-columns: 1fr 1fr; height: clamp(36rem, calc(100svh - var(--bar-height)), 52.75rem); }
+  .copy { align-self: center; padding: 0 2rem 1.5rem clamp(2rem, 5vw, 4.5rem); }
+  .title { font-size: min(5.3vw, 10.5svh, 4.75rem); }
+  .sub { margin-top: 1.75rem; font-size: 1.1875rem; }
+  .cta { margin-top: 1.875rem; }
+  .stage { min-height: 0; padding: 0; }
+  .picture { width: 100%; max-width: none; height: 100%; margin: 0; transform: none; }
+  .wide { display: inline; }
+  .job { font-size: 13px; transform: translateX(40px); }
+  .note { display: none; }
+}
+
+/* Still by default: the report shows. Motion only where it is welcome. */
+.product { opacity: 0; }
+.product:first-child { opacity: 1; }
+.glow { opacity: 0; }
+.pulse { stroke-dashoffset: 40; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .product, .product:first-child { opacity: 0; animation: swap 13.2s infinite; }
+  .pulse { animation: run 2.2s linear infinite; }
+  .tick { animation: check 2.2s infinite; }
+  .glow { animation: glow 6.6s infinite; }
+  .beam { animation: beam 2.2s ease-in-out infinite; }
+}
+
+@keyframes swap {
+  0% { opacity: 0; transform: translateY(12px); }
+  2.6%, 16.2% { opacity: 1; transform: none; }
+  18.4%, 100% { opacity: 0; transform: translateY(-12px); }
+}
+@keyframes run { from { stroke-dashoffset: 100; } to { stroke-dashoffset: 0; } }
+@keyframes check { 0%, 8% { opacity: 0.18; } 22%, 88% { opacity: 1; } 100% { opacity: 0.18; } }
+@keyframes glow { 0% { opacity: 0; } 8%, 28% { opacity: 1; } 40%, 100% { opacity: 0; } }
+@keyframes beam { 0%, 100% { opacity: 0.55; } 50% { opacity: 1; } }

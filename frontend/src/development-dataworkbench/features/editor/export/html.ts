@@ -77,7 +77,7 @@ ${items}
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${esc(doc.title)}</title>
 <style>
-  body { margin: 0; font-family: "Open Sans", system-ui, sans-serif; color: #${colors.heading}; background: #fff; line-height: 1.5; }
+  body { margin: 0; font-family: "Geist", system-ui, sans-serif; color: #${colors.heading}; background: #fff; line-height: 1.5; }
   header.cover { background: #${colors.cover}; color: #fff; padding: 48px 24px; }
   header.cover .brand { display: flex; gap: 12px; align-items: center; font-weight: 600; }
   header.cover h1 { font-size: 2rem; line-height: 1.2; margin: 24px 0 8px; }

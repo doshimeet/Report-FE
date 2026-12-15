@@ -179,7 +179,7 @@ export function PageLayoutPanel({
             >
               <LayoutDiagram preset={preset} />
               {/* The accessible name comes from the visible text (WCAG 2.5.3, Label in Name); the
-                  sr-only comma keeps it reading "Three across, 3 slots". */}
+                  sr-only comma keeps it reading "Three-way comparison, 3 slots". */}
               <span className="block text-xs leading-tight font-medium">{name}</span>
               <span className="sr-only">, </span>
               <span className={`block text-xs leading-tight ${activeId === preset.id ? "text-white/90" : "text-muted-foreground"}`}>{slots}</span>

@@ -1,5 +1,5 @@
 import { ArrowUp, BadgeCheck, Square } from "lucide-react";
-import { useEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef } from "react";
 
 import type { Chat, ChatMessage } from "@/development-dataworkbench/domain/chat";
 import { CHAT_LIVE } from "@/development-dataworkbench/live/chat-live";
@@ -74,9 +74,14 @@ export function ChatThread({
   const input = useRef<HTMLTextAreaElement>(null);
   const streaming = busyChatId === chat.id;
   const last = chat.messages.at(-1);
+  const empty = chat.messages.length === 0;
+  // The first question is sent and its answer has no words yet.
+  const waiting = !compact && streaming && chat.messages.length <= 2 && !(last?.role === "assistant" && last.text);
   // A new chat on the chat page: the welcome and the chat box sit together in the middle of the
-  // screen (owner request 2026-12-11); once there are messages, the box drops to the bottom.
-  const centred = !compact && chat.messages.length === 0;
+  // screen (owner request 2026-12-11). The box stays there while the first answer is prepared, and
+  // drops to the bottom when its words arrive (owner request 2026-12-15).
+  const centred = !compact && (empty || waiting);
+  const note = CHAT_LIVE ? m.live.note : m.sample;
 
   const answered = last?.role === "assistant" && last.status === "done" && (last.widgets?.length ?? 0) > 0;
   // Keep the latest message in view by scrolling the thread's own list only: scrollIntoView would
@@ -91,6 +96,20 @@ export function ChatThread({
       ? box.scrollTop + answer.getBoundingClientRect().top - box.getBoundingClientRect().top - 16
       : box.scrollHeight;
   }, [chat.id, chat.messages.length, last?.text, answered]);
+
+  // The box glides to its new place, for people who have not asked for less motion.
+  const form = useRef<HTMLFormElement>(null);
+  const place = useRef<{ chat: string; centred: boolean; top: number } | null>(null);
+  useLayoutEffect(() => {
+    const box = form.current;
+    if (!box) return;
+    const top = box.getBoundingClientRect().top;
+    const from = place.current;
+    place.current = { chat: chat.id, centred, top };
+    if (!from?.centred || centred || from.chat !== chat.id || empty) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    box.animate([{ transform: `translateY(${from.top - top}px)` }, { transform: "none" }], { duration: 320, easing: "cubic-bezier(0.22, 1, 0.36, 1)" });
+  });
 
   // A chosen suggestion is sent as the person's message. Its button goes away, so focus moves to the
   // message box.
@@ -116,15 +135,21 @@ export function ChatThread({
           sidebar, Download and Clear are in its row's menu, and the document picker sits under the
           chat box. */}
       <div
-        className={`flex min-h-0 flex-1 flex-col ${centred ? "justify-center pb-[12vh]" : ""}`}
+        className={`flex min-h-0 flex-1 flex-col ${centred ? "justify-center-safe overflow-y-auto pb-[6vh]" : ""}`}
       >
         <div
           ref={list}
-          className={`${centred ? "flex-none" : "min-h-0 flex-1"} overflow-y-auto ${compact ? "px-3 py-4" : "px-4 pt-16 pb-6"}`}
+          className={`${centred ? "flex-none" : "min-h-0 flex-1 overflow-y-auto"} ${compact ? "px-3 py-4" : centred ? "px-4 pb-8" : "px-4 pt-6 pb-6"}`}
         >
           {/* 60rem wide, up from 48rem (reviewer feedback 2026-12-12, PROPOSED R-35). */}
-          <div className="mx-auto flex max-w-[60rem] flex-col gap-6">
-            {chat.messages.length === 0 ? (
+          <div
+            className={
+              centred
+                ? "mx-auto grid max-w-[45rem] [&>*]:[grid-area:1/1]"
+                : "mx-auto flex max-w-[60rem] flex-col gap-6"
+            }
+          >
+            {empty || waiting ? (
               compact ? (
                 // The narrow sidebar: a short heading and the starting points as a quiet list of cards,
                 // in the canvas card style (PROPOSED, R-35).
@@ -155,39 +180,19 @@ export function ChatThread({
                   </ul>
                 </div>
               ) : (
-                <div className="flex flex-col items-center gap-3 text-center">
-                  {/* The landing hero's headline: eyebrow, extra-bold title, key words in a primary
-                      pill (white on primary 10.3:1). */}
-                  <p className="text-sm font-semibold text-ink-muted">
-                    {m.welcomeEyebrow}
+                // Layout B (owner request 2026-12-15): the landing hero's light headline and one line
+                // of text, with no globe. The message box comes next, then the starting points.
+                // While the first answer is prepared it stays as an unseen spacer, so the box does not move.
+                <div aria-hidden={waiting || undefined} className={`flex flex-col items-center text-center ${waiting ? "invisible" : ""}`}>
+                  <p className="max-w-[13em] text-[clamp(2.25rem,4.4vw,3.5rem)] leading-[1.02] font-normal tracking-[-0.055em] text-balance text-ink-heading">
+                    {m.welcome}
                   </p>
-                  <p className="text-[clamp(2rem,3.6vw,3rem)] leading-[1.08] font-extrabold tracking-[-0.035em] text-ink-heading">
-                    {m.welcomeLead}{" "}
-                    <span className="my-1 inline-block rounded-[0.24em] bg-primary px-[0.22em] pb-[0.06em] text-primary-foreground">
-                      {m.welcomeAccent}
-                    </span>
-                  </p>
-                  <p className="text-base text-ink-muted">{m.welcomeBody}</p>
-                  <div className="flex flex-wrap justify-center gap-2">
-                    {m.prompts.map((p) => (
-                      <Button
-                        key={p.title}
-                        type="button"
-                        variant="outline"
-                        className={`rounded-full bg-card shadow-sm ${FOCUS}`}
-                        onClick={() => {
-                          setDraft(p.text);
-                          input.current?.focus();
-                        }}
-                      >
-                        {p.title}
-                      </Button>
-                    ))}
-                  </div>
+                  <p className="mt-4 max-w-[38rem] text-base text-pretty text-ink-muted sm:text-[1.0625rem]">{m.welcomeBody}</p>
                 </div>
               )
             ) : null}
 
+            <div className={empty ? "hidden" : waiting ? "flex flex-col justify-end gap-6" : "contents"}>
             {chat.messages.map((message) =>
               message.role === "user" ? (
                 <div key={message.id} className="flex flex-col items-end gap-1">
@@ -331,6 +336,7 @@ export function ChatThread({
                 </div>
               ),
             )}
+            </div>
           </div>
         </div>
 
@@ -341,15 +347,17 @@ export function ChatThread({
         </p>
 
         <form
-          className={`mx-auto w-full max-w-[62rem] pb-3 ${compact ? "px-3" : "px-4"}`}
+          ref={form}
+          className={`mx-auto w-full shrink-0 ${compact ? "max-w-[62rem] px-3 pb-3" : centred ? "max-w-[47rem] px-4" : "max-w-[62rem] px-4 pb-3"}`}
           onSubmit={(e) => {
             e.preventDefault();
             post();
           }}
         >
-          {/* The landing search's pill on the chat page: white, a soft lift, a bold primary button. */}
+          {/* On the chat page the message has the box's full width, with the hint and Send under it
+              (layout B); the narrow sidebar keeps them on one line. */}
           <div
-            className={`flex items-end gap-2 border bg-card p-1.5 focus-within:border-primary focus-within:ring-3 focus-within:ring-ring/30 ${compact ? "rounded-[22px] border-border shadow-sm" : "chat-shadow rounded-[28px] border-line ps-3"}`}
+            className={`flex border bg-card focus-within:border-primary focus-within:ring-3 focus-within:ring-ring/30 ${compact ? "items-end gap-2 rounded-[22px] border-border p-1.5 shadow-sm" : "chat-shadow flex-col rounded-2xl border-line p-2"}`}
           >
             <Textarea
               ref={input}
@@ -357,7 +365,7 @@ export function ChatThread({
               aria-label={m.inputLabel}
               aria-describedby="chat-hint"
               placeholder={m.inputPlaceholder}
-              className="max-h-48 min-h-11 border-0 bg-transparent shadow-none focus-visible:ring-0 dark:bg-transparent"
+              className={`max-h-48 min-h-11 border-0 bg-transparent shadow-none focus-visible:ring-0 dark:bg-transparent ${compact ? "" : `resize-none text-base md:text-base ${centred ? "min-h-16" : ""}`}`}
               value={chat.draft}
               onChange={(e) => setDraft(e.target.value)}
               onKeyDown={(e) => {
@@ -371,44 +379,66 @@ export function ChatThread({
                 post();
               }}
             />
-            {streaming ? (
-              // Keys keep React from turning Stop into a submit button during the click.
-              <Button
-                key="stop"
-                type="button"
-                variant="outline"
-                size={compact ? "icon-lg" : "lg"}
-                aria-label={compact ? m.stop : undefined}
-                className={`rounded-full ${compact ? "" : "h-11 px-5 font-bold"} ${FOCUS}`}
-                onClick={stop}
-              >
-                <Square aria-hidden />
-                {compact ? null : m.stop}
-              </Button>
-            ) : (
-              <Button
-                key="send"
-                type="submit"
-                size={compact ? "icon-lg" : "lg"}
-                aria-label={compact ? m.send : undefined}
-                className={`rounded-full ${compact ? "" : "h-11 px-5 font-bold"} ${FOCUS}`}
-                disabled={!chat.draft.trim() || busyChatId !== null}
-              >
-                <ArrowUp aria-hidden />
-                {compact ? null : m.send}
-              </Button>
-            )}
+            <div className={compact ? "contents" : "flex items-center justify-between gap-3 ps-2.5"}>
+              {compact ? null : <span aria-hidden className="text-xs text-ink-muted">{m.inputHint}</span>}
+              {streaming ? (
+                // Keys keep React from turning Stop into a submit button during the click.
+                <Button
+                  key="stop"
+                  type="button"
+                  variant="outline"
+                  size={compact ? "icon-lg" : "lg"}
+                  aria-label={compact ? m.stop : undefined}
+                  className={`rounded-full ${compact ? "" : "h-9 px-4 font-medium"} ${FOCUS}`}
+                  onClick={stop}
+                >
+                  <Square aria-hidden />
+                  {compact ? null : m.stop}
+                </Button>
+              ) : (
+                <Button
+                  key="send"
+                  type="submit"
+                  size={compact ? "icon-lg" : "lg"}
+                  aria-label={compact ? m.send : undefined}
+                  className={`rounded-full ${compact ? "" : "h-9 bg-ink-heading px-4 font-medium text-card hover:bg-ink-heading/85"} ${FOCUS}`}
+                  disabled={!chat.draft.trim() || busyChatId !== null}
+                >
+                  <ArrowUp aria-hidden />
+                  {compact ? null : m.send}
+                </Button>
+              )}
+            </div>
           </div>
-          <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 px-2">
-            {/* The document picker under the message box is left out for now (owner request 2026-12-14). */}
-            <p id="chat-hint" className="min-w-0 flex-1 text-xs text-ink-muted">
-              <span className={compact ? "sr-only" : undefined}>
-                {m.inputHint}{" "}
-              </span>
-              {CHAT_LIVE ? m.live.note : m.sample}
-            </p>
-          </div>
+          {/* The document picker under the message box is left out for now (owner request 2026-12-14). */}
+          <p id="chat-hint" className={centred ? "sr-only" : `mt-1.5 px-2 text-xs text-ink-muted ${compact ? "" : "text-center"}`}>
+            <span className="sr-only">{m.inputHint} </span>
+            {note}
+          </p>
         </form>
+
+        {centred ? (
+          <div aria-hidden={waiting || undefined} className={`flex shrink-0 flex-col items-center gap-5 px-4 pt-4 ${waiting ? "invisible" : ""}`}>
+            <div className="flex flex-wrap justify-center gap-2">
+              {m.prompts.map((p) => (
+                <Button
+                  key={p.title}
+                  type="button"
+                  variant="outline"
+                  className={`h-9 rounded-full border-line bg-transparent px-4 font-normal shadow-none hover:bg-card ${FOCUS}`}
+                  onClick={() => {
+                    setDraft(p.text);
+                    input.current?.focus();
+                  }}
+                >
+                  {p.title}
+                </Button>
+              ))}
+            </div>
+            {/* The message box already reads this out as its description. */}
+            <p aria-hidden className="text-center text-xs text-ink-muted">{note}</p>
+          </div>
+        ) : null}
       </div>
     </>
   );

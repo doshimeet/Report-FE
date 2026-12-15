@@ -11,6 +11,39 @@ import {
   type ChartConfig,
 } from "@/components/ui/chart"
 
+// Each series has its own point shape and line pattern as well as its colour, so no one has to tell
+// the lines apart by colour alone (R-20, WCAG 1.4.1). The legend shows the same shapes.
+const SHAPES = [
+  "M0-4a4 4 0 1 0 0 8a4 4 0 1 0 0-8Z", // circle
+  "M-3.5-3.5H3.5V3.5H-3.5Z", // square
+  "M0-4.6L4.6 3.6H-4.6Z", // triangle
+  "M0-5L5 0L0 5L-5 0Z", // diamond
+  "M0 4.6L-4.6-3.6H4.6Z", // triangle, point down
+  "M-1.5-4.5H1.5V-1.5H4.5V1.5H1.5V4.5H-1.5V1.5H-4.5V-1.5H-1.5Z", // plus
+  "M-5-2.5H5V2.5H-5Z", // bar
+]
+const DASHES = [undefined, "8 4", "3 3", "10 3 3 3", "14 4", "6 3 2 3 2 3", "2 5"]
+
+const markers = SHAPES.map((shape, index) => {
+  function Marker() {
+    return (
+      <svg aria-hidden viewBox="-6 -6 12 12">
+        <path d={shape} fill={`var(--chart-${index + 1})`} />
+      </svg>
+    )
+  }
+  return Marker
+})
+
+function point(index: number) {
+  function Point({ cx, cy, value }: { cx?: number; cy?: number; value?: unknown }) {
+    if (cx === undefined || cy === undefined || value === undefined || value === null) return <g />
+    return <path d={SHAPES[index % 7]} transform={`translate(${cx} ${cy})`} fill={`var(--chart-${(index % 7) + 1})`} />
+  }
+  return Point
+}
+const points = SHAPES.map((_, index) => point(index))
+
 export interface SeriesDatum {
   label: string
   value: number
@@ -52,6 +85,7 @@ export function LineChartView({
     value: { label: valueLabel, color: "var(--chart-1)" },
   }
   const keys = many?.keys ?? ["value"]
+  if (many) keys.forEach((key, index) => Object.assign(config[key], { icon: markers[index % 7] }))
 
   const axes = (
     <>
@@ -73,7 +107,7 @@ export function LineChartView({
       {filled ? (
         <AreaChart data={many?.rows ?? data} accessibilityLayer>
           {axes}
-          {keys.map((key) => (
+          {keys.map((key, index) => (
             <Area
               key={key}
               isAnimationActive={animate}
@@ -81,6 +115,7 @@ export function LineChartView({
               type="monotone"
               stroke={`var(--color-${key})`}
               strokeWidth={2}
+              strokeDasharray={DASHES[index % 7]}
               fill={`var(--color-${key})`}
               fillOpacity={0.18}
             />
@@ -89,7 +124,7 @@ export function LineChartView({
       ) : (
         <LineChart data={many?.rows ?? data} accessibilityLayer>
           {axes}
-          {keys.map((key) => (
+          {keys.map((key, index) => (
             <Line
               key={key}
               isAnimationActive={animate}
@@ -97,7 +132,8 @@ export function LineChartView({
               type="monotone"
               stroke={`var(--color-${key})`}
               strokeWidth={2}
-              dot={{ r: 3, fill: `var(--color-${key})` }}
+              strokeDasharray={DASHES[index % 7]}
+              dot={points[index % 7]}
             />
           ))}
         </LineChart>

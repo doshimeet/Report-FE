@@ -1,5 +1,6 @@
 import { cn } from "cn";
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
+import { ChevronDown } from "lucide-react";
 
 import {
   PAGE_ARRANGEMENTS,
@@ -16,7 +17,8 @@ import { messages } from "@/development-dataworkbench/platform/messages";
 const g = messages.guidedFlow;
 
 const GRID = "grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4";
-const GROUP = "mb-2 text-base font-bold text-ink-heading";
+const TEMPLATE_GRID = "grid grid-cols-2 gap-3 sm:grid-cols-3";
+const GROUP = "mb-2 text-base font-semibold text-ink-heading";
 
 // One choice as a card over a native checkbox or radio, so the keyboard, the grouping and the checked
 // state come from the browser (R-21). The chosen card is filled navy with white text and has no tick
@@ -29,6 +31,7 @@ function ChoiceCard({
   onChange,
   title,
   meta,
+  description,
   mark,
   diagram,
   describedBy,
@@ -40,6 +43,7 @@ function ChoiceCard({
   onChange: () => void;
   title: string;
   meta: string;
+  description?: string;
   /** A chosen template's place in the order: "No. 2". */
   mark?: string;
   diagram: ReactNode;
@@ -60,7 +64,7 @@ function ChoiceCard({
         className={cn(
           "flex w-full min-w-0 flex-col gap-2 rounded-2xl border p-3 transition-colors",
           "peer-focus-visible:outline-2 peer-focus-visible:outline-solid peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ring",
-          checked ? "border-chosen bg-chosen text-white" : "border-line-strong/60 bg-card hover:bg-tint-hover"
+          checked ? "border-chosen bg-chosen text-white" : "border-line bg-card hover:border-line-strong hover:bg-tint-hover"
         )}
       >
         <span aria-hidden className="block">
@@ -71,6 +75,9 @@ function ChoiceCard({
             {title}
           </span>
           <span className="sr-only">, </span>
+          {description ? (
+            <span className={cn("text-xs leading-5", checked ? "text-white/90" : "text-ink-muted")}>{description} </span>
+          ) : null}
           <span className={cn("text-xs", checked ? "text-white/90" : "text-ink-muted")}>{meta}</span>
         </span>
         {checked && mark ? (
@@ -83,8 +90,6 @@ function ChoiceCard({
   );
 }
 
-// Presentational (R-27). The guided flow's Template step: the templates suggested from the answers so
-// far, already chosen, then the rest. Their widgets go into the report in the order chosen.
 /** A canvas with widgets placed anywhere, and no pages. */
 function FreeformDiagram() {
   return (
@@ -96,6 +101,9 @@ function FreeformDiagram() {
   );
 }
 
+// The guided flow's Template step: the three templates recommended from the answers so far, already
+// chosen, with the rest behind a button (owner request 2026-12-15). The rest is open from the start when
+// one of them is chosen, so a choice is never hidden. The pages follow the order chosen.
 export function TemplateChoices({
   suggested,
   chosen,
@@ -113,11 +121,11 @@ export function TemplateChoices({
   onFreeform: () => void;
 }) {
   const others = PAGE_TEMPLATES.map((t) => t.id).filter((id) => !suggested.includes(id));
-  const group = (legend: string, ids: readonly PageTemplateId[]) =>
-    ids.length === 0 ? null : (
+  const [showAll, setShowAll] = useState(() => others.some((id) => chosen.includes(id)));
+  const group = (legend: string, ids: readonly PageTemplateId[]) => (
       <fieldset className="min-w-0">
         <legend className={GROUP}>{legend}</legend>
-        <div className={GRID}>
+        <div className={TEMPLATE_GRID}>
           {ids.map((id) => {
             const template = getPageTemplate(id);
             const place = chosen.indexOf(id);
@@ -130,6 +138,7 @@ export function TemplateChoices({
                 checked={!freeform && place !== -1}
                 onChange={() => onToggle(id)}
                 title={messages.pageTemplate.names[id]}
+                description={messages.pageTemplate.descriptions[id]}
                 meta={messages.layout.widgets(templateWidgetCount(template))}
                 mark={g.templateOrder(place + 1)}
                 diagram={<TemplateDiagram template={template} />}
@@ -148,10 +157,19 @@ export function TemplateChoices({
         </p>
       ) : null}
       {group(g.templatesSuggested, suggested)}
-      {group(g.templatesOther, others)}
+      {showAll ? group(g.templatesOther, others) : null}
+      <button
+        type="button"
+        aria-expanded={showAll}
+        onClick={() => setShowAll(!showAll)}
+        className="inline-flex min-h-11 w-fit items-center gap-2 rounded-full border border-line-strong/60 bg-card px-4 text-sm font-semibold text-ink-heading transition-colors hover:bg-tint-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring focus-visible:outline-solid"
+      >
+        {showAll ? g.templatesFewer : g.templatesMore(others.length)}
+        <ChevronDown aria-hidden className={cn("size-4 transition-transform", showAll && "rotate-180")} />
+      </button>
       <fieldset className="min-w-0">
         <legend className={GROUP}>{g.freeformGroup}</legend>
-        <div className={GRID}>
+        <div className={TEMPLATE_GRID}>
           <ChoiceCard
             type="checkbox"
             name="guided-freeform"
