@@ -8,6 +8,7 @@ import type { WidgetDefinition } from "@/atlas/registries/widget-registry";
 import { messages } from "@/atlas/platform/messages";
 
 import { usePopover } from "./use-popover";
+import { WidgetPalette } from "./WidgetPalette";
 
 const FOCUS =
   "focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-ring";
@@ -94,30 +95,9 @@ export function CanvasDock({
             {messages.editorShell.addWidget}
           </button>
           {add.open ? (
-            <ul
-              id={menuId}
-              role="menu"
-              aria-label={messages.editorShell.addWidgetMenu}
-              className="absolute bottom-full left-0 z-40 mb-2 w-48 rounded-2xl border border-border bg-popover p-1.5 shadow-xl"
-            >
-              {items.map(({ kind, label, icon: Icon }) => (
-                <li key={kind} role="none">
-                  <button
-                    type="button"
-                    role="menuitem"
-                    aria-label={messages.palette.addLabel(label)}
-                    onClick={() => {
-                      onAdd(kind);
-                      add.setOpen(false);
-                    }}
-                    className={`flex w-full items-center gap-2 rounded-full px-3 py-2 text-start text-xs font-semibold text-ink hover:bg-accent ${FOCUS}`}
-                  >
-                    <Icon aria-hidden className="size-4 text-ink-muted" />
-                    {label}
-                  </button>
-                </li>
-              ))}
-            </ul>
+            <div className="absolute bottom-full left-0 z-40 mb-2 w-60 max-w-[85vw] overflow-hidden rounded-xl border border-border bg-popover shadow-xl">
+              <WidgetPalette items={items} menuId={menuId} onAdd={(kind) => { onAdd(kind); add.setOpen(false); }} />
+            </div>
           ) : null}
         </div>
 

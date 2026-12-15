@@ -22,13 +22,14 @@ export interface CanvasProps {
   /** Renders one widget. The canvas never knows which widget types exist (R-29). */
   renderWidget: (widget: WidgetModel, selected: boolean) => ReactNode;
   onSelect: (id: string | null) => void;
-  /** Only called in freeform: in the report modes the layout is derived and dragging is off. */
+  /** Updates the position in freeform. */
   onMove: (id: string, position: Point) => void;
-  /** A widget was dragged and dropped in a report mode. The plan is either a free place on the page
-   *  under it (the widget is pinned there; no two widgets overlap) or, when there is no room, a spot
-   *  in the report order (the layout then puts it in the next free place). Absent: dragging stays
-   *  off in the report modes. */
-  onReorder?: (id: string, plan: DropPlan) => void;
+  /** Drops a widget in a report. A null plan means there is no room at the drop point. */
+  onPlace?: (id: string, plan: DropPlan | null) => void;
+  onSectionDrop?: (id: string, point: Point) => boolean;
+  sectionAt?: (point: Point, excludedId?: string) => string | undefined;
+  /** Positions before any resize preview moves its neighbors. */
+  guidePositions?: Record<string, Point>;
   /** A widget was dropped from the palette. `position` is in canvas coordinates. */
   onDropWidget: (kind: WidgetKind, position: Point) => void;
 

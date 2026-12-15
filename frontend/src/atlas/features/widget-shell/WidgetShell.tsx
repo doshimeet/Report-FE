@@ -86,7 +86,7 @@ export interface WidgetActions {
   onChangeVisual: (kind: WidgetKind) => void;
   /** Asks the assistant to change this widget: a proposal to accept or reject (J1 step 6). With a
    *  proposal pending, it opens that proposal instead. */
-  onRefine: () => void;
+  onRefine?: () => void;
   /** A proposal for this widget is waiting for a decision. */
   hasPendingProposal?: boolean;
   onToggleHidden: () => void;
@@ -537,7 +537,7 @@ export function WidgetShell({
                       </DropdownMenuRadioGroup>
                     </DropdownMenuSubContent>
                   </DropdownMenuSub>
-                  <DropdownMenuItem
+                  {actions.onRefine ? <DropdownMenuItem
                     disabled={busy || proposed}
                     onSelect={actions.onRefine}
                   >
@@ -545,7 +545,7 @@ export function WidgetShell({
                     {pendingProposal
                       ? messages.widget.actions.reviewProposal
                       : messages.widget.actions.refine}
-                  </DropdownMenuItem>
+                  </DropdownMenuItem> : null}
                   <DropdownMenuItem
                     disabled={!onOpenEvidence}
                     onSelect={() => onOpenEvidence?.(widget.id)}

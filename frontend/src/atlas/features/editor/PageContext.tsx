@@ -24,27 +24,33 @@ export interface PageContextModel {
 // announcement of each add comes from the outline's live region.
 export function AddTarget({
   page,
+  section,
+  live,
   reportMode,
   onClear,
 }: {
   page: PageContextModel | null;
+  section: string | null;
+  live: boolean;
   /** False in freeform, where pages do not exist and nothing needs saying. */
   reportMode: boolean;
   onClear: () => void;
 }) {
-  if (!reportMode) return null;
+  if (!reportMode && section === null) return null;
   return (
     <div className="mx-3 mt-3 rounded-xl border border-border bg-tint px-3 py-2.5" data-page-target={page?.index ?? "end"}>
       <div className="flex items-center gap-2">
         <p className="min-w-0 flex-1 truncate text-xs font-bold text-ink-heading">
-          {page ? messages.pageContext.addingTo(page.index + 1) : messages.pageContext.addingToEnd}
+          {section !== null
+            ? messages.pageContext.addingToSection(section)
+            : page ? messages.pageContext.addingTo(page.index + 1) : messages.pageContext.addingToEnd}
         </p>
-        {page ? (
+        {page || section !== null ? (
           <Button
             type="button"
             variant="ghost"
             size="icon-sm"
-            aria-label={messages.pageContext.clear}
+            aria-label={section !== null ? messages.pageContext.clearSection : messages.pageContext.clear}
             onClick={onClear}
             className={`size-6 ${FOCUS}`}
           >
@@ -52,13 +58,14 @@ export function AddTarget({
           </Button>
         ) : null}
       </div>
-      <p className="mt-0.5 text-xs text-ink-muted">
-        {page
-          ? page.room
-            ? messages.pageContext.roomFor(page.room)
-            : messages.pageContext.addingHintFull
-          : messages.pageContext.addingHintNone}
-      </p>
+      {section === null && (!live || !page || !page.room) ? (
+        <p className="mt-0.5 text-xs text-ink-muted">
+          {page
+            ? live ? messages.pageContext.addingHintReflow
+              : page.room ? messages.pageContext.roomFor(page.room) : messages.pageContext.addingHintFull
+            : messages.pageContext.addingHintNone}
+        </p>
+      ) : null}
     </div>
   );
 }
@@ -68,12 +75,14 @@ export function AddTarget({
 // (`outline`), and the page's actions.
 export function PagePanel({
   page,
+  canAdd,
   facts,
   outline,
   onAddHere,
   onDelete,
 }: {
   page: PageContextModel;
+  canAdd: boolean;
   facts: ReactNode;
   outline: ReactNode;
   onAddHere: () => void;
@@ -95,7 +104,7 @@ export function PagePanel({
       <div className="-mx-3.5">{outline}</div>
 
       <div className="grid gap-2">
-        <Button type="button" onClick={onAddHere} disabled={page.room === null} className={FOCUS}>
+        <Button type="button" onClick={onAddHere} disabled={!canAdd} className={FOCUS}>
           <Plus aria-hidden />
           {messages.pageContext.addHere}
         </Button>

@@ -276,17 +276,6 @@
   }
 }
 
-/* Insertion line while a widget is dragged in a report mode (PROPOSED, R-35): a 4px ring-coloured
-   bar in the gap beside the widget it will sit next to. Decorative, never takes the pointer. */
-.dropBar {
-  position: absolute;
-  inline-size: 4px;
-  border-radius: 2px;
-  background: var(--ring);
-  pointer-events: none;
-  z-index: 4;
-}
-
 /* Where a dragged widget will be pinned (PROPOSED, R-35): a dashed ring-coloured outline with a faint
    fill, like the resize ghost. Decorative, never takes the pointer. */
 .dropGhost {

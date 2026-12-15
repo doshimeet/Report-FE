@@ -125,7 +125,7 @@ export function OutlinePanel({
         data-selected={selected}
         className={`group relative flex items-center gap-0.5 rounded-md border-s-2 border-transparent ps-1 transition-colors hover:bg-card hover:shadow-2xs data-[selected=true]:border-primary data-[selected=true]:bg-tint ${
           item.hidden ? "opacity-60" : ""
-        }`}
+        } ${item.parent ? "ms-4" : ""}`}
       >
         <button
           type="button"

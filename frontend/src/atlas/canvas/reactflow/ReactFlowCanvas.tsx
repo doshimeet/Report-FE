@@ -17,10 +17,11 @@ import {
   type Node,
   type NodeChangeset,
   type NodeProps,
+  type OnNodeDrag,
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
 
-import { dropPlan, type PageFrame, type PlaceholderFrame } from "@/atlas/domain/layout";
+import { alignmentGuides, dropPlan, type PageFrame, type PlaceholderFrame } from "@/atlas/domain/layout";
 import {
   WIDGET_HEIGHT,
   WIDGET_WIDTH,
@@ -31,6 +32,7 @@ import {
   type WidgetSize,
 } from "@/atlas/domain/widget";
 import { WIDGET_DRAG_MIME, type CanvasProps } from "@/atlas/canvas/types";
+import { AlignmentGuides } from "@/atlas/canvas/AlignmentGuides";
 
 import styles from "./canvas.module.css";
 import { ResizeHandle, type ResizeDimensions, type ResizePreview } from "./ResizeHandle";
@@ -129,7 +131,10 @@ function Canvas({
   onSelect,
   onMove,
   onDropWidget,
-  onReorder,
+  onPlace,
+  onSectionDrop,
+  sectionAt,
+  guidePositions,
   onResize,
   onResizePreview,
   canResize,
@@ -379,24 +384,41 @@ function Canvas({
     [freeform, onMove, onSelect]
   );
 
-  // What a drop would do right now: a free place (shown as an outline of the widget there) or, when
-  // there is no room, a spot in the report order (shown as an insertion line).
-  const plan = useMemo(() => {
-    if (!drag || freeform || !positions) return null;
-    return dropPlan(
-      widgets,
-      { mode, orientation, pages: pages ?? NO_PAGES, positions },
-      drag.id,
-      drag.position
-    );
-  }, [drag, freeform, widgets, positions, mode, orientation, pages]);
+  const planFor = useCallback((id: string, position: Point) => {
+    if (freeform || !positions) return null;
+    return dropPlan(widgets, { mode, orientation, pages: pages ?? NO_PAGES, positions }, id, position);
+  }, [freeform, widgets, positions, mode, orientation, pages]);
+  const plan = useMemo(() => drag && planFor(drag.id, drag.position), [drag, planFor]);
 
-  const handleNodeDragStop = useCallback(() => {
-    // The plan was worked out from the last pointer move; the layout then moves every widget to its
-    // place, the dragged one included (back where it was when nothing changed).
-    if (drag && plan && onReorder) onReorder(drag.id, plan);
+  const handleNodeDragStop = useCallback<OnNodeDrag<FlowNode>>((event, node) => {
+    if (!freeform && node.type === "widget") {
+      const pointer = "changedTouches" in event ? event.changedTouches[0] : event;
+      const point = pointer ? screenToFlowPosition({ x: pointer.clientX, y: pointer.clientY }) : node.position;
+      if (!onSectionDrop?.(node.id, point)) onPlace?.(node.id, planFor(node.id, node.position));
+    }
     setDrag(null);
-  }, [drag, plan, onReorder]);
+  }, [freeform, onPlace, onSectionDrop, planFor, screenToFlowPosition]);
+
+  const sectionRect = drag && (() => {
+    const widget = widgets.find(({ id }) => id === drag.id);
+    if (!widget) return undefined;
+    const id = sectionAt?.({ x: drag.position.x + widgetWidth(widget) / 2, y: drag.position.y + widgetHeight(widget) / 2 }, widget.id);
+    const target = widgets.find((item) => item.id === id);
+    const position = id ? positions?.[id] : undefined;
+    return target && position ? { ...position, width: widgetWidth(target), height: widgetHeight(target) } : undefined;
+  })();
+
+  const guides = preview && (() => {
+    const start = guidePositions?.[preview.id] ?? positions?.[preview.id] ?? widgets.find(({ id }) => id === preview.id)?.position;
+    if (!start) return [];
+    const references = widgets.flatMap((widget) => {
+      if (widget.id === preview.id || widget.hidden) return [];
+      const position = guidePositions?.[widget.id] ?? positions?.[widget.id] ?? widget.position;
+      return [{ ...position, width: widgetWidth(widget), height: widgetHeight(widget) }];
+    });
+    for (const page of pages ?? []) references.push({ ...page.origin, width: page.size.width, height: page.size.height });
+    return alignmentGuides({ ...start, width: preview.width, height: preview.height }, references, 6 / getZoom());
+  })();
 
   const handleDragOver = useCallback((event: DragEvent) => {
     if (event.dataTransfer.types.includes(WIDGET_DRAG_MIME)) {
@@ -407,16 +429,19 @@ function Canvas({
 
   const handleDrop = useCallback(
     (event: DragEvent) => {
+      const point = screenToFlowPosition({ x: event.clientX, y: event.clientY });
       const kind = event.dataTransfer.getData(WIDGET_DRAG_MIME);
       if (!isWidgetKind(kind)) return;
       event.preventDefault();
       onDropWidget(
         kind,
-        screenToFlowPosition({ x: event.clientX, y: event.clientY })
+        point
       );
     },
     [onDropWidget, screenToFlowPosition]
   );
+
+  const dropRect = sectionRect || plan?.rect;
 
   return (
     <ReactFlow
@@ -435,39 +460,30 @@ function Canvas({
       onNodeDragStop={handleNodeDragStop}
       onDragOver={handleDragOver}
       onDrop={handleDrop}
-      // In the report modes a drag reorders (see `onReorder`); without it dragging is off there.
-      nodesDraggable={freeform || onReorder !== undefined}
+      nodesDraggable={freeform || onPlace !== undefined}
       defaultViewport={{ x: 40, y: 40, zoom: 0.75 }}
       minZoom={0.2}
       maxZoom={2}
+      panOnScroll={!freeform}
+      zoomOnScroll={freeform}
       // The Delete key stays off: delete is a button on the widget and in the outline, with Undo (R-10).
       deleteKeyCode={null}
     >
-      {plan ? (
+      {dropRect ? (
         // The preview of the drop. Decorative.
         <ViewportPortal>
-          {plan.kind === "place" ? (
-            <div
-              aria-hidden
-              className={styles.dropGhost}
-              style={{
-                transform: `translate(${plan.rect.x}px, ${plan.rect.y}px)`,
-                width: plan.rect.width,
-                height: plan.rect.height,
-              }}
-            />
-          ) : (
-            <div
-              aria-hidden
-              className={styles.dropBar}
-              style={{
-                transform: `translate(${plan.bar.x - 2}px, ${plan.bar.y}px)`,
-                height: plan.bar.height,
-              }}
-            />
-          )}
+          <div
+            aria-hidden
+            className={styles.dropGhost}
+            style={{
+              transform: `translate(${dropRect.x}px, ${dropRect.y}px)`,
+              width: dropRect.width,
+              height: dropRect.height,
+            }}
+          />
         </ViewportPortal>
       ) : null}
+      {guides?.length ? <ViewportPortal><AlignmentGuides guides={guides} /></ViewportPortal> : null}
       <Background gap={20} size={1.15} />
     </ReactFlow>
   );

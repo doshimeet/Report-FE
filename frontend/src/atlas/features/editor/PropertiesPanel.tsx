@@ -1,4 +1,5 @@
 import { useId, useState } from "react";
+import { Plus } from "lucide-react";
 
 import {
   MAX_WIDGET_HEIGHT,
@@ -15,6 +16,9 @@ import {
 } from "@/atlas/domain/widget";
 import { messages } from "@/atlas/platform/messages";
 import { getWidgetDefinition } from "@/atlas/registries/widget-registry";
+import { isGroup, studioOf } from "@/atlas/domain/studio-widget";
+import { moveToSection, useLive } from "@/atlas/live/backend";
+import { useDraftStore } from "@/atlas/state/draft-store";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -82,15 +86,36 @@ function DimensionField({
   );
 }
 
-// Presentational (R-27). Common properties first (title, description, citation, size), then
+function WidgetSectionPicker({ widget }: { widget: WidgetModel }) {
+  const widgets = useDraftStore((state) => state.widgets);
+  const status = useLive((state) => state.report?.status);
+  const busy = useLive((state) => state.busy);
+  const content = studioOf(widget);
+  if ((status !== "outline" && status !== "draft") || isGroup(content) || content?.kind === "page-break") return null;
+  const sections = widgets.filter((item) => !item.hidden && studioOf(item)?.kind === "container");
+  const current = sections.find((item) => studioOf(item)?.targets?.includes(widget.id));
+  if (!sections.length) return null;
+  return <label className="grid gap-1.5 text-sm font-medium">Report section
+    <select className="h-9 rounded-md border border-input bg-card px-2" value={current?.id ?? ""} disabled={busy}
+      onChange={(event) => { if (event.target.value) void moveToSection(widget.id, event.target.value === "new" ? null : event.target.value); }}>
+      {!current ? <option value="">Outside a section</option> : null}
+      {sections.map((item) => <option key={item.id} value={item.id}>{item.title}</option>)}
+      {current ? <option value="new">Move into a new section</option> : null}
+    </select>
+  </label>;
+}
+
+// Common properties first (title, description, citation, size), then
 // whatever the widget type adds through its registry entry (R-29).
 export function PropertiesPanel({
   widget,
   onChange,
+  onAddHere,
   sections,
 }: {
   widget: WidgetModel | null;
   onChange: (patch: WidgetPatch) => void;
+  onAddHere?: () => void;
   /** The section list (order, move, delete). Absent: no list. */
   sections?: SectionHandlers;
 }) {
@@ -122,7 +147,14 @@ export function PropertiesPanel({
         </p>
       </div>
 
+      {onAddHere ? <Button type="button" onClick={onAddHere}>
+        <Plus aria-hidden />
+        {messages.pageContext.addInSection}
+      </Button> : null}
+
       {sections ? <SectionList widget={widget} handlers={sections} /> : null}
+
+      <WidgetSectionPicker widget={widget} />
 
       <div className="grid gap-2">
         <Label htmlFor={`${id}-title`}>{messages.properties.fieldTitle}</Label>

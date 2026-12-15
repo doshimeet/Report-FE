@@ -19,6 +19,7 @@
 // column and width combinations are valid: that is an open question in RULES.md (R-39).
 
 import { placeholderSizes, type PageLayoutPreset } from "./page-layout";
+import { studioOf } from "./studio-widget";
 import {
   MIN_WIDGET_WIDTH,
   PAGE_WIDTH,
@@ -52,7 +53,7 @@ export const PAGE_HEADER_HEIGHT = 48;
  *  its own row count). Page frames are always at least this tall, so one empty or short report still
  *  looks like a page. */
 export const ROWS_PER_PAGE = 2;
-/** Horizontal gap between pages in multi-page mode. */
+/** Vertical gap between pages in multi-page mode. */
 export const PAGE_GAP = 72;
 /** Vertical gap between widget rows. Reuses the widget gap. */
 export const ROW_GAP = WIDGET_GAP;
@@ -172,7 +173,8 @@ function packRows<T extends Packable>(ordered: T[], honourBreaks: boolean): Pack
     const breakHere = honourBreaks && index > 0 && widget.pageBreakBefore === true;
     const width = widgetWidth(widget);
     const needed = current.length === 0 ? width : used + WIDGET_GAP + width;
-    if (current.length > 0 && (breakHere || needed > PAGE_WIDTH + FIT_EPSILON)) {
+    const section = (item: Packable) => "content" in item && studioOf(item as WidgetModel)?.kind === "container";
+    if (current.length > 0 && (breakHere || needed > PAGE_WIDTH + FIT_EPSILON || section(widget) || section(current[0]))) {
       close();
       current = [];
       used = 0;
@@ -310,7 +312,7 @@ interface PushBox {
 
 /** Pushes boxes out of the way of `movedId` after it changed size, so nothing overlaps. A box that
  *  sat wholly to the right of the moved box's OLD size is pushed right (the width grew into it); any
- *  other is pushed down. A pushed box pushes the boxes it now meets in turn. With bounds, a push
+ *  other is pushed down. A pushed box pushes the boxes it now overlaps in turn. With bounds, a push
  *  right that would leave the page goes down instead, and a push down past the bottom marks the box
  *  as having no room (`overflow`). Pure; returns the boxes that moved. */
 function pushApart(
@@ -527,7 +529,7 @@ export function computeLayout(
     pages.push({
       id: `page-${index}`,
       index,
-      origin: { x: index * (PAGE_FRAME_WIDTH + PAGE_GAP), y: 0 },
+      origin: { x: 0, y: index * (first.size.height + PAGE_GAP) },
       size: first.size,
       widgetIds: [],
     });
@@ -595,7 +597,7 @@ function computeLayoutCore(
   const pages: PageFrame[] = Array.from({ length: drawnPages }, (_, index) => ({
     id: `page-${index}`,
     index,
-    origin: { x: index * (PAGE_FRAME_WIDTH + PAGE_GAP), y: 0 },
+    origin: { x: 0, y: index * (height + PAGE_GAP) },
     size: { width: PAGE_FRAME_WIDTH, height },
     widgetIds: [],
   }));
@@ -622,56 +624,6 @@ function computeLayoutCore(
   });
 
   return { mode, orientation, positions, pages, pageCount, widgetCount: widgets.length, placeholders };
-}
-
-/** Where a dragged widget would land in a report mode: in front of `beforeId`, or at the end when it
- *  is null. `bar` is the insertion line to draw, in canvas units. */
-export interface ReorderTarget {
-  beforeId: string | null;
-  bar: { x: number; y: number; height: number };
-}
-
-/** Works out where a widget dropped at `point` (its centre, in canvas units) goes, from where the
- *  other widgets are drawn. The report order is the draft array order, so a drop is an insertion
- *  next to the nearest widget: before it on its left half, after it on its right half (or above or
- *  below it in a stack). Where the widgets then land is the packer's job: if the size fits the row
- *  they sit together, otherwise it takes the next free place, on this page or the next. Pure.
- *  Null when there is no other widget to drop next to. */
-export function reorderTarget(
-  widgets: WidgetModel[],
-  positions: Record<string, Point>,
-  draggedId: string,
-  point: Point
-): ReorderTarget | null {
-  const others = widgets.filter((w) => w.id !== draggedId && positions[w.id]);
-  if (others.length === 0) return null;
-
-  let best = others[0];
-  let bestDistance = Infinity;
-  for (const widget of others) {
-    const { x, y } = positions[widget.id];
-    const dx = Math.max(x - point.x, 0, point.x - (x + widgetWidth(widget)));
-    const dy = Math.max(y - point.y, 0, point.y - (y + widgetHeight(widget)));
-    const distance = Math.hypot(dx, dy);
-    if (distance < bestDistance) {
-      best = widget;
-      bestDistance = distance;
-    }
-  }
-
-  const { x, y } = positions[best.id];
-  const width = widgetWidth(best);
-  const height = widgetHeight(best);
-  const sameRow = point.y >= y && point.y <= y + height;
-  const before = sameRow ? point.x < x + width / 2 : point.y < y;
-  if (before) {
-    return { beforeId: best.id, bar: { x: x - WIDGET_GAP / 2, y, height } };
-  }
-  const index = others.indexOf(best);
-  return {
-    beforeId: others[index + 1]?.id ?? null,
-    bar: { x: x + width + WIDGET_GAP / 2, y, height },
-  };
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -781,7 +733,7 @@ function computeFreeLayout(
   const pages: PageFrame[] = Array.from({ length: pageCount }, (_, index) => ({
     id: `page-${index}`,
     index,
-    origin: { x: index * (PAGE_FRAME_WIDTH + PAGE_GAP), y: 0 },
+    origin: { x: 0, y: index * (height + PAGE_GAP) },
     size: { width: PAGE_FRAME_WIDTH, height },
     widgetIds: [],
   }));
@@ -799,17 +751,45 @@ function computeFreeLayout(
   return { mode, orientation, positions, pages, pageCount, widgetCount: widgets.length, placeholders: [] };
 }
 
-/** What a drop in a report mode does. `place`: the widget fits in free room where it was dropped,
- *  so it is pinned there (`rect` is the place, in canvas units, for the preview). `insert`: there is
- *  no free room there, so it joins the report order next to the nearest widget (see
- *  `reorderTarget`) and the layout puts it in the next free place. */
-export type DropPlan =
-  | { kind: "place"; placement: Point; rect: { x: number; y: number; width: number; height: number } }
-  | { kind: "insert"; beforeId: string | null; bar: ReorderTarget["bar"] };
+export interface DropPlan {
+  placement: Point;
+  rect: { x: number; y: number; width: number; height: number };
+}
+
+export interface GuideBox { x: number; y: number; width: number; height: number }
+export interface AlignmentGuide { axis: "x" | "y"; at: number; start: number; end: number }
+
+/** Finds the closest edge or centre on each axis of the resized widget. */
+export function alignmentGuides(box: GuideBox, references: GuideBox[], tolerance = 6): AlignmentGuide[] {
+  const result: AlignmentGuide[] = [];
+  for (const axis of ["x", "y"] as const) {
+    const along = axis === "x" ? "width" : "height";
+    const across = axis === "x" ? "y" : "x";
+    const span = axis === "x" ? "height" : "width";
+    const edge = box[axis] + box[along];
+    const middle = box[axis] + box[along] / 2;
+    let best: AlignmentGuide | undefined;
+    let distance = tolerance;
+    for (const ref of references) {
+      const gap = Math.max(ref[across] - (box[across] + box[span]), box[across] - (ref[across] + ref[span]), 0);
+      if (gap > 180) continue;
+      const centre = ref[axis] + ref[along] / 2;
+      for (const [from, to] of [[edge, ref[axis]], [edge, ref[axis] + ref[along]], [edge, centre], [middle, centre]]) {
+        const delta = Math.abs(from - to);
+        if (delta > distance) continue;
+        distance = delta;
+        best = { axis, at: to, start: Math.min(box[across], ref[across]), end: Math.max(box[across] + box[span], ref[across] + ref[span]) };
+      }
+    }
+    if (best) result.push(best);
+  }
+  return result;
+}
 
 /** Works out a drop of `widget` whose top-left corner is at `topLeft` (canvas units). On the page
  *  under the widget's centre, it looks for the free spot nearest to where it was dropped, on an
- *  8-unit grid, inside the page and clear of every other widget. Pure. */
+ *  8-unit grid, inside the page and clear of every other widget. Reject a drop when the closest
+ *  free spot is beyond the snap distance. */
 export function dropPlan(
   widgets: WidgetModel[],
   layout: Pick<LayoutResult, "mode" | "orientation" | "pages" | "positions">,
@@ -822,11 +802,6 @@ export function dropPlan(
   const h = widgetHeight(widget);
   const centre = { x: topLeft.x + w / 2, y: topLeft.y + h / 2 };
 
-  const insert = (): DropPlan | null => {
-    const target = reorderTarget(widgets, layout.positions, draggedId, centre);
-    return target ? { kind: "insert", beforeId: target.beforeId, bar: target.bar } : null;
-  };
-
   const frame = layout.pages.find(
     (page) =>
       centre.x >= page.origin.x &&
@@ -834,14 +809,14 @@ export function dropPlan(
       centre.y >= page.origin.y &&
       centre.y <= page.origin.y + page.size.height
   );
-  if (!frame) return insert();
+  if (!frame) return null;
 
   const originX = frame.origin.x + PAGE_PADDING;
   const originY = frame.origin.y + PAGE_PADDING + PAGE_HEADER_HEIGHT;
   const contentHeight = frame.size.height - 2 * PAGE_PADDING - PAGE_HEADER_HEIGHT;
   const maxX = PAGE_WIDTH - w;
   const maxY = contentHeight - h;
-  if (maxX < 0 || maxY < 0) return insert();
+  if (maxX < 0 || maxY < 0) return null;
 
   const obstacles: Rect[] = [];
   for (const other of widgets) {
@@ -855,10 +830,10 @@ export function dropPlan(
     });
   }
 
-  const wantX = topLeft.x - originX;
-  const wantY = topLeft.y - originY;
+  const wantX = clamp(topLeft.x - originX, 0, maxX);
+  const wantY = clamp(topLeft.y - originY, 0, maxY);
   let best: { x: number; y: number } | null = null;
-  let bestDistance = Infinity;
+  let bestDistance = (2 * DROP_GRID) ** 2;
   const axis = (max: number) => {
     const values: number[] = [];
     for (let v = 0; v <= max; v += DROP_GRID) values.push(v);
@@ -876,14 +851,31 @@ export function dropPlan(
       bestDistance = distance;
     }
   }
-  if (!best) return insert();
+  if (!best) return null;
 
   const multi = layout.mode === "multi";
   return {
-    kind: "place",
     placement: { x: best.x, y: multi ? frame.index * pageStride(layout.orientation) + best.y : best.y },
     rect: { x: originX + best.x, y: originY + best.y, width: w, height: h },
   };
+}
+
+/** The first manual move switches to placed layout. Preserve the displayed positions so this
+ *  switch and later moves leave every other widget where it was. */
+export function applyDrop(widgets: WidgetModel[], layout: LayoutResult, id: string, plan: DropPlan): WidgetModel[] {
+  const start = layout.positions[id];
+  if (!start || (start.x === plan.rect.x && start.y === plan.rect.y)) return widgets;
+  const pages = new Map(layout.pages.flatMap((page) => page.widgetIds.map((widgetId) => [widgetId, page] as const)));
+  return widgets.map((widget) => {
+    const at = layout.positions[widget.id];
+    const page = pages.get(widget.id);
+    if (widget.id === id) return { ...widget, placement: plan.placement };
+    if (!page || !at) return widget;
+    const x = at.x - page.origin.x - PAGE_PADDING;
+    const y = at.y - page.origin.y - PAGE_PADDING - PAGE_HEADER_HEIGHT +
+      (layout.mode === "multi" ? page.index * pageStride(layout.orientation) : 0);
+    return widget.placement?.x === x && widget.placement.y === y ? widget : { ...widget, placement: { x, y } };
+  });
 }
 
 /** Free room on one page for a new widget of this size: the first place in reading order (top to

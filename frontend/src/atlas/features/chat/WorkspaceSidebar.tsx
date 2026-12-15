@@ -42,7 +42,7 @@ export interface SidebarContext {
   key: string;
   /** The header: what is selected, for example the widget's title or "Page 2". */
   title: string;
-  content: ReactNode;
+  content: (openWidgets: () => void) => ReactNode;
   /** Back: clears the selection, and the sidebar returns to the view it showed before. */
   onClose: () => void;
 }
@@ -287,7 +287,7 @@ export function WorkspaceSidebar({
           data-sidebar-context
           className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain"
         >
-          {context.content}
+          {context.content(() => onTool("widgets"))}
         </div>,
         undefined,
         { onClick: context.onClose, label: m.closeProperties, icon: X },

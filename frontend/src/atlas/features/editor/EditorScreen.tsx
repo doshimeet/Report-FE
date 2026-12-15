@@ -47,6 +47,7 @@ import { JsonPanel } from "./JsonPanel";
 import { useUiTree } from "./use-ui-tree";
 import { useEnteringOnce } from "@/atlas/features/shell/use-reveal";
 import { WidgetPalette } from "./WidgetPalette";
+import { WidgetSetupSheet } from "./WidgetSetupSheet";
 
 // The editor, laid out as: a 56px header (back, home, the request as the document title, the layout
 // mode pill, PDF, account), a 38px sub-bar (chat toggle, live page and widget count, panel toggle),
@@ -73,10 +74,6 @@ export function EditorScreen() {
   const selectedId = screen.selectedWidget?.id ?? null;
   const selectedPage = screen.selectedPage;
   const panelOpen = selectedId !== null || selectedPage !== null;
-  const openWidgets = () => {
-    setSidebarView("widgets");
-    if (sidebarCollapsed) toggleSidebar();
-  };
   const hasWidgets = screen.widgets.length > 0;
   const { run } = flow.generate;
   // Focus mode (owner request 2026-12-11): the left sidebar collapses to its icon rail and the
@@ -189,10 +186,11 @@ export function EditorScreen() {
           : messages.uiTree.page((selectedPage ?? 0) + 1),
         key: `${selectedId ?? ""}|${selectedPage ?? ""}`,
         onClose: screen.clearPageSelection,
-        content:
+        content: (openWidgets) =>
           screen.pageContext && !screen.selectedWidget ? (
             <PagePanel
               page={screen.pageContext}
+              canAdd={screen.canAddToPage}
               facts={
                 <ReportFacts
                   mode={screen.layoutMode}
@@ -218,6 +216,7 @@ export function EditorScreen() {
             <PropertiesPanel
               widget={screen.selectedWidget}
               onChange={screen.updateSelected}
+              onAddHere={screen.canAddToSection ? openWidgets : undefined}
               sections={{
                 selected: screen.selectedSection,
                 onSelect: screen.selectSection,
@@ -277,6 +276,8 @@ export function EditorScreen() {
               <>
                 <AddTarget
                   page={screen.pageContext}
+                  section={screen.addSectionTitle}
+                  live={screen.liveWidgets}
                   reportMode={screen.layoutMode !== "freeform"}
                   onClear={screen.clearPageSelection}
                 />
@@ -416,7 +417,10 @@ export function EditorScreen() {
                         onSelect={screen.select}
                         onMove={screen.moveWidget}
                         onDropWidget={screen.dropWidget}
-                        onReorder={screen.reorderDrop}
+                        onPlace={screen.placeWidget}
+                        onSectionDrop={screen.sectionDrop}
+                        sectionAt={screen.sectionAt}
+                        guidePositions={screen.layout.positions}
                         onResize={screen.resizeWidget}
                         onResizePreview={screen.resizePreview}
                         canResize={screen.canResize}
@@ -431,7 +435,7 @@ export function EditorScreen() {
                         placeholders={screen.canvasLayout.placeholders}
                         renderPlaceholder={screen.renderPlaceholder}
                         reveal={screen.revealRequest}
-                        refitKey={`${panes.key}${sidebarCollapsed ? 1 : 0}${screen.layout.pages.length}`}
+                        refitKey={`${panes.key}${sidebarCollapsed ? 1 : 0}`}
                       />
                     </div>
 
@@ -605,6 +609,9 @@ export function EditorScreen() {
       />
       <EvidencePanel />
       <ProposalDialogs />
+      {screen.widgetSetup ? (
+        <WidgetSetupSheet kind={screen.widgetSetup.kind} target={screen.widgetSetup.target} onClose={screen.closeWidgetSetup} />
+      ) : null}
       <WidgetExpandDialog
         widget={screen.expandedWidget}
         onClose={screen.closeExpanded}

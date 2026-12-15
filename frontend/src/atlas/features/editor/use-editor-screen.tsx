@@ -19,6 +19,7 @@ import {
   type PageLayoutId,
 } from "@/atlas/domain/page-layout";
 import {
+  applyDrop,
   applyResizeChanges,
   pageContentHeight,
   pageStride,
@@ -42,6 +43,8 @@ import {
   WIDGET_WIDTH,
   cardToneFor,
   widgetHueFor,
+  widgetHeight,
+  widgetWidth,
   createWidgetId,
   ADD_ORIGIN,
   lowestFreeY,
@@ -59,12 +62,18 @@ import { PageSheet } from "./PageSheet";
 import { WidgetShell, type WidgetActions } from "@/atlas/features/widget-shell/WidgetShell";
 import {
   LIVE,
-  addWidget as addLiveWidget,
+  addConfiguredWidget,
   allVerified,
   claimsSummary,
   isApiType,
+  moveToSection,
+  openBlankReport,
   retryable,
+  useLive,
+  type WidgetInsertTarget,
 } from "@/atlas/live/backend";
+import { LIVE_PALETTE, liveWidgetInput } from "@/atlas/live/palette";
+import { applyPageBreaks, groupedIds, isGroup, isStudioKind, sizeSections, studioOf } from "@/atlas/domain/studio-widget";
 import { useLiveFlow } from "@/atlas/live/use-live-flow";
 import { createTemplateWidgets } from "@/atlas/registries/page-template-registry";
 import {
@@ -105,6 +114,10 @@ function switchVisual(widget: WidgetModel, kind: WidgetKind): WidgetContent | nu
 // Widgets whose content is the person's own text, typed on the card in edit mode.
 const TYPEABLE_KINDS: ReadonlySet<WidgetKind> = new Set<WidgetKind>(["text", "richtext"]);
 
+function pageInsertTarget(frame: PageFrame): WidgetInsertTarget {
+  return { kind: "page", afterId: frame.widgetIds.at(-1), blank: frame.index > 0 && frame.widgetIds.length === 0 };
+}
+
 export function useEditorScreen() {
   const openEvidence = useEvidenceStore((state) => state.open);
   const widgets = useDraftStore((state) => state.widgets);
@@ -113,7 +126,6 @@ export function useEditorScreen() {
   const updateWidget = useDraftStore((state) => state.updateWidget);
   const moveWidget = useDraftStore((state) => state.moveWidget);
   const reorderWidget = useDraftStore((state) => state.reorderWidget);
-  const moveWidgetBefore = useDraftStore((state) => state.moveWidgetBefore);
   const setWidgetHidden = useDraftStore((state) => state.setWidgetHidden);
   const pageLayoutId = useDraftStore((state) => state.pageLayoutId);
   const minPages = useDraftStore((state) => state.minPages);
@@ -163,20 +175,24 @@ export function useEditorScreen() {
   // Derived, never stored: the draft keeps freeform positions only (R-30).
   const preset = useMemo(() => getPageLayout(pageLayoutId), [pageLayoutId]);
   // With a preset, the report modes also draw its empty slots (placeholders, purely visual).
+  const displayWidgets = useMemo(() => {
+    const grouped = groupedIds(widgets);
+    return applyPageBreaks(sizeSections(widgets, pageContentHeight(orientation)).filter((widget) => !grouped.has(widget.id)), true);
+  }, [widgets, orientation]);
   const layout = useMemo(
-    () => computeLayout(widgets, layoutMode, { preset, placeholders: true, minPages, orientation }),
-    [widgets, layoutMode, preset, minPages, orientation]
+    () => computeLayout(displayWidgets, layoutMode, { preset, placeholders: true, minPages, orientation }),
+    [displayWidgets, layoutMode, preset, minPages, orientation]
   );
   // The PDF is always the multi-page layout, whatever the editing mode is, and it holds the VISIBLE
   // widgets only: a hidden widget is excluded from outputs (R-11).
   // `outputWidgets` also carries a hidden widget's "start on a new page" onto the next visible one.
-  const printWidgets = useMemo(() => outputWidgets(widgets), [widgets]);
+  const printWidgets = useMemo(() => applyPageBreaks(outputWidgets(displayWidgets)), [displayWidgets]);
   // The preset sets the rows per page, so the printed pages match the screen. No placeholders.
   const printLayout = useMemo(
     () => computeLayout(printWidgets, "multi", { preset, orientation }),
     [printWidgets, preset, orientation]
   );
-  const hiddenCount = widgets.length - printWidgets.length;
+  const hiddenCount = widgets.filter((widget) => widget.hidden).length;
   const printEmptyMessage =
     widgets.length === 0 ? messages.print.noWidgets : messages.print.allHidden;
 
@@ -189,31 +205,31 @@ export function useEditorScreen() {
     () =>
       resizePreview
         ? applyResizeChanges(
-            widgets,
-            resizeChanges(widgets, layout, resizePreview.id, resizePreview.width, resizePreview.height)
+            displayWidgets,
+            resizeChanges(displayWidgets, layout, resizePreview.id, resizePreview.width, resizePreview.height)
           )
-        : widgets,
-    [widgets, layout, resizePreview]
+        : displayWidgets,
+    [displayWidgets, layout, resizePreview]
   );
   const canvasLayout = useMemo(
     () =>
-      previewWidgets === widgets
+      previewWidgets === displayWidgets
         ? layout
         : computeLayout(previewWidgets, layoutMode, { preset, placeholders: true, minPages, orientation }),
-    [previewWidgets, widgets, layout, layoutMode, preset, minPages, orientation]
+    [previewWidgets, displayWidgets, layout, layoutMode, preset, minPages, orientation]
   );
   // The dragged widget keeps its stored size here: the canvas draws it at the pointer size itself,
   // and its handle compares the final size with the stored one to decide whether to commit.
   const canvasWidgets = useMemo(
     () =>
-      resizePreview && previewWidgets !== widgets
+      resizePreview && previewWidgets !== displayWidgets
         ? previewWidgets.map((widget) =>
             widget.id === resizePreview.id
-              ? (widgets.find((original) => original.id === widget.id) ?? widget)
+              ? (displayWidgets.find((original) => original.id === widget.id) ?? widget)
               : widget
           )
-        : widgets,
-    [previewWidgets, widgets, resizePreview]
+        : displayWidgets,
+    [previewWidgets, displayWidgets, resizePreview]
   );
 
   const outline = useMemo(() => buildOutline(widgets, layout), [widgets, layout]);
@@ -226,6 +242,16 @@ export function useEditorScreen() {
       : null;
 
   const selectedWidget = widgets.find((w) => w.id === selectedId) ?? null;
+  const liveStatus = useLive((state) => state.report?.status);
+  const liveEditable = liveStatus === undefined || liveStatus === "draft" || liveStatus === "outline";
+  const addSection = selectedId && widgets.find((widget) => !widget.hidden && studioOf(widget)?.kind === "container" &&
+    (widget.id === selectedId || studioOf(widget)?.targets?.includes(selectedId)));
+  const addPageFrame = selectedPage !== null ? layout.pages[selectedPage]
+    : layout.pages.find((page) => page.widgetIds.includes(selectedId ?? ""));
+  const addSectionId = addSection ? addSection.id : undefined;
+  const addTarget = useMemo<WidgetInsertTarget | undefined>(() =>
+    addSectionId ? { kind: "section", id: addSectionId }
+      : addPageFrame ? pageInsertTarget(addPageFrame) : undefined, [addSectionId, addPageFrame]);
 
   // The context of the selected page, for the Add and Properties tabs: what is on it, how much room
   // is left (the widest preset size that still fits), and its layout.
@@ -255,17 +281,27 @@ export function useEditorScreen() {
   }, [selectedPage, layout, widgets, pageLayoutIds, orientation]);
 
   const generateOne = flow.generateOne;
+  const [widgetSetup, setWidgetSetup] = useState<{ kind: WidgetKind; target?: WidgetInsertTarget } | null>(null);
+  const selectLiveWidget = useCallback(async (kind: WidgetKind, target?: WidgetInsertTarget) => {
+    if (!useLive.getState().report && !(await openBlankReport())) return;
+    const status = useLive.getState().report?.status;
+    if (status !== "outline" && status !== "draft") {
+      useLive.setState({ notice: messages.live.addNeedsReport });
+      return;
+    }
+    if (kind === "narrative" || kind === "richtext" || isStudioKind(kind)) {
+      await addConfiguredWidget({ ...liveWidgetInput(kind), title: messages.kinds[kind].defaultTitle }, target);
+      return;
+    }
+    setWidgetSetup({ kind, target });
+  }, []);
+
   const addAt = useCallback(
     (
       kind: WidgetKind,
       position: Point,
       onPage?: { size: WidgetSize; placement: Point }
     ): WidgetModel | null => {
-      // A type of the API is added there, at the end of the last page.
-      if (isApiType(kind)) {
-        void addLiveWidget(kind);
-        return null;
-      }
       const definition = getWidgetDefinition(kind);
       const widget: WidgetModel = {
         id: createWidgetId(),
@@ -323,21 +359,43 @@ export function useEditorScreen() {
   // goes onto that page; otherwise it joins the end of the report.
   const addWidgetStaggered = useCallback(
     (kind: WidgetKind) => {
-      if (selectedPage === null || layoutMode === "freeform" || isApiType(kind)) {
+      if (LIVE) {
+        void selectLiveWidget(kind, addTarget);
+        return;
+      }
+      if (selectedPage === null || layoutMode === "freeform") {
         addAt(kind, { x: ADD_ORIGIN.x, y: lowestFreeY(widgets) });
         return;
       }
       addToPage(kind, selectedPage);
     },
-    [addAt, addToPage, widgets, selectedPage, layoutMode]
+    [addAt, addToPage, widgets, selectedPage, layoutMode, selectLiveWidget, addTarget]
   );
+
+  const sectionAt = useCallback((point: Point, excludedId?: string) => displayWidgets.find((widget) => {
+    const at = layout.positions[widget.id];
+    return widget.id !== excludedId && at && !widget.hidden && studioOf(widget)?.kind === "container" &&
+      point.x >= at.x && point.x <= at.x + widgetWidth(widget) && point.y >= at.y && point.y <= at.y + widgetHeight(widget);
+  })?.id, [displayWidgets, layout.positions]);
+
+  const sectionDrop = useCallback((id: string, point: Point): boolean => {
+    if (!LIVE || layoutMode === "freeform") return false;
+    const widget = useDraftStore.getState().widgets.find((entry) => entry.id === id);
+    if (!widget || isGroup(studioOf(widget)) || studioOf(widget)?.kind === "page-break") return true;
+    const destination = sectionAt(point, id);
+    if (!destination) return false;
+    void moveToSection(id, destination);
+    return true;
+  }, [layoutMode, sectionAt]);
 
   // Dropped from the palette. Freeform: where it was dropped. A report mode: onto the page under the
   // pointer when there is one (in its first free room), else the selected page, else the end.
   const dropWidget = useCallback(
     (kind: WidgetKind, position: Point) => {
       if (layoutMode === "freeform") {
-        addAt(kind, position);
+        const section = LIVE ? sectionAt(position) : undefined;
+        if (LIVE) void selectLiveWidget(kind, section ? { kind: "section", id: section } : undefined);
+        else addAt(kind, position);
         return;
       }
       const page = layout.pages.find(
@@ -347,10 +405,15 @@ export function useEditorScreen() {
           position.y >= frame.origin.y &&
           position.y <= frame.origin.y + frame.size.height
       );
-      if (page && !isApiType(kind)) addToPage(kind, page.index);
+      if (LIVE) {
+        const section = sectionAt(position);
+        void selectLiveWidget(kind, section ? { kind: "section", id: section }
+          : page ? pageInsertTarget(page) : addTarget);
+      }
+      else if (page) addToPage(kind, page.index);
       else addWidgetStaggered(kind);
     },
-    [layoutMode, layout.pages, addAt, addToPage, addWidgetStaggered]
+    [layoutMode, layout.pages, addAt, addToPage, addWidgetStaggered, selectLiveWidget, addTarget, sectionAt]
   );
 
   const changeLayoutMode = useCallback(
@@ -517,6 +580,7 @@ export function useEditorScreen() {
   // Download as PDF, Word or PowerPoint, from the same document structure as the printed PDF.
   const reportExport = useReportExport({
     widgets: printWidgets,
+    allWidgets: widgets,
     layout: printLayout,
     orientation,
     versionNumber: flow.finalise.version?.number ?? null,
@@ -555,6 +619,14 @@ export function useEditorScreen() {
   const outlineMove = useCallback(
     (id: string, direction: "up" | "down") => {
       const title = titleOf(id);
+      const parent = widgets.find((widget) => studioOf(widget)?.kind === "container" && studioOf(widget)?.targets?.includes(id));
+      if (LIVE && parent) {
+        const targets = studioOf(parent)?.targets ?? [];
+        const index = targets.indexOf(id);
+        const next = index + (direction === "up" ? -1 : 1);
+        if (next >= 0 && next < targets.length) void moveToSection(id, parent.id, targets[direction === "up" ? next : next + 1]);
+        return;
+      }
       const from = widgets.findIndex((w) => w.id === id);
       const moved = reorderWidget(id, direction);
       if (moved) {
@@ -591,7 +663,11 @@ export function useEditorScreen() {
   // `resizeChanges`: nothing is ever covered). Returns how many other widgets moved or re-fitted.
   const applyResize = useCallback(
     (id: string, width: number, height: number, extra: WidgetPatch = {}) => {
-      const current = useDraftStore.getState().widgets;
+      const current = layoutMode === "freeform" ? useDraftStore.getState().widgets : displayWidgets;
+      if (!current.some((widget) => widget.id === id)) {
+        updateWidget(id, { ...extra, width, height });
+        return { count: 0, pushed: false };
+      }
       const changes = resizeChanges(current, layout, id, width, height);
       changes.forEach((change, index) => {
         updateWidget(change.id, index === 0 ? { ...extra, ...change.patch } : change.patch);
@@ -604,7 +680,7 @@ export function useEditorScreen() {
       const pushed = layoutMode === "freeform" || seen.some((change) => "placement" in change.patch);
       return { count: seen.length, pushed };
     },
-    [layout, layoutMode, updateWidget, moveWidget]
+    [displayWidgets, layout, layoutMode, updateWidget, moveWidget]
   );
   const resizeNote = useCallback(
     (title: string, result: { count: number; pushed: boolean }) =>
@@ -925,30 +1001,23 @@ export function useEditorScreen() {
     [applyResize, resizeNote, announceOutline]
   );
 
-  // A widget dropped in a report mode. With free room under the drop it is pinned there (no two
-  // widgets overlap); with none it joins the report order next to the nearest widget and the layout
-  // puts it in the next free place. A layout change, never a widget version (R-14). The outline
-  // keeps the keyboard path (Alt plus arrows).
-  const reorderDrop = useCallback(
-    (id: string, plan: DropPlan) => {
-      const widget = useDraftStore.getState().widgets.find((w) => w.id === id);
+  const placeWidget = useCallback(
+    (id: string, plan: DropPlan | null) => {
+      const draft = useDraftStore.getState();
+      const widget = draft.widgets.find((w) => w.id === id);
       if (!widget) return;
-      let changed = false;
-      if (plan.kind === "place") {
-        const at = widget.placement;
-        changed = !at || at.x !== plan.placement.x || at.y !== plan.placement.y;
-        if (changed) updateWidget(id, { placement: plan.placement });
-      } else {
-        // No room there: the widget leaves its free place and flows in the order.
-        const wasPinned = widget.placement !== undefined;
-        if (wasPinned) updateWidget(id, { placement: undefined });
-        changed = moveWidgetBefore(id, plan.beforeId) || wasPinned;
+      const title = widget.title || messages.widget.untitled;
+      if (!plan) {
+        announceOutline(messages.canvas.announceDropBlocked(title));
+        return;
       }
-      if (changed) {
-        announceOutline(messages.canvas.announceMoved(widget.title || messages.widget.untitled));
-      }
+      const next = applyDrop(draft.widgets, layout, id, plan);
+      if (next === draft.widgets) return;
+      // Keep a page in place when its last widget moves to another page.
+      draft.setPages(next, Math.max(draft.minPages, layout.pageCount));
+      announceOutline(messages.canvas.announceMoved(title));
     },
-    [moveWidgetBefore, updateWidget, announceOutline]
+    [layout, announceOutline]
   );
 
   // No handle while the widget is edited in place (the form has its own Size control).
@@ -1062,7 +1131,7 @@ export function useEditorScreen() {
         },
         // J1 step 6: a proposal for this widget only, accepted or rejected in a dialog. With one
         // pending, Refine opens it instead of asking again.
-        onRefine: () => useProposalStore.getState().openRequest(widget.id),
+        onRefine: studioOf(widget) ? undefined : () => useProposalStore.getState().openRequest(widget.id),
         hasPendingProposal: pendingFor(proposals, widget.id) !== undefined,
         onToggleHidden: () => {
           setWidgetHidden(widget.id, !widget.hidden);
@@ -1180,14 +1249,18 @@ export function useEditorScreen() {
     widgets,
     selectedId,
     selectedWidget,
-    paletteItems: widgetRegistry.filter((entry) => isApiType(entry.kind) === LIVE),
+    paletteItems: LIVE ? LIVE_PALETTE.map(getWidgetDefinition) : widgetRegistry.filter((entry) => !isApiType(entry.kind) && !isStudioKind(entry.kind)),
+    widgetSetup,
+    closeWidgetSetup: () => setWidgetSetup(null),
     renderWidget,
     renderPrintWidget,
     resizeWidget,
     resizePreview: setResizePreview,
     canvasWidgets,
     canvasLayout,
-    reorderDrop,
+    placeWidget,
+    sectionAt,
+    sectionDrop,
     canResize,
     deleteWidget,
     undoDelete,
@@ -1257,6 +1330,10 @@ export function useEditorScreen() {
       return <Body widget={widget} />;
     },
     pageContext,
+    liveWidgets: LIVE,
+    canAddToPage: LIVE ? liveEditable : pageContext?.room != null,
+    canAddToSection: LIVE && liveEditable && !!addSection && addSection.id === selectedId,
+    addSectionTitle: LIVE && addSection ? addSection.title || "Section" : null,
     clearPageSelection: () => select(null),
   };
 }
