@@ -130,7 +130,7 @@ export function GuidedFlow({ variant = "page" }: { variant?: "page" | "embedded"
                   className={`text-base ${FOCUS}`}
                 />
                 {error === "request" ? (
-                  <p id="guided-request-error" className="text-sm font-semibold text-error">
+                  <p id="guided-request-error" role="alert" className="text-sm font-semibold text-error">
                     {r.requestError}
                   </p>
                 ) : null}

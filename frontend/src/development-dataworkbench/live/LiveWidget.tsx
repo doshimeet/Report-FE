@@ -4,6 +4,7 @@ import { cn } from "cn";
 
 import type { EvidenceRecord } from "@/development-dataworkbench/domain/evidence";
 import type { WidgetKind, WidgetModel, WidgetPatch } from "@/development-dataworkbench/domain/widget";
+import { resolvedSectionStyle } from "@/development-dataworkbench/domain/widget-sections";
 import { messages } from "@/development-dataworkbench/platform/messages";
 import { BarWidgetBody } from "@/development-dataworkbench/features/widgets/bar-widget";
 import { LineWidgetBody } from "@/development-dataworkbench/features/widgets/line-widget";
@@ -293,7 +294,13 @@ export function LiveWidgetBody({ widget }: { widget: WidgetModel }) {
     <div className={cn("@container flex flex-col gap-3", ["chart", "map", "image", "kpi"].includes(api.type) && "h-full")}>
       {api.type === "narrative"
         ? (api.content as TextContent).blocks.map((block, index) => (
-            <p key={index} className={cn("break-words", block.type === "heading" ? "text-lg font-semibold" : "text-base")}>
+            // The body takes the content section's size from the format bar (14px unless changed), and a
+            // heading is one step larger, so a text widget matches the others (owner request 2026-12-14).
+            <p
+              key={index}
+              className={cn("break-words", block.type === "heading" && "font-semibold")}
+              style={{ fontSize: `${resolvedSectionStyle(widget.sections, "content").size + (block.type === "heading" ? 2 : 0)}px` }}
+            >
               <Pieces pieces={block.children} widgetId={api.id} named={named} />
             </p>
           ))

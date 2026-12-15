@@ -7,10 +7,8 @@ import { formatUsd } from "@/development-dataworkbench/domain/cost";
 import type { FinalVersion } from "@/development-dataworkbench/state/finalise-store";
 import { cn } from "cn";
 import type { ExportFormat } from "@/development-dataworkbench/domain/report-export";
-import type { Reviewer } from "@/development-dataworkbench/domain/review";
 
 import { DownloadMenu } from "./DownloadMenu";
-import { ReviewRequestCard } from "./ReviewRequestCard";
 
 const FOCUS =
   "focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-ring";
@@ -57,8 +55,6 @@ export function GeneratePanel({
     onDownload: (format: ExportFormat) => void;
     /** The format being made, or null. */
     exportBusy: ExportFormat | null;
-    /** Asks a reviewer to approve the current version (J1 step 7). */
-    onRequestReview: (reviewer: Reviewer, note: string) => void;
   };
 }) {
   const { version, stale } = finalise;
@@ -196,14 +192,8 @@ export function GeneratePanel({
               </p>
             </div>
           ) : null}
-          <ReviewRequestCard
-            // A new version starts with a fresh form.
-            key={version.number}
-            request={version.review ?? null}
-            stale={stale}
-            simulated={simulated}
-            onRequest={finalise.onRequestReview}
-          />
+          {/* The review request is left out for now (owner request 2026-12-14). ReviewRequestCard and the
+              finalise store's requestReview are kept for when it returns. */}
           <DownloadMenu
             canExport={finalise.exportReady}
             lockedHint={messages.print.needsFinal}

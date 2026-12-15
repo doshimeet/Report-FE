@@ -1,6 +1,6 @@
 import type { NextApiRequest, NextApiResponse } from "next";
 
-// Forwards /api/v1/* to the Atlas API and adds its shared token, so the token stays on the server and
+// Forwards /api/v1/* to the Development Data Workbench API and adds its shared token, so the token stays on the server and
 // never reaches the browser (the API takes one token, API_TOKEN, for every caller). Same origin, so
 // the browser needs no cross-origin access either.
 //   API_UPSTREAM=https://atlas-studio-api.vercel.app/api/v1   where the API lives

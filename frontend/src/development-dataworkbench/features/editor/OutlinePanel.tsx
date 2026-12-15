@@ -79,7 +79,7 @@ export function OutlinePanel({
   // target). The up and down buttons on the card are the keyboard path (R-21).
   const [dragPage, setDragPage] = useState<number | null>(null);
   const [overPage, setOverPage] = useState<number | null>(null);
-  const PAGE_MIME = "application/x-atlas-page";
+  const PAGE_MIME = "application/x-dataworkbench-page";
   const pageCount = groups.filter((group) => group.pageNumber !== null).length;
   function endDrag() {
     setDragPage(null);

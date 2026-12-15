@@ -42,8 +42,9 @@ export interface WidgetSections {
 
 /** The look each text section starts with (the card's look before this feature). PROPOSED (R-35). */
 export const SECTION_DEFAULTS: Record<SectionId, ResolvedSectionStyle> = {
-  // Used only when the content is plain text (a Text widget): its body.
-  content: { size: 16, family: "sans", bold: false, italic: false, align: "start", color: "ink" },
+  // Used only when the content is plain text (a Text widget): its body. 14px, the size of every widget's
+  // body text, so all widgets read the same (owner request 2026-12-14). It was 16px.
+  content: { size: 14, family: "sans", bold: false, italic: false, align: "start", color: "ink" },
   title: { size: 14, family: "sans", bold: true, italic: false, align: "start", color: "ink" },
   description: { size: 14, family: "sans", bold: false, italic: false, align: "start", color: "muted" },
   source: { size: 12, family: "sans", bold: false, italic: false, align: "center", color: "muted" },

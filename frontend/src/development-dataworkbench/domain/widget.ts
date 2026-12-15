@@ -272,34 +272,13 @@ export function cardToneFor(kind: WidgetKind): CardTone {
   }
 }
 
-/** The soft background family of a widget card on the canvas (owner request 2026-12-10), the same
- *  five hues as the template gallery tiles: text blue, charts lilac, parts and places rose, figures
- *  peach, tables mint. The print copy ignores it. */
+/** The soft background family of a widget card on the canvas, the same five hues as the template
+ *  gallery tiles. The print copy ignores it. */
 export type WidgetHue = "sky" | "lilac" | "peach" | "mint" | "rose";
 
-export function widgetHueFor(kind: WidgetKind): WidgetHue {
-  switch (kind) {
-    case "text":
-    case "richtext":
-    case "narrative":
-      return "sky";
-    case "pie":
-    case "map":
-    case "image":
-    case "live-map":
-    case "live-image":
-      return "rose";
-    case "stat":
-    case "stats":
-    case "kpi":
-      return "peach";
-    case "datatable":
-    case "table":
-      return "mint";
-    default:
-      return "lilac";
-  }
-}
+/** Every widget on the canvas takes the text widget's pale blue (owner request 2026-12-14). Until then
+ *  each type family had its own hue: charts lilac, maps and pictures rose, figures peach, tables mint. */
+export const WIDGET_HUE: WidgetHue = "sky";
 
 export function isCategoryKind(kind: WidgetKind): kind is CategoryKind {
   return CATEGORY_KINDS.some((k) => k === kind);

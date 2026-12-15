@@ -1,4 +1,4 @@
-// A stand-in for the Atlas API, for the live-mode tests (e2e/live.spec.ts). It answers the endpoints
+// A stand-in for the Development Data Workbench API, for the live-mode tests (e2e/live.spec.ts). It answers the endpoints
 // those tests reach, in the shapes of docs/api: /me, the reports list (D1, D4, D5), the chat (H1 to
 // H9), documents (F1, F2), and a report made from the guided flow's pages: planned, generated, and its
 // widgets of every type (text, key figure, chart, table, map, picture). In memory, no dependencies. Every other path is 404, which the app

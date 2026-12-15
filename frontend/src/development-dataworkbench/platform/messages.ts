@@ -29,12 +29,12 @@ export interface ReportTextContext {
 
 export const messages = {
   app: {
-    name: "Development DataWorkBench",
+    name: "Development Data Workbench",
   },
   // Shell strings (owner review: the disclaimer is design.md section 8 with the product name
   // substituted).
   shell: {
-    logoAlt: "Entity Bank Troop logo",
+    logoAlt: "World Bank logo",
     skipToMain: "Skip to main content",
     menu: "Menu",
     closeMenu: "Close the menu",
@@ -49,16 +49,16 @@ export const messages = {
     navChat: "Chat with the data",
     sidebarLabel: "Sections",
     disclaimer:
-      "Development DataWorkBench is an independent demo built on Entity Bank open data. It is not an Entity Bank product, and Entity Bank has not reviewed or endorsed it.",
+      "Development Data Workbench is an independent demo built on World Bank open data. It is not a World Bank product, and the World Bank has not reviewed or endorsed it.",
   },
   landing: {
-    pageTitle: "Development DataWorkBench: reports that explain the world",
+    pageTitle: "Development Data Workbench: the platform behind every development product",
     skipToMain: "Skip to main content",
     navLabel: "Primary",
-    heroEyebrow: "Development DataWorkBench",
-    heroTitle: "Reports that explain the world",
-    // The headline in three parts: the middle word is shown in the accent colour.
-    heroTitleParts: ["Reports that ", "explain", " the world"] as const,
+    heroEyebrow: "Development Data Workbench",
+    heroTitle: "The platform behind every development product",
+    // The headline in three parts: the middle words are shown in the accent style (owner request 2026-12-15).
+    heroTitleParts: ["The platform behind every ", "development product", ""] as const,
     heroLabel: "Evidence-backed reports",
     // The hero's right side (design refresh 2026-12-11): two sample widgets on decorative shapes.
     // Invented values, labelled as sample data (R-37); no verdict, so no badge (R-02).
@@ -70,7 +70,7 @@ export const messages = {
       chip: "Every number shows whether it was checked",
       count: "3 sources · 9 widgets",
       // The hero's 3D scene (owner request 2026-12-11: one 3D that shows the whole product).
-      sceneLabel: "How Development DataWorkBench works",
+      sceneLabel: "How Development Data Workbench works",
       sceneDescription:
         "An illustration in three layers. At the bottom, data sources. In the middle, a canvas of widgets built from them: a chart, key figures, a table and a map. On top, the finished report. Data flows upward from the sources to the report.",
       layers: { sources: "Sources", canvas: "Canvas", report: "Report" },
@@ -89,7 +89,7 @@ export const messages = {
       note: "Invented values. In a real report each number links to its source.",
     },
     heroBody:
-      "Build evidence-backed reports on an infinite canvas. Every number shows whether it has been checked against its source.",
+      "It gathers the data, checks every number against its source, and creates what you need: reports, slide decks, dashboards or a single widget.",
     ctaNew: "New report",
     ctaStart: "Get started",
     ctaExplore: "Explore the widgets",
@@ -100,6 +100,8 @@ export const messages = {
       hint: "Your search starts a new report, with the request filled in.",
     },
     hero: {
+      // The label of the data node above the globe in the hero's 3D scene (owner request 2026-12-15).
+      dataLabel: "Data",
       // Decorative window chrome (aria-hidden), except the sample-data label (R-37).
       chromeUrl: "dataworkbench / workspace",
       sampleData: ILLUSTRATION,
@@ -112,13 +114,13 @@ export const messages = {
       modeMultiShort: "Multi-page",
       modeAnnouncement: (mode: string) => `${mode} layout`,
       // This hero control was called "Knowledge Engine" (owner decision, 2026-11-18) and is now
-      // labelled "Development DataWorkBench" (owner request). The specs do not define it, and it has no
+      // labelled "Development Data Workbench" (owner request). The specs do not define it, and it has no
       // behaviour beyond cycling the layout mode (R-39).
-      knowledgeEngine: "Development DataWorkBench",
+      knowledgeEngine: "Development Data Workbench",
       // The scene names, announced to screen readers (the stage is textless).
       sceneNames: [
         "Sources",
-        "Development DataWorkBench",
+        "Development Data Workbench",
         "Widgets",
         "Pages",
         "Download",
@@ -127,7 +129,7 @@ export const messages = {
       sceneAnnouncement: (name: string, number: number, total: number) =>
         `Scene ${number} of ${total}: ${name}`,
       // Alt text of the third-party logo shown in scene 1.
-      logoAlt: "Entity Bank Troop",
+      logoAlt: "World Bank",
       sheetSingleTitle: "Poverty & Prosperity Brief",
       sheetSinglePage: "Page 1 of 1",
       sheetOneTitle: "Page 1 · Overview",
@@ -155,7 +157,7 @@ export const messages = {
       summaryF: ".",
       chartDescription:
         "Bars compare the poverty headcount ratio for Kenya and Uganda in three survey years. Both fall over time, and Uganda stays higher.",
-      sourceMeta: "Entity Bank Poverty Platform · 2021 PPP · Verified policy v1.2",
+      sourceMeta: "World Bank Poverty and Inequality Platform · 2021 PPP · Verified policy v1.2",
       retrievedOn: (date: string) => `Retrieved ${date}`,
       openEvidence: (value: string) => `Open evidence for ${value}, verified`,
       evidenceTitle: "Evidence",
@@ -188,7 +190,7 @@ export const messages = {
       productLabel: "Product",
       linksLabel: "Footer",
     },
-    valuesLabel: "What Development DataWorkBench offers",
+    valuesLabel: "What Development Data Workbench offers",
     valuesEyebrow: "How it works",
     valuesHeading: "Three things every report gets",
     // The dark band under the values.
@@ -220,8 +222,8 @@ export const messages = {
     ],
     // With the API, the editor's figures and verdicts are real ones (see development-dataworkbench/live).
     closingNote: LIVE
-      ? "Development DataWorkBench is in development. The figures on this page are an illustration. In the app, figures come from the data source and verdicts are verifier output."
-      : "Development DataWorkBench is in development. Any figure shown in the app is sample data, not production data, and verdicts are fixtures, not verifier output.",
+      ? "Development Data Workbench is in development. The figures on this page are an illustration. In the app, figures come from the data source and verdicts are verifier output."
+      : "Development Data Workbench is in development. Any figure shown in the app is sample data, not production data, and verdicts are fixtures, not verifier output.",
   },
   flow: {
     generate: "Generate report",
@@ -285,7 +287,7 @@ export const messages = {
     killedAnnounce: "Generation switched off",
   },
   reports: {
-    pageTitle: "Reports: Development DataWorkBench",
+    pageTitle: "Reports: Development Data Workbench",
     heading: "Reports",
     intro: "Your reports in this session: those in progress and every finalised version.",
     draftHeading: "Current draft",
@@ -336,7 +338,7 @@ export const messages = {
   },
   editorShell: {
     backToReports: "Back to reports",
-    homeLabel: "Development DataWorkBench home",
+    homeLabel: "Development Data Workbench home",
     untitled: "Describe your report",
     paramsTitle: "Report parameters",
     activeRequest: "Active request",
@@ -369,6 +371,8 @@ export const messages = {
     dockLabel: "Canvas actions",
     addWidget: "Add widget",
     addWidgetMenu: "Choose a widget to add",
+    // Add widget waits while a report is being made (owner request 2026-12-14).
+    addWidgetLocked: "Widgets can be added once the report has finished generating.",
     focus: "Focus",
     // Freeform on or off (owner request 2026-12-11). Off: the widgets flow onto report pages, which
     // adjust on their own. The button says its state with aria-pressed, not colour alone (R-20).
@@ -431,7 +435,7 @@ export const messages = {
     requestLabel: "Request",
     // Before a build from the guided flow or the chat, when the canvas already holds a report.
     requestHint: "Say what the report should explain.",
-    requestError: "Enter a request to continue.",
+    requestError: "No description provided. Please describe your report.",
     reportType: "Report type",
     persona: "Persona preset",
     audience: "Audience",
@@ -535,7 +539,7 @@ export const messages = {
     send: "Send message",
     // The workspace's left sidebar (owner request 2026-12-10: chat, then the report tools).
     sidebarLabel: "Workspace sidebar",
-    sidebarTitle: "Development DataWorkBench",
+    sidebarTitle: "Development Data Workbench",
     searchChats: "Search chats",
     searchPlaceholder: "Search chats",
     widgets: "Widgets",
@@ -565,13 +569,13 @@ export const messages = {
   // At /guided and embedded on the home page.
   // The way into the workspace: Guided or Freeform (owner request 2026-12-11).
   startChoice: {
-    pageTitle: "Start a report · Development DataWorkBench",
+    pageTitle: "Start a report · Development Data Workbench",
     eyebrow: "Workspace",
     title: "How do you want to build your report?",
     intro: "Pick a way to start. You can switch to the canvas at any time.",
     guided: {
       title: "Guided",
-      body: "Answer a few questions and Atlas proposes the report for you.",
+      body: "Answer a few questions and Development Data Workbench proposes the report for you.",
       points: ["What the report explains and who reads it", "Scope, period and sources", "A proposed structure to review"],
       action: "Start guided",
     },
@@ -584,7 +588,7 @@ export const messages = {
     skip: "Go straight to the canvas",
   },
   guidedFlow: {
-    pageTitle: "Guided report · Development DataWorkBench",
+    pageTitle: "Guided report · Development Data Workbench",
     eyebrow: "Guided report",
     trackerLabel: "Guided report progress",
     stepNames: ["Report", "Audience", "Scope", "Sources", "Template", "Layout"] as const,
@@ -659,7 +663,7 @@ export const messages = {
     openFlow: "Answer step by step",
   },
   journey: {
-    pageTitle: "Get started: Development DataWorkBench",
+    pageTitle: "Get started: Development Data Workbench",
     eyebrow: "Get started",
     trackerLabel: "Progress",
     stepOf: (step: number, total: number) => `Step ${step} of ${total}`,
@@ -703,7 +707,7 @@ export const messages = {
     outcomesHint: "Remove any you don't need.",
     outcomesAddMore: "Add more",
     outcomeAdd: (name: string) => `Add ${name}`,
-    institution: "EBT institution",
+    institution: "WBG institution",
     describeLabel: "Or describe what you are looking for",
     describePlaceholder:
       "For example: women's access to digital services in East Africa since 2019",
@@ -750,11 +754,11 @@ export const messages = {
     lensHints: {
       mine: "What you chose in Get started",
       jobs: "Your lens, told as the jobs story: jobs are the North Star",
-      full: "Every client economy and outcome area, Entity Bank Troop",
+      full: "Every client economy and outcome area, World Bank Group",
     },
     reportBuilder: "Workspace",
     theme: "Colour theme",
-    themes: { ocean: "Ocean (Entity Bank blue)", forest: "Forest", plum: "Plum" },
+    themes: { ocean: "Ocean (World Bank blue)", forest: "Forest", plum: "Plum" },
     mode: "Light or dark",
     modes: { light: "Light mode", dark: "Dark mode" },
   },
@@ -791,7 +795,7 @@ export const messages = {
       },
       knowledgeStories: {
         label: "Our knowledge and stories",
-        description: "Research, evaluations and lessons from across the Entity Bank Troop.",
+        description: "Research, evaluations and lessons from across the World Bank Group.",
       },
       dashboard: {
         label: "Create your own dashboard",
@@ -819,7 +823,7 @@ export const messages = {
     addedToReportLabel: (title: string) => `${title} is in the report`,
     addedStatus: (title: string) => `${title} was added to the end of the report in the Workspace.`,
     sampleNote: "Sample data for the demo: placeholders until the results data is connected.",
-    lensHero: (place: string) => `What the Entity Bank Troop delivers in ${place}.`,
+    lensHero: (place: string) => `What the World Bank Group delivers in ${place}.`,
     lensSubtext: (institution: string, outcomes: number, from: number, to: number) =>
       `${institution} results across ${outcomes} outcome ${outcomes === 1 ? "area" : "areas"}, FY${from} to FY${to}.`,
     lensPlace: (names: string[], all: number) =>
@@ -842,7 +846,7 @@ export const messages = {
     title: "Your Scorecard in five minutes.",
     bottomLineLabel: "The bottom line",
     bottomLine:
-      "In all client economies, Entity Bank Troop is building the path to more and better paid jobs, with results achieved by 2,138 operations. But 39% of people in fragile and conflict-affected economies here still live in extreme poverty. The job is not done.",
+      "In all client economies, the World Bank Group is building the path to more and better paid jobs, with results achieved by 2,138 operations. But 39% of people in fragile and conflict-affected economies here still live in extreme poverty. The job is not done.",
     lensLabel: "Your lens",
     allEconomies: (count: number) => `${count} economies`,
     cardsLabel: "Five things to know",
@@ -885,7 +889,7 @@ export const messages = {
     title: "Jobs are the North Star.",
     bottomLineLabel: "Level 1 · The jobs story",
     bottomLine:
-      "Jobs are the Entity Bank Troop's North Star. The other twenty-one Scorecard results are the steps toward them: foundations that make people able to work, an enabling environment where firms start and grow, and private capital that turns opportunity into payrolls.",
+      "Jobs are the World Bank Group's North Star. The other twenty-one Scorecard results are the steps toward them: foundations that make people able to work, an enabling environment where firms start and grow, and private capital that turns opportunity into payrolls.",
     cardsLabel: "The jobs story",
     cards: {
       northStar: {
@@ -1006,7 +1010,7 @@ export const messages = {
   },
   // The full-screen document chat (/chat). Replies are simulated until there is a chat service.
   chatPage: {
-    pageTitle: "Development DataWorkBench: document chat",
+    pageTitle: "Development Data Workbench: document chat",
     heading: "Document chat",
     sample: "Simulated replies and sample data. Nothing is sent or saved.",
     untitled: "New chat",
@@ -1205,7 +1209,7 @@ export const messages = {
     sampleNote: "Simulated run: the timings and the failure are a demonstration.",
   },
   canvasPage: {
-    pageTitle: "Report canvas: Development DataWorkBench",
+    pageTitle: "Report canvas: Development Data Workbench",
   },
   canvas: {
     label: "Report canvas",
@@ -1438,7 +1442,7 @@ export const messages = {
     failed: (format: string) => `The ${format} file could not be made. Try again.`,
     // The document itself.
     untitled: "Untitled report",
-    brand: "Entity Bank Troop · Development DataWorkBench",
+    brand: "World Bank Group · Development Data Workbench",
     economies: "Economies",
     period: "Period",
     version: "Version",
@@ -1451,7 +1455,7 @@ export const messages = {
     sampleNote: "Contains sample data for the demo: placeholders until the results data is connected.",
     sampleFooter: "Sample data",
     source: (citation: string) => `Source: ${citation}`,
-    titleSlideNote: "Prepared with Development DataWorkBench",
+    titleSlideNote: "Prepared with Development Data Workbench",
     emptyReport: "This report has no visible widgets yet.",
   },
   outline: {
@@ -1492,7 +1496,7 @@ export const messages = {
   // Loading states (owner request 2026-12-11).
   loading: {
     page: "Loading the page…",
-    app: "Loading Development DataWorkBench…",
+    app: "Loading Development Data Workbench…",
   },
   palette: {
     backHome: "Back to home",
@@ -1730,6 +1734,20 @@ export const messages = {
     remove: (title: string) => `Delete: ${title}`,
     // R-04: under the title, from the server's claims summary (a fixture in sample mode).
     verifiedCount: (verified: number, total: number) => `${verified} of ${total} values verified`,
+    // The ticks beside the pencil (owner request 2026-12-14), in place of the Verified and Done chips under
+    // the card: one tick when the data has arrived, two when every number is also checked. Hover or focus
+    // shows the line below the label.
+    ticks: {
+      generated: "Generated",
+      generatedInfo: "The data for this widget has arrived from the source.",
+      verified: "Generated and verified",
+      verifiedInfo: (total: number | null) =>
+        total
+          ? `All ${total} numbers match the source. Select to see the evidence.`
+          : "Every number matches the source. Select to see the evidence.",
+      label: (title: string, verified: boolean) =>
+        verified ? `${title}: generated and verified. Open the evidence` : `${title}: generated`,
+    },
     // The actions menu on each widget (R-10). PROPOSED copy (owner request 2026-12-09).
     actions: {
       open: (title: string) => `More actions: ${title}`,
@@ -1788,12 +1806,12 @@ export const messages = {
     signedInAs: (name: string) => `Signed in as ${name}`,
     hello: (name: string) => `Hello, ${name}`,
     checking: "Checking your access",
-    deniedTitle: "You do not have access to Development DataWorkBench",
+    deniedTitle: "You do not have access to Development Data Workbench",
     deniedBody:
       "You signed in, but your account is not on the list of people who can use this tool. Ask your administrator to add you, then sign in again.",
     errorTitle: "We could not check your access",
     errorBody: "Something went wrong while checking your account. Try again, or sign out and sign in later.",
-    unavailableTitle: "Development DataWorkBench is not available right now",
+    unavailableTitle: "Development Data Workbench is not available right now",
     unavailableBody: "The service could not be reached. Nothing has been lost. Try again in a few minutes.",
     retry: "Try again",
     reference: (id: string) => `Reference: ${id}`,

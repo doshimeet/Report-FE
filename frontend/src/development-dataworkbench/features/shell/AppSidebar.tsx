@@ -22,7 +22,7 @@ export function AppSidebar() {
         className="flex h-(--bar-height) shrink-0 items-center gap-3 border-b border-sky-line px-4 text-ink-heading outline-none hover:text-ink-heading focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus"
       >
         <span className="grid size-9 shrink-0 place-items-center rounded-lg border border-sky-line bg-surface">
-          <Image src="/brand/entity-bank-troop-logo.svg" unoptimized alt={messages.shell.logoAlt} width={30} height={30} priority />
+          <Image src="/brand/world-bank-globe.png" unoptimized alt={messages.shell.logoAlt} width={30} height={30} priority />
         </span>
         <span className="text-sm leading-4 font-bold">{messages.app.name}</span>
       </Link>

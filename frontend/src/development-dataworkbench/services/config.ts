@@ -54,9 +54,9 @@ if (DATA_MODE === "mixed" && typeof window !== "undefined" && process.env.NODE_E
   const sample = SERVICE_NAMES.filter((service) => !isLive(service));
   const live = SERVICE_NAMES.filter((service) => isLive(service));
   if (live.length && sample.length) {
-    console.warn(`[atlas] Mixed data: live ${live.join(", ")}; sample ${sample.join(", ")}. Set NEXT_PUBLIC_DATA_MODE=live to use only the API.`);
+    console.warn(`[dataworkbench] Mixed data: live ${live.join(", ")}; sample ${sample.join(", ")}. Set NEXT_PUBLIC_DATA_MODE=live to use only the API.`);
   }
 }
 if (modeSetting && DATA_MODE === "mixed") {
-  console.warn(`[atlas] NEXT_PUBLIC_DATA_MODE="${modeSetting}" is not live or demo, so it was ignored.`);
+  console.warn(`[dataworkbench] NEXT_PUBLIC_DATA_MODE="${modeSetting}" is not live or demo, so it was ignored.`);
 }

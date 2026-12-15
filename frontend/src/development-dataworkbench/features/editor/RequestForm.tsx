@@ -149,7 +149,7 @@ export function RequestForm({
           {messages.request.requestHint}
         </p>
         {error ? (
-          <p id="request-error" className="text-sm font-semibold text-error">
+          <p id="request-error" role="alert" className="text-sm font-semibold text-error">
             {messages.request.requestError}
           </p>
         ) : null}

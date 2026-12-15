@@ -14,9 +14,12 @@ const FOCUS =
 export function WidgetPalette({
   items,
   onAdd,
+  locked = false,
 }: {
   items: readonly WidgetDefinition[];
   onAdd: (kind: WidgetKind) => void;
+  /** A report is being made, so nothing can be added yet. */
+  locked?: boolean;
 }) {
   function handleDragStart(event: DragEvent, kind: WidgetKind) {
     event.dataTransfer.setData(WIDGET_DRAG_MIME, kind);
@@ -28,15 +31,27 @@ export function WidgetPalette({
       <p className="mb-2 px-1 text-[11px] font-bold tracking-[0.12em] text-primary uppercase">
         {messages.editorShell.sectionWidgets}
       </p>
-      <p className="mb-2 px-1 text-xs text-ink-muted">{messages.palette.hint}</p>
+      <p className="mb-2 px-1 text-xs text-ink-muted">
+        {locked ? messages.editorShell.addWidgetLocked : messages.palette.hint}
+      </p>
       <ul className="grid grid-cols-2 gap-2">
         {items.map(({ kind, label, icon: Icon }) => (
-          <li key={kind} draggable onDragStart={(event) => handleDragStart(event, kind)} className="min-w-0">
+          <li
+            key={kind}
+            draggable={!locked}
+            onDragStart={(event) => handleDragStart(event, kind)}
+            className="min-w-0"
+          >
             <button
               type="button"
               aria-label={messages.palette.addLabel(label)}
-              onClick={() => onAdd(kind)}
-              className={`group flex w-full cursor-grab flex-col items-center gap-1.5 rounded-xl border border-border bg-card p-3 text-center transition-all hover:border-primary hover:bg-tint-hover active:cursor-grabbing ${FOCUS}`}
+              aria-disabled={locked}
+              onClick={locked ? undefined : () => onAdd(kind)}
+              className={`group flex w-full flex-col items-center gap-1.5 rounded-xl border border-border bg-card p-3 text-center transition-all ${
+                locked
+                  ? "cursor-not-allowed opacity-50"
+                  : "cursor-grab hover:border-primary hover:bg-tint-hover active:cursor-grabbing"
+              } ${FOCUS}`}
             >
               <span className="grid size-9 place-items-center rounded-[10px] bg-tint text-primary group-hover:bg-primary group-hover:text-primary-foreground">
                 <Icon aria-hidden className="size-4" />

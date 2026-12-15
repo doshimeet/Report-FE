@@ -36,7 +36,7 @@ import {
   WIDGET_SIZES,
   WIDGET_WIDTH,
   cardToneFor,
-  widgetHueFor,
+  WIDGET_HUE,
   createWidgetId,
   ADD_ORIGIN,
   lowestFreeY,
@@ -64,7 +64,9 @@ import {
   claimsSummary,
   isApiType,
   retryable,
+  useLive,
 } from "@/development-dataworkbench/live/backend";
+import { isBusy } from "@/development-dataworkbench/domain/generation";
 import { LIVE_DESIGNS, isLiveDesign, type LiveDesign } from "@/development-dataworkbench/live/designs";
 import { useLiveFlow } from "@/development-dataworkbench/live/use-live-flow";
 import { createTemplateWidgets } from "@/development-dataworkbench/registries/page-template-registry";
@@ -152,6 +154,11 @@ export function useEditorScreen() {
   const setReadingView = useViewStore((state) => state.setReadingView);
   const requestReveal = useViewStore((state) => state.requestReveal);
   const flow = useLiveFlow(widgets);
+  // No widget can be added while a report is being made (owner request 2026-12-14): the API's plan or
+  // generation, the sample run, or any widget still fetching its data.
+  const building = useLive((state) => state.building);
+  const addLocked =
+    building !== null || flow.generate.running || Object.values(flow.stages).some((stage) => isBusy(stage));
   const { clearRun } = flow;
   const panes = usePanes();
   const [announcement, setAnnouncement] = useState("");
@@ -326,19 +333,21 @@ export function useEditorScreen() {
   // goes onto that page; otherwise it joins the end of the report.
   const addWidgetStaggered = useCallback(
     (kind: WidgetKind) => {
+      if (addLocked) return;
       if (selectedPage === null || layoutMode === "freeform" || isLiveEntry(kind)) {
         addAt(kind, { x: ADD_ORIGIN.x, y: lowestFreeY(widgets) });
         return;
       }
       addToPage(kind, selectedPage);
     },
-    [addAt, addToPage, widgets, selectedPage, layoutMode]
+    [addAt, addToPage, widgets, selectedPage, layoutMode, addLocked]
   );
 
   // Dropped from the palette. Freeform: where it was dropped. A report mode: onto the page under the
   // pointer when there is one (in its first free room), else the selected page, else the end.
   const dropWidget = useCallback(
     (kind: WidgetKind, position: Point) => {
+      if (addLocked) return;
       if (layoutMode === "freeform") {
         addAt(kind, position);
         return;
@@ -353,7 +362,7 @@ export function useEditorScreen() {
       if (page && !isLiveEntry(kind)) addToPage(kind, page.index);
       else addWidgetStaggered(kind);
     },
-    [layoutMode, layout.pages, addAt, addToPage, addWidgetStaggered]
+    [layoutMode, layout.pages, addAt, addToPage, addWidgetStaggered, addLocked]
   );
 
   const changeLayoutMode = useCallback(
@@ -1064,7 +1073,7 @@ export function useEditorScreen() {
       return (
         <WidgetShell
           tone={cardToneFor(widget.content.kind)}
-          hue={widgetHueFor(widget.content.kind)}
+          hue={WIDGET_HUE}
           icon={definition.icon}
           widget={widget}
           selected={selected}
@@ -1234,6 +1243,7 @@ export function useEditorScreen() {
     downloadPdf,
     reportExport,
     addWidget: addWidgetStaggered,
+    addLocked,
     updateSelected,
     expandedWidget: widgets.find((w) => w.id === expandedId) ?? null,
     closeExpanded: () => setExpandedId(null),

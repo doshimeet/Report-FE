@@ -96,8 +96,8 @@ export function jobsWidgets(year: number, sectorLabels: Record<JobsSector, strin
   };
 }
 
-/** The short institution name the scorecard is titled with ("EBT Scorecard FY2023"). */
-const SHORT_NAMES: Record<string, string> = { wbg: "EBT", wb: "Entity Bank", ifc: "EFA", miga: "EGA" };
+/** The short institution name the scorecard is titled with ("WBG Scorecard FY2023"). */
+const SHORT_NAMES: Record<string, string> = { wbg: "WBG", wb: "World Bank", ifc: "IFC", miga: "MIGA" };
 
 export function scorecardInstitution(id: string): { short: string; label: string } {
   const label = INSTITUTIONS.find((option) => option.id === id)?.label ?? INSTITUTIONS[0].label;

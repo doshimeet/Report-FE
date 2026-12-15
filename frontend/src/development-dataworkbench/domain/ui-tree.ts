@@ -21,7 +21,7 @@ import {
 
 /** Bump when the shape changes, so readers can tell formats apart. The report's own revision is
  *  `version`. */
-export const UI_TREE_SCHEMA = "atlas.ui-tree/2";
+export const UI_TREE_SCHEMA = "dataworkbench.ui-tree/2";
 
 export interface UiTreeWidget {
   entity_type: "widget";

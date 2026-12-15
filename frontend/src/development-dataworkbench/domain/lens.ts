@@ -5,7 +5,7 @@
 // - "jobs": the same lens as "mine" (owner, 2026-12-10: "use the rest of context from my lens"),
 //   told as Level 1, the jobs story: jobs are the North Star, and the other Scorecard results are
 //   the steps toward them, in three groups, with five sectors that can create jobs at scale.
-// - "full": every client economy and every outcome area, for the whole Entity Bank Troop.
+// - "full": every client economy and every outcome area, for the whole World Bank Group.
 
 import { OUTCOME_AREAS, type JourneyAnswers } from "./journey";
 

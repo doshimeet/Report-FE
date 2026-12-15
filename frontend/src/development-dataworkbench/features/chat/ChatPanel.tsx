@@ -1,6 +1,5 @@
 import {
   Bot,
-  FileText,
   Library,
   LoaderCircle,
   MessagesSquare,
@@ -385,7 +384,7 @@ export function ChatPanel({
   // out: the backend picks both, and each reply shows which it used.
   const tabs: [PanelTab, string, LucideIcon][] = [
     ["chats", m.tabChats, MessagesSquare],
-    ["documents", m.tabDocuments, FileText],
+    // Documents is left out of the rail for now (owner request 2026-12-14); DocumentList stays for later.
     ["sources", m.tabSources, Library],
     ...(CHAT_LIVE ? [] : [["agent", m.tabAgent, Bot] as [PanelTab, string, LucideIcon]]),
   ];

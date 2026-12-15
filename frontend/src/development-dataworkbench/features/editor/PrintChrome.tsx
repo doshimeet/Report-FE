@@ -23,7 +23,7 @@ export function PrintCover({ doc, size }: { doc: ExportDocument; size: Size }) {
       <div className="flex flex-[0_0_58%] flex-col justify-between bg-cover p-16 text-white">
         <div className="flex items-center gap-4">
           {/* eslint-disable-next-line @next/next/no-img-element -- print copy, no optimisation */}
-          <img src="/brand/entity-bank-troop-logo.svg" alt="" width={56} height={56} />
+          <img src="/brand/world-bank-globe.png" alt="" width={56} height={56} />
           <span className="text-xl font-bold">{doc.brand}</span>
         </div>
         <div className="flex flex-col gap-5">

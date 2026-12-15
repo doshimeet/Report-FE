@@ -1,4 +1,4 @@
-import { useId, type ReactNode } from "react";
+import { useEffect, useId, useRef, type ReactNode } from "react";
 import { ChevronUp, LayoutGrid, LoaderCircle, Maximize2, Minimize2, Minus, Plus, Trash2 } from "lucide-react";
 import { cn } from "cn";
 
@@ -23,6 +23,7 @@ const GHOST =
 export function CanvasDock({
   items,
   onAdd,
+  addLocked = false,
   freeform,
   onFreeform,
   anyPaneOpen,
@@ -37,6 +38,8 @@ export function CanvasDock({
 }: {
   items: readonly WidgetDefinition[];
   onAdd: (kind: WidgetKind) => void;
+  /** A report is being made, so nothing can be added yet. */
+  addLocked?: boolean;
   /** Freeform canvas is on (otherwise the widgets are on report pages). */
   freeform: boolean;
   onFreeform: () => void;
@@ -60,12 +63,39 @@ export function CanvasDock({
   } | null;
   /** Press on the Generate button. */
   onGenerate: () => void;
-  /** The Generate drawer, drawn just above the button while `open`. */
-  drawer: { id: string; open: boolean; content: ReactNode };
+  /** The Generate drawer, drawn just above the button while `open`. `onClose` closes it: a press
+   *  anywhere outside it and its button, or Escape (owner request 2026-12-14). */
+  drawer: { id: string; open: boolean; content: ReactNode; onClose: () => void };
 }) {
   const [addRef, add] = usePopover();
   const menuId = useId();
   const zoom = useCanvasControls();
+  const lockedId = useId();
+  const generateRef = useRef<HTMLButtonElement>(null);
+  const { open: drawerOpen, id: drawerId, onClose: closeDrawer } = drawer;
+
+  // The Generate drawer drops down as soon as anything else is pressed: another dock button, the
+  // canvas, a widget or the side panels. A press inside the drawer or on Generate itself leaves it to them.
+  useEffect(() => {
+    if (!drawerOpen) return;
+    const onPointer = (event: PointerEvent) => {
+      const target = event.target as Node;
+      if (document.getElementById(drawerId)?.contains(target)) return;
+      if (generateRef.current?.contains(target)) return;
+      closeDrawer();
+    };
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      closeDrawer();
+      generateRef.current?.focus();
+    };
+    document.addEventListener("pointerdown", onPointer);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("pointerdown", onPointer);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [drawerOpen, drawerId, closeDrawer]);
 
   return (
     <div
@@ -84,16 +114,25 @@ export function CanvasDock({
             aria-haspopup="menu"
             aria-expanded={add.open}
             aria-controls={menuId}
-            onClick={add.toggle}
+            aria-disabled={addLocked}
+            aria-describedby={addLocked ? lockedId : undefined}
+            title={addLocked ? messages.editorShell.addWidgetLocked : undefined}
+            onClick={addLocked ? undefined : add.toggle}
             className={cn(
-              "inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-primary px-3.5 py-1.5 text-xs font-medium text-primary-foreground shadow-sm transition-all hover:bg-primary-hover active:scale-95",
+              "inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-primary px-3.5 py-1.5 text-xs font-medium text-primary-foreground shadow-sm transition-all",
+              addLocked ? "cursor-not-allowed opacity-50" : "hover:bg-primary-hover active:scale-95",
               FOCUS
             )}
           >
             <Plus aria-hidden className="size-3.5" />
             {messages.editorShell.addWidget}
           </button>
-          {add.open ? (
+          {addLocked ? (
+            <span id={lockedId} className="sr-only">
+              {messages.editorShell.addWidgetLocked}
+            </span>
+          ) : null}
+          {add.open && !addLocked ? (
             <ul
               id={menuId}
               role="menu"
@@ -207,6 +246,7 @@ export function CanvasDock({
             <div aria-hidden className="mx-0.5 hidden h-5 w-px shrink-0 bg-border sm:block" />
 
             <button
+              ref={generateRef}
               type="button"
               aria-expanded={drawer.open}
               aria-controls={drawer.id}

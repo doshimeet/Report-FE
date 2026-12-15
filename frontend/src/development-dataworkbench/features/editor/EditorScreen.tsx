@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/router";
 import { Sparkles, X } from "lucide-react";
 import {
@@ -24,7 +24,7 @@ import { SectionFormatBar } from "./SectionFormatBar";
 import { CanvasDock } from "./CanvasDock";
 import type { SidebarView } from "@/development-dataworkbench/features/chat/WorkspaceSidebar";
 import { useViewStore } from "@/development-dataworkbench/state/view-store";
-import { lastRevision, useFinaliseStore } from "@/development-dataworkbench/state/finalise-store";
+import { lastRevision } from "@/development-dataworkbench/state/finalise-store";
 import { EditorHeader } from "./EditorHeader";
 import { PDF_HINT_ID } from "./EditorHeader";
 import { ReportFacts } from "./ReportFacts";
@@ -120,6 +120,7 @@ export function EditorScreen() {
   // The Generate drawer above the dock. The first press of Generate starts a run and opens it; after
   // that the button opens and closes it.
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const closeDrawer = useCallback(() => setDrawerOpen(false), []);
   const { version, stale } = flow.finalise;
   const genStatus = flow.generate.running
     ? "running"
@@ -139,8 +140,6 @@ export function EditorScreen() {
     const { pendingPages, autoLoad } = useRequestStore.getState();
     return pendingPages === null && !autoLoad && screen.widgets.length === 0;
   });
-  // J1 step 7: a review of the finalised version (SIMULATED, kept in this browser).
-  const requestReview = useFinaliseStore((state) => state.requestReview);
   const openReview = () => {
     screen.clearPageSelection();
     setReviewOpen(true);
@@ -300,6 +299,7 @@ export function EditorScreen() {
                 <WidgetPalette
                   items={screen.paletteItems}
                   onAdd={screen.addWidget}
+                  locked={screen.addLocked}
                 />
               </>
             ),
@@ -504,6 +504,7 @@ export function EditorScreen() {
                     <CanvasDock
                       items={screen.paletteItems}
                       onAdd={screen.addWidget}
+                      addLocked={screen.addLocked}
                       freeform={screen.layoutMode === "freeform"}
                       onFreeform={() =>
                         screen.changeLayoutMode(
@@ -543,6 +544,7 @@ export function EditorScreen() {
                       drawer={{
                         id: "generate-drawer",
                         open: drawerOpen,
+                        onClose: closeDrawer,
                         content: (
                           <GenerateDrawer
                             id="generate-drawer"
@@ -565,7 +567,6 @@ export function EditorScreen() {
                                 ...flow.finalise,
                                 onDownload: screen.reportExport.download,
                                 exportBusy: screen.reportExport.busy,
-                                onRequestReview: requestReview,
                               }}
                             />
                           </GenerateDrawer>

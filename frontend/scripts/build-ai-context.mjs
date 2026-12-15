@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 // Builds a plain-text context pack of this repository for any AI model that has no folder access.
 // Run from frontend/: `npm run ai-context`. Writes two files to <repo>/ai-context/:
-//   atlas-context.txt      the guide, a file index, the project rules and EVERY source file in full
-//   atlas-context-map.txt  the guide, the file index and the rules, without the source (smaller)
+//   dataworkbench-context.txt      the guide, a file index, the project rules and EVERY source file in full
+//   dataworkbench-context-map.txt  the guide, the file index and the rules, without the source (smaller)
 // Re-run it after changes so the pack matches the code. The output folder is git-ignored.
 
 import { execSync } from "node:child_process";
@@ -146,10 +146,10 @@ ${RULE}
 PART 1. PROJECT GUIDE
 ${RULE}
 WHAT IT IS
-  Development DataWorkBench is a report-building web app (World Bank data). A user describes a report, the app
+  Development Data Workbench is a report-building web app (World Bank data). A user describes a report, the app
   proposes pages and widgets (charts, key figures, tables, text) on a canvas, generates content,
   and every data number shows whether it was verified against its source. Phase 1 prototype:
-  data and generation are simulated in the browser unless the Development DataWorkBench API is switched on.
+  data and generation are simulated in the browser unless the Development Data Workbench API is switched on.
   The backend is a separate service; this repo is the frontend only (frontend/).
 
 STACK
@@ -268,8 +268,8 @@ function sourceText() {
 mkdirSync(OUT_DIR, { recursive: true });
 const map = [GUIDE, indexText(), rulesText()].join("\n");
 const full = [map, sourceText()].join("\n");
-const mapFile = join(OUT_DIR, "atlas-context-map.txt");
-const fullFile = join(OUT_DIR, "atlas-context.txt");
+const mapFile = join(OUT_DIR, "dataworkbench-context-map.txt");
+const fullFile = join(OUT_DIR, "dataworkbench-context.txt");
 writeFileSync(mapFile, map);
 writeFileSync(fullFile, full);
 const kb = (s) => `${Math.round(Buffer.byteLength(s) / 1024)} KB, about ${Math.round(Buffer.byteLength(s) / 4 / 1000)}k tokens`;

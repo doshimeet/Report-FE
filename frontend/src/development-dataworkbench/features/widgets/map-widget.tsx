@@ -77,7 +77,7 @@ export function MapWidgetBody({
       <div
         role="radiogroup"
         aria-label={t.mapViewLabel}
-        className="nodrag flex w-fit items-center rounded-full bg-page p-0.5 text-[11px]"
+        className="nodrag flex w-fit items-center rounded-full bg-page p-0.5 text-xs"
       >
         {[
           { on: !world, text: t.mapViewData, set: () => setWorld(false) },
@@ -116,7 +116,7 @@ export function MapWidgetBody({
         />
       </div>
       {view.missing.length ? (
-        <p className="text-[11px] text-ink-muted">{t.mapNotOnGrid(view.missing.join(", "))}</p>
+        <p className="text-xs text-ink-muted">{t.mapNotOnGrid(view.missing.join(", "))}</p>
       ) : null}
       <ChartDataTable
         caption={t.tableCaption(label)}

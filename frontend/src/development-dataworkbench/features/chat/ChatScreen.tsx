@@ -38,7 +38,8 @@ export function ChatScreen() {
   if (!chat) return null;
 
   return (
-    <AppShell bar={<UserAvatar />}>
+    // No app sidebar in the chat (owner request 2026-12-14): the chat keeps its own rail.
+    <AppShell bar={<UserAvatar />} sidebar={false}>
       <main id="main" className="flex min-h-0 flex-1 flex-col bg-page lg:flex-row">
         <h1 className="sr-only">{m.heading}</h1>
         <div className={`flex justify-end gap-2 px-3 pt-2 lg:hidden ${showReport ? "hidden" : ""}`}>

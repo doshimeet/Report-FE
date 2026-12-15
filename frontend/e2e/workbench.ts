@@ -55,7 +55,7 @@ export const WIDGETS = [
   { label: "Country map", title: "Country map", id: "country-map", data: true },
 ] as const;
 
-export class Atlas {
+export class Workbench {
   constructor(readonly page: Page) {}
 
   // ---- The workspace ----

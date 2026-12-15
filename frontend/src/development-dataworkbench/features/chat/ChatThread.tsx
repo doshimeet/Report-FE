@@ -1,4 +1,4 @@
-import { ArrowUp, BadgeCheck, FileText, Square } from "lucide-react";
+import { ArrowUp, BadgeCheck, Square } from "lucide-react";
 import { useEffect, useRef } from "react";
 
 import type { Chat, ChatMessage } from "@/development-dataworkbench/domain/chat";
@@ -13,7 +13,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { AnswerWidgets, ReportActions } from "./AnswerWidgets";
 import { QuestionChoices } from "./QuestionChoices";
 import { ReplyText } from "./ReplyText";
-import { FIELD, FOCUS } from "./styles";
+import { FOCUS } from "./styles";
 
 const m = messages.chatPage;
 const time = new Intl.DateTimeFormat("en-US", {
@@ -66,9 +66,8 @@ export function ChatThread({
   onNotice,
   compact = false,
 }: Props) {
-  const documents = useChatStore((s) => s.documents);
   const busyChatId = useChatStore((s) => s.busyChatId);
-  const { send, stop, retry, setDraft, patchChat } = useChatStore.getState();
+  const { send, stop, retry, setDraft } = useChatStore.getState();
   const reportOpen = useChatStore((s) => s.reportOpen);
   const reportCreated = useRequestStore((s) => s.created);
   const post = (text?: string) => send(text, compact || reportOpen);
@@ -401,26 +400,7 @@ export function ChatThread({
             )}
           </div>
           <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 px-2">
-            {compact ? null : (
-              <label className="inline-flex items-center gap-1.5 text-xs text-ink-muted">
-                <FileText aria-hidden className="size-3.5" />
-                <span className="sr-only">{m.moveLabel}</span>
-                <select
-                  className={`${FIELD} h-7 max-w-60 py-0 text-xs`}
-                  value={chat.documentId ?? ""}
-                  onChange={(e) =>
-                    patchChat(chat.id, { documentId: e.target.value || null })
-                  }
-                >
-                  <option value="">{m.noDocument}</option>
-                  {documents.map((d) => (
-                    <option key={d.id} value={d.id}>
-                      {d.name}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            )}
+            {/* The document picker under the message box is left out for now (owner request 2026-12-14). */}
             <p id="chat-hint" className="min-w-0 flex-1 text-xs text-ink-muted">
               <span className={compact ? "sr-only" : undefined}>
                 {m.inputHint}{" "}

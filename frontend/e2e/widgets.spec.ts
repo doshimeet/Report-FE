@@ -1,16 +1,16 @@
-import { Atlas, WIDGETS, expect, expectInside, expectNoOverlap, test, type JsonWidget } from "./atlas";
+import { Workbench, WIDGETS, expect, expectInside, expectNoOverlap, test, type JsonWidget } from "./workbench";
 
 const DATA_WIDGETS = WIDGETS.filter((w) => w.data);
 const VISUALS = ["Bar chart", "Line chart", "Area chart", "Pie chart", "Stats card", "Table"] as const;
 
-let atlas: Atlas;
+let workbench: Workbench;
 test.beforeEach(async ({ page }) => {
-  atlas = new Atlas(page);
-  await atlas.openBlankCanvas();
+  workbench = new Workbench(page);
+  await workbench.openBlankCanvas();
 });
 
 async function only(): Promise<JsonWidget> {
-  const widgets = await atlas.jsonWidgets();
+  const widgets = await workbench.jsonWidgets();
   expect(widgets).toHaveLength(1);
   return widgets[0];
 }
@@ -20,12 +20,12 @@ for (const widget of WIDGETS) {
     test("W01 can be added from the Widgets panel", async ({ page }) => {
       await page.getByRole("button", { name: "Widgets", exact: true }).click();
       await page.getByRole("button", { name: `Add ${widget.label}`, exact: true }).click();
-      const card = atlas.card(widget.title);
+      const card = workbench.card(widget.title);
       await expect(card).toBeVisible();
-      await atlas.makeReady(widget.label);
-      await atlas.expectReady(card);
-      await expect(atlas.content(card)).not.toContainText("could not be displayed");
-      if (widget.data) await expect(atlas.content(card)).toContainText(/\d/);
+      await workbench.makeReady(widget.label);
+      await workbench.expectReady(card);
+      await expect(workbench.content(card)).not.toContainText("could not be displayed");
+      if (widget.data) await expect(workbench.content(card)).toContainText(/\d/);
       const json = await only();
       expect(json.widget_id).toBe(widget.id);
       expect(json.widget_instance_id).toBe(`${widget.id}-01`);
@@ -36,16 +36,16 @@ for (const widget of WIDGETS) {
       await page
         .getByRole("listitem")
         .filter({ has: page.getByRole("button", { name: `Add ${widget.label}`, exact: true }) })
-        .dragTo(atlas.canvas, { targetPosition: { x: 400, y: 300 } });
-      const card = atlas.card(widget.title);
+        .dragTo(workbench.canvas, { targetPosition: { x: 400, y: 300 } });
+      const card = workbench.card(widget.title);
       await expect(card).toBeVisible();
-      await atlas.makeReady(widget.label);
-      await atlas.expectReady(card);
+      await workbench.makeReady(widget.label);
+      await workbench.expectReady(card);
       expect((await only()).widget_id).toBe(widget.id);
     });
 
     test("W03 can be edited on the card", async ({ page }) => {
-      const card = await atlas.addReady(widget);
+      const card = await workbench.addReady(widget);
       await card.getByRole("button", { name: /^Edit:/ }).click();
       const editing = page.locator("[data-editing-widget] article");
       for (const [field, text] of [
@@ -59,32 +59,32 @@ for (const widget of WIDGETS) {
         await box.blur();
       }
       await editing.getByRole("button", { name: /^Done editing/ }).click();
-      await expect(atlas.card("Edited title")).toContainText("Edited description");
+      await expect(workbench.card("Edited title")).toContainText("Edited description");
       const json = await only();
       expect(json).toMatchObject({ title: "Edited title", description: "Edited description", citation: "Edited source" });
     });
 
     test("W04 can be edited in the properties on the right", async ({ page }) => {
-      const card = await atlas.addReady(widget);
-      await atlas.select(card);
-      const panel = await atlas.properties.boundingBox();
+      const card = await workbench.addReady(widget);
+      await workbench.select(card);
+      const panel = await workbench.properties.boundingBox();
       expect(panel!.x + panel!.width).toBeCloseTo(page.viewportSize()!.width, 0);
-      await atlas.properties.getByLabel("Title", { exact: true }).fill("From the panel");
-      await atlas.properties.getByLabel("Description", { exact: true }).fill("Described in the panel");
-      await expect(atlas.card("From the panel")).toContainText("Described in the panel");
+      await workbench.properties.getByLabel("Title", { exact: true }).fill("From the panel");
+      await workbench.properties.getByLabel("Description", { exact: true }).fill("Described in the panel");
+      await expect(workbench.card("From the panel")).toContainText("Described in the panel");
     });
 
     test("W05 keeps its content inside at every size", async () => {
-      await atlas.addReady(widget);
-      await atlas.add(widget.label === "Table" ? "Pie chart" : "Table");
-      await atlas.waitForReport();
-      const card = atlas.card(widget.title);
+      await workbench.addReady(widget);
+      await workbench.add(widget.label === "Table" ? "Pie chart" : "Table");
+      await workbench.waitForReport();
+      const card = workbench.card(widget.title);
       const widths: number[] = [];
       for (const size of ["Small", "Medium", "Large"]) {
-        await atlas.menu(card, "Resize", size);
-        await atlas.page.waitForTimeout(400);
+        await workbench.menu(card, "Resize", size);
+        await workbench.page.waitForTimeout(400);
         await expectInside(card);
-        await expectNoOverlap(atlas.cards);
+        await expectNoOverlap(workbench.cards);
         widths.push((await card.boundingBox())!.width);
       }
       expect(widths[0]).toBeLessThan(widths[1]);
@@ -92,8 +92,8 @@ for (const widget of WIDGETS) {
     });
 
     test("W07 opens in a larger view with the same content", async ({ page }) => {
-      const card = await atlas.addReady(widget);
-      await atlas.menu(card, "Expand");
+      const card = await workbench.addReady(widget);
+      await workbench.menu(card, "Expand");
       const dialog = page.getByRole("dialog");
       await expect(dialog.getByText(widget.title).first()).toBeVisible();
       await expect(dialog.getByRole("region", { name: "Widget content" })).not.toContainText("could not be displayed");
@@ -106,60 +106,60 @@ for (const widget of WIDGETS) {
     });
 
     test("W08 can be hidden, which leaves it out of the printed report", async () => {
-      const card = await atlas.addReady(widget);
-      const printed = atlas.printed.locator("[data-print-widget]");
+      const card = await workbench.addReady(widget);
+      const printed = workbench.printed.locator("[data-print-widget]");
       await expect(printed).toHaveCount(1);
-      await atlas.menu(card, "Hide");
+      await workbench.menu(card, "Hide");
       await expect(card.getByText("Hidden", { exact: true })).toBeVisible();
       await expect(printed).toHaveCount(0);
-      await atlas.menu(card, "Show");
+      await workbench.menu(card, "Show");
       await expect(card.getByText("Hidden", { exact: true })).toHaveCount(0);
       await expect(printed).toHaveCount(1);
     });
 
     test("W09 can be deleted and brought back", async () => {
-      const card = await atlas.addReady(widget);
-      await atlas.add(widget.label === "Table" ? "Pie chart" : "Table");
-      await atlas.waitForReport();
-      const before = await atlas.jsonWidgets();
-      await atlas.menu(card, "Delete (undoable)");
+      const card = await workbench.addReady(widget);
+      await workbench.add(widget.label === "Table" ? "Pie chart" : "Table");
+      await workbench.waitForReport();
+      const before = await workbench.jsonWidgets();
+      await workbench.menu(card, "Delete (undoable)");
       await expect(card).toHaveCount(0);
-      expect(await atlas.jsonWidgets()).toHaveLength(1);
+      expect(await workbench.jsonWidgets()).toHaveLength(1);
       // Undo is in the outline, shown with a selected page.
-      await atlas.selectPage(1);
-      await atlas.properties.getByRole("button", { name: "Undo", exact: true }).click();
+      await workbench.selectPage(1);
+      await workbench.properties.getByRole("button", { name: "Undo", exact: true }).click();
       await expect(card).toBeVisible();
-      expect(await atlas.jsonWidgets()).toEqual(before);
+      expect(await workbench.jsonWidgets()).toEqual(before);
     });
 
     test("W14 copes with a very long and a blank title", async () => {
-      const card = await atlas.addReady(widget);
-      await atlas.select(card);
-      const title = atlas.properties.getByLabel("Title", { exact: true });
+      const card = await workbench.addReady(widget);
+      await workbench.select(card);
+      const title = workbench.properties.getByLabel("Title", { exact: true });
       const long = "Income per person in a very long title that keeps going ".repeat(5).trim();
       await title.fill(long);
-      await expectInside(atlas.card(long));
+      await expectInside(workbench.card(long));
       await title.fill("Averyveryverylongwordwithoutanyspaces".repeat(5));
-      await expectInside(atlas.cards.first());
+      await expectInside(workbench.cards.first());
       await title.fill("");
-      await expect(atlas.card("Untitled widget")).toBeVisible();
+      await expect(workbench.card("Untitled widget")).toBeVisible();
     });
   });
 }
 
 test("W09 Undo is offered right after a widget is deleted", async ({ page }) => {
-  const card = await atlas.addReady(WIDGETS[2]);
-  await atlas.menu(card, "Delete (undoable)");
+  const card = await workbench.addReady(WIDGETS[2]);
+  await workbench.menu(card, "Delete (undoable)");
   await expect(card).toHaveCount(0);
   await page.getByRole("button", { name: /^Undo/ }).click();
   await expect(card).toBeVisible();
 });
 
 test("W06 resizing by dragging stays within the limits", async ({ page }) => {
-  const card = await atlas.addReady(WIDGETS[2]);
-  await atlas.select(card);
-  const width = atlas.properties.getByLabel("Width", { exact: true });
-  const height = atlas.properties.getByLabel("Height", { exact: true });
+  const card = await workbench.addReady(WIDGETS[2]);
+  await workbench.select(card);
+  const width = workbench.properties.getByLabel("Width", { exact: true });
+  const height = workbench.properties.getByLabel("Height", { exact: true });
   const start = Number(await width.inputValue());
   const drag = async (dx: number, dy: number) => {
     const handle = page.locator('[data-resize-handle][data-axis="se"]');
@@ -182,33 +182,33 @@ test("W06 resizing by dragging stays within the limits", async ({ page }) => {
 });
 
 test("W06 the content still fits at the smallest size allowed", async () => {
-  const card = await atlas.addReady(WIDGETS[2]);
-  await atlas.select(card);
+  const card = await workbench.addReady(WIDGETS[2]);
+  await workbench.select(card);
   for (const name of ["Width", "Height"]) {
-    const field = atlas.properties.getByLabel(name, { exact: true });
+    const field = workbench.properties.getByLabel(name, { exact: true });
     await field.fill((await field.getAttribute("min"))!);
     await field.press("Enter");
   }
-  await atlas.page.waitForTimeout(400);
+  await workbench.page.waitForTimeout(400);
   await expectInside(card);
   // And there is still room for the chart.
-  expect(await atlas.content(card).evaluate((element) => element.clientHeight)).toBeGreaterThan(60);
+  expect(await workbench.content(card).evaluate((element) => element.clientHeight)).toBeGreaterThan(60);
 });
 
 for (const from of VISUALS) {
   test(`W10 ${from} keeps its data as every other visual`, async () => {
     const widget = WIDGETS.find((w) => w.label === from)!;
-    const card = await atlas.addReady(widget);
+    const card = await workbench.addReady(widget);
     const rows = async () => {
-      await atlas.select(card);
-      const groups = atlas.properties.getByRole("group", { name: /^Row \d+$/ });
+      await workbench.select(card);
+      const groups = workbench.properties.getByRole("group", { name: /^Row \d+$/ });
       return groups.evaluateAll((all) => all.map((g) => [...g.querySelectorAll("input")].map((i) => i.value)));
     };
     const before = await rows();
     expect(before.length).toBeGreaterThan(0);
     for (const to of [...VISUALS.filter((v) => v !== from), from]) {
-      await atlas.menu(card, "Change visual", to);
-      await expect(atlas.properties.getByText(`Widget type: ${to}`)).toBeVisible();
+      await workbench.menu(card, "Change visual", to);
+      await expect(workbench.properties.getByText(`Widget type: ${to}`)).toBeVisible();
       expect(await rows(), `rows as ${to}`).toEqual(before);
       await expectInside(card);
     }
@@ -217,31 +217,31 @@ for (const from of VISUALS) {
 
 for (const widget of WIDGETS.filter((w) => !(VISUALS as readonly string[]).includes(w.label))) {
   test(`W10 ${widget.label} does not offer another visual`, async ({ page }) => {
-    const card = await atlas.addReady(widget);
+    const card = await workbench.addReady(widget);
     await card.getByRole("button", { name: /^More actions/ }).click();
     await expect(page.getByRole("menuitem", { name: "Change visual" })).toBeDisabled();
   });
 }
 
 for (const widget of DATA_WIDGETS) {
-  const rowsOf = () => atlas.properties.getByRole("group", { name: /^Row \d+$/ });
+  const rowsOf = () => workbench.properties.getByRole("group", { name: /^Row \d+$/ });
   const label = widget.label === "Country map" ? "BRA" : "Added row";
 
   test(`W11 ${widget.label} follows its data rows`, async () => {
-    const card = await atlas.addReady(widget);
-    await atlas.select(card);
+    const card = await workbench.addReady(widget);
+    await workbench.select(card);
     // One row, then two, so each change shows in every type (a key figure shows only its first).
-    while ((await rowsOf().count()) > 1) await atlas.properties.getByRole("button", { name: "Remove row 2", exact: true }).click();
+    while ((await rowsOf().count()) > 1) await workbench.properties.getByRole("button", { name: "Remove row 2", exact: true }).click();
     await rowsOf().first().getByRole("spinbutton").last().fill("4321");
-    await expect(atlas.content(card)).toContainText("4,321");
-    await atlas.properties.getByRole("button", { name: "Add row" }).click();
+    await expect(workbench.content(card)).toContainText("4,321");
+    await workbench.properties.getByRole("button", { name: "Add row" }).click();
     await rowsOf().nth(1).getByLabel("Label").fill(label);
     await rowsOf().nth(1).getByRole("spinbutton").last().fill("8765");
-    if (widget.label !== "Key figure") await expect(atlas.content(card)).toContainText("8,765");
-    await atlas.properties.getByRole("button", { name: "Remove row 1", exact: true }).click();
+    if (widget.label !== "Key figure") await expect(workbench.content(card)).toContainText("8,765");
+    await workbench.properties.getByRole("button", { name: "Remove row 1", exact: true }).click();
     await expect(rowsOf()).toHaveCount(1);
-    await expect(atlas.content(card)).toContainText("8,765");
-    await expect(atlas.content(card)).not.toContainText("4,321");
+    await expect(workbench.content(card)).toContainText("8,765");
+    await expect(workbench.content(card)).not.toContainText("4,321");
   });
 
   for (const [name, value] of [
@@ -251,76 +251,76 @@ for (const widget of DATA_WIDGETS) {
     ["a small decimal", "0.00012"],
   ] as const) {
     test(`W12 ${widget.label} copes with ${name}`, async () => {
-      const card = await atlas.addReady(widget);
-      await atlas.select(card);
-      const fields = atlas.properties.locator("#widget-content-editor").getByRole("spinbutton");
+      const card = await workbench.addReady(widget);
+      await workbench.select(card);
+      const fields = workbench.properties.locator("#widget-content-editor").getByRole("spinbutton");
       const count = Math.min(await fields.count(), 6);
       for (let i = 0; i < count; i++) await fields.nth(i).fill(value);
-      await expect(atlas.content(card)).not.toContainText(/NaN|Infinity|could not be displayed/);
+      await expect(workbench.content(card)).not.toContainText(/NaN|Infinity|could not be displayed/);
       await expectInside(card);
     });
   }
 
   test(`W12 ${widget.label} copes with 50 rows, and long and blank labels`, async () => {
-    const card = await atlas.addReady(widget);
-    await atlas.select(card);
+    const card = await workbench.addReady(widget);
+    await workbench.select(card);
     await rowsOf().first().getByLabel("Label").fill("A very long label that never seems to end ".repeat(4));
     for (let n = await rowsOf().count(); n < 50; n++) {
-      await atlas.properties.getByRole("button", { name: "Add row" }).click();
+      await workbench.properties.getByRole("button", { name: "Add row" }).click();
     }
     await expect(rowsOf()).toHaveCount(50);
-    await expect(atlas.content(card)).not.toContainText(/NaN|Infinity|could not be displayed/);
+    await expect(workbench.content(card)).not.toContainText(/NaN|Infinity|could not be displayed/);
     await expectInside(card);
   });
 
   test(`W13 ${widget.label} says so when it has no data`, async () => {
-    const card = await atlas.addReady(widget);
-    await atlas.select(card);
-    while ((await rowsOf().count()) > 0) await atlas.properties.getByRole("button", { name: "Remove row 1", exact: true }).click();
+    const card = await workbench.addReady(widget);
+    await workbench.select(card);
+    while ((await rowsOf().count()) > 0) await workbench.properties.getByRole("button", { name: "Remove row 1", exact: true }).click();
     // No report was requested, so there is no query to name (R05 has one).
-    await expect(atlas.content(card)).toHaveText(`There is no existing data in the ${widget.label.toLowerCase()}.`);
-    await atlas.properties.getByRole("button", { name: "Add row" }).click();
-    await expect(atlas.content(card)).not.toContainText("There is no existing data");
+    await expect(workbench.content(card)).toHaveText(`There is no existing data in the ${widget.label.toLowerCase()}.`);
+    await workbench.properties.getByRole("button", { name: "Add row" }).click();
+    await expect(workbench.content(card)).not.toContainText("There is no existing data");
   });
 }
 
 test("W15 rich text sections can be added, formatted, reordered and deleted", async () => {
-  const card = await atlas.addReady(WIDGETS[1]);
-  await atlas.select(card);
-  const editor = atlas.properties.locator("#widget-content-editor");
+  const card = await workbench.addReady(WIDGETS[1]);
+  await workbench.select(card);
+  const editor = workbench.properties.locator("#widget-content-editor");
   const texts = editor.getByRole("textbox", { name: /^Text of section/ });
   const before = await texts.count();
   await editor.getByRole("button", { name: /^Add/ }).first().click();
-  const menu = atlas.page.getByRole("menuitem").first();
+  const menu = workbench.page.getByRole("menuitem").first();
   if (await menu.isVisible()) await menu.click();
   await expect(texts).toHaveCount(before + 1);
   await texts.last().fill("The last section");
-  await expect(atlas.content(card)).toContainText("The last section");
+  await expect(workbench.content(card)).toContainText("The last section");
   await editor.getByRole("button", { name: "Bold" }).click();
   await editor.getByRole("button", { name: new RegExp(`^Move section ${before + 1} up`) }).click();
   await expect(texts.nth(before - 1)).toHaveValue("The last section");
   await editor.getByRole("button", { name: new RegExp(`^(Delete|Remove) section ${before}\\b`) }).click();
-  await expect(atlas.content(card)).not.toContainText("The last section");
+  await expect(workbench.content(card)).not.toContainText("The last section");
   await expect(texts).toHaveCount(before);
 });
 
 test("W16 the map names the codes it cannot show", async () => {
-  const card = await atlas.addReady(WIDGETS[10]);
-  await atlas.select(card);
-  const rows = atlas.properties.getByRole("group", { name: /^Row \d+$/ });
-  while ((await rows.count()) > 1) await atlas.properties.getByRole("button", { name: "Remove row 2", exact: true }).click();
+  const card = await workbench.addReady(WIDGETS[10]);
+  await workbench.select(card);
+  const rows = workbench.properties.getByRole("group", { name: /^Row \d+$/ });
+  while ((await rows.count()) > 1) await workbench.properties.getByRole("button", { name: "Remove row 2", exact: true }).click();
   await rows.first().getByLabel("Label").fill("KEN");
   await rows.first().getByLabel("Value").fill("2468");
-  await expect(atlas.content(card)).toContainText("Kenya");
-  await atlas.properties.getByRole("button", { name: "Add row" }).click();
+  await expect(workbench.content(card)).toContainText("Kenya");
+  await workbench.properties.getByRole("button", { name: "Add row" }).click();
   await rows.nth(1).getByLabel("Label").fill("QQQ");
-  await expect(atlas.content(card).locator("p").filter({ hasText: "QQQ" })).toBeVisible();
+  await expect(workbench.content(card).locator("p").filter({ hasText: "QQQ" })).toBeVisible();
 });
 
 test("W17 a proposed change is applied only when accepted", async ({ page }) => {
-  const card = await atlas.addReady(WIDGETS[2]);
+  const card = await workbench.addReady(WIDGETS[2]);
   const ask = async () => {
-    await atlas.menu(card, "Refine with AI");
+    await workbench.menu(card, "Refine with AI");
     await page.getByLabel("What should change?").fill("show it as a line chart");
     await page.getByRole("button", { name: "Propose a change" }).click();
     await expect(page.getByRole("heading", { name: /^Proposed change to/ })).toBeVisible();
@@ -338,8 +338,8 @@ test.describe("with a widget that cannot be drawn", () => {
   test.use({ allowErrors: true });
 
   test("W18 only that widget shows an error, and Retry restores it", async ({ page }) => {
-    const table = await atlas.addReady(WIDGETS[9]);
-    const bar = await atlas.addReady(WIDGETS[2]);
+    const table = await workbench.addReady(WIDGETS[9]);
+    const bar = await workbench.addReady(WIDGETS[2]);
     // Formatting this one number fails, as a fault in the widget's own drawing would.
     await page.evaluate(() => {
       const format = Object.getOwnPropertyDescriptor(Intl.NumberFormat.prototype, "format")!;
@@ -356,13 +356,13 @@ test.describe("with a widget that cannot be drawn", () => {
       });
       document.head.append(Object.assign(document.createElement("style"), { textContent: "nextjs-portal{display:none}" }));
     });
-    await atlas.select(table);
-    await atlas.properties.locator("#widget-content-editor").getByRole("spinbutton").first().fill("13579");
-    await expect(atlas.content(table)).toContainText("This widget could not be displayed.");
-    await expect(atlas.content(bar)).not.toContainText("could not be displayed");
-    await expect(atlas.properties).toBeVisible();
+    await workbench.select(table);
+    await workbench.properties.locator("#widget-content-editor").getByRole("spinbutton").first().fill("13579");
+    await expect(workbench.content(table)).toContainText("This widget could not be displayed.");
+    await expect(workbench.content(bar)).not.toContainText("could not be displayed");
+    await expect(workbench.properties).toBeVisible();
     await page.evaluate(() => (window as unknown as { restoreFormat: () => void }).restoreFormat());
-    await atlas.content(table).getByRole("button", { name: "Retry" }).click();
-    await expect(atlas.content(table)).toContainText("13,579");
+    await workbench.content(table).getByRole("button", { name: "Retry" }).click();
+    await expect(workbench.content(table)).toContainText("13,579");
   });
 });

@@ -13,7 +13,7 @@ import type {
 import type { Point, WidgetKind, WidgetModel, WidgetSize } from "@/development-dataworkbench/domain/widget";
 
 /** The drag payload type used when a widget is dragged from the palette onto the canvas. */
-export const WIDGET_DRAG_MIME = "application/x-atlas-widget";
+export const WIDGET_DRAG_MIME = "application/x-dataworkbench-widget";
 
 export interface CanvasProps {
   widgets: WidgetModel[];

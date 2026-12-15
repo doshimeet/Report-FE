@@ -12,7 +12,7 @@ export function StatWidgetBody({ widget }: { widget: WidgetModel }) {
   return (
     // Sized to the widget, not the screen: a narrow widget gets a smaller figure (owner request 2026-12-14).
     <div className="@container flex h-full min-w-0 flex-col justify-center gap-1">
-      <p className="flex flex-wrap items-baseline text-2xl leading-none font-extrabold tracking-[-0.02em] text-ink-heading @[12rem]:text-[2rem] @[18rem]:text-[2.5rem]">
+      <p className="flex flex-wrap items-baseline text-2xl leading-none font-extrabold tracking-[-0.02em] text-ink-heading @[12rem]:text-[2rem]">
         <ClaimValue value={figure.value} {...claimProps(figure.mark, widget.id)} />
         {figure.unit ? <span className="ms-1 text-[0.5em] font-bold text-ink-muted">{figure.unit}</span> : null}
       </p>

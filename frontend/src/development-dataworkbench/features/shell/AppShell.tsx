@@ -12,8 +12,11 @@ export function AppShell({
   bar,
   children,
   className = "",
+  sidebar = true,
 }: {
   bar?: ReactNode;
+  /** False draws the page without the sidebar; the top bar then carries the logo and the Menu. */
+  sidebar?: boolean;
   children: ReactNode;
   className?: string;
 }) {
@@ -25,9 +28,11 @@ export function AppShell({
       >
         {messages.shell.skipToMain}
       </a>
-      <AppSidebar />
+      {sidebar ? <AppSidebar /> : null}
       <div className={`flex min-w-0 flex-1 flex-col ${className}`}>
-        <AppBar withNav>{bar}</AppBar>
+        <AppBar withNav noSidebar={!sidebar}>
+          {bar}
+        </AppBar>
         {children}
       </div>
     </div>

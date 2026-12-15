@@ -581,7 +581,7 @@ export function RichTextEditor({
               {list ? (
                 <p
                   id={`${block.id}-hint`}
-                  className="px-1 text-[11px] text-muted-foreground"
+                  className="px-1 text-xs text-muted-foreground"
                 >
                   {t.listHint}
                 </p>

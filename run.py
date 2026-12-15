@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Runs the Development DataWorkBench front end against a Development DataWorkBench API that someone else runs and shares through a tunnel.
+"""Runs the Development Data Workbench front end against a Development Data Workbench API that someone else runs and shares through a tunnel.
 
     1. python3 run.py   The first time it makes a file .env here and stops.
     2. Open .env and put the token in it: ATLAS_API_TOKEN=<the token> (the person who runs the back end sends it to you).
@@ -131,7 +131,7 @@ def node_ok() -> str:
 
 def install(npm: str) -> None:
     lock = WEB / "package-lock.json"
-    marker = WEB / "node_modules" / ".atlas-run-installed"
+    marker = WEB / "node_modules" / ".dataworkbench-run-installed"
     stamp = f"{lock.stat().st_mtime_ns}:{lock.stat().st_size}"
     if (WEB / "node_modules").exists() and marker.exists() and marker.read_text() == stamp:
         return

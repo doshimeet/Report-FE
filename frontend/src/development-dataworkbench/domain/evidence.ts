@@ -56,7 +56,7 @@ export function buildEvidence(widget: WidgetModel): EvidenceRecord {
     indicator: widget.title,
     economy: "Not set (fixture)",
     period: "Not set (fixture)",
-    source: widget.citation || "Entity Bank Data Hub",
+    source: widget.citation || "World Bank Data360",
     retrievedAt: FIXTURE_RETRIEVED_AT,
     methodology: "Displayed value matches the value of its claim under the stated policy (fixture).",
     url: FIXTURE_URL,

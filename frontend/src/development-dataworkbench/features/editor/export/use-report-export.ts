@@ -61,7 +61,7 @@ export function useReportExport({
         const ids = doc.pages.flatMap((page) => page.items.map((item) => item.id));
         const [images, logo] = await Promise.all([
           captureWidgets(ids),
-          rasterize("/brand/entity-bank-troop-logo.svg", 192),
+          rasterize("/brand/world-bank-globe.png", 192),
         ]);
         const colors = readBrandColors();
         const blob =

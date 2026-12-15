@@ -16,8 +16,19 @@ import { ROUTES } from "@/development-dataworkbench/platform/routes";
 // Top bar: white with a thin line under it, 56px (owner request 2026-12-14: the light sidebar layout;
 // it was navy). With `withNav` the sidebar holds the logo and the sections from 1024px up, so the bar
 // shows them only below that: the Menu button opens the sections in a sheet. Without `withNav` (the
-// sign-in screen) the bar always shows the logo and name.
-export function AppBar({ withNav, children }: { withNav: boolean; children?: ReactNode }) {
+// sign-in screen) the bar always shows the logo and name. `noSidebar` is for a page drawn without the
+// sidebar (the start choice and the chat, owner request 2026-12-14): the logo and the Menu button then
+// show at every width, so the sections are still one press away.
+export function AppBar({
+  withNav,
+  noSidebar = false,
+  children,
+}: {
+  withNav: boolean;
+  noSidebar?: boolean;
+  children?: ReactNode;
+}) {
+  const wide = withNav && !noSidebar ? "lg:hidden" : "";
   const { pathname } = useRouter();
   const [sheetOpen, setSheetOpen] = useState(false);
 
@@ -28,7 +39,7 @@ export function AppBar({ withNav, children }: { withNav: boolean; children?: Rea
           <SheetTrigger asChild>
             <button
               type="button"
-              className="inline-flex h-10 items-center gap-2 rounded-lg border border-line px-3 text-sm font-semibold text-ink-heading hover:bg-tint focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus lg:hidden"
+              className={`inline-flex h-10 items-center gap-2 rounded-lg border border-line px-3 text-sm font-semibold text-ink-heading hover:bg-tint focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus ${wide}`}
             >
               <Menu aria-hidden className="size-4" />
               {messages.shell.menu}
@@ -53,11 +64,11 @@ export function AppBar({ withNav, children }: { withNav: boolean; children?: Rea
       ) : null}
       <Link
         href={ROUTES.home}
-        className={`flex min-w-0 items-center gap-3 rounded-sm text-ink-heading outline-none hover:text-ink-heading focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus ${withNav ? "lg:hidden" : ""}`}
+        className={`flex min-w-0 items-center gap-3 rounded-sm text-ink-heading outline-none hover:text-ink-heading focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus ${wide}`}
       >
         <span className="grid size-9 shrink-0 place-items-center rounded-lg border border-sky-line bg-surface">
           <Image
-            src="/brand/entity-bank-troop-logo.svg"
+            src="/brand/world-bank-globe.png"
             unoptimized
             alt={messages.shell.logoAlt}
             width={30}

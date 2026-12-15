@@ -4,7 +4,6 @@ import {
   ArrowDown,
   ArrowUp,
   ChartColumn,
-  Check,
   Columns2,
   Eye,
   EyeOff,
@@ -52,6 +51,7 @@ import {
 import { WidgetProposedBody } from "./WidgetProposedBody";
 import { InlineText } from "./InlineText";
 import { WidgetStateBody } from "./WidgetStateBody";
+import { WidgetTicks } from "./WidgetTicks";
 import { sectionTextClass, sectionTextStyle } from "./section-style";
 
 // Visible focus (R-21): `outline-none` in the shadcn base clears the width, so restate it.
@@ -192,12 +192,9 @@ export function WidgetShell({
   const done = onDoneEdit ? () => onDoneEdit(widget.id) : undefined;
   const citation = proposed ? "" : widget.citation;
   const pendingProposal = actions?.hasPendingProposal === true;
-  const hasFooter =
-    pendingProposal ||
-    proposed ||
-    (runStage === "done" && onOpenEvidence !== undefined) ||
-    runStage === "done" ||
-    widget.isSample;
+  // The Verified and Done chips left the footer for the ticks beside the pencil (owner request 2026-12-14),
+  // so a finished widget has no footer and no padding under its content.
+  const hasFooter = pendingProposal || proposed || widget.isSample;
 
   // Sections (owner request 2026-12-11): title, description, content and source, in the widget's
   // order, each with its own formatting, any but the content removable (domain/widget-sections).
@@ -320,7 +317,9 @@ export function WidgetShell({
         aria-busy={busy}
         tabIndex={0}
         className={cn(
-          "nodrag nowheel min-h-0 flex-1 overflow-auto",
+          // One base size for the body of every widget (owner request 2026-12-14): 14px text, with
+          // labels, axes and legends a step smaller at 12px and figures larger, the same in every type.
+          "nodrag nowheel min-h-0 flex-1 overflow-auto text-sm",
           tone === "inset" && "widget-inset",
           dim,
         )}
@@ -384,21 +383,8 @@ export function WidgetShell({
                 {lead.map((id) =>
                   frame(id, sectionText(id as "title" | "description")),
                 )}
-                {verifiedCount && !busy ? (
-                  <p className="inline-flex items-center gap-1 text-xs text-muted-foreground">
-                    {verifiedCount.n === verifiedCount.m ? (
-                      <Check
-                        aria-hidden
-                        className="size-3 text-success"
-                        strokeWidth={3}
-                      />
-                    ) : null}
-                    {messages.widget.verifiedCount(
-                      verifiedCount.n,
-                      verifiedCount.m,
-                    )}
-                  </p>
-                ) : null}
+                {/* The "n of m values verified" line left the header (owner request 2026-12-14): the
+                    ticks beside the pencil carry the count in their note. */}
               </div>
             </div>
           }
@@ -448,6 +434,14 @@ export function WidgetShell({
                   <ArrowDown aria-hidden className="size-4" />
                 </button>
               </>
+            ) : null}
+            {runStage === "done" && !proposed ? (
+              <WidgetTicks
+                title={title}
+                verified={onOpenEvidence !== undefined}
+                total={verifiedCount?.m ?? null}
+                onOpenEvidence={onOpenEvidence ? () => onOpenEvidence(widget.id) : undefined}
+              />
             ) : null}
             {/* nodrag: pressing a control never starts a canvas drag. */}
             {onStartEdit ? (
@@ -637,30 +631,6 @@ export function WidgetShell({
                 {proposed ? (
                   <span className="shrink-0 rounded-full border border-dashed border-border px-1.5 py-0.5">
                     {messages.widget.proposed}
-                  </span>
-                ) : null}
-                {runStage === "done" && onOpenEvidence ? (
-                  <button
-                    type="button"
-                    aria-label={messages.evidence.openBadge(title)}
-                    onClick={() => onOpenEvidence(widget.id)}
-                    className={cn(
-                      "nodrag inline-flex shrink-0 items-center gap-1 rounded-full border border-success/40 bg-card px-2 py-0.5 font-semibold text-foreground hover:bg-accent",
-                      FOCUS,
-                    )}
-                  >
-                    <Check
-                      aria-hidden
-                      className="size-3 text-success"
-                      strokeWidth={3}
-                    />
-                    {messages.evidence.verified}
-                  </button>
-                ) : null}
-                {runStage === "done" ? (
-                  <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-border px-1.5 py-0.5 text-foreground">
-                    <Check aria-hidden className="size-3" />
-                    {messages.generation.stage.done}
                   </span>
                 ) : null}
                 {widget.isSample && !proposed ? (

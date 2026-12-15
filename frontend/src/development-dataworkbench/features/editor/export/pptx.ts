@@ -38,8 +38,8 @@ export async function buildPptx({
   const u = (n: number) => n * scale;
   /** A CSS pixel font size to points at this scale. */
   const pt = (px: number) => Math.round(px * scale * 72 * 10) / 10;
-  pptx.defineLayout({ name: "ATLAS_PAGE", width: SLIDE_WIDTH, height: u(page.height) });
-  pptx.layout = "ATLAS_PAGE";
+  pptx.defineLayout({ name: "DATAWORKBENCH_PAGE", width: SLIDE_WIDTH, height: u(page.height) });
+  pptx.layout = "DATAWORKBENCH_PAGE";
   pptx.title = doc.title;
   pptx.company = doc.brand;
   pptx.theme = { headFontFace: FONT, bodyFontFace: FONT };

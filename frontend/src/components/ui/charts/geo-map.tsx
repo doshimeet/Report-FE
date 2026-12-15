@@ -33,9 +33,9 @@ function loadShapes(): Promise<CountryFeature[]> {
   shapesPromise ??= Promise.all([
     import("world-atlas/countries-110m.json"),
     import("topojson-client"),
-  ]).then(([atlas, topojson]) => {
+  ]).then(([countries, topojson]) => {
     // The JSON module's default export is the TopoJSON topology.
-    const topology = (atlas.default ?? atlas) as unknown as Parameters<typeof topojson.feature>[0] & {
+    const topology = (countries.default ?? countries) as unknown as Parameters<typeof topojson.feature>[0] & {
       objects: { countries: Parameters<typeof topojson.feature>[1] }
     }
     const collection = topojson.feature(topology, topology.objects.countries) as unknown as FeatureCollection<
@@ -216,7 +216,7 @@ export function GeoMap({
       </p>
 
       {bins.length ? (
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-ink-muted">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-ink-muted">
           <span className="sr-only">{labels.legend}</span>
           {bins.map((bin) => (
             <span key={bin.index} className="inline-flex items-center gap-1.5">

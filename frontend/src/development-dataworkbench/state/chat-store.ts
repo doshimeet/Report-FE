@@ -159,6 +159,19 @@ interface ChatState {
 // Live: the samples are not offered, since the backend reads only what was uploaded.
 const first = emptyChat(DOCUMENTS_LIVE ? null : SAMPLE_DOCUMENTS[0].id);
 
+// The chat this browser tab is in (owner request 2026-12-14): opening the chat starts a new one, unless
+// the tab is carrying on a chat it already had open (a reload, or back from the report). Kept in the
+// tab's own sessionStorage, so another tab or a new visit starts fresh. Read once, before the store
+// writes the tab's first, empty chat over it.
+const TAB_CHAT_KEY = "dataworkbench.tab-chat";
+const tabChat: string | null = (() => {
+  try {
+    return typeof window === "undefined" ? null : window.sessionStorage.getItem(TAB_CHAT_KEY);
+  } catch {
+    return null;
+  }
+})();
+
 /** The reply on its way from the API: its chat, the ids on the server, and how to stop its stream. */
 let streaming: { chatId: string; remoteId: string | null; messageId: string; close: () => void } | null = null;
 
@@ -403,11 +416,14 @@ export const useChatStore = create<ChatState>()((set, get) => {
       set((s) => {
         const local = s.chats.filter((c) => !c.remoteId && (c.messages.length > 0 || c.draft));
         const chats = [...local, ...remote];
-        if (!chats.some((c) => !c.archived)) chats.unshift(emptyChat(null));
-        const activeId = chats.some((c) => c.id === s.activeId)
-          ? s.activeId
-          : (chats.find((c) => !c.archived)?.id ?? chats[0].id);
-        return { chats, activeId };
+        // The chat this tab is in carries on: one begun here before the list came, or the one the tab
+        // had open before a reload. Otherwise a new, empty chat opens; the others stay in Chats.
+        const carried =
+          chats.find((c) => c.id === s.activeId && !c.archived) ??
+          (tabChat ? chats.find((c) => !c.archived && (c.id === tabChat || c.remoteId === tabChat)) : undefined);
+        if (carried) return { chats, activeId: carried.id };
+        const fresh = emptyChat(null);
+        return { chats: [fresh, ...chats], activeId: fresh.id };
       });
       await openMessages(get().activeId);
     } catch (error) {
@@ -603,3 +619,16 @@ export const useChatStore = create<ChatState>()((set, get) => {
     },
   };
 });
+
+// Remembers the chat this tab is in (TAB_CHAT_KEY), by its id on the server once it has one.
+if (typeof window !== "undefined") {
+  useChatStore.subscribe((state) => {
+    const chat = state.chats.find((c) => c.id === state.activeId);
+    if (!chat) return;
+    try {
+      window.sessionStorage.setItem(TAB_CHAT_KEY, chat.remoteId ?? chat.id);
+    } catch {
+      // Storage refused (private mode): the next visit simply starts a new chat.
+    }
+  });
+}

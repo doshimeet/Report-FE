@@ -2,10 +2,10 @@ import AxeBuilder from "@axe-core/playwright";
 
 import type { Page } from "@playwright/test";
 
-import { Atlas, GUIDED_STEPS, expect, test } from "./atlas";
+import { Workbench, GUIDED_STEPS, expect, test } from "./workbench";
 
 async function seriousProblems(page: Page) {
-  await expect(page.getByText("Loading Development DataWorkBench")).toHaveCount(0);
+  await expect(page.getByText("Loading Development Data Workbench")).toHaveCount(0);
   await expect(page.getByRole("main").or(page.getByRole("dialog")).first()).toBeVisible();
   await page.waitForTimeout(1000);
   const { violations } = await new AxeBuilder({ page })
@@ -27,7 +27,7 @@ for (const path of PAGES) {
     test(`P01 ${path} loads on ${device} with no sideways scrolling`, async ({ page }) => {
       await page.setViewportSize({ width, height });
       await page.goto(path);
-      await expect(page.getByText("Loading Development DataWorkBench")).toHaveCount(0);
+      await expect(page.getByText("Loading Development Data Workbench")).toHaveCount(0);
       await expect(page.getByRole("main").or(page.getByRole("dialog")).first()).toBeVisible();
       await page.waitForTimeout(500);
       expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
@@ -44,8 +44,8 @@ for (const theme of ["ocean", "forest", "plum"]) {
   test.describe(`dark mode with the ${theme} theme`, () => {
     test.beforeEach(({ page }) =>
       page.addInitScript((id) => {
-        localStorage.setItem("atlas.mode", "dark");
-        localStorage.setItem("atlas.theme", id);
+        localStorage.setItem("workbench.mode", "dark");
+        localStorage.setItem("workbench.theme", id);
       }, theme),
     );
     for (const path of PAGES) {
@@ -59,24 +59,24 @@ for (const theme of ["ocean", "forest", "plum"]) {
       });
     }
     test("P07 a report and its properties have no serious accessibility problem", async ({ page }) => {
-      const atlas = new Atlas(page);
-      await atlas.buildGuided();
-      await atlas.select(atlas.cards.first());
+      const workbench = new Workbench(page);
+      await workbench.buildGuided();
+      await workbench.select(workbench.cards.first());
       expect(await seriousProblems(page)).toEqual([]);
     });
     test("P07 the chat with the report beside it has no serious accessibility problem", async ({ page }) => {
-      const atlas = new Atlas(page);
-      await atlas.openChat();
-      await atlas.say("Compare inflation in Kenya and Uganda from 2015 to 2020");
-      await atlas.button("Add to report: 3 widgets").click();
-      await atlas.button("View report with 3 widgets").click();
+      const workbench = new Workbench(page);
+      await workbench.openChat();
+      await workbench.say("Compare inflation in Kenya and Uganda from 2015 to 2020");
+      await workbench.button("Add to report: 3 widgets").click();
+      await workbench.button("View report with 3 widgets").click();
       expect(await seriousProblems(page)).toEqual([]);
     });
   });
 }
 
 test("P08 dark mode is chosen in the theme menu, works with a theme and is kept", async ({ page }) => {
-  await new Atlas(page).openBlankCanvas();
+  await new Workbench(page).openBlankCanvas();
   const root = page.locator("html");
   const choose = async (name: string) => {
     await page.getByRole("button", { name: "Colour theme" }).click();
@@ -99,10 +99,10 @@ test("P08 dark mode is chosen in the theme menu, works with a theme and is kept"
 });
 
 test("P10 the axis labels of a chart can be read in dark mode", async ({ page }) => {
-  await page.addInitScript(() => localStorage.setItem("atlas.mode", "dark"));
-  const atlas = new Atlas(page);
-  await atlas.openChat();
-  await atlas.say("Compare inflation in Kenya and Uganda from 2015 to 2020");
+  await page.addInitScript(() => localStorage.setItem("workbench.mode", "dark"));
+  const workbench = new Workbench(page);
+  await workbench.openChat();
+  await workbench.say("Compare inflation in Kenya and Uganda from 2015 to 2020");
   const label = page.locator(".recharts-cartesian-axis-tick-value").first();
   await expect(label).toBeAttached();
   const fill = await label.evaluate((node) => getComputedStyle(node).fill);
@@ -111,9 +111,9 @@ test("P10 the axis labels of a chart can be read in dark mode", async ({ page })
 });
 
 test("P11 the locked Download button is not faded to grey in dark mode", async ({ page }) => {
-  await page.addInitScript(() => localStorage.setItem("atlas.mode", "dark"));
-  const atlas = new Atlas(page);
-  await atlas.openBlankCanvas();
+  await page.addInitScript(() => localStorage.setItem("workbench.mode", "dark"));
+  const workbench = new Workbench(page);
+  await workbench.openBlankCanvas();
   const download = page.getByRole("button", { name: /Download/ }).first();
   await expect(download).toHaveAttribute("aria-disabled", "true");
   const [opacity, text] = await download.evaluate((node) => {
@@ -126,8 +126,8 @@ test("P11 the locked Download button is not faded to grey in dark mode", async (
 });
 
 test("P09 the downloaded report stays light in dark mode", async ({ page }) => {
-  const atlas = new Atlas(page);
-  await atlas.buildGuided();
+  const workbench = new Workbench(page);
+  await workbench.buildGuided();
   const look = () =>
     page.locator("[data-print-widget]").first().evaluate((widget) => {
       const card = widget.querySelector(".widget-card") ?? widget;
@@ -159,18 +159,18 @@ test("P03 the start page leads to the guided form and the chat", async ({ page }
 });
 
 test("P05 the guided form can be completed with the keyboard alone", async ({ page }) => {
-  const atlas = new Atlas(page);
-  await atlas.openGuided();
+  const workbench = new Workbench(page);
+  await workbench.openGuided();
   for (const title of GUIDED_STEPS) {
-    await atlas.expectStep(title);
+    await workbench.expectStep(title);
     // Tab from the heading to the button at the foot, as a keyboard user would.
     for (let i = 0; i < 80; i++) {
       await page.keyboard.press("Tab");
-      if (await atlas.next.evaluate((button) => button === document.activeElement)) break;
+      if (await workbench.next.evaluate((button) => button === document.activeElement)) break;
     }
-    await expect(atlas.next).toBeFocused();
+    await expect(workbench.next).toBeFocused();
     await page.keyboard.press("Enter");
   }
   await expect(page).toHaveURL(/\/workspace$/);
-  await atlas.waitForReport();
+  await workbench.waitForReport();
 });

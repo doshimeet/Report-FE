@@ -74,7 +74,7 @@ export function EditorHeader({
           className={`flex shrink-0 items-center gap-2 rounded-lg ${FOCUS}`}
         >
           <Image
-            src="/brand/entity-bank-troop-logo.svg"
+            src="/brand/world-bank-globe.png"
             unoptimized
             alt=""
             width={32}

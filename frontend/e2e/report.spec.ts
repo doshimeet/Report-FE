@@ -1,17 +1,17 @@
 import { readFile } from "node:fs/promises";
 import { inflateRawSync } from "node:zlib";
 
-import { Atlas, GUIDED_STEPS, expect, expectInside, expectNoOverlap, test, widgetsOf, type ReportJson } from "./atlas";
+import { Workbench, GUIDED_STEPS, expect, expectInside, expectNoOverlap, test, widgetsOf, type ReportJson } from "./workbench";
 
 const QUESTION = "Kenya since 2019: income per person and what has changed";
 
-let atlas: Atlas;
+let workbench: Workbench;
 test.beforeEach(({ page }) => {
-  atlas = new Atlas(page);
+  workbench = new Workbench(page);
 });
 
-const suggested = () => atlas.page.locator('input[name="guided-template"]:checked');
-const summary = () => atlas.page.getByRole("status").filter({ hasText: "Your report will contain" });
+const suggested = () => workbench.page.locator('input[name="guided-template"]:checked');
+const summary = () => workbench.page.getByRole("status").filter({ hasText: "Your report will contain" });
 
 async function counts() {
   const [, pages, widgets] = /contain (\d+) pages? and (\d+) widgets?/.exec(await summary().innerText())!;
@@ -20,62 +20,62 @@ async function counts() {
 
 /** A small report made by hand: a text block and a table, generated and on pages. */
 async function smallReport() {
-  await atlas.openBlankCanvas();
-  await atlas.add("Text");
-  await atlas.add("Table");
-  await atlas.generate();
+  await workbench.openBlankCanvas();
+  await workbench.add("Text");
+  await workbench.add("Table");
+  await workbench.generate();
 }
 
 test("R01 the six guided steps end in a finished report", async () => {
-  await atlas.openGuided();
+  await workbench.openGuided();
   for (const title of GUIDED_STEPS) {
-    await atlas.expectStep(title);
-    if (title !== GUIDED_STEPS[5]) await atlas.next.click();
+    await workbench.expectStep(title);
+    if (title !== GUIDED_STEPS[5]) await workbench.next.click();
   }
   const expected = await counts();
-  await atlas.next.click();
-  await atlas.waitForReport();
-  const json = await atlas.json();
+  await workbench.next.click();
+  await workbench.waitForReport();
+  const json = await workbench.json();
   expect(json.counts).toMatchObject(expected);
   expect(json.query).toBe(QUESTION);
   expect(widgetsOf(json).every((w) => !w.proposed)).toBe(true);
-  await expect(atlas.cards.getByText("Failed")).toHaveCount(0);
-  await expectNoOverlap(atlas.cards);
-  for (const card of await atlas.cards.all()) await expectInside(card);
+  await expect(workbench.cards.getByText("Failed")).toHaveCount(0);
+  await expectNoOverlap(workbench.cards);
+  for (const card of await workbench.cards.all()) await expectInside(card);
 });
 
 test("R02 a missing answer is named and the step stays", async ({ page }) => {
-  await atlas.openGuided();
+  await workbench.openGuided();
   const question = page.getByLabel("What question should the report address?");
   await question.fill("");
-  await atlas.next.click();
-  await atlas.expectStep("Describe the report");
+  await workbench.next.click();
+  await workbench.expectStep("Describe the report");
   await expect(question).toHaveAttribute("aria-invalid", "true");
   await expect(question).toBeFocused();
   await question.fill(QUESTION);
 
-  await atlas.continueTo("Select the data sources");
+  await workbench.continueTo("Select the data sources");
   const sources = page.locator("form").locator('input[id^="guided-source-"]');
   for (const box of await sources.all()) if (await box.isChecked()) await box.uncheck({ force: true });
-  await atlas.next.click();
-  await atlas.expectStep("Select the data sources");
+  await workbench.next.click();
+  await workbench.expectStep("Select the data sources");
   await sources.first().check({ force: true });
 
-  await atlas.continueTo("Select the page templates");
+  await workbench.continueTo("Select the page templates");
   while ((await suggested().count()) > 0) await suggested().first().uncheck({ force: true });
-  await atlas.next.click();
-  await atlas.expectStep("Select the page templates");
+  await workbench.next.click();
+  await workbench.expectStep("Select the page templates");
   await expect(page.getByText("Select at least one page template.")).toBeVisible();
 });
 
 test("R03 the suggested pages follow the type, the role and the length", async ({ page }) => {
   const suggestions = async (type: string, role: string, length: string) => {
-    await atlas.openGuided();
+    await workbench.openGuided();
     await page.getByText(type, { exact: true }).click();
-    await atlas.next.click();
+    await workbench.next.click();
     await page.getByText(role, { exact: true }).click();
     await page.getByText(length, { exact: true }).click();
-    await atlas.continueTo("Select the page templates");
+    await workbench.continueTo("Select the page templates");
     return suggested().evaluateAll((all) => all.map((e) => e.id.replace("guided-template-", "")));
   };
   const short = await suggestions("Country profile", "Economist", "Short");
@@ -87,16 +87,16 @@ test("R03 the suggested pages follow the type, the role and the length", async (
 });
 
 test("R04 the pages follow the order in which templates are picked", async ({ page }) => {
-  await atlas.openGuided();
-  await atlas.continueTo("Select the page templates");
+  await workbench.openGuided();
+  await workbench.continueTo("Select the page templates");
   while ((await suggested().count()) > 0) await suggested().first().uncheck({ force: true });
   // A chart page first, then a text page: the opposite of the order they are listed in.
   await page.locator("#guided-template-chart").check({ force: true });
   await page.locator("#guided-template-text").check({ force: true });
-  await atlas.continueTo("Select the page layout");
-  await atlas.next.click();
-  await atlas.waitForReport();
-  const pages = (await atlas.json()).routes[0].pages.map((p) => p.sections.flatMap((s) => s.widgets.map((w) => w.kind)));
+  await workbench.continueTo("Select the page layout");
+  await workbench.next.click();
+  await workbench.waitForReport();
+  const pages = (await workbench.json()).routes[0].pages.map((p) => p.sections.flatMap((s) => s.widgets.map((w) => w.kind)));
   expect(pages).toHaveLength(2);
   expect(pages[0].some((kind) => kind !== "text")).toBe(true);
   expect(pages[1].every((kind) => kind === "text")).toBe(true);
@@ -109,54 +109,54 @@ test("R05 each size and number per page builds what its summary says", async ({ 
   for (const size of ["full", "half", "third"] as const) {
     for (const [choice, count] of PER_PAGE[size].entries()) {
       const note = `${size}, ${count} per page`;
-      await atlas.openGuided();
-      await atlas.continueTo("Select the page layout");
+      await workbench.openGuided();
+      await workbench.continueTo("Select the page layout");
       await page.locator(`#guided-size-${size}`).check({ force: true });
       const layouts = page.locator('input[name="guided-layout"]');
       await expect(layouts).toHaveCount(2);
       await layouts.nth(choice).check({ force: true });
       const expected = await counts();
       expect(expected.pages, note).toBe(Math.ceil(expected.widgets / count));
-      await atlas.next.click();
+      await workbench.next.click();
       await expect(page).toHaveURL(/\/workspace$/);
-      await expect(atlas.cards.first()).toBeVisible({ timeout: 30_000 });
-      const json = await atlas.json();
+      await expect(workbench.cards.first()).toBeVisible({ timeout: 30_000 });
+      const json = await workbench.json();
       expect(json.counts, note).toMatchObject(expected);
       // Full pages first, every widget at the size chosen.
       const perPage = json.routes[0].pages.map((p) => p.sections.flatMap((s) => s.widgets).length);
       expect(perPage.slice(0, -1).every((n) => n === count), `${note}: ${perPage}`).toBe(true);
       expect(new Set(widgetsOf(json).map((w) => w.frame.width)), note).toEqual(new Set([WIDTH[size]]));
-      await expectNoOverlap(atlas.cards);
+      await expectNoOverlap(workbench.cards);
     }
   }
 });
 
 test("R23 every guided step has a way back, also with the browser", async ({ page }) => {
-  await atlas.openGuided();
-  await atlas.continueTo("Select the page layout");
+  await workbench.openGuided();
+  await workbench.continueTo("Select the page layout");
   for (const title of [...GUIDED_STEPS].reverse().slice(1)) {
-    await atlas.button("Back").click();
-    await atlas.expectStep(title);
+    await workbench.button("Back").click();
+    await workbench.expectStep(title);
   }
-  await atlas.continueTo("Set the scope");
+  await workbench.continueTo("Set the scope");
   await page.goBack();
-  await atlas.expectStep("Define the audience");
+  await workbench.expectStep("Define the audience");
   // A finished step of the tracker leads back to it.
-  await atlas.continueTo("Select the data sources");
+  await workbench.continueTo("Select the data sources");
   await page.getByRole("button", { name: /^Step 1, done/ }).first().click();
-  await atlas.expectStep("Describe the report");
-  await atlas.button("Back").click();
+  await workbench.expectStep("Describe the report");
+  await workbench.button("Back").click();
   await expect(page).toHaveURL(/\/start$/);
 });
 
 test("R24 a chosen answer is filled with colour and has no tick", async ({ page }) => {
-  await atlas.openGuided();
+  await workbench.openGuided();
   const fill = (input: string) =>
     page.locator(input).evaluate((element) => {
       const card = element.nextElementSibling ?? element.parentElement!;
       return { colour: getComputedStyle(card).backgroundColor, ticks: card.querySelectorAll(".lucide-check").length };
     });
-  await atlas.continueTo("Select the page layout");
+  await workbench.continueTo("Select the page layout");
   const chosen = await fill("#guided-size-half");
   const other = await fill("#guided-size-full");
   expect(chosen.colour).not.toBe(other.colour);
@@ -165,80 +165,80 @@ test("R24 a chosen answer is filled with colour and has no tick", async ({ page 
   await expect.poll(async () => (await fill("#guided-size-full")).colour).toBe(chosen.colour);
   await expect.poll(async () => (await fill("#guided-size-half")).colour).toBe(other.colour);
   for (const title of [...GUIDED_STEPS].reverse()) {
-    await atlas.expectStep(title);
+    await workbench.expectStep(title);
     await expect(page.locator("form .lucide-check"), title).toHaveCount(0);
-    if (title !== GUIDED_STEPS[0]) await atlas.button("Back").click();
+    if (title !== GUIDED_STEPS[0]) await workbench.button("Back").click();
   }
 });
 
 test("R06 the answers are kept when going back", async ({ page }) => {
-  await atlas.openGuided();
+  await workbench.openGuided();
   const question = page.getByLabel("What question should the report address?");
   await question.fill("How has inflation changed in Ghana?");
-  await atlas.next.click();
+  await workbench.next.click();
   await page.getByLabel("Who is the intended audience?").fill("Ministry staff");
-  await atlas.next.click();
+  await workbench.next.click();
   await page.getByText("Inflation", { exact: true }).click();
-  await atlas.next.click();
-  for (let i = 0; i < 3; i++) await atlas.button("Back").click();
+  await workbench.next.click();
+  for (let i = 0; i < 3; i++) await workbench.button("Back").click();
   await expect(question).toHaveValue("How has inflation changed in Ghana?");
-  await atlas.next.click();
+  await workbench.next.click();
   await expect(page.getByLabel("Who is the intended audience?")).toHaveValue("Ministry staff");
-  await atlas.next.click();
+  await workbench.next.click();
   await expect(page.getByRole("checkbox", { name: "Inflation", exact: true })).toBeChecked();
 });
 
 test("R07 a failed widget leaves the others and can be retried", async () => {
-  await atlas.openBlankCanvas();
-  for (const label of ["Text", "Table", "Bar chart", "Pie chart", "Line chart"]) await atlas.add(label);
-  await atlas.startRun();
-  await expect(atlas.drawer).toContainText("Finished: 4 of 5 widgets done", { timeout: 60_000 });
-  const retry = atlas.cards.getByRole("button", { name: /^Retry/ });
+  await workbench.openBlankCanvas();
+  for (const label of ["Text", "Table", "Bar chart", "Pie chart", "Line chart"]) await workbench.add(label);
+  await workbench.startRun();
+  await expect(workbench.drawer).toContainText("Finished: 4 of 5 widgets done", { timeout: 60_000 });
+  const retry = workbench.cards.getByRole("button", { name: /^Retry/ });
   await expect(retry).toHaveCount(1);
   await retry.click();
-  await expect(atlas.drawer).toContainText("Finished: 5 of 5 widgets done", { timeout: 20_000 });
+  await expect(workbench.drawer).toContainText("Finished: 5 of 5 widgets done", { timeout: 20_000 });
   await expect(retry).toHaveCount(0);
 });
 
 test("R08 generating again keeps numbers edited by hand", async () => {
   await smallReport();
-  const table = atlas.card("Table");
-  await atlas.closeGenerate();
-  await atlas.select(table);
-  await atlas.properties.getByLabel("Value").first().fill("424242");
-  await atlas.startRun();
-  await expect(atlas.content(table)).toHaveAttribute("aria-busy", "true");
-  await expect(atlas.drawer).toContainText(/Finished:/, { timeout: 60_000 });
+  const table = workbench.card("Table");
+  await workbench.closeGenerate();
+  await workbench.select(table);
+  await workbench.properties.getByLabel("Value").first().fill("424242");
+  await workbench.startRun();
+  await expect(workbench.content(table)).toHaveAttribute("aria-busy", "true");
+  await expect(workbench.drawer).toContainText(/Finished:/, { timeout: 60_000 });
   // The demo run fails one widget on purpose: here, the table.
   await table.getByRole("button", { name: /^Retry/ }).click();
-  await atlas.waitForReport();
-  await expect(atlas.content(table)).toContainText("424,242");
+  await workbench.waitForReport();
+  await expect(workbench.content(table)).toContainText("424,242");
 });
 
 test("R09 nothing is generated while generation is switched off", async ({ page }) => {
   await smallReport();
   // The switch is offered with a finalised version.
-  await atlas.finalise();
+  await workbench.finalise();
   await page.getByRole("button", { name: "Stop all generation" }).click();
-  await atlas.add("Pie chart");
-  await expect(atlas.card("Pie chart").getByText("Proposed", { exact: true })).toBeVisible();
+  await workbench.add("Pie chart");
+  await expect(workbench.card("Pie chart").getByText("Proposed", { exact: true })).toBeVisible();
   await page.waitForTimeout(3000);
-  await expect(atlas.card("Pie chart").getByText("Proposed", { exact: true })).toBeVisible();
+  await expect(workbench.card("Pie chart").getByText("Proposed", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Switch generation back on" }).click();
-  await atlas.add("Stats card");
-  await atlas.expectReady(atlas.card("Stats card"));
+  await workbench.add("Stats card");
+  await workbench.expectReady(workbench.card("Stats card"));
 });
 
 test("R10 downloading is locked until the report is finalised", async ({ page }) => {
   await smallReport();
   const download = page.getByRole("banner").getByRole("button", { name: /^Download/ });
   await expect(download).toHaveAttribute("aria-disabled", "true");
-  expect(await atlas.json()).toMatchObject({ version: 1, status: "draft" });
-  await atlas.finalise();
-  await expect(atlas.drawer).toContainText("Version 1 finalised");
+  expect(await workbench.json()).toMatchObject({ version: 1, status: "draft" });
+  await workbench.finalise();
+  await expect(workbench.drawer).toContainText("Version 1 finalised");
   await expect(download).not.toHaveAttribute("aria-disabled", "true");
-  expect(await atlas.json()).toMatchObject({ version: 1, status: "final" });
-  await atlas.closeGenerate();
+  expect(await workbench.json()).toMatchObject({ version: 1, status: "final" });
+  await workbench.closeGenerate();
   await download.click();
   const menu = page.getByRole("menu", { name: /format|download/i });
   for (const name of [/^PDF/, /^Word/, /^PowerPoint/, /^HTML/]) await expect(menu.getByRole("menuitem", { name })).toBeVisible();
@@ -246,32 +246,32 @@ test("R10 downloading is locked until the report is finalised", async ({ page })
 
 test("R11 a change after finalising starts version 2", async ({ page }) => {
   await smallReport();
-  await atlas.finalise();
-  await atlas.closeGenerate();
-  await atlas.select(atlas.card("Table"));
-  await atlas.properties.getByLabel("Title", { exact: true }).fill("Income table");
-  expect(await atlas.json()).toMatchObject({ version: 2, status: "draft" });
+  await workbench.finalise();
+  await workbench.closeGenerate();
+  await workbench.select(workbench.card("Table"));
+  await workbench.properties.getByLabel("Title", { exact: true }).fill("Income table");
+  expect(await workbench.json()).toMatchObject({ version: 2, status: "draft" });
   const download = page.getByRole("banner").getByRole("button", { name: /^Download/ });
   await expect(download).toHaveAttribute("aria-disabled", "true");
-  await atlas.openGenerate();
-  await atlas.drawer.getByRole("button", { name: /^Finalise/ }).first().click();
-  expect(await atlas.json()).toMatchObject({ version: 2, status: "final" });
+  await workbench.openGenerate();
+  await workbench.drawer.getByRole("button", { name: /^Finalise/ }).first().click();
+  expect(await workbench.json()).toMatchObject({ version: 2, status: "final" });
 });
 
 test("R12 a new guided report is kept apart from the one that was open", async ({ page }) => {
-  await atlas.openBlankCanvas();
-  await atlas.add("Table");
-  await atlas.expectReady(atlas.card("Table"));
-  const old = await atlas.json();
-  await atlas.buildGuided();
-  const made = await atlas.json();
+  await workbench.openBlankCanvas();
+  await workbench.add("Table");
+  await workbench.expectReady(workbench.card("Table"));
+  const old = await workbench.json();
+  await workbench.buildGuided();
+  const made = await workbench.json();
   expect(made.root_id).not.toBe(old.root_id);
   expect(made.counts.widgets).toBeGreaterThan(5);
   // The first one is still there, unchanged.
   await page.goto("/reports");
   await page.getByRole("button", { name: "Open Untitled report" }).click();
-  await expect(atlas.card("Table")).toBeVisible();
-  expect((await atlas.json()).root_id).toBe(old.root_id);
+  await expect(workbench.card("Table")).toBeVisible();
+  expect((await workbench.json()).root_id).toBe(old.root_id);
   // Deleted from the list, the other one is gone.
   await page.goto("/reports");
   page.once("dialog", (dialog) => void dialog.accept());
@@ -283,55 +283,55 @@ const pageIds = (json: ReportJson) =>
   json.routes[0].pages.map((p) => p.sections.flatMap((s) => s.widgets.map((w) => w.widget_instance_id)));
 
 test("R13 pages can be moved", async ({ page }) => {
-  await atlas.buildGuided();
-  const before = pageIds(await atlas.json());
+  await workbench.buildGuided();
+  const before = pageIds(await workbench.json());
   expect(before.length).toBeGreaterThan(2);
-  await atlas.selectPage(1);
+  await workbench.selectPage(1);
   await page.getByRole("button", { name: "Move page 1 down" }).first().click();
-  expect(pageIds(await atlas.json())).toEqual([before[1], before[0], ...before.slice(2)]);
+  expect(pageIds(await workbench.json())).toEqual([before[1], before[0], ...before.slice(2)]);
   await page.getByRole("button", { name: "Move page 2 up" }).first().click();
-  expect(pageIds(await atlas.json())).toEqual(before);
+  expect(pageIds(await workbench.json())).toEqual(before);
 });
 
 test("R13 a deleted page goes away with its widgets and can be brought back", async () => {
-  await atlas.buildGuided();
-  const before = pageIds(await atlas.json());
-  await atlas.selectPage(1);
-  await atlas.properties.getByRole("button", { name: /^Delete page 2 and/ }).first().click();
-  const left = pageIds(await atlas.json());
-  await atlas.properties.getByRole("button", { name: "Undo", exact: true }).click();
-  expect(pageIds(await atlas.json())).toEqual(before);
+  await workbench.buildGuided();
+  const before = pageIds(await workbench.json());
+  await workbench.selectPage(1);
+  await workbench.properties.getByRole("button", { name: /^Delete page 2 and/ }).first().click();
+  const left = pageIds(await workbench.json());
+  await workbench.properties.getByRole("button", { name: "Undo", exact: true }).click();
+  expect(pageIds(await workbench.json())).toEqual(before);
   expect(left, "pages after the delete").toEqual([before[0], ...before.slice(2)]);
 });
 
 test("R13 a page deleted after pages were moved leaves no blank page", async ({ page }) => {
-  await atlas.buildGuided();
-  const before = pageIds(await atlas.json());
-  await atlas.selectPage(1);
+  await workbench.buildGuided();
+  const before = pageIds(await workbench.json());
+  await workbench.selectPage(1);
   await page.getByRole("button", { name: "Move page 1 down" }).first().click();
-  await atlas.properties.getByRole("button", { name: /^Delete page 2 and/ }).first().click();
-  expect(pageIds(await atlas.json())).toEqual([before[1], ...before.slice(2)]);
+  await workbench.properties.getByRole("button", { name: /^Delete page 2 and/ }).first().click();
+  expect(pageIds(await workbench.json())).toEqual([before[1], ...before.slice(2)]);
 });
 
 test("R14 a cleared canvas can be brought back", async ({ page }) => {
   await smallReport();
-  await atlas.closeGenerate();
-  const before = widgetsOf(await atlas.json());
+  await workbench.closeGenerate();
+  const before = widgetsOf(await workbench.json());
   await page.getByRole("button", { name: "Clear canvas" }).click();
-  await expect(atlas.cards).toHaveCount(0);
+  await expect(workbench.cards).toHaveCount(0);
   await page.getByRole("button", { name: "Undo: bring back the deleted widgets" }).click();
-  await expect(atlas.cards).toHaveCount(2);
-  expect(widgetsOf(await atlas.json())).toEqual(before);
+  await expect(workbench.cards).toHaveCount(2);
+  expect(widgetsOf(await workbench.json())).toEqual(before);
 });
 
 test("R15 freeform and pages show the same widgets", async ({ page }) => {
-  await atlas.buildGuided();
-  const ids = async () => (await atlas.jsonWidgets()).map((w) => w.widget_instance_id).sort();
+  await workbench.buildGuided();
+  const ids = async () => (await workbench.jsonWidgets()).map((w) => w.widget_instance_id).sort();
   const before = await ids();
   const toggle = page.getByRole("button", { name: /^Freeform canvas/ });
   for (let i = 0; i < 2; i++) {
     await toggle.click();
-    await expect(atlas.cards).toHaveCount(before.length);
+    await expect(workbench.cards).toHaveCount(before.length);
     expect(await ids()).toEqual(before);
   }
 });
@@ -349,24 +349,24 @@ function stable(value: unknown): unknown {
 }
 
 test("R26 a report described on the canvas is made at once, with no details page", async ({ page }) => {
-  await atlas.openBlankCanvas();
+  await workbench.openBlankCanvas();
   await page.getByRole("button", { name: /^Request: Describe your report/ }).click();
   const form = page.getByRole("dialog");
   await form.getByRole("textbox", { name: /request/i }).first().fill("Uganda: prices since 2019");
   await form.getByRole("button", { name: "Create the report" }).click();
   await expect(form).toHaveCount(0);
   await expect(page.getByText("Check the details")).toHaveCount(0);
-  await expect(atlas.cards.first()).toBeVisible();
-  expect((await atlas.json()).query).toBe("Uganda: prices since 2019");
+  await expect(workbench.cards.first()).toBeVisible();
+  expect((await workbench.json()).query).toBe("Uganda: prices since 2019");
 });
 
 test("R27 clearing the request puts its defaults back, keeps the widgets and can be undone", async ({ page }) => {
-  await atlas.openGuided();
+  await workbench.openGuided();
   await page.getByRole("textbox").first().fill("My own question");
-  await atlas.continueTo("Select the page layout");
-  await atlas.next.click();
-  await atlas.waitForReport();
-  const widgets = await atlas.cards.count();
+  await workbench.continueTo("Select the page layout");
+  await workbench.next.click();
+  await workbench.waitForReport();
+  const widgets = await workbench.cards.count();
   const request = page.getByRole("button", { name: /^Request: / });
   await request.click();
   const details = page.getByRole("dialog", { name: "Report parameters" });
@@ -374,13 +374,13 @@ test("R27 clearing the request puts its defaults back, keeps the widgets and can
   await details.getByRole("button", { name: "Clear the request" }).click();
   await expect(page.getByRole("button", { name: /^Request: Describe your report/ })).toBeVisible();
   await expect(page.getByText("The request is back to its defaults.")).toBeVisible();
-  expect(await atlas.cards.count()).toBe(widgets);
+  expect(await workbench.cards.count()).toBe(widgets);
   await page.getByRole("button", { name: "Undo: bring back the request" }).click();
-  expect((await atlas.json()).query).toBe("My own question");
+  expect((await workbench.json()).query).toBe("My own question");
 });
 
 test("R28 the request form has Clear the request, which resets every answer", async ({ page }) => {
-  await atlas.openBlankCanvas();
+  await workbench.openBlankCanvas();
   await page.getByRole("button", { name: /^Request: Describe your report/ }).click();
   const form = page.getByRole("dialog");
   const text = form.locator("#request-text");
@@ -396,8 +396,8 @@ test("R28 the request form has Clear the request, which resets every answer", as
 });
 
 test("R29 each source is only as wide as its name", async ({ page }) => {
-  await atlas.openGuided();
-  await atlas.continueTo("Select the data sources");
+  await workbench.openGuided();
+  await workbench.continueTo("Select the data sources");
   const labels = page.locator('label[for^="guided-source-"]');
   await expect(labels).toHaveCount(3);
   for (const label of await labels.all()) expect((await label.boundingBox())!.width).toBeLessThan(420);
@@ -406,46 +406,46 @@ test("R29 each source is only as wide as its name", async ({ page }) => {
 });
 
 test("R25 the JSON opens on the right and never covers the properties", async ({ page }) => {
-  await atlas.buildGuided();
+  await workbench.buildGuided();
   const toggle = page.getByRole("button", { name: "View the report as JSON" });
   const panel = page.getByRole("dialog", { name: "Report JSON" });
   const box = async () => (await panel.boundingBox())!;
   const width = page.viewportSize()!.width;
   await page.keyboard.press("Escape");
-  if (await atlas.properties.isVisible()) await atlas.properties.getByRole("button", { name: "Close the properties and clear the selection" }).click();
+  if (await workbench.properties.isVisible()) await workbench.properties.getByRole("button", { name: "Close the properties and clear the selection" }).click();
   await toggle.click();
   await expect.poll(async () => Math.round((await box()).x + (await box()).width)).toBe(width);
-  await atlas.select(atlas.cards.first());
+  await workbench.select(workbench.cards.first());
   await expect(panel).toBeVisible();
   await expect
     .poll(async () => Math.round((await box()).x + (await box()).width))
-    .toBe(Math.round((await atlas.properties.boundingBox())!.x));
+    .toBe(Math.round((await workbench.properties.boundingBox())!.x));
   // The button that opened it stays in reach and closes it.
   await toggle.click();
   await expect(panel).toBeHidden();
 });
 
 test("R16 the JSON matches the approved copy", async () => {
-  await atlas.buildGuided();
-  const json = await atlas.json();
+  await workbench.buildGuided();
+  const json = await workbench.json();
   expect(json.root_id).toMatch(/^report-[0-9a-f]{8}$/);
   expect(`${JSON.stringify(stable(json), null, 2)}\n`).toMatchSnapshot("guided-report.json");
 });
 
 test("R17 widget ids stay unique and do not change", async () => {
   await smallReport();
-  await atlas.closeGenerate();
-  const ids = async () => (await atlas.jsonWidgets()).map((w) => w.widget_instance_id);
+  await workbench.closeGenerate();
+  const ids = async () => (await workbench.jsonWidgets()).map((w) => w.widget_instance_id);
   expect((await ids()).sort()).toEqual(["data-table-01", "text-block-01"]);
-  await atlas.select(atlas.card("Table"));
-  await atlas.properties.getByLabel("Title", { exact: true }).fill("Moved table");
-  await atlas.card("Moved table").getByRole("button", { name: /earlier|up/i }).click();
+  await workbench.select(workbench.card("Table"));
+  await workbench.properties.getByLabel("Title", { exact: true }).fill("Moved table");
+  await workbench.card("Moved table").getByRole("button", { name: /earlier|up/i }).click();
   expect((await ids()).sort()).toEqual(["data-table-01", "text-block-01"]);
-  await atlas.add("Table");
-  await atlas.expectReady(atlas.card("Table"));
+  await workbench.add("Table");
+  await workbench.expectReady(workbench.card("Table"));
   expect((await ids()).sort()).toEqual(["data-table-01", "data-table-02", "text-block-01"]);
-  await atlas.menu(atlas.card("Moved table"), "Delete (undoable)");
-  await atlas.add("Text");
+  await workbench.menu(workbench.card("Moved table"), "Delete (undoable)");
+  await workbench.add("Text");
   const after = await ids();
   expect(after).toContain("data-table-02");
   expect(new Set(after).size).toBe(after.length);
@@ -478,12 +478,12 @@ for (const [format, extension, read] of [
 ] as const) {
   test(`R18 the ${format} file holds every visible widget`, async ({ page }) => {
     await smallReport();
-    await atlas.closeGenerate();
-    await atlas.add("Pie chart");
-    await atlas.expectReady(atlas.card("Pie chart"));
-    await atlas.menu(atlas.card("Pie chart"), "Hide");
-    await atlas.finalise();
-    await atlas.closeGenerate();
+    await workbench.closeGenerate();
+    await workbench.add("Pie chart");
+    await workbench.expectReady(workbench.card("Pie chart"));
+    await workbench.menu(workbench.card("Pie chart"), "Hide");
+    await workbench.finalise();
+    await workbench.closeGenerate();
     await page.getByRole("banner").getByRole("button", { name: /^Download/ }).click();
     const [file] = await Promise.all([
       page.waitForEvent("download", { timeout: 60_000 }),
@@ -498,13 +498,13 @@ for (const [format, extension, read] of [
 }
 
 test("R19 the print view has every page with nothing cut off", async ({ page }) => {
-  await atlas.buildGuided();
-  const json = await atlas.json();
-  const sheets = atlas.printed.locator("[data-print-page]");
+  await workbench.buildGuided();
+  const json = await workbench.json();
+  const sheets = workbench.printed.locator("[data-print-page]");
   // The cover and the contents may be marked as pages as well.
   expect(await sheets.count()).toBeGreaterThanOrEqual(json.counts.pages);
-  await expect(atlas.printed.locator("[data-print-widget]")).toHaveCount(json.counts.widgets);
-  const cut = await atlas.printed.locator("[data-print-widget]").evaluateAll((widgets) =>
+  await expect(workbench.printed.locator("[data-print-widget]")).toHaveCount(json.counts.widgets);
+  const cut = await workbench.printed.locator("[data-print-widget]").evaluateAll((widgets) =>
     widgets.flatMap((w) => {
       const a = w.getBoundingClientRect();
       const b = w.closest("[data-print-page]")!.getBoundingClientRect();
@@ -515,8 +515,8 @@ test("R19 the print view has every page with nothing cut off", async ({ page }) 
   expect(cut).toEqual([]);
   // The PDF button opens the browser's print dialog.
   await page.evaluate(() => Object.assign(window, { printed: 0, print: () => ((window as unknown as { printed: number }).printed += 1) }));
-  await atlas.finalise();
-  await atlas.closeGenerate();
+  await workbench.finalise();
+  await workbench.closeGenerate();
   await page.getByRole("banner").getByRole("button", { name: /^Download/ }).click();
   await page.getByRole("menuitem", { name: /^PDF/ }).click();
   await expect.poll(() => page.evaluate(() => (window as unknown as { printed: number }).printed)).toBe(1);
@@ -526,39 +526,39 @@ test("R19 the print view has every page with nothing cut off", async ({ page }) 
 
 test("R20 the Reports page opens the chosen version", async ({ page }) => {
   await smallReport();
-  await atlas.finalise();
-  await atlas.closeGenerate();
-  await atlas.select(atlas.card("Table"));
-  await atlas.properties.getByLabel("Title", { exact: true }).fill("Second version");
-  await atlas.openGenerate();
-  await atlas.drawer.getByRole("button", { name: /^Finalise/ }).first().click();
+  await workbench.finalise();
+  await workbench.closeGenerate();
+  await workbench.select(workbench.card("Table"));
+  await workbench.properties.getByLabel("Title", { exact: true }).fill("Second version");
+  await workbench.openGenerate();
+  await workbench.drawer.getByRole("button", { name: /^Finalise/ }).first().click();
   await page.goto("/reports");
   page.on("dialog", (dialog) => void dialog.accept());
   await expect(page.getByRole("button", { name: /^Open Version \d/ })).toHaveCount(2);
   await page.getByRole("button", { name: /^Open Version 1/ }).click();
   await expect(page).toHaveURL(/\/workspace$/);
-  await expect(atlas.card("Table")).toBeVisible();
-  await expect(atlas.card("Second version")).toHaveCount(0);
+  await expect(workbench.card("Table")).toBeVisible();
+  await expect(workbench.card("Second version")).toHaveCount(0);
 });
 
 test("R21 an unfinished report is kept after a refresh", async ({ page }) => {
-  await atlas.buildGuided();
-  await atlas.select(atlas.cards.nth(1));
-  await atlas.properties.getByLabel("Title", { exact: true }).fill("Kept after a refresh");
-  const before = await atlas.json();
+  await workbench.buildGuided();
+  await workbench.select(workbench.cards.nth(1));
+  await workbench.properties.getByLabel("Title", { exact: true }).fill("Kept after a refresh");
+  const before = await workbench.json();
   await page.reload();
-  await expect(atlas.card("Kept after a refresh")).toBeVisible({ timeout: 30_000 });
-  expect(await atlas.json()).toEqual(before);
+  await expect(workbench.card("Kept after a refresh")).toBeVisible({ timeout: 30_000 });
+  expect(await workbench.json()).toEqual(before);
   await expect(page.getByRole("button", { name: "Close and go to the blank canvas" })).toHaveCount(0);
-  await atlas.finalise();
-  await expect(atlas.drawer).toContainText("Version 1 finalised");
+  await workbench.finalise();
+  await expect(workbench.drawer).toContainText("Version 1 finalised");
 });
 
 test("R22 a widget with no data names the report's request", async () => {
-  await atlas.buildGuided();
-  const card = atlas.card("Table").or(atlas.card("Bar chart")).first();
-  await atlas.select(card);
-  const remove = atlas.properties.getByRole("button", { name: "Remove row 1", exact: true });
+  await workbench.buildGuided();
+  const card = workbench.card("Table").or(workbench.card("Bar chart")).first();
+  await workbench.select(card);
+  const remove = workbench.properties.getByRole("button", { name: "Remove row 1", exact: true });
   while (await remove.isVisible()) await remove.click();
-  await expect(atlas.content(card)).toContainText(`There is no existing data for “${QUESTION}” in the`);
+  await expect(workbench.content(card)).toContainText(`There is no existing data for “${QUESTION}” in the`);
 });
