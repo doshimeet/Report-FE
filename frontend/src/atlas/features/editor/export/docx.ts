@@ -7,7 +7,8 @@
 // numbers: they would not match Word's own flow of the text.
 
 import type { PageOrientation as ReportOrientation } from "@/atlas/domain/layout";
-import type { ExportDocument } from "@/atlas/domain/report-export";
+import type { ExportDocument, ExportItem } from "@/atlas/domain/report-export";
+import { safeLink, tableRows } from "@/atlas/domain/studio-widget";
 import { messages } from "@/atlas/platform/messages";
 
 import type { BrandColors, WidgetImage } from "./capture";
@@ -178,20 +179,43 @@ export async function buildDocx({
 
   // The report: a new Word page per report page; each widget as heading, picture and words.
   let counter = 0;
-  const body = doc.pages.flatMap((page) =>
-    page.items.flatMap((item, itemIndex) => {
-      const index = counter;
-      counter += 1;
+  function widgetBlocks(item: ExportItem, startsPage = false, index?: number): (InstanceType<typeof d.Paragraph> | InstanceType<typeof d.Table>)[] {
       const image = images.get(item.id);
-      const blocks = [
+      const blocks: (InstanceType<typeof d.Paragraph> | InstanceType<typeof d.Table>)[] = [
         new d.Paragraph({
-          heading: d.HeadingLevel.HEADING_1,
-          pageBreakBefore: itemIndex === 0,
+          heading: index === undefined ? d.HeadingLevel.HEADING_2 : d.HeadingLevel.HEADING_1,
+          pageBreakBefore: startsPage,
           keepNext: true,
-          children: [new d.Bookmark({ id: anchor(index), children: [new d.TextRun(item.title)] })],
+          children: [index === undefined ? new d.TextRun(item.title) : new d.Bookmark({ id: anchor(index), children: [new d.TextRun(item.title)] })],
         }),
       ];
-      if (image) {
+      const studio = item.studio;
+      const manual = studio?.kind === "manual-table" ? tableRows(studio.body) : [];
+      const nativeWords = item.text ?? (studio?.kind === "value" || studio?.kind === "footnote" ? studio.body ?? "" : undefined);
+      const appendText = (text: string) => {
+        for (const line of text.split("\n")) blocks.push(new d.Paragraph({ children: [new d.TextRun(line)] }));
+      };
+      if (item.children?.length) {
+        const children = studio?.kind === "view-switcher"
+          ? [item.children.find((child) => child.id === studio.selection) ?? item.children[0]] : item.children;
+        blocks.push(...children.flatMap((child) => widgetBlocks(child)));
+      } else if (manual.length) {
+        blocks.push(new d.Table({ width: { size: 100, type: d.WidthType.PERCENTAGE }, rows: manual.map((row, rowIndex) =>
+          new d.TableRow({ tableHeader: rowIndex === 0, children: row.map((cell) => new d.TableCell({
+            children: [new d.Paragraph({ children: [new d.TextRun({ text: cell, bold: rowIndex === 0 })] })],
+          })) })) }));
+      } else if (item.textBlocks) {
+        for (const block of item.textBlocks) {
+          block.text.split("\n").forEach((line, index) => blocks.push(new d.Paragraph({
+            ...(block.type.startsWith("heading") ? { heading: block.type === "heading2" ? d.HeadingLevel.HEADING_3 : d.HeadingLevel.HEADING_2 } : {}),
+            ...(block.type === "bullets" ? { bullet: { level: 0 } } : {}),
+            children: [new d.TextRun({ text: block.type === "numbered" ? `${index + 1}. ${line}` : line, italics: block.type === "quote" })],
+          })));
+        }
+      } else if (nativeWords !== undefined) {
+        appendText(nativeWords);
+        if (studio?.label) appendText(studio.label);
+      } else if (image) {
         const scale = Math.min(1, textWidthPx / image.width, (textHeightPx * 0.62) / image.height);
         blocks.push(
           new d.Paragraph({
@@ -211,9 +235,25 @@ export async function buildDocx({
         for (const text of [item.description, item.citation ? m.source(item.citation) : ""].filter(Boolean))
           blocks.push(new d.Paragraph({ spacing: { after: 160 }, children: [new d.TextRun(text)] }));
       }
+      if (studio) {
+        const url = safeLink(studio.url);
+        if (url) blocks.push(new d.Paragraph({ children: [new d.ExternalHyperlink({ link: url,
+          children: [new d.TextRun({ text: studio.label || url, style: "Hyperlink" })] })] }));
+        if (studio.caption) appendText(studio.caption);
+        if (studio.credit) appendText(studio.credit);
+        if (studio.body && (studio.kind === "video" || studio.kind === "audio")) appendText(studio.body);
+      }
+      for (const link of item.children?.length ? [] : item.evidenceLinks ?? []) {
+        blocks.push(new d.Paragraph({
+          children: [new d.ExternalHyperlink({
+            link: link.url,
+            children: [new d.TextRun({ text: m.source(link.label), style: "Hyperlink" })],
+          })],
+        }));
+      }
       return blocks;
-    })
-  );
+  }
+  const body = doc.pages.flatMap((page) => page.items.flatMap((item, index) => widgetBlocks(item, index === 0, counter++)));
 
   const document = new d.Document({
     title: doc.title,

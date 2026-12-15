@@ -1,9 +1,11 @@
 import { useCallback, useMemo, useState } from "react";
 
 import type { LayoutResult, PageOrientation } from "@/atlas/domain/layout";
-import { buildExportDocument, exportFileName, type ExportFormat } from "@/atlas/domain/report-export";
+import { buildExportDocument, exportFileName, type ExportFormat, type ExportItem } from "@/atlas/domain/report-export";
 import type { WidgetModel } from "@/atlas/domain/widget";
+import { LIVE, useLive } from "@/atlas/live/backend";
 import { messages } from "@/atlas/platform/messages";
+import { getExportEvidence } from "@/atlas/services/versions";
 import { useRequestStore } from "@/atlas/state/request-store";
 
 import { captureWidgets, rasterize, readBrandColors, saveBlob } from "./capture";
@@ -18,6 +20,7 @@ const DATE = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long", y
 // a file is asked for. Progress and the result are said politely (R-19).
 export function useReportExport({
   widgets,
+  allWidgets,
   layout,
   orientation,
   versionNumber,
@@ -25,12 +28,14 @@ export function useReportExport({
 }: {
   /** The visible widgets only (R-11). */
   widgets: WidgetModel[];
+  allWidgets: WidgetModel[];
   layout: LayoutResult;
   orientation: PageOrientation;
   versionNumber: number | null;
   downloadPdf: () => void;
 }) {
   const request = useRequestStore((state) => state.fields);
+  const versionId = useLive((state) => LIVE ? state.report?.current_version?.id : undefined);
   const [busy, setBusy] = useState<ExportFormat | null>(null);
   const [status, setStatus] = useState("");
 
@@ -38,13 +43,14 @@ export function useReportExport({
     () =>
       buildExportDocument({
         widgets,
+        allWidgets,
         layout,
         request,
         versionNumber,
         date: DATE.format(new Date()),
         labels: m,
       }),
-    [widgets, layout, request, versionNumber]
+    [widgets, allWidgets, layout, request, versionNumber]
   );
 
   const download = useCallback(
@@ -58,18 +64,39 @@ export function useReportExport({
       setBusy(format);
       setStatus(m.working(label));
       try {
-        const ids = doc.pages.flatMap((page) => page.items.map((item) => item.id));
-        const [images, logo] = await Promise.all([
-          captureWidgets(ids),
+        const items = doc.pages.flatMap((page) => page.items);
+        const ids = items.flatMap((item) => [item.id, ...(format !== "pptx" ? (item.children ?? []).map(({ id }) => id) : [])]);
+        const charts = new Set(allWidgets.filter((widget) =>
+          "api" in widget.content && widget.content.api.type === "chart" && widget.content.api.content
+        ).map(({ id }) => id));
+        for (const item of items) {
+          if (item.children?.some(({ id }) => charts.has(id))) charts.add(item.id);
+        }
+        const [images, logo, evidence] = await Promise.all([
+          captureWidgets(ids, charts),
           rasterize("/brand/entity-bank-troop-logo.svg", 192),
+          versionId ? getExportEvidence(versionId) : Promise.resolve(null),
         ]);
+        const addEvidence = (item: ExportItem): ExportItem => {
+          const children = item.children?.map(addEvidence);
+          const links = [...(evidence?.[item.id] ?? []), ...(children ?? []).flatMap((child) => child.evidenceLinks ?? [])];
+          const evidenceLinks = [...new Map(links.map((link) => [link.url, link])).values()];
+          return { ...item, children, evidenceLinks };
+        };
+        const illustrated = evidence ? {
+          ...doc,
+          pages: doc.pages.map((page) => ({
+            ...page,
+            items: page.items.map(addEvidence),
+          })),
+        } : doc;
         const colors = readBrandColors();
         const blob =
           format === "docx"
-            ? await (await import("./docx")).buildDocx({ doc, images, logo, colors, orientation })
+            ? await (await import("./docx")).buildDocx({ doc: illustrated, images, logo, colors, orientation })
             : format === "html"
-              ? (await import("./html")).buildHtml({ doc, images, logo, colors })
-              : await (await import("./pptx")).buildPptx({ doc, images, logo, colors });
+              ? (await import("./html")).buildHtml({ doc: illustrated, images, logo, colors })
+              : await (await import("./pptx")).buildPptx({ doc: illustrated, images, logo, colors });
         const name = exportFileName(doc.title, format);
         saveBlob(blob, name);
         setStatus(m.done(name));
@@ -79,7 +106,7 @@ export function useReportExport({
         setBusy(null);
       }
     },
-    [busy, doc, orientation, downloadPdf]
+    [busy, doc, downloadPdf, orientation, versionId, allWidgets]
   );
 
   return { doc, busy, status, download };

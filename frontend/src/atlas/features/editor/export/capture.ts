@@ -9,34 +9,62 @@ export interface WidgetImage {
   height: number;
 }
 
-/** Captures each widget at twice its size for sharp text. A widget that fails is left out, and
- *  the files then show its title and text without the picture. */
-export async function captureWidgets(ids: string[]): Promise<Map<string, WidgetImage>> {
+/** Captures widgets at twice their size. A required chart must render. Other widgets can fall back to text. */
+export async function captureWidgets(ids: string[], requiredCharts: ReadonlySet<string>): Promise<Map<string, WidgetImage>> {
   const { toPng } = await import("html-to-image");
   const images = new Map<string, WidgetImage>();
   // The page's fonts, read once and reused for every widget (reading them per widget is slow).
   const fontEmbedCSS = await webFontCSS();
   for (const id of ids) {
     const node = document.querySelector<HTMLElement>(`[data-print-widget="${CSS.escape(id)}"]`);
-    if (!node) continue;
-    const width = node.offsetWidth;
-    const height = node.offsetHeight;
+    if (!node) {
+      if (requiredCharts.has(id)) throw new Error("The chart is missing from the export layout.");
+      continue;
+    }
     try {
+      if (requiredCharts.has(id)) await waitForChart(node);
+      const width = node.offsetWidth;
+      const height = node.offsetHeight;
       const dataUrl = await toPng(node, {
         pixelRatio: 2,
         fontEmbedCSS,
         backgroundColor: "#ffffff",
         width,
         height,
+        filter: (element) => !(element instanceof Element && element.hasAttribute("data-print-hide")),
         // The copy is placed absolutely on its page; the picture starts at its own corner.
         style: { position: "static", inset: "auto", left: "0", top: "0", margin: "0" },
       });
       images.set(id, { dataUrl, width, height });
-    } catch {
+    } catch (error) {
+      if (requiredCharts.has(id)) throw error;
       // Left out: see above.
     }
   }
   return images;
+}
+
+function waitForChart(node: HTMLElement) {
+  return new Promise<void>((resolve, reject) => {
+    function complete(error?: Error) {
+      observer.disconnect();
+      clearTimeout(timeout);
+      if (error) reject(error);
+      else resolve();
+    }
+    function check() {
+      if (node.querySelector("[data-export-failed]")) {
+        complete(new Error("The map could not be drawn for export."));
+      } else if (!node.querySelector("[data-export-pending]") &&
+          [...node.querySelectorAll("[data-chart]")].every((chart) => chart.querySelector("svg.recharts-surface"))) {
+        complete();
+      }
+    }
+    const observer = new MutationObserver(check);
+    const timeout = setTimeout(() => complete(new Error("The chart did not finish drawing for export.")), 8000);
+    observer.observe(node, { childList: true, subtree: true, attributes: true });
+    check();
+  });
 }
 
 // The web fonts as CSS with the font files inlined, so the pictures use the app's fonts. The fonts

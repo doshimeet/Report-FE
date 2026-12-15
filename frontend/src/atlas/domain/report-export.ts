@@ -9,6 +9,8 @@
 import type { LayoutResult } from "./layout";
 import { REPORT_TYPES, type RequestFields } from "./request";
 import type { WidgetModel } from "./widget";
+import { studioOf, type StudioContent } from "./studio-widget";
+import type { TextContent } from "@/atlas/services";
 
 export const EXPORT_FORMATS = ["pdf", "docx", "pptx", "html"] as const;
 export type ExportFormat = (typeof EXPORT_FORMATS)[number];
@@ -22,6 +24,11 @@ export interface ExportItem {
   description: string;
   citation: string;
   isSample: boolean;
+  evidenceLinks?: { label: string; url: string }[];
+  studio?: StudioContent;
+  children?: ExportItem[];
+  text?: string;
+  textBlocks?: { type: TextContent["blocks"][number]["type"]; text: string }[];
 }
 
 export interface ExportPage {
@@ -65,6 +72,7 @@ export function buildExportDocument({
   versionNumber,
   date,
   labels,
+  allWidgets = widgets,
 }: {
   /** The visible widgets only (R-11). */
   widgets: WidgetModel[];
@@ -74,23 +82,31 @@ export function buildExportDocument({
   versionNumber: number | null;
   date: string;
   labels: ExportLabels;
+  allWidgets?: WidgetModel[];
 }): ExportDocument {
   const byId = new Map(widgets.map((w) => [w.id, w]));
+  const available = new Map(allWidgets.filter((widget) => !widget.hidden).map((widget) => [widget.id, widget]));
+  function item(w: WidgetModel, child = false): ExportItem {
+    const studio = studioOf(w);
+    const api = "api" in w.content ? w.content.api : null;
+    const textBlocks = api?.type === "narrative" && api.content
+      ? (api.content as TextContent).blocks.map((block) => ({ type: block.type,
+        text: block.children.map((part) => "text" in part ? part.text : part.display + (part.verified ? "" : "*")).join("") }))
+      : undefined;
+    const children = !child && (studio?.kind === "container" || studio?.kind === "view-switcher")
+      ? (studio.targets ?? []).flatMap((id) => {
+        const widget = available.get(id);
+        return widget && widget.id !== w.id ? [item(widget, true)] : [];
+      }) : undefined;
+    return { id: w.id, title: w.title.trim() || labels.untitledWidget, description: w.description.trim(),
+      citation: w.citation.trim(), isSample: w.isSample, studio, children,
+      text: textBlocks?.map((block) => block.text).join("\n\n"), textBlocks };
+  }
   const pages: ExportPage[] = layout.pages.map((page) => ({
     number: page.index + 1 + FRONT_PAGES,
     items: page.widgetIds.flatMap((id) => {
       const w = byId.get(id);
-      return w
-        ? [
-            {
-              id,
-              title: w.title.trim() || labels.untitledWidget,
-              description: w.description.trim(),
-              citation: w.citation.trim(),
-              isSample: w.isSample,
-            },
-          ]
-        : [];
+      return w ? [item(w)] : [];
     }),
   }));
   const type = REPORT_TYPES.find((t) => t.id === request.reportTypeId)?.label ?? "";
