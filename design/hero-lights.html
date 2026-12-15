@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hero: the data globe</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Serif:ital,wght@0,500;1,400&display=swap" rel="stylesheet">
+<style>
+  :root { --ink: #0b1f33; --muted: #56687a; --line: #dbe4ec; --brand: #0071bc; --bg: #fafcfe; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font-family: "IBM Plex Sans", system-ui, sans-serif; overflow-x: hidden; }
+  .bar { display: flex; align-items: center; gap: 12px; height: 56px; padding: 0 24px; background: #fff; border-bottom: 1px solid var(--line); font-weight: 600; font-size: 16px; }
+  .bar img { width: 34px; height: 34px; border: 1px solid var(--line); border-radius: 8px; padding: 2px; }
+  .bar .right { margin-left: auto; display: flex; align-items: center; gap: 20px; font-size: 14px; font-weight: 500; }
+  .avatar { width: 34px; height: 34px; border-radius: 50%; border: 1px solid #bcdcf0; background: #ecf6fc; display: grid; place-items: center; font-size: 12px; font-weight: 600; }
+  .hero { position: relative; max-width: 1440px; height: 844px; margin: 0 auto; }
+  .copy { position: absolute; left: 72px; top: 50%; transform: translateY(-52%); width: 520px; z-index: 2; }
+  h1 { margin: 0; font-weight: 400; font-size: 72px; line-height: 1; letter-spacing: -.05em; }
+  h1 em { display: block; font-family: "IBM Plex Serif", serif; font-weight: 400; letter-spacing: -.045em; color: var(--brand); }
+  .sub { max-width: 440px; margin: 26px 0 0; font-size: 18px; line-height: 1.5; color: var(--muted); }
+  .cta { display: inline-flex; align-items: center; height: 46px; margin-top: 30px; padding: 0 24px; border-radius: 999px; background: var(--ink); color: #fff; font-size: 15px; font-weight: 500; text-decoration: none; }
+  .stage { position: absolute; left: 600px; top: 0; width: 840px; height: 844px; }
+  .stage canvas, .stage svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .card { position: absolute; background: #fff; border: 1px solid var(--line); box-shadow: 0 2px 4px rgba(6,34,61,.05), 0 22px 44px -14px rgba(6,34,61,.28); }
+  .card svg { position: static; display: block; width: 100%; height: auto; overflow: visible; }
+  .fig { display: flex; align-items: center; gap: 8px; font-weight: 600; letter-spacing: -.03em; line-height: 1; }
+  .fig svg { width: 15px; flex: none; }
+  .cap { margin: 5px 0 0; font-size: 12px; line-height: 1.35; color: var(--muted); }
+  .report { width: 176px; padding: 18px 16px 16px; border-radius: 4px; }
+  .report::before, .report::after { content: ""; position: absolute; inset: 0; border: 1px solid var(--line); border-radius: 4px; background: #fff; z-index: -1; transform: translate(4px, 4px); }
+  .report::after { transform: translate(8px, 8px); z-index: -2; }
+  .report, .slide { isolation: isolate; } .report > .page { position: absolute; inset: 0; background: #fff; border-radius: 4px; z-index: 0; } .report > *:not(.page) { position: relative; }
+  .report h2 { margin: 0 0 12px; font: 500 18px/1.15 "IBM Plex Serif", serif; letter-spacing: -.02em; }
+  .report i { display: block; height: 4px; border-radius: 2px; background: #e3eaf0; margin-top: 7px; }
+  .slide { width: 232px; height: 146px; padding: 15px 18px; overflow: hidden; border-radius: 6px; background: var(--brand); border-color: transparent; color: #fff; }
+  .slide .cap { color: #dcedf9; } .card.slide .plot { position: absolute; top: auto; left: 0; right: 0; bottom: 0; }
+  .dash { width: 236px; padding: 14px 16px 14px; border-radius: 10px; }
+  .dash .row { display: grid; grid-template-columns: 56px 1fr 60px; align-items: center; gap: 8px; margin-top: 9px; font-size: 12.5px; }
+  .dash .track { height: 8px; border-radius: 4px; background: #e6eef5; } .dash .track b { display: block; height: 100%; border-radius: 4px; background: var(--brand); }
+  .dash .n { font-weight: 600; text-align: right; display: flex; gap: 4px; align-items: center; justify-content: flex-end; } .dash .n svg { width: 12px; }
+  .widget { width: 150px; padding: 16px; border-radius: 16px; }
+  .kind { display: block; margin-bottom: 9px; font-size: 12px; line-height: 1; font-weight: 600; color: var(--brand); } .slide .kind { color: #fff; }
+  .key { position: absolute; left: 220px; width: 440px; bottom: 34px; margin: 0; text-align: center; font-size: 13px; line-height: 1.45; color: var(--muted); }
+  .ramp { display: inline-block; width: 76px; height: 8px; border-radius: 4px; margin: 0 6px; background: linear-gradient(90deg, #2b4a68, #c98a2b 55%, #ffe9a8); vertical-align: 1px; }
+  @media (max-width: 700px) {
+    .bar .name, .bar .ws { display: none; }
+    .hero { height: auto; overflow: hidden; } .copy { position: static; transform: none; width: auto; padding: 44px 20px 0; } h1 { font-size: 46px; } .sub { font-size: 16px; margin-top: 18px; } .cta { margin-top: 22px; }
+    .stage { position: relative; left: 0; width: 375px; height: 690px; } .slide, .dash { display: none; }
+    .key { left: 20px; width: 335px; bottom: 16px; font-size: 12px; }
+  }
+</style>
+</head>
+<body>
+<header class="bar"><img src="../frontend/public/brand/world-bank-globe.png" alt=""><span class="name">Development Data Workbench</span><span class="right"><span class="ws">Workspace</span><span class="avatar">DA</span></span></header>
+<section class="hero">
+  <div class="copy">
+    <h1>The platform behind every <em>development product</em></h1>
+    <p class="sub">It gathers the data, checks every number against its source, and creates what you need: reports, slide decks, dashboards or a single widget.</p>
+    <a class="cta" href="#">Open workspace</a>
+  </div>
+  <div class="stage" role="img" aria-label="A globe at night. Each country's dots are as bright as its share of people with electricity. From four places on it come a report on Bangladesh, a slide on Nigeria, a dashboard of East Africa and a widget for Mali.">
+    <canvas></canvas><svg class="lines"></svg>
+    <div class="card widget" data-c="widget"><span class="kind">Widget</span><div class="fig" style="font-size:30px">49.5%<t></t></div><p class="cap">of people in Mali have electricity</p><svg viewBox="0 0 118 30" style="margin-top:10px" data-s="MLI"></svg></div>
+    <div class="card report" data-c="report"><span class="page"></span><span class="kind">Report</span><h2>Lighting up Bangladesh</h2><svg viewBox="0 0 142 62" data-s="BGD"></svg><div class="fig" style="font-size:20px;margin-top:12px">99.5%<t></t></div><p class="cap">in 2024, up from<br>14.3% in 1991</p><i style="margin-top:12px"></i><i></i><i style="width:60%"></i></div>
+    <div class="card slide" data-c="slide"><span class="kind">Slide deck</span><div class="fig" style="font-size:30px">62.5%<t></t></div><p class="cap">of Nigerians have electricity</p><svg class="plot" viewBox="0 0 232 62" data-s="NGA"></svg></div>
+    <div class="card dash" data-c="dash"><span class="kind">Dashboard</span><div style="font-size:13px;font-weight:600">People with electricity, 2024</div>
+      <div class="row"><span>Kenya</span><span class="track"><b style="width:77%"></b></span><span class="n">77.0%<t></t></span></div>
+      <div class="row"><span>Ethiopia</span><span class="track"><b style="width:56.6%"></b></span><span class="n">56.6%<t></t></span></div>
+      <div class="row"><span>Tanzania</span><span class="track"><b style="width:52.4%"></b></span><span class="n">52.4%<t></t></span></div></div>
+    <p class="key">Share of people with electricity, 2024: <span style="white-space:nowrap">few <span class="ramp"></span> all</span><br>Source: World Bank</p>
+  </div>
+</section>
+<script src="hero-lights/dots.js"></script>
+<script>
+// All figures: World Bank, EG.ELC.ACCS.ZS, read from api.worldbank.org on 2026-12-15.
+const S = {
+  BGD: [14.3,9.9,12.7,17.8,18.3,21.1,22.4,26.7,29.5,32,35,37.8,40.5,40.6,44.2,50.5,46.5,54.3,57.1,55.3,59.6,65.5,61.5,62.4,74,75.9,88,86.9,92.2,96.2,99,99.4,99.5,99.5],
+  NGA: [48,55.9,53,55.6,54.2,52.5,59.3,54.4,56.5,55.4,55.4,59.5,60.5,61.2,62.5],
+  MLI: [9.6,10.8,13,14.7,16.4,18.2,16.6,21.7,23.4,24,27,28.8,25.6,32.4,34.2,37.6,38.8,34.8,50.9,47.9,50.6,53.4,53,54.5,49.5],
+};
+document.querySelectorAll("t").forEach((t) => { const c = t.closest(".slide") ? "#fff" : "#0071bc"; t.outerHTML = `<svg viewBox="0 0 16 11"><path d="M1 6l3.2 3.6L10.6 1.6M6.6 8.2L8 9.6 14.6 1.6" fill="none" stroke="${c}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`; });
+// Every chart starts at zero and ends at 100%, so the four can be compared.
+document.querySelectorAll("[data-s]").forEach((el) => {
+  const v = S[el.dataset.s], [, , w, h] = el.getAttribute("viewBox").split(" ").map(Number), white = el.dataset.s === "NGA";
+  const p = v.map((n, i) => `${(i / (v.length - 1) * w).toFixed(1)},${(h - n / 100 * h).toFixed(1)}`).join(" ");
+  el.innerHTML = `<polygon points="0,${h} ${p} ${w},${h}" fill="${white ? "rgba(255,255,255,.22)" : "rgba(0,113,188,.1)"}"/><polyline points="${p}" fill="none" stroke="${white ? "#fff" : "#0071bc"}" stroke-width="2" stroke-linejoin="round"/>`;
+});
+const phone = innerWidth <= 700, stage = document.querySelector(".stage"), W = stage.clientWidth, H = stage.clientHeight;
+const C = phone ? { x: 188, y: 290, r: 150 } : { x: 440, y: 408, r: 292 };
+const VIEW = { lon: 52, lat: 12 }, rad = Math.PI / 180;
+function at(lon, lat) {
+  const l = (lon - VIEW.lon) * rad, p = lat * rad, q = VIEW.lat * rad;
+  return { x: C.x + C.r * Math.cos(p) * Math.sin(l), y: C.y - C.r * (Math.cos(q) * Math.sin(p) - Math.sin(q) * Math.cos(p) * Math.cos(l)), z: Math.sin(q) * Math.sin(p) + Math.cos(q) * Math.cos(p) * Math.cos(l) };
+}
+const cv = document.querySelector("canvas"), k = 2; cv.width = W * k; cv.height = H * k; const g = cv.getContext("2d"); g.scale(k, k);
+const disc = (x, y, r, f) => { g.fillStyle = f; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); };
+let a = g.createRadialGradient(C.x, C.y, C.r * .96, C.x, C.y, C.r * 1.2); a.addColorStop(0, "rgba(86,170,226,.5)"); a.addColorStop(.35, "rgba(120,190,235,.18)"); a.addColorStop(1, "rgba(140,200,240,0)"); disc(C.x, C.y, C.r * 1.2, a);
+a = g.createRadialGradient(C.x - C.r * .35, C.y - C.r * .45, C.r * .1, C.x, C.y, C.r); a.addColorStop(0, "#12406a"); a.addColorStop(.6, "#08274a"); a.addColorStop(1, "#041527"); disc(C.x, C.y, C.r, a);
+// Dim blue where few people have electricity, through amber, to bright where all do.
+const mix = (p, q, t) => p.map((c, i) => Math.round(c + (q[i] - c) * t));
+const colour = (v) => v < 55 ? mix([43, 74, 104], [201, 138, 43], v / 55) : mix([201, 138, 43], [255, 233, 168], (v - 55) / 45);
+for (const [lon, lat, v] of DOTS) {
+  const p = at(lon, lat); if (p.z < .03) continue;
+  const c = v === null ? [52, 70, 90] : colour(v), edge = Math.min(1, .3 + p.z * 1.1), s = C.r / 292;
+  if (v !== null && v > 60) disc(p.x, p.y, 3.4 * s, `rgba(${c},${.13 * edge * (v - 60) / 40})`);
+  disc(p.x, p.y, (1.05 + (v ?? 0) / 100 * .55) * s * (.55 + .45 * p.z), `rgba(${c},${edge})`);
+}
+g.strokeStyle = "rgba(150,210,245,.55)"; g.lineWidth = 1.2; g.beginPath(); g.arc(C.x, C.y, C.r, 0, 7); g.stroke();
+
+// Each product stands beside the globe, joined to the place it is about. `to` is the point on the card.
+const P = phone
+  ? [["widget", 16, 34, [-3, 17], [.6, 1]], ["report", 180, 330, [90, 24], [.6, 0]]]
+  : [["widget", 74, 76, [-3, 17], [.75, 1]], ["slide", 30, 560, [8, 9], [.6, 0]], ["report", 648, 40, [90, 24], [0, .7]], ["dash", 572, 590, [38, -1], [.3, 0]]];
+let lines = "";
+for (const [name, x, y, place, to] of P) {
+  const el = document.querySelector(`[data-c=${name}]`); el.style.left = x + "px"; el.style.top = y + "px";
+  const p = at(...place), e = { x: x + el.offsetWidth * to[0], y: y + el.offsetHeight * to[1] }, down = to[0] > 0;
+  const d = down ? `M${p.x} ${p.y}C${p.x} ${(p.y + e.y) / 2} ${e.x} ${(p.y + e.y) / 2} ${e.x} ${e.y}` : `M${p.x} ${p.y}C${p.x} ${e.y + 30} ${p.x + 8} ${e.y} ${e.x} ${e.y}`;
+  lines += `<path d="${d}" fill="none" stroke="#5cc0f5" stroke-width="1.8"/><circle cx="${p.x}" cy="${p.y}" r="9" fill="rgba(92,192,245,.25)"/><circle cx="${p.x}" cy="${p.y}" r="4" fill="#fff" stroke="#0071bc" stroke-width="2"/>`;
+}
+document.querySelector(".lines").innerHTML = lines;
+</script>
+</body>
+</html>

@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hero: countries, platform, products</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root { --ink: #171717; --muted: #666; --line: #eaeaea; --brand: #0071bc; --bg: #fafafa; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font-family: "Geist", system-ui, sans-serif; overflow-x: hidden; }
+  .bar { display: flex; align-items: center; gap: 12px; height: 56px; padding: 0 24px; background: #fff; border-bottom: 1px solid var(--line); font-weight: 600; font-size: 16px; }
+  .bar img { width: 34px; height: 34px; border: 1px solid var(--line); border-radius: 8px; padding: 2px; }
+  .bar .right { margin-left: auto; display: flex; align-items: center; gap: 20px; font-size: 14px; font-weight: 500; }
+  .avatar { width: 34px; height: 34px; border-radius: 50%; border: 1px solid var(--line); background: #fff; display: grid; place-items: center; font-size: 12px; font-weight: 600; }
+  .hero { position: relative; max-width: 1440px; height: 844px; margin: 0 auto; }
+  .copy { position: absolute; left: 64px; top: 50%; transform: translateY(-52%); width: 400px; z-index: 2; }
+  h1 { margin: 0; font-weight: 400; font-size: 60px; line-height: 1; letter-spacing: -.06em; }
+  h1 em { display: block; font-style: normal; }
+  .sub { max-width: 376px; margin: 24px 0 0; font-size: 17px; line-height: 1.5; color: var(--muted); }
+  .cta { display: inline-flex; align-items: center; height: 46px; margin-top: 30px; padding: 0 24px; border-radius: 999px; background: var(--ink); color: #fff; font-size: 15px; font-weight: 500; text-decoration: none; }
+  .stage { position: absolute; left: 440px; top: 0; width: 1000px; height: 844px; }
+  .stage > canvas, .stage > svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .platform { position: absolute; left: 476px; top: 254px; width: 228px; border: 1px solid var(--brand); border-radius: 14px; background: #fff; box-shadow: 0 0 0 7px rgba(0,113,188,.07), 0 24px 48px -16px rgba(0,60,110,.28); }
+  .platform header { display: flex; align-items: center; gap: 10px; height: 64px; padding: 0 16px; border-bottom: 1px solid var(--line); font-size: 13.5px; font-weight: 600; line-height: 1.2; letter-spacing: -.01em; }
+  .platform header img { width: 30px; }
+  .row { display: flex; align-items: center; height: 46px; padding: 0 16px; font-size: 13.5px; }
+  .row b { margin-left: auto; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .row svg { width: 16px; margin-left: 8px; }
+  .platform footer { padding: 12px 16px 14px; border-top: 1px solid var(--line); font-size: 12px; color: var(--muted); }
+  .products { position: absolute; left: 752px; top: 236px; width: 200px; display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .product { height: 116px; padding: 9px; border: 1px solid var(--line); border-radius: 12px; background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.04), 0 12px 24px -14px rgba(0,0,0,.16); font-size: 12.5px; font-weight: 500; text-align: center; }
+  .product svg { display: block; width: 100%; height: 74px; margin-bottom: 5px; }
+  .more { grid-column: 1 / -1; margin: 2px 0 0; text-align: center; font-size: 13px; color: var(--muted); }
+  .key { position: absolute; left: 24px; width: 400px; top: 634px; margin: 0; text-align: center; font-size: 12.5px; line-height: 1.5; color: var(--muted); }
+  .ramp { display: inline-block; width: 64px; height: 7px; border-radius: 4px; margin: 0 5px; background: linear-gradient(90deg, #1f6299, #4fa9e6 55%, #f2f9ff); box-shadow: 0 0 0 1px var(--line); vertical-align: 1px; }
+  @media (max-width: 700px) {
+    .bar .name, .bar .ws { display: none; }
+    .hero { height: auto; overflow: hidden; } .copy { position: static; transform: none; width: auto; padding: 44px 20px 0; } h1 { font-size: 46px; } .sub { font-size: 16px; margin-top: 18px; } .cta { margin-top: 22px; }
+    .stage { position: relative; left: 0; width: 375px; height: 1150px; }
+    .platform { left: 62px; top: 424px; width: 250px; } .products { left: 20px; top: 806px; width: 335px; grid-template-columns: repeat(3, 1fr); }
+    .key { top: 1088px; width: 335px; left: 20px; font-size: 12px; }
+  }
+</style>
+</head>
+<body>
+<header class="bar"><img src="../frontend/public/brand/world-bank-globe.png" alt=""><span class="name">Development Data Workbench</span><span class="right"><span class="ws">Workspace</span><span class="avatar">DA</span></span></header>
+<section class="hero">
+  <div class="copy">
+    <h1>The platform behind every <em>development product</em></h1>
+    <p class="sub">It gathers the data, checks every number against its source, and creates what you need: reports, slide decks, dashboards or a single widget.</p>
+    <a class="cta" href="#">Open workspace</a>
+  </div>
+  <div class="stage" role="img" aria-label="Numbers from five countries on a globe flow into the Development Data Workbench, which checks each against its source, and come out as a report, a slide deck, a dashboard, a widget, a template, a structure and more.">
+    <canvas></canvas><svg class="lines"></svg>
+    <p class="key">Share of people with electricity, 2024<br>few <span class="ramp"></span> all · Source: World Bank</p>
+    <div class="platform"><header><img src="../frontend/public/brand/world-bank-globe.png" alt="">Development Data Workbench</header>
+      <div class="row">Mali<b>49.5%</b><t></t></div>
+      <div class="row">Bangladesh<b>99.5%</b><t></t></div>
+      <div class="row">Nigeria<b>62.5%</b><t></t></div>
+      <div class="row">Ethiopia<b>56.6%</b><t></t></div>
+      <div class="row">Tanzania<b>52.4%</b><t></t></div>
+      <footer>Checked against the source</footer></div>
+    <div class="products"></div>
+  </div>
+</section>
+<script src="hero-lights/dots.js"></script>
+<script>
+// All figures: World Bank, EG.ELC.ACCS.ZS, read from api.worldbank.org on 2026-12-15.
+document.querySelectorAll("t").forEach((t) => { t.outerHTML = `<svg viewBox="0 0 16 11"><path d="M1 6l3.2 3.6L10.6 1.6M6.6 8.2L8 9.6 14.6 1.6" fill="none" stroke="#0071bc" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`; });
+// The products, drawn small. Charts use the Bangladesh series, 1991 to 2024; the dashboard bars are the five countries.
+const V = [14.3,9.9,12.7,17.8,18.3,21.1,22.4,26.7,29.5,32,35,37.8,40.5,40.6,44.2,50.5,46.5,54.3,57.1,55.3,59.6,65.5,61.5,62.4,74,75.9,88,86.9,92.2,96.2,99,99.4,99.5,99.5];
+const B = "#0071bc", G = "#e6e6e6", T = "#dcecf7";
+const box = (x, y, w, h, f, r = 2, o = "") => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="${f}" ${o}/>`;
+const chart = (x, y, w, h) => { const p = V.map((n, i) => `${(x + i / 33 * w).toFixed(1)},${(y + h - n / 100 * h).toFixed(1)}`).join(" "); return `<polygon points="${x},${y + h} ${p} ${x + w},${y + h}" fill="${T}"/><polyline points="${p}" fill="none" stroke="${B}" stroke-width="1.6" stroke-linejoin="round"/>`; };
+const num = (x, y, s) => `<text x="${x}" y="${y}" font-size="${s}" font-weight="600" letter-spacing="-.5" fill="#171717">99.5%</text>`;
+const edge = `stroke="${G}"`, dash = `stroke="#8fc3e6" stroke-dasharray="3 2.5"`;
+const P = [
+  ["Report", box(19, 2, 48, 70, "#fff", 3, edge) + box(25, 9, 26, 4, "#171717") + box(25, 17, 36, 2.5, G) + box(25, 22, 30, 2.5, G) + chart(25, 29, 36, 20) + box(25, 55, 36, 2.5, G) + box(25, 60, 36, 2.5, G) + box(25, 65, 20, 2.5, G)],
+  ["Slide deck", box(9, 8, 74, 46, "#fff", 3, edge) + box(5, 14, 74, 46, "#fff", 3, edge) + num(11, 31, 13) + chart(5, 36, 74, 24)],
+  ["Dashboard", box(3, 6, 25, 18, "#fff", 3, edge) + box(31, 6, 25, 18, "#fff", 3, edge) + box(59, 6, 25, 18, "#fff", 3, edge) + [0, 1, 2].map((i) => box(7 + i * 28, 11, 12, 4, "#171717", 1) + box(7 + i * 28, 18, 16, 2, G, 1)).join("") + box(3, 28, 81, 40, "#fff", 3, edge) + [49.5, 99.5, 62.5, 56.6, 52.4].map((v, i) => box(10 + i * 14.5, 64 - v * .32, 9, v * .32, B, 1.5)).join("")],
+  ["Widget", box(13, 8, 60, 58, "#fff", 8, edge) + num(20, 28, 15) + chart(20, 36, 46, 22)],
+  ["Template", box(19, 2, 48, 70, "#fff", 3, edge) + box(25, 8, 36, 9, "#f3f9fd", 2, dash) + box(25, 21, 36, 22, "#f3f9fd", 2, dash) + box(25, 47, 16, 19, "#f3f9fd", 2, dash) + box(45, 47, 16, 19, "#f3f9fd", 2, dash)],
+  ["Structure", `<path d="M16 14V61M16 25H25M16 37H25M16 61H25M30 43V49H38" fill="none" stroke="#c9c9c9"/>` + box(10, 7, 40, 9, B, 2.5) + box(25, 21, 46, 8, T, 2.5) + box(25, 33, 38, 8, T, 2.5) + box(38, 45, 34, 8, "#efefef", 2.5) + box(25, 57, 46, 8, T, 2.5)],
+];
+document.querySelector(".products").innerHTML = P.map(([n, d]) => `<div class="product"><svg viewBox="0 0 86 74">${d}</svg>${n}</div>`).join("") + `<p class="more">and many more</p>`;
+const phone = innerWidth <= 700, stage = document.querySelector(".stage"), W = stage.clientWidth, H = stage.clientHeight;
+const C = phone ? { x: 188, y: 190, r: 140 } : { x: 224, y: 422, r: 186 };
+const VIEW = { lon: 52, lat: 12 }, rad = Math.PI / 180;
+function at(lon, lat) {
+  const l = (lon - VIEW.lon) * rad, p = lat * rad, q = VIEW.lat * rad;
+  return { x: C.x + C.r * Math.cos(p) * Math.sin(l), y: C.y - C.r * (Math.cos(q) * Math.sin(p) - Math.sin(q) * Math.cos(p) * Math.cos(l)), z: Math.sin(q) * Math.sin(p) + Math.cos(q) * Math.cos(p) * Math.cos(l) };
+}
+const cv = document.querySelector("canvas"), k = 2; cv.width = W * k; cv.height = H * k; const g = cv.getContext("2d"); g.scale(k, k);
+const disc = (x, y, r, f) => { g.fillStyle = f; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); };
+let a = g.createRadialGradient(C.x, C.y, C.r * .96, C.x, C.y, C.r * 1.2); a.addColorStop(0, "rgba(0,113,188,.22)"); a.addColorStop(.35, "rgba(0,113,188,.07)"); a.addColorStop(1, "rgba(0,113,188,0)"); disc(C.x, C.y, C.r * 1.2, a);
+a = g.createRadialGradient(C.x - C.r * .35, C.y - C.r * .45, C.r * .1, C.x, C.y, C.r); a.addColorStop(0, "#0a5a9c"); a.addColorStop(.6, "#063f74"); a.addColorStop(1, "#032748"); disc(C.x, C.y, C.r, a);
+// One blue: dark where few people have electricity, light where all do.
+const mix = (p, q, t) => p.map((c, i) => Math.round(c + (q[i] - c) * t));
+const colour = (v) => v < 55 ? mix([31, 98, 153], [79, 169, 230], v / 55) : mix([79, 169, 230], [242, 249, 255], (v - 55) / 45);
+for (const [lon, lat, v] of DOTS) {
+  const p = at(lon, lat); if (p.z < .03) continue;
+  const c = v === null ? [52, 70, 90] : colour(v), edge = Math.min(1, .3 + p.z * 1.1), s = C.r / 292;
+  if (v !== null && v > 60) disc(p.x, p.y, 3.4 * s, `rgba(${c},${.13 * edge * (v - 60) / 40})`);
+  disc(p.x, p.y, (1.05 + (v ?? 0) / 100 * .55) * s * (.55 + .45 * p.z), `rgba(${c},${edge})`);
+}
+g.strokeStyle = "rgba(150,210,245,.55)"; g.lineWidth = 1.2; g.beginPath(); g.arc(C.x, C.y, C.r, 0, 7); g.stroke();
+
+// From each country to its own row in the platform, then out to the products. The short
+// bright marks are the numbers on their way.
+const R = stage.getBoundingClientRect(), rel = (el) => { const b = el.getBoundingClientRect(); return { l: b.left - R.left, r: b.right - R.left, t: b.top - R.top, b: b.bottom - R.top, x: (b.left + b.right) / 2 - R.left, y: (b.top + b.bottom) / 2 - R.top }; };
+const pins = [[-3, 17], [90, 24], [8, 9], [40, 9], [35, -6]].map((p) => at(...p)), rowsAt = [...document.querySelectorAll(".row")].map(rel), plat = rel(document.querySelector(".platform")), items = [...document.querySelectorAll(".product")].map(rel);
+const path = (d, c) => `<path d="${d}" fill="none" stroke="${c}" stroke-width="1.5"/><path d="${d}" fill="none" stroke="#0071bc" stroke-width="2.5" stroke-linecap="round" pathLength="100" stroke-dasharray="7 26" stroke-dashoffset="-14"/>`;
+const flow = (a, b, v) => v ? `M${a.x} ${a.y}C${a.x} ${(a.y + b.y) / 2 + 20} ${b.x} ${(a.y + b.y) / 2} ${b.x} ${b.y}` : `M${a.x} ${a.y}C${a.x + (b.x - a.x) * .55} ${a.y} ${b.x - (b.x - a.x) * .4} ${b.y} ${b.x} ${b.y}`;
+const rim = `<defs><clipPath id="in"><circle cx="${C.x}" cy="${C.y}" r="${C.r}"/></clipPath></defs>`;
+const port = (p) => pins.map((q) => q.x).sort((m, n) => m - n).indexOf(p.x); // on a phone, left to right so no lines cross
+const ins = pins.map((p, i) => flow(p, phone ? { x: plat.l + 45 + port(p) * 40, y: plat.t } : { x: plat.l, y: rowsAt[i].y }, phone));
+const outs = phone ? [0, 1, 2].map((i) => flow({ x: plat.x, y: plat.b }, { x: items[i].x, y: items[i].t }, true)) : [0, 2, 4].map((i) => flow({ x: plat.r, y: plat.y }, { x: items[i].l, y: items[i].y }));
+document.querySelector(".lines").innerHTML = rim + [...ins, ...outs].map((d) => path(d, "#8cc6ec")).join("")
+  + `<g clip-path="url(#in)">${ins.map((d) => `<path d="${d}" fill="none" stroke="#bfe3fa" stroke-width="1.6"/>`).join("")}</g>`
+  + pins.map((p) => `<circle cx="${p.x}" cy="${p.y}" r="8" fill="rgba(191,227,250,.3)"/><circle cx="${p.x}" cy="${p.y}" r="3.6" fill="#fff" stroke="#0071bc" stroke-width="1.8"/>`).join("");
+</script>
+</body>
+</html>

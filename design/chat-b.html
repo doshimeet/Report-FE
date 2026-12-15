@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chat page in the style of hero option B</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  /* Hero option B's language: one calm background, a large light headline with tight spacing,
+     a muted line, quiet outline pills, thin borders, near-black for the one main action. */
+  :root { --bg: #f4f9fd; --ink: #0b1f33; --muted: #5b6b7c; --line: #dde6ee; --brand: #0071bc; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #e9eef3; font-family: "IBM Plex Sans", system-ui, sans-serif; color: var(--ink); }
+  .label { max-width: 1280px; margin: 0 auto; padding: 40px 24px 12px; font-size: 13px; color: var(--muted); }
+  .label b { color: var(--ink); font-weight: 600; }
+  .frame { max-width: 1280px; height: 760px; margin: 0 auto 24px; background: var(--bg); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; display: flex; flex-direction: column; }
+
+  .bar { flex: none; display: flex; align-items: center; gap: 14px; height: 56px; padding: 0 20px; background: #fff; border-bottom: 1px solid var(--line); font-weight: 600; font-size: 15px; }
+  .bar .menu { display: flex; align-items: center; gap: 6px; height: 32px; padding: 0 10px; border: 1px solid var(--line); border-radius: 8px; font-size: 13px; font-weight: 500; }
+  .bar .logo { width: 26px; height: 26px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #4aa3df, #004370); }
+  .bar .right { margin-left: auto; display: flex; align-items: center; gap: 14px; }
+  .avatar { width: 30px; height: 30px; border-radius: 50%; border: 1px solid var(--line); display: grid; place-items: center; font-size: 12px; font-weight: 600; background: #fff; }
+
+  .body { flex: 1; display: flex; min-height: 0; }
+  /* The chat's rail, as today, in thin lines. */
+  .rail { flex: none; width: 64px; border-right: 1px solid var(--line); background: #fff; display: flex; flex-direction: column; align-items: center; gap: 18px; padding-top: 18px; font-size: 10px; color: var(--muted); }
+  .rail div { display: grid; justify-items: center; gap: 4px; }
+  .rail i { width: 18px; height: 18px; border: 1.5px solid var(--muted); border-radius: 5px; display: block; }
+
+  .main { flex: 1; position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 0 24px 6vh; text-align: center; }
+  .exit { position: absolute; top: 16px; right: 16px; height: 30px; padding: 0 12px; border: 1px solid var(--line); border-radius: 999px; background: #fff; font-size: 12px; display: grid; place-items: center; color: var(--ink); }
+
+  .globe { width: 150px; height: 150px; margin-bottom: 28px; background: url(hero-static/globe.jpg) 50% 51.5% / 196% no-repeat; -webkit-mask-image: radial-gradient(circle at 50% 50%, #000 66%, transparent 71%); mask-image: radial-gradient(circle at 50% 50%, #000 66%, transparent 71%); filter: drop-shadow(0 18px 24px rgba(0,67,112,.18)); }
+  h1 { margin: 0; font-weight: 400; font-size: 56px; letter-spacing: -0.055em; line-height: 1.02; max-width: 820px; }
+  .sub { margin: 18px 0 0; max-width: 600px; color: var(--muted); font-size: 17px; line-height: 1.5; letter-spacing: -0.01em; }
+
+  .composer { width: 100%; max-width: 720px; margin-top: 36px; background: #fff; border: 1px solid var(--line); border-radius: 16px; padding: 16px 16px 12px 20px; text-align: left; box-shadow: 0 1px 2px rgba(11,31,51,.04), 0 16px 40px -24px rgba(11,31,51,.18); }
+  .composer .ph { color: #8695a4; font-size: 16px; height: 52px; }
+  .composer .row { display: flex; align-items: center; justify-content: space-between; }
+  .composer .hint { font-size: 12px; color: #8695a4; }
+  .send { height: 34px; padding: 0 16px; border-radius: 999px; background: var(--ink); color: #fff; font-size: 13px; font-weight: 500; display: grid; place-items: center; }
+
+  .prompts { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 18px; }
+  .prompts span { height: 34px; padding: 0 14px; border: 1px solid var(--line); border-radius: 999px; background: transparent; font-size: 14px; color: var(--ink); display: grid; place-items: center; }
+
+  .foot { margin-top: 22px; font-size: 12px; color: #8695a4; }
+  .foot b { font-weight: 500; color: var(--muted); }
+</style>
+</head>
+<body>
+
+<p class="label"><b>Chat 1 · Text only.</b> Option B's headline and line, the message box straight under them, the starting points as quiet pills below it.</p>
+<div class="frame">
+  <div class="bar"><span class="menu">☰ Menu</span><span class="logo"></span>Development Data Workbench<span class="right"><span class="avatar">DA</span></span></div>
+  <div class="body">
+    <div class="rail"><div><i></i>New chat</div><div><i></i>Search</div><div><i></i>Chats</div><div><i></i>Sources</div></div>
+    <div class="main">
+      <span class="exit">Exit full screen</span>
+      <h1>Which data would you like to explore?</h1>
+      <p class="sub">Describe the data you require. The assistant asks for the economies, indicators and years, then answers with data and visuals you can add to your report.</p>
+      <div class="composer">
+        <div class="ph">Describe the data you require</div>
+        <div class="row"><span class="hint">Enter sends, Shift+Enter adds a line</span><span class="send">Send</span></div>
+      </div>
+      <div class="prompts"><span>Prepare a country profile</span><span>Explore a topic</span><span>Compare economies</span></div>
+      <p class="foot">Replies use <b>Data360</b> data. Chats are saved to your account.</p>
+    </div>
+  </div>
+</div>
+
+<p class="label"><b>Chat 2 · With the globe.</b> The same, with the landing page's globe as a small still image above the headline, so the chat and the start page read as one product.</p>
+<div class="frame">
+  <div class="bar"><span class="menu">☰ Menu</span><span class="logo"></span>Development Data Workbench<span class="right"><span class="avatar">DA</span></span></div>
+  <div class="body">
+    <div class="rail"><div><i></i>New chat</div><div><i></i>Search</div><div><i></i>Chats</div><div><i></i>Sources</div></div>
+    <div class="main">
+      <span class="exit">Exit full screen</span>
+      <div class="globe" role="img" aria-label=""></div>
+      <h1>Which data would you like to explore?</h1>
+      <p class="sub">Describe the data you require. The assistant asks for the economies, indicators and years, then answers with data and visuals you can add to your report.</p>
+      <div class="composer">
+        <div class="ph">Describe the data you require</div>
+        <div class="row"><span class="hint">Enter sends, Shift+Enter adds a line</span><span class="send">Send</span></div>
+      </div>
+      <div class="prompts"><span>Prepare a country profile</span><span>Explore a topic</span><span>Compare economies</span></div>
+      <p class="foot">Replies use <b>Data360</b> data. Chats are saved to your account.</p>
+    </div>
+  </div>
+</div>
+
+</body>
+</html>

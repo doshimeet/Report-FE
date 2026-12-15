@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hero: Workbench C in 3D (add ?v=soft or chip)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root { --ink: #171717; --muted: #666; --line: #eaeaea; --brand: #0071bc; --bg: #fafafa; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font-family: "Geist", system-ui, sans-serif; overflow-x: hidden; }
+  .bar { display: flex; align-items: center; gap: 12px; height: 56px; padding: 0 24px; background: #fff; border-bottom: 1px solid var(--line); font-weight: 600; font-size: 16px; }
+  .bar img { width: 34px; height: 34px; border: 1px solid var(--line); border-radius: 8px; padding: 2px; }
+  .bar .right { margin-left: auto; display: flex; align-items: center; gap: 20px; font-size: 14px; font-weight: 500; }
+  .avatar { width: 34px; height: 34px; border-radius: 50%; border: 1px solid var(--line); background: #fff; display: grid; place-items: center; font-size: 12px; font-weight: 600; }
+  .hero { position: relative; display: grid; grid-template-columns: 1fr 1fr; max-width: 1440px; height: 844px; margin: 0 auto; }
+  .copy { align-self: center; padding: 0 40px 24px 72px; }
+  h1 { max-width: 540px; margin: 0; font-weight: 400; font-size: 76px; line-height: 1; letter-spacing: -.06em; }
+  h1 em { display: block; font-style: normal; }
+  .sub { max-width: 470px; margin: 28px 0 0; font-size: 19px; line-height: 1.5; color: var(--muted); }
+  .cta { display: inline-flex; align-items: center; height: 46px; margin-top: 30px; padding: 0 24px; border-radius: 999px; background: var(--ink); color: #fff; font-size: 15px; font-weight: 500; text-decoration: none; }
+  .stage { position: relative; height: 844px; }
+  .stage > canvas, .stage > svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .source { position: absolute; left: 50%; top: 214px; transform: translateX(-50%); display: flex; align-items: center; gap: 10px; height: 42px; padding: 0 18px 0 14px; border: 1px solid var(--line); border-radius: 10px; background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.04), 0 10px 20px -12px rgba(0,0,0,.16); font-size: 15px; font-weight: 600; letter-spacing: -.01em; white-space: nowrap; }
+  .source svg { width: 22px; flex: none; }
+  .key { position: absolute; left: 474px; top: 78px; margin: 0; font-size: 12px; line-height: 1.5; color: var(--muted); }
+  .ramp { display: block; width: 96px; height: 6px; border-radius: 4px; margin: 5px 0; background: linear-gradient(90deg, #1f6299, #4fa9e6 55%, #f2f9ff); box-shadow: 0 0 0 1px var(--line); }
+  .product { position: absolute; left: 50%; top: 634px; width: 272px; height: 196px; margin-left: -136px; border: 1px solid var(--line); border-radius: 14px; background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.04), 0 20px 40px -16px rgba(0,60,110,.25); overflow: hidden; }
+  .kind { position: absolute; inset: 0; padding: 12px 16px; font-size: 13px; font-weight: 600; opacity: 0; animation: swap 13.2s infinite; }
+  .kind svg { display: block; width: 238px; height: 148px; margin-top: 7px; overflow: visible; }
+  @keyframes swap { 0% { opacity: 0; transform: translateY(12px); } 2.6%, 16.2% { opacity: 1; transform: none; } 18.4%, 100% { opacity: 0; transform: translateY(-12px); } }
+  .pulse { animation: run 2.2s linear infinite; } @keyframes run { from { stroke-dashoffset: 100; } to { stroke-dashoffset: 0; } }
+  .tick { animation: check 2.2s infinite; } @keyframes check { 0%, 8% { opacity: .18; } 22%, 88% { opacity: 1; } 100% { opacity: .18; } }
+  .lines .job { font-size: 13px; fill: var(--ink); font-weight: 500; } .lines .name { font-size: 15px; fill: var(--ink); font-weight: 600; letter-spacing: -.02em; }
+  /* Asked for less motion: one still picture, with the report showing. */
+  @media (prefers-reduced-motion: reduce) { .kind, .pulse, .tick { animation: none; } .kind:first-child { opacity: 1; } .pulse { stroke-dashoffset: 40; } }
+  @media (max-width: 700px) {
+    .bar .name, .bar .ws { display: none; }
+    .hero { display: block; height: auto; overflow: hidden; } .copy { padding: 44px 20px 0; } h1 { font-size: 46px; } .sub { font-size: 16px; margin-top: 18px; } .cta { margin-top: 22px; }
+    .stage { height: 920px; }
+    .key { left: 20px; right: 20px; top: 846px; text-align: center; } .ramp { margin: 5px auto; } .lines .name { display: none; }
+  }
+  .turn { animation: turn 66s linear infinite; } .turn.back { animation-direction: reverse; animation-duration: 39.6s; } @keyframes turn { to { transform: rotate(360deg); } }
+  .sweep { animation: turn 6.6s linear infinite; }
+  .glow { opacity: 0; animation: glow 6.6s infinite; } @keyframes glow { 0% { opacity: 0; } 8%, 28% { opacity: 1; } 40%, 100% { opacity: 0; } }
+  .drop { animation: drop 6.6s infinite; } @keyframes drop { 0%, 6% { opacity: 0; transform: translateY(-16px); } 14%, 94% { opacity: 1; transform: none; } 100% { opacity: 0; } }
+  .beat { animation: beat 2.2s ease-in-out infinite; } @keyframes beat { 0%, 100% { opacity: .55; } 50% { opacity: 1; } }
+  @media (prefers-reduced-motion: reduce) { .turn, .sweep, .glow, .drop, .beat { animation: none; } }
+  .stage > .bench { inset: auto; left: 50%; top: 262px; width: 700px; height: 372px; margin-left: -350px; }
+  .tags { z-index: 2; } .tags text { font-size: 12.5px; font-weight: 600; text-anchor: middle; }
+</style>
+</head>
+<body>
+<header class="bar"><img src="../frontend/public/brand/world-bank-globe.png" alt=""><span class="name">Development Data Workbench</span><span class="right"><span class="ws">Workspace</span><span class="avatar">DA</span></span></header>
+<section class="hero">
+  <div class="copy">
+    <h1>The platform behind every <em>development product</em></h1>
+    <p class="sub">It gathers the data, checks every number against its source, and creates what you need: reports, slide decks, dashboards or a single widget.</p>
+    <a class="cta" href="#">Open workspace</a>
+  </div>
+  <div class="stage" role="img" aria-label="Data from around the world goes from a data source through the Development Data Workbench, which gathers it, checks it and creates a product: a report, a slide deck, a dashboard, a widget, a template or a structure.">
+    <canvas></canvas><svg class="lines"></svg><canvas class="bench"></canvas><svg class="tags"></svg>
+    <p class="key">People with electricity, 2024<span class="ramp"></span>few to all · World Bank</p>
+    <div class="source"><svg viewBox="0 0 22 22" fill="none" stroke="#0071bc" stroke-width="1.4"><ellipse cx="11" cy="5" rx="7.5" ry="3"/><path d="M3.5 5v12c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3V5M3.5 11c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3"/></svg>Data source</div>
+    <div class="product"></div>
+  </div>
+</section>
+<script src="hero-lights/dots.js"></script>
+<script src="workbench-3d.js"></script>
+<script>
+// All figures: World Bank, EG.ELC.ACCS.ZS, read from api.worldbank.org on 2026-12-15.
+// Access to electricity, World Bank: Bangladesh 1991 to 2024, and five countries in 2024.
+const V = [14.3,9.9,12.7,17.8,18.3,21.1,22.4,26.7,29.5,32,35,37.8,40.5,40.6,44.2,50.5,46.5,54.3,57.1,55.3,59.6,65.5,61.5,62.4,74,75.9,88,86.9,92.2,96.2,99,99.4,99.5,99.5];
+const FIVE = [["Bangladesh", 99.5], ["Nigeria", 62.5], ["Ethiopia", 56.6], ["Tanzania", 52.4], ["Mali", 49.5]];
+const B = "#0071bc", K = "#171717", G = "#e8e8e8", T = "#e3f0f9", M = "#666";
+const box = (x, y, w, h, f, r = 3, o = "") => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="${f}" ${o}/>`;
+const txt = (x, y, s, size = 9, fill = M, w = 400) => `<text x="${x}" y="${y}" font-size="${size}" font-weight="${w}" fill="${fill}" letter-spacing="${size > 14 ? -.8 : 0}">${s}</text>`;
+const chart = (x, y, w, h) => { const p = V.map((n, i) => `${(x + i / 33 * w).toFixed(1)},${(y + h - n / 100 * h).toFixed(1)}`).join(" "); return `<polygon points="${x},${y + h} ${p} ${x + w},${y + h}" fill="${T}"/><polyline points="${p}" fill="none" stroke="${B}" stroke-width="1.8" stroke-linejoin="round"/>`; };
+const ticks = (x, y, k = 1, c = B) => `<path transform="translate(${x} ${y}) scale(${k})" d="M1 6l3.2 3.600L10.6 1.600M6.6 8.200L8 9.6 14.6 1.6" fill="none" stroke="${c}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>`;
+const edge = `stroke="${G}"`, dash = `stroke="#8fc3e6" stroke-dasharray="4 3"`;
+const KINDS = [
+  ["Report", box(63, 0, 112, 180, "#fff", 4, edge) + txt(74, 18, "Lighting up", 11, K, 600) + txt(74, 31, "Bangladesh", 11, K, 600) + box(74, 39, 90, 3, G) + box(74, 46, 72, 3, G) + chart(74, 56, 90, 40) + txt(74, 114, "99.5%", 13, K, 600) + ticks(117, 105, .8) + box(74, 122, 90, 3, G) + box(74, 129, 90, 3, G) + box(74, 136, 60, 3, G)],
+  ["Slide deck", box(30, 2, 200, 118, "#fff", 5, edge) + box(19, 10, 200, 118, "#fff", 5, edge) + box(8, 18, 200, 118, "#fff", 5, edge) + txt(22, 50, "99.5%", 25, K, 600) + ticks(98, 37, 1.1) + txt(22, 66, "of Bangladeshis have electricity", 9.5) + chart(8, 76, 200, 60)],
+  ["Dashboard", [["99.5%", "Bangladesh"], ["62.5%", "Nigeria"], ["56.6%", "Ethiopia"]].map(([n, c], i) => box(i * 80, 2, 76, 42, "#fff", 5, edge) + txt(i * 80 + 9, 21, n, 14, K, 600) + txt(i * 80 + 9, 35, c, 8.5)).join("") + box(0, 50, 236, 92, "#fff", 5, edge) + FIVE.map(([c, v], i) => txt(10, 66 + i * 16, c, 8.5) + box(66, 59 + i * 16, 158, 8, "#f0f0f0", 4) + box(66, 59 + i * 16, 158 * v / 100, 8, B, 4)).join("")],
+  ["Widget", box(43, 4, 152, 134, "#fff", 12, edge) + txt(58, 42, "99.5%", 27, K, 600) + ticks(139, 27, 1.2) + txt(58, 59, "of Bangladeshis have electricity", 8.5) + chart(58, 72, 122, 50)],
+  ["Template", box(63, 0, 112, 180, "#fff", 4, edge) + [[73, 10, 92, 18, "Title"], [73, 34, 92, 50, "Chart"], [73, 90, 43, 46, "Figure"], [122, 90, 43, 46, "Text"]].map(([x, y, w, h, n]) => box(x, y, w, h, "#f4f9fd", 3, dash) + `<text x="${x + w / 2}" y="${y + h / 2 + 3}" font-size="8.5" fill="${B}" text-anchor="middle">${n}</text>`).join("")],
+  ["Structure", `<path d="M30 24V126M30 48H48M30 74H48M30 126H48M62 84V100H80" fill="none" stroke="#cfcfcf"/>` + [[16, 6, 132, "Lighting up Bangladesh", B, "#fff"], [48, 38, 112, "Summary", T, K], [48, 64, 112, "Progress since 1991", T, K], [80, 90, 112, "Access by year", "#f2f2f2", K], [48, 116, 112, "Sources", T, K]].map(([x, y, w, n, f, c]) => box(x, y, w, 20, f, 5) + txt(x + 9, y + 13.5, n, 9, c, 500)).join("")],
+];
+document.querySelector(".product").innerHTML = KINDS.map(([n, d], i) => `<div class="kind" style="animation-delay:${(i * 2.2 - 13.2).toFixed(1)}s">${n}<svg viewBox="0 0 238 148">${d}</svg></div>`).join("");
+const phone = innerWidth <= 700, stage = document.querySelector(".stage"), W = stage.clientWidth, H = stage.clientHeight;
+const C = phone ? { x: W / 2, y: 146, r: 116 } : { x: W / 2, y: 104, r: 86 };
+const VIEW = { lon: 52, lat: 12 }, rad = Math.PI / 180;
+function at(lon, lat) {
+  const l = (lon - VIEW.lon) * rad, p = lat * rad, q = VIEW.lat * rad;
+  return { x: C.x + C.r * Math.cos(p) * Math.sin(l), y: C.y - C.r * (Math.cos(q) * Math.sin(p) - Math.sin(q) * Math.cos(p) * Math.cos(l)), z: Math.sin(q) * Math.sin(p) + Math.cos(q) * Math.cos(p) * Math.cos(l) };
+}
+const cv = document.querySelector("canvas"), k = 2; cv.width = W * k; cv.height = H * k; const g = cv.getContext("2d"); g.scale(k, k);
+const disc = (x, y, r, f) => { g.fillStyle = f; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); };
+let a = g.createRadialGradient(C.x, C.y, C.r * .96, C.x, C.y, C.r * 1.2); a.addColorStop(0, "rgba(0,113,188,.22)"); a.addColorStop(.35, "rgba(0,113,188,.07)"); a.addColorStop(1, "rgba(0,113,188,0)"); disc(C.x, C.y, C.r * 1.2, a);
+a = g.createRadialGradient(C.x - C.r * .35, C.y - C.r * .45, C.r * .1, C.x, C.y, C.r); a.addColorStop(0, "#0a5a9c"); a.addColorStop(.6, "#063f74"); a.addColorStop(1, "#032748"); disc(C.x, C.y, C.r, a);
+// One blue: dark where few people have electricity, light where all do.
+const mix = (p, q, t) => p.map((c, i) => Math.round(c + (q[i] - c) * t));
+const colour = (v) => v < 55 ? mix([31, 98, 153], [79, 169, 230], v / 55) : mix([79, 169, 230], [242, 249, 255], (v - 55) / 45);
+for (const [lon, lat, v] of DOTS) {
+  const p = at(lon, lat); if (p.z < .03) continue;
+  const c = v === null ? [52, 70, 90] : colour(v), edge = Math.min(1, .3 + p.z * 1.1), s = C.r / 292;
+  if (v !== null && v > 60) disc(p.x, p.y, 3.4 * s, `rgba(${c},${.13 * edge * (v - 60) / 40})`);
+  disc(p.x, p.y, (1.05 + (v ?? 0) / 100 * .55) * s * (.55 + .45 * p.z), `rgba(${c},${edge})`);
+}
+g.strokeStyle = "rgba(150,210,245,.55)"; g.lineWidth = 1.2; g.beginPath(); g.arc(C.x, C.y, C.r, 0, 7); g.stroke();
+
+// One line all the way down: globe, data source, Workbench, product.
+const X = W / 2, R = stage.getBoundingClientRect();
+const src = document.querySelector(".source");
+const line = (d, c = "#8cc6ec", p = B) => `<path d="${d}" fill="none" stroke="${c}" stroke-width="1.5"/><path class="pulse" d="${d}" fill="none" stroke="${p}" stroke-width="2.6" stroke-linecap="round" pathLength="100" stroke-dasharray="9 41"/>`;
+// Four drawings of the Workbench, all inside the same space: y 284 to 612, centred on X.
+const LOGO = "../frontend/public/brand/world-bank-globe.png", v = (new URLSearchParams(location.search).get("v") || "soft").toLowerCase();
+const iso = (y, inner) => `<g transform="matrix(1 .5 -1 .5 ${X} ${y})">${inner}</g>`;
+const slab = (y, S, deep, face, side, rim, inner, r = 16) => Array.from({ length: deep }, (_, i) => iso(y + deep - i, `<rect x="${-S / 2}" y="${-S / 2}" width="${S}" height="${S}" rx="${r}" fill="${side}"/>`)).join("") + iso(y, `<rect x="${-S / 2}" y="${-S / 2}" width="${S}" height="${S}" rx="${r}" fill="${face}" stroke="${rim}"/>${inner}`);
+const flatLogo = (d) => `<circle r="${d * .6}" fill="#fff"/><image href="${LOGO}" x="${-d / 2}" y="${-d / 2}" width="${d}" height="${d}" transform="rotate(-45)"/>`;
+const call = (x1, x2, y, n) => `<path d="M${x1} ${y}H${x2}" stroke="#c9c9c9"/><circle cx="${x1}" cy="${y}" r="2" fill="${B}"/><text class="job" x="${x2 + 8}" y="${y + 4.5}">${n}</text>`;
+const title = (x, y) => `<g text-anchor="end"><text class="name" x="${x}" y="${y}">Development</text><text class="name" x="${x}" y="${y + 18}">Data Workbench</text></g>`;
+const halo = (y, rx, ry) => `<ellipse cx="${X}" cy="${y}" rx="${rx}" ry="${ry}" fill="url(#halo)"/>`;
+const DRAW = {
+  // A: three panes of glass. Each lights up in turn as the data passes through it.
+  a() {
+    const S = 168, Y = [372, 440, 508], on = (i) => `<rect class="glow" style="animation-delay:${i * 2.2 - 6.6}s" x="${-S / 2}" y="${-S / 2}" width="${S}" height="${S}" rx="16" fill="rgba(62,178,245,.2)" stroke="#35b1f5" stroke-width="3"/>`;
+    const grid = [-56, -28, 0, 28, 56].map((n) => `<path d="M${n} -84V84M-84 ${n}H84" stroke="rgba(255,255,255,.16)"/>`).join("");
+    const cells = Array.from({ length: 16 }, (_, i) => { const x = -74 + i % 4 * 38, y = -74 + (i >> 2) * 38; return box(x, y, 34, 34, "rgba(255,255,255,.14)", 7, `stroke="rgba(255,255,255,.4)" stroke-width=".8"`) + `<g class="tick" style="animation-delay:${i * .07}s" transform="translate(${x + 17} ${y + 17}) rotate(-45) scale(1 1.8)">${ticks(-11, -8, 1.4, "#fff")}</g>`; }).join("");
+    const page = box(-72, -72, 144, 24, B, 5) + box(-72, -40, 84, 62, "#b7daf0", 5) + box(20, -40, 52, 62, "#d7eaf6", 5) + box(-72, 30, 66, 42, "#d7eaf6", 5) + box(2, 30, 70, 42, "#8cc4e8", 5);
+    const beams = (y) => [-84, 0, 84].map((x, i) => `<path class="beat" style="animation-delay:${i * .4}s" d="M${X + x} ${y + (i === 1 ? 84 : 42)}v${i === 1 ? 46 : 60}" stroke="#4fb5ee" stroke-width="2" stroke-dasharray="3 5"/>`).join("");
+    return { top: Y[0] - 78, bottom: Y[2] + 92, art: halo(452, 290, 190)
+      + slab(Y[2], S, 13, "rgba(255,255,255,.94)", "#bcd9ec", "#9ccbe8", page + on(2)) + beams(Y[1])
+      + slab(Y[1], S, 13, "rgba(20,132,204,.9)", "rgba(6,84,143,.95)", "#8fd0f5", cells + on(1)) + beams(Y[0])
+      + slab(Y[0], S, 13, "url(#lid)", "#04305a", "#5ab4ea", grid + flatLogo(88) + on(0))
+      + call(X + S + 8, X + S + 40, Y[0] + 6, "Gathers") + call(X + S + 8, X + S + 40, Y[1] + 6, "Checks") + call(X + S + 8, X + S + 40, Y[2] + 6, "Creates") + title(X - S - 22, Y[1]) };
+  },
+  // B: the product's own screen. A question on the left, the report building in the middle, its outline on the right.
+  b() {
+    const x = X - 300, y = 296, w = 600, h = 300, t = (a, b, n, z, f, g) => txt(x + a, y + b, n, z, f, g), D = "#9fc3de";
+    const bar = [0, 1, 2].map((i) => `<circle cx="${x + w - 20 - i * 13}" cy="${y + 20}" r="3.5" fill="rgba(255,255,255,.22)"/>`).join("");
+    const chat = box(x + 12, y + 50, 152, 44, "#0a7fce", 9) + t(22, 68, "How fast did Bangladesh", 10.5, "#fff") + t(22, 82, "get electricity?", 10.5, "#fff")
+      + [["Gathers", "34 yearly figures"], ["Checks", "34 of 34 match the source"], ["Creates", "a one-page report"]].map(([a, b], i) => `<g class="drop" style="animation-delay:${i * .9 - 6.6}s">${box(x + 12, y + 106 + i * 46, 152, 38, "rgba(255,255,255,.07)", 9, 'stroke="rgba(255,255,255,.12)"')}${t(22, 122 + i * 46, a, 10.5, "#fff", 600)}${t(22, 136 + i * 46, b, 9.5, D)}${ticks(x + 142, y + 114 + i * 46, .85, "#5cc0f5")}</g>`).join("")
+      + box(x + 12, y + 254, 152, 32, "rgba(255,255,255,.07)", 16, 'stroke="rgba(255,255,255,.16)"') + t(26, 274, "Ask for a change", 10, D);
+    const page = box(x + 178, y + 50, 276, 236, "#fff", 8) + t(196, 78, "Lighting up Bangladesh", 16, K, 600) + box(x + 196, y + 88, 180, 4, G) + box(x + 196, y + 97, 130, 4, G)
+      + `<g class="drop" style="animation-delay:-5.4s">${box(x + 196, y + 112, 150, 100, "#fff", 6, edge)}${t(206, 128, "People with electricity", 9.5, K, 600)}${chart(x + 206, y + 140, 130, 60)}</g>`
+      + `<g class="drop" style="animation-delay:-4.8s">${box(x + 354, y + 112, 84, 100, "#f1f8fd", 6, 'stroke="#b9dbf0"')}${t(364, 146, "99.5%", 20, K, 600)}${t(364, 162, "in 2024", 9.5)}${ticks(x + 364, y + 174, 1.2)}</g>`
+      + `<g class="drop" style="animation-delay:-4.2s">${[0, 1, 2, 3].map((i) => box(x + 196, y + 226 + i * 12, i === 3 ? 140 : 242, 4, G)).join("")}</g>`;
+    const list = t(470, 66, "Outline", 10.5, "#fff", 600) + ["Title", "Summary", "Chart", "Key figure", "Sources"].map((n, i) => box(x + 468, y + 78 + i * 30, 120, 24, i === 2 ? "rgba(62,162,228,.35)" : "rgba(255,255,255,.07)", 6) + t(478, 94 + i * 30, n, 10, i === 2 ? "#fff" : "#c9deed")).join("");
+    return { top: y, bottom: y + h, art: halo(y + 165, 350, 220) + `<g filter="url(#lift)">${box(x, y, w, h, "url(#night)", 16)}</g>` + box(x + .5, y + .5, w - 1, h - 1, "none", 16, 'stroke="rgba(120,200,250,.35)"')
+      + `<circle cx="${x + 25}" cy="${y + 21}" r="11" fill="#fff"/><image href="${LOGO}" x="${x + 16}" y="${y + 12}" width="18" height="18"/>` + t(44, 25.5, "Development Data Workbench", 13, "#fff", 600) + bar + chat + page + list };
+  },
+  // C: a processor on its board. Pulses run along the tracks into the chip and out again.
+  c() {
+    const S = 250, Y = 438, tr = (d) => `<path d="${d}" fill="none" stroke="rgba(130,205,250,.3)" stroke-width="1.6"/><path class="pulse" d="${d}" fill="none" stroke="#7fd3ff" stroke-width="2.4" stroke-linecap="round" pathLength="100" stroke-dasharray="10 40"/>`;
+    const tracks = [-40, -24, -8, 8, 24, 40].map((n, i) => { const o = n * 2.3, m = 62 + Math.abs(n) * .55; return [`M${o} -118V${-m - 22}L${n} ${-m}V-50`, `M-118 ${o}H${-m - 22}L${-m} ${n}H-50`, `M${n} 50V${m}L${o} ${m + 22}V118`, `M50 ${n}H${m}L${m + 22} ${o}H118`].map(tr).join(""); }).join("");
+    const pads = [-92, -55, -18, 18, 55, 92].map((n) => [[n, -118], [-118, n], [n, 118], [118, n]].map(([a, b]) => `<circle cx="${a}" cy="${b}" r="3" fill="#7fd3ff"/>`).join("")).join("");
+    const pins = Array.from({ length: 9 }, (_, i) => -44 + i * 11).map((n) => box(n - 2, -60, 4, 120, "#a9cfe8", 1) + box(-60, n - 2, 120, 4, "#a9cfe8", 1)).join("");
+    return { top: Y - 119, bottom: Y + 141, art: halo(Y + 30, 360, 210) + slab(Y, S, 16, "url(#night)", "#02182d", "#2b6fa3", tracks + pads, 20) + iso(Y - 2, pins)
+      + slab(Y - 22, 108, 20, "url(#lid)", "#04305a", "#8fd0f5", `<rect class="beat" x="-47" y="-47" width="94" height="94" rx="9" fill="none" stroke="#8fdcff" stroke-width="1.5"/>` + flatLogo(62), 13)
+      + call(X + 150, X + 214, Y - 62, "Gathers") + call(X + S + 6, X + S + 26, Y + 8, "Checks") + call(X + 150, X + 214, Y + 84, "Creates") + title(X - S + 62, Y + 106) };
+  },
+  // D: a dial. The outer ring is the 34 real figures, the next ring their ticks, the centre what they become.
+  d() {
+    const Y = 448, o = `style="transform-origin:${X}px ${Y}px"`, ring = (R0, n, f) => Array.from({ length: n }, (_, i) => `<g transform="rotate(${i * 360 / n} ${X} ${Y}) translate(${X} ${Y - R0})">${f(i)}</g>`).join("");
+    const arc = (R0, a, b) => { const q = (d) => `${X + R0 * Math.sin(d * rad)} ${Y - R0 * Math.cos(d * rad)}`; return `M${q(a)}A${R0} ${R0} 0 ${b - a > 180 ? 1 : 0} 1 ${q(b)}`; };
+    return { top: Y - 163, bottom: Y + 163, art: halo(Y, 290, 230) + `<circle cx="${X}" cy="${Y}" r="162" fill="#fff" stroke="#cfe3f1"/><circle cx="${X}" cy="${Y}" r="128" fill="#f1f8fd" stroke="#cfe3f1"/><circle cx="${X}" cy="${Y}" r="96" fill="#fff" stroke="#cfe3f1"/>`
+      + `<g class="turn" ${o}>${ring(140, 34, (i) => `<text text-anchor="middle" style="font-size:10.500px;font-weight:500;fill:#33536d">${V[i].toFixed(1)}</text>`)}</g>`
+      + `<g class="turn back" ${o}>${ring(112, 20, () => ticks(-8, -5, 1))}</g>`
+      + `<g class="sweep" ${o}><path d="${arc(162, 0, 70)}" fill="none" stroke="${B}" stroke-width="3" stroke-linecap="round"/><path d="${arc(128, 120, 220)}" fill="none" stroke="#3ea2e4" stroke-width="2.5" stroke-linecap="round"/></g>`
+      + `<circle cx="${X}" cy="${Y}" r="82" fill="url(#lid)"/><circle class="beat" cx="${X}" cy="${Y}" r="74" fill="none" stroke="#8fdcff" stroke-width="1.5"/><circle cx="${X}" cy="${Y}" r="50" fill="#fff"/><image href="${LOGO}" x="${X - 40}" y="${Y - 40}" width="80" height="80"/>`
+      + call(X + 132, X + 200, Y - 76, "Gathers") + call(X + 112, X + 200, Y, "Checks") + call(X + 58, X + 200, Y + 58, "Creates") + title(X - 186, Y - 2) };
+  },
+};
+DRAW.soft = DRAW.chip = () => ({ top: 322, bottom: 602, art: halo(458, 340, 215) + title(X - 182, 566) });
+const bench = DRAW[v](), cardTop = document.querySelector(".product").offsetTop;
+document.querySelector(".lines").innerHTML = `<defs><radialGradient id="halo"><stop offset="0" stop-color="#0071bc" stop-opacity=".26"/><stop offset="1" stop-color="#0071bc" stop-opacity="0"/></radialGradient><linearGradient id="lid" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0a86d8"/><stop offset="1" stop-color="#064a82"/></linearGradient><linearGradient id="night" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0b3f6e"/><stop offset="1" stop-color="#041d36"/></linearGradient><filter id="lift" x="-20%" y="-20%" width="140%" height="160%"><feDropShadow dx="0" dy="22" stdDeviation="20" flood-color="#04305a" flood-opacity=".35"/></filter></defs>`
+  + line(`M${X} ${C.y + C.r}V${src.offsetTop}`) + line(`M${X} ${bench.bottom - 6}V${cardTop}`) + bench.art + line(`M${X} ${src.offsetTop + src.offsetHeight}V${bench.top}`);
+
+window.ready = document.fonts.load("600 150px Geist").then(async () => {
+  const cv3 = document.querySelector(".bench"), wb = await Workbench3D(cv3, v), ox = cv3.offsetLeft, oy = cv3.offsetTop;
+  const tag = (n, r, f) => { const p = wb.on(r, f); return `<text x="${p.x + ox}" y="${p.y + oy + 4}" fill="${v === "chip" ? "#d7efff" : "#171717"}">${n}</text>`; };
+  document.querySelector(".tags").innerHTML = tag("Gathers", -3.25, 1.62) + tag("Checks", 3.25, 1.62) + tag("Creates", 0, 4.82);
+  window.seek3d = (t) => wb.draw(t / 1000); seek3d(0);
+  if (!matchMedia("(prefers-reduced-motion: reduce)").matches && !location.search.includes("hold")) { const go = (t) => { seek3d(t); requestAnimationFrame(go); }; requestAnimationFrame(go); }
+});
+</script>
+</body>
+</html>

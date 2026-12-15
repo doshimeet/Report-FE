@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Static hero options, in the style of vercel.com</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  /* The images are still frames of the current 3D scene; its background is #f4f9fd. */
+  :root { --bg: #f4f9fd; --ink: #0b1f33; --muted: #5b6b7c; --line: #dde6ee; --brand: #0071bc; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #e9eef3; font-family: "IBM Plex Sans", system-ui, sans-serif; color: var(--ink); }
+  .label { max-width: 1280px; margin: 0 auto; padding: 40px 24px 12px; font-size: 13px; color: var(--muted); }
+  .label b { color: var(--ink); font-weight: 600; }
+  .frame { max-width: 1280px; margin: 0 auto 24px; background: var(--bg); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+
+  /* A stand-in for the app bar, so each option is seen in place. */
+  .bar { display: flex; align-items: center; gap: 10px; height: 56px; padding: 0 24px; background: #fff; border-bottom: 1px solid var(--line); font-weight: 600; font-size: 15px; }
+  .bar .logo { width: 26px; height: 26px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #4aa3df, #004370); }
+  .bar .right { margin-left: auto; display: flex; gap: 18px; font-weight: 500; font-size: 14px; color: var(--muted); }
+
+  h1 { margin: 0; font-weight: 400; letter-spacing: -0.055em; line-height: 1; color: var(--ink); }
+  .sub { margin: 0; color: var(--muted); font-size: 18px; line-height: 1.5; letter-spacing: -0.01em; }
+  .points { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; font-size: 16px; color: var(--ink); }
+  .points li { white-space: nowrap; }
+
+  /* A: Vercel's own layout: headline left, one image in the middle, three short lines right. */
+  .a { display: grid; grid-template-columns: 1fr minmax(0, 520px) 1fr; align-items: center; gap: 24px; padding: 72px 48px 88px; min-height: 620px; }
+  .a h1 { font-size: 64px; }
+  .a img { width: 100%; display: block; -webkit-mask-image: radial-gradient(42% 58% at 50% 44%, #000 72%, transparent 100%); mask-image: radial-gradient(42% 58% at 50% 44%, #000 72%, transparent 100%); }
+  .a .points { justify-self: end; }
+
+  /* B: centred statement, the scene as one wide picture under it. */
+  .b { text-align: center; padding: 88px 24px 0; }
+  .b h1 { font-size: 68px; max-width: 900px; margin: 0 auto; }
+  .b .sub { max-width: 620px; margin: 20px auto 0; }
+  .b img { display: block; width: 100%; max-width: 1180px; margin: 8px auto 0; -webkit-mask-image: linear-gradient(to right, transparent, #000 12%, #000 88%, transparent), linear-gradient(to bottom, transparent, #000 10%, #000 70%, transparent); -webkit-mask-composite: source-in; mask-image: linear-gradient(to right, transparent, #000 12%, #000 88%, transparent), linear-gradient(to bottom, transparent, #000 10%, #000 70%, transparent); mask-composite: intersect; }
+
+  /* C: headline left on a fine grid, the scene in a thin framed panel, like Vercel's product shots. */
+  .c { padding: 80px 48px 64px; background-image: linear-gradient(var(--line) 1px, transparent 1px), linear-gradient(90deg, var(--line) 1px, transparent 1px); background-size: 64px 64px; background-position: -1px -1px; }
+  .c .head { display: flex; align-items: end; justify-content: space-between; gap: 48px; }
+  .c h1 { font-size: 64px; max-width: 640px; }
+  .c .sub { max-width: 360px; font-size: 16px; }
+  .c .panel { margin-top: 48px; border: 1px solid var(--line); border-radius: 12px; background: var(--bg); overflow: hidden; box-shadow: 0 1px 2px rgba(11,31,51,.04), 0 24px 48px -24px rgba(11,31,51,.12); }
+  .c .panel img { display: block; width: 100%; }
+
+  .strip { display: flex; justify-content: center; gap: 40px; padding: 22px 24px; border-top: 1px solid var(--line); font-size: 14px; color: var(--muted); }
+  .strip span::before { content: ""; display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--brand); margin-right: 8px; vertical-align: middle; }
+</style>
+</head>
+<body>
+
+<p class="label"><b>A · Split, like vercel.com today.</b> Headline on the left, the globe as one still image in the middle, three short lines on the right.</p>
+<div class="frame">
+  <div class="bar"><span class="logo"></span>Development Data Workbench<span class="right"><span>Workspace</span><span>DA</span></span></div>
+  <section class="a">
+    <h1>The platform behind every development product</h1>
+    <img src="hero-static/globe.jpg" alt="">
+    <ul class="points">
+      <li>Gathers the data</li>
+      <li>Checks every number</li>
+      <li>Makes reports, decks and widgets</li>
+    </ul>
+  </section>
+  <div class="strip"><span>Data360</span><span>Every number checked against its source</span><span>PDF, Word, PowerPoint, web</span></div>
+</div>
+
+<p class="label"><b>B · Centred statement.</b> Headline and one line, the whole scene as a single wide picture underneath.</p>
+<div class="frame">
+  <div class="bar"><span class="logo"></span>Development Data Workbench<span class="right"><span>Workspace</span><span>DA</span></span></div>
+  <section class="b">
+    <h1>The platform behind every development product</h1>
+    <p class="sub">It gathers the data, checks every number against its source, and creates what you need: reports, slide decks, dashboards or a single widget.</p>
+    <img src="hero-static/scene.jpg" alt="">
+  </section>
+</div>
+
+<p class="label"><b>C · Framed product shot.</b> Headline left on a fine grid, the scene in a thin-bordered panel, as Vercel shows its product.</p>
+<div class="frame">
+  <div class="bar"><span class="logo"></span>Development Data Workbench<span class="right"><span>Workspace</span><span>DA</span></span></div>
+  <section class="c">
+    <div class="head">
+      <h1>The platform behind every development product</h1>
+      <p class="sub">It gathers the data, checks every number against its source, and creates what you need: reports, slide decks, dashboards or a single widget.</p>
+    </div>
+    <div class="panel"><img src="hero-static/scene.jpg" alt=""></div>
+  </section>
+</div>
+
+</body>
+</html>

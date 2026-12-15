@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hero: one line of data, every product</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Serif:ital,wght@0,500;1,400&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root { --ink: #0b1f33; --muted: #56687a; --line: #dbe4ec; --brand: #0071bc; --bg: #fafcfe; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font-family: "IBM Plex Sans", system-ui, sans-serif; overflow-x: hidden; }
+  .bar { display: flex; align-items: center; gap: 12px; height: 56px; padding: 0 24px; background: #fff; border-bottom: 1px solid var(--line); font-weight: 600; font-size: 16px; }
+  .bar img { width: 34px; height: 34px; border: 1px solid var(--line); border-radius: 8px; padding: 2px; }
+  .bar .right { margin-left: auto; display: flex; align-items: center; gap: 20px; font-size: 14px; font-weight: 500; }
+  .avatar { width: 34px; height: 34px; border-radius: 50%; border: 1px solid #bcdcf0; background: #ecf6fc; display: grid; place-items: center; font-size: 12px; font-weight: 600; }
+  .hero { max-width: 1440px; margin: 0 auto; }
+  .copy { position: relative; z-index: 1; text-align: center; padding: 68px 24px 0; }
+  h1 { margin: 0; font-weight: 400; font-size: clamp(38px, 4.7vw, 68px); line-height: 1.02; letter-spacing: -.05em; }
+  h1 em { font-family: "IBM Plex Serif", serif; font-weight: 400; letter-spacing: -.045em; color: var(--brand); display: block; }
+  .sub { max-width: 590px; margin: 20px auto 0; font-size: 18px; line-height: 1.5; color: var(--muted); }
+  .cta { display: inline-flex; align-items: center; height: 44px; margin-top: 28px; padding: 0 22px; border-radius: 999px; background: var(--ink); color: #fff; font-size: 15px; font-weight: 500; text-decoration: none; }
+  svg { display: block; width: 100%; height: auto; margin-top: -74px; }
+  .phone { display: none; }
+  @media (max-width: 700px) {
+    .wide { display: none; } .phone { display: block; margin-top: 20px; }
+    .copy { padding-top: 48px; } .bar .name, .bar .ws { display: none; }
+    .sub { font-size: 16px; }
+  }
+</style>
+</head>
+<body>
+<header class="bar"><img src="../frontend/public/brand/world-bank-globe.png" alt=""><span class="name">Development Data Workbench</span><span class="right"><span class="ws">Workspace</span><span class="avatar">DA</span></span></header>
+<section class="hero">
+  <div class="copy">
+    <h1>The platform behind every <em>development product</em></h1>
+    <p class="sub">It gathers the data, checks every number against its source, and creates what you need: reports, slide decks, dashboards or a single widget.</p>
+    <a class="cta" href="#">Open workspace</a>
+  </div>
+  <svg class="wide" viewBox="0 0 1440 530" role="img" aria-label="One series of data, access to electricity in Bangladesh from 1991 to 2024, starts as numbers and runs as one line through a report, a slide, a dashboard and a widget."></svg>
+  <svg class="phone" viewBox="0 0 375 400" role="img" aria-label="Access to electricity in Bangladesh, as numbers that become the chart of a report."></svg>
+</section>
+<script>
+// Access to electricity (% of population), Bangladesh, 1991 to 2024. World Bank, EG.ELC.ACCS.ZS,
+// read from api.worldbank.org on 2026-12-15 (last updated 2026-11-11). Every figure drawn is from it.
+const V = [14.3,9.9,12.7,17.8,18.3,21.1,22.4,26.7,29.5,32,35,37.8,40.5,40.6,44.2,50.5,46.5,54.3,57.1,55.3,59.6,65.5,61.5,62.4,74,75.9,88,86.9,92.2,96.2,99,99.4,99.5,99.5];
+const INK = "#0b1f33", MUTED = "#56687a", LINE = "#dbe4ec", BRAND = "#0071bc", NAVY = "#06223d";
+const year = (i) => 1991 + i;
+let uid = 0;
+
+function scene({ step, x0, first, y }) {
+  const lift = `lift${uid++}`;
+  const x = (i) => x0 + (i - first) * step;
+  const pts = (a, b) => { const p = []; for (let i = a; i <= b; i++) p.push(`${x(i).toFixed(1)},${y(V[i]).toFixed(1)}`); return p.join(" "); };
+  const text = (tx, ty, s, o = {}) => `<text x="${tx}" y="${ty}" font-size="${o.size || 12}" fill="${o.fill || INK}" font-weight="${o.weight || 400}" text-anchor="${o.anchor || "start"}" letter-spacing="${o.ls || 0}" font-family="${o.font || "IBM Plex Sans"}, sans-serif">${s}</text>`;
+  // The app's own mark for a number checked against its source.
+  const tick = (tx, ty, c = BRAND) => `<path d="M${tx} ${ty}l3.4 3.6 7-8.2M${tx + 5.6} ${ty + 2}l1.6 1.6 7-8.2" fill="none" stroke="${c}" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>`;
+  const rule = (rx, ry, w, c = "#e3eaf0") => `<rect x="${rx}" y="${ry}" width="${w}" height="4" rx="2" fill="${c}"/>`;
+  // A product is a window on the same line: the line keeps its place, only its drawing changes.
+  const frame = (a, b, top, h, { name, link, fill = "#fff", stroke = LINE, r = 8, line, inside }) => {
+    const left = x(a) - 13, w = x(b) - x(a) + 26, id = `c${uid++}`;
+    return `<g><clipPath id="${id}"><rect x="${left}" y="${top}" width="${w}" height="${h}" rx="${r}"/></clipPath>
+      <rect x="${left}" y="${top}" width="${w}" height="${h}" rx="${r}" fill="${fill}" stroke="${stroke}" filter="url(#${lift})"/>
+      ${inside(left, top, w, h)}
+      <g clip-path="url(#${id})">${line(pts(link ? a : a - 1, Math.min(b + 1, V.length - 1)))}</g>
+      ${text(left + w / 2, top + h + 24, name, { anchor: "middle", size: 14, weight: 500, fill: MUTED })}</g>`;
+  };
+  const dots = (a, b, r, fill, stroke) => { let s = ""; for (let i = a; i <= b; i++) s += `<circle cx="${x(i)}" cy="${y(V[i])}" r="${r}" fill="${fill}" stroke="${stroke}" stroke-width="1.6"/>`; return s; };
+  const numbers = (a, b) => { let s = ""; for (let i = a; i <= b; i++) s += text(x(i), y(V[i]) + 4.5, V[i].toFixed(1), { font: "IBM Plex Mono", size: 13.5, anchor: "middle", fill: i === b ? BRAND : MUTED, weight: i === b ? 500 : 400 }); return s; };
+  const line = (p, c = BRAND, w = 2) => `<polyline points="${p}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linejoin="round" stroke-linecap="round"/>`;
+  const defs = `<defs><filter id="${lift}" x="-30%" y="-30%" width="160%" height="170%"><feDropShadow dx="0" dy="14" stdDeviation="14" flood-color="#0b3a5e" flood-opacity=".09"/></filter></defs>`;
+  return { x, y, pts, text, tick, rule, frame, dots, numbers, line, defs };
+}
+
+{ // Wide: 1991 to 2001 as numbers, then four products.
+  const s = scene({ step: 38.6, x0: 83, first: 0, y: (v) => 463 - 3.35 * v });
+  const { x, y, text, tick, rule, frame, dots, numbers, line } = s;
+  document.querySelector(".wide").innerHTML = s.defs
+    + line(s.pts(11, 33))
+    + numbers(0, 10)
+    + text(x(0) - 16, 480, "Access to electricity in Bangladesh, % of people, 1991 to 2024", { size: 13, fill: MUTED })
+    + text(x(0) - 16, 499, "Source: World Bank", { size: 13, fill: MUTED })
+    + frame(11, 16, 188, 300, { name: "Report", link: true, r: 4, line: (p) => line(p) + dots(11, 16, 3, "#fff", BRAND), inside: (l, t, w) =>
+        text(l + 18, t + 34, "Lighting up", { size: 18, weight: 500, font: "IBM Plex Serif", ls: -.3 }) + text(l + 18, t + 55, "Bangladesh", { size: 18, weight: 500, font: "IBM Plex Serif", ls: -.3 })
+        + rule(l + 18, t + 72, w - 36) + rule(l + 18, t + 82, w - 84)
+        + text(l + 18, t + 196, "46.5%", { size: 20, weight: 600, ls: -.5 }) + tick(l + 84, t + 189) + text(l + 18, t + 213, "in 2007", { size: 12, fill: MUTED })
+        + [232, 242, 252, 262].map((d, n) => rule(l + 18, t + d, n === 3 ? 96 : w - 36)).join("") })
+    + line(`${x(10) + 20},${y(V[10]) - 4.5} ${x(11) - 3},${y(V[11]) + 0.6}`)
+    + frame(17, 23, 158, 168, { name: "Slide deck", fill: NAVY, stroke: NAVY, r: 6, line: (p) => line(p, "#62c3f0", 4), inside: (l, t) =>
+        text(l + 20, t + 44, "62.4%", { size: 32, weight: 600, fill: "#fff", ls: -1.2 }) + tick(l + 116, t + 33, "#62c3f0") + text(l + 20, t + 64, "had electricity in 2014", { size: 12.5, fill: "#b9cfe0" }) })
+    + frame(24, 29, 46, 226, { name: "Dashboard", fill: "#eef4f9", r: 10, line: (p) => line(p, BRAND, 2.4), inside: (l, t, w) => {
+        const tw = (w - 30) / 2, box = (bx, by, bw, bh) => `<rect x="${bx}" y="${by}" width="${bw}" height="${bh}" rx="6" fill="#fff" stroke="${LINE}"/>`;
+        return box(l + 10, t + 10, tw, 56) + box(l + 20 + tw, t + 10, tw, 56) + box(l + 10, t + 76, w - 20, 140)
+          + text(l + 20, t + 36, "96.2%", { size: 18, weight: 600, ls: -.5 }) + tick(l + 77, t + 30) + text(l + 20, t + 54, "in 2020", { size: 11.5, fill: MUTED })
+          + text(l + 30 + tw, t + 36, "+22.2", { size: 18, weight: 600, ls: -.5 }) + tick(l + 84 + tw, t + 30) + text(l + 30 + tw, t + 54, "pts since 2015", { size: 11.5, fill: MUTED })
+          + [75, 85, 95].map((g) => `<path d="M${l + 20} ${y(g)}H${l + w - 20}" stroke="${LINE}"/>`).join("") + text(l + 22, t + 205, "2015", { size: 11, fill: MUTED }) + text(l + w - 22, t + 205, "2020", { size: 11, fill: MUTED, anchor: "end" }); } })
+    + frame(30, 33, 22, 134, { name: "Widget", r: 14, line: (p) => line(p, BRAND, 2.4) + `<circle cx="${x(33)}" cy="${y(V[33])}" r="4.5" fill="${BRAND}" stroke="#fff" stroke-width="2"/>`, inside: (l, t) =>
+        text(l + 16, t + 48, "99.5%", { size: 28, weight: 600, ls: -1 }) + tick(l + 101, t + 38) + text(l + 16, t + 68, "have electricity", { size: 12, fill: MUTED }) + text(l + 16, t + 83, "in 2024", { size: 12, fill: MUTED }) });
+}
+{ // Phone: the same idea in two steps, numbers to a report.
+  const s = scene({ step: 36, x0: 28, first: 24, y: (v) => 520 - 3.6 * v });
+  const { x, y, text, tick, rule, frame, dots, numbers, line } = s;
+  document.querySelector(".phone").innerHTML = s.defs + numbers(24, 27)
+    + frame(28, 33, 60, 270, { name: "Report", link: true, r: 4, line: (p) => line(p) + dots(28, 33, 3, "#fff", BRAND), inside: (l, t, w) =>
+        text(l + 18, t + 34, "Lighting up", { size: 18, weight: 500, font: "IBM Plex Serif", ls: -.3 }) + text(l + 18, t + 55, "Bangladesh", { size: 18, weight: 500, font: "IBM Plex Serif", ls: -.3 })
+        + text(l + 18, t + 180, "99.5%", { size: 22, weight: 600, ls: -.6 }) + tick(l + 91, t + 172) + text(l + 18, t + 198, "in 2024", { size: 12, fill: MUTED }) + [216, 226, 236].map((d, n) => rule(l + 18, t + d, n === 2 ? 90 : w - 36)).join("") })
+    + line(`${x(27) + 20},${y(V[27]) - 9} ${x(28) - 3},${y(V[28]) + 1.5}`)
+    + text(16, 378, "Access to electricity in Bangladesh, % of people, 2015 to 2024", { size: 11.5, fill: MUTED }) + text(16, 394, "Source: World Bank", { size: 11.5, fill: MUTED });
+}
+</script>
+</body>
+</html>
