@@ -15,6 +15,8 @@ import {
   Type,
   type LucideIcon,
   LayoutDashboard,
+  Image, Video, Music, Shapes, Star, Minus, MoveUpRight, PanelsTopLeft, ListOrdered,
+  UnfoldVertical, ListEnd, BookOpen, SlidersHorizontal, Link, PanelsRightBottom,
 } from "lucide-react";
 
 import {
@@ -53,6 +55,8 @@ import { CategoryDataEditor, ScatterDataEditor } from "@/atlas/features/widgets/
 import { API_TYPES } from "@/atlas/live/backend";
 import { LiveWidgetBody, LiveWidgetEditor } from "@/atlas/live/LiveWidget";
 import { messages } from "@/atlas/platform/messages";
+import { STUDIO_KINDS } from "@/atlas/domain/studio-widget";
+import { StudioWidgetBody, StudioWidgetEditor } from "@/atlas/features/widgets/studio-widget";
 
 export interface WidgetBodyProps {
   widget: WidgetModel;
@@ -88,6 +92,12 @@ export interface WidgetDefinition {
 }
 
 const API_ICONS = { narrative: Type, kpi: Hash, chart: ChartLine, table: Table };
+const STUDIO_ICONS = {
+  image: Image, video: Video, audio: Music, value: Hash, "manual-table": Table, "manual-chart": ChartColumn,
+  shape: Shapes, icon: Star, "line-rule": Minus, connector: MoveUpRight, container: PanelsTopLeft,
+  "page-break": UnfoldVertical, contents: ListOrdered, footnote: ListEnd, sources: BookOpen,
+  filter: SlidersHorizontal, link: Link, "view-switcher": PanelsRightBottom,
+};
 
 // A sample-data kind whose content is label and value rows (R-37: the data is labelled sample).
 function categoryEntry(
@@ -206,6 +216,19 @@ export const widgetRegistry: readonly WidgetDefinition[] = [
   categoryEntry("stats", LayoutDashboard, StatsWidgetBody, sampleStatsData),
   categoryEntry("datatable", Table, TableWidgetBody, sampleBarData),
   mapEntry(),
+  ...STUDIO_KINDS.map((kind): WidgetDefinition => ({
+    kind,
+    label: messages.kinds[kind].label,
+    icon: STUDIO_ICONS[kind],
+    defaultSize: ["container", "view-switcher", "page-break"].includes(kind) ? "full" : "half",
+    create: () => ({ title: messages.kinds[kind].defaultTitle, description: "", citation: "",
+      content: { kind, api: { id: "", type: "studio", title: "", state: "draft", width: "half", row_version: 0,
+        source_line: null, verified: null, failure: null, plan: null, content: { kind }, insight: null } },
+      isSample: false, hidden: false }),
+    Body: StudioWidgetBody,
+    Editor: StudioWidgetEditor,
+    apiText: true,
+  })),
   // The types of the API. One is added through the API and comes back filled, so create is only
   // the empty shape.
   ...API_TYPES.map(

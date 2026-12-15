@@ -6,12 +6,14 @@ import { create } from "zustand";
 
 import type { EvidenceRecord } from "@/atlas/domain/evidence";
 import type { RunStage } from "@/atlas/domain/generation";
-import type { RequestFields } from "@/atlas/domain/request";
+import { EMPTY_REQUEST, type RequestFields } from "@/atlas/domain/request";
 import { WIDGET_GAP, WIDGET_HEIGHT, type WidgetModel } from "@/atlas/domain/widget";
+import { studioOf } from "@/atlas/domain/studio-widget";
 import { EMPTY_TAGS, newAnatomy } from "@/atlas/domain/widget-anatomy";
 import { messages } from "@/atlas/platform/messages";
 import {
   ApiError,
+  addPage,
   addWidget as addToPage,
   createReport as storeReport,
   deleteWidget,
@@ -21,6 +23,7 @@ import {
   getClaim,
   getPersonas,
   getReport,
+  moveWidgetToSection,
   patchPageLayout,
   planReport,
   regenerateWidget,
@@ -41,7 +44,11 @@ import type {
   Mark,
   TextContent,
   WidgetDraftInput,
+  NewReportInput,
+  AddWidgetInput,
 } from "@/atlas/services";
+import { storeGuidedReport } from "@/atlas/services/guided";
+import { createBlankReport } from "@/atlas/services/reports";
 import { useDraftStore } from "@/atlas/state/draft-store";
 import { useEvidenceStore } from "@/atlas/state/evidence-store";
 import { useGenerationStore } from "@/atlas/state/generation-store";
@@ -54,8 +61,9 @@ import { textOf } from "./text";
 
 export { LIVE };
 const m = messages.live;
-export const API_TYPES: readonly ApiType[] = ["narrative", "kpi", "chart", "table"];
-export const isApiType = (kind: string): kind is ApiType => (API_TYPES as readonly string[]).includes(kind);
+type DataApiType = Exclude<ApiType, "studio">;
+export const API_TYPES: readonly DataApiType[] = ["narrative", "kpi", "chart", "table"];
+export const isApiType = (kind: string): kind is DataApiType => (API_TYPES as readonly string[]).includes(kind);
 
 // The report on the canvas is kept for the tab, so a reload of the page brings it back. Always inside
 // try/catch: where the browser blocks storage, it is not kept.
@@ -190,7 +198,7 @@ function toModel(api: ApiWidget, index: number, startsPage: boolean): WidgetMode
           )
         : "",
     citation: api.source_line ?? "",
-    content: { kind: api.type, api },
+    content: { kind: api.type === "studio" ? (api.content as import("@/atlas/domain/studio-widget").StudioContent).kind : api.type, api },
     isSample: false,
     hidden: api.state === "hidden",
     // No data yet: the editor shows it as a proposed widget.
@@ -239,12 +247,15 @@ function show(report: ApiReport, job?: ApiJob) {
   const off = (widget: ApiWidget) =>
     removed.has(widget.id) && (widget.state === "hidden" || (open && pending.has(widget.id)));
   let models = report.pages
-    .flatMap((page) =>
-      page.widgets.filter((widget) => !off(widget)).map((widget, index) => ({ widget, first: index === 0 }))
-    )
+    .flatMap((page, pageIndex) => {
+      const widgets = page.widgets.filter((widget) => !off(widget));
+      const parent = widgets.find((widget) => widget.type === "studio" &&
+        (widget.content as import("@/atlas/domain/studio-widget").StudioContent | null)?.kind === "container");
+      return widgets.map((widget) => ({ widget, first: pageIndex > 0 && widget.id === (parent ?? widgets[0])?.id }));
+    })
     .map(({ widget, first }, index) => {
       // The first widget on show of each page starts it.
-      const model = toModel(widget, index, first && index > 0);
+      const model = toModel(widget, index, first);
       const local = onCanvas.get(widget.id);
       if (!local || !again) return model;
       // What the API does not store stays as it is on the canvas: where a widget sits, and its own size.
@@ -264,7 +275,7 @@ function show(report: ApiReport, job?: ApiJob) {
         if (local.title !== old.title) kept.title = local.title;
         if (local.hidden !== (old.state === "hidden")) kept.hidden = local.hidden;
         kept.content = {
-          kind: widget.type,
+          kind: local.content.kind,
           api: {
             ...widget,
             content: same(mine.content, old.content) ? widget.content : mine.content,
@@ -317,8 +328,8 @@ const ongoing = (job: ApiJob | null) => job === null || job.status === "queued" 
  * the job moves, unless quiet. The API closes a stream after a while, and a job still going is then
  * followed on a new one. A stream that breaks is opened again three times, each after a longer wait.
  */
-function follow(jobId: string, quiet = false): Promise<void> {
-  const reportId = useLive.getState().report?.id;
+function follow(jobId: string, quiet = false, watchReport = true): Promise<void> {
+  const reportId = watchReport ? useLive.getState().report?.id : undefined;
   return new Promise((resolve, reject) => {
     let seen = "";
     let last: ApiJob | null = null;
@@ -488,6 +499,33 @@ export function createReport(fields: RequestFields): Promise<boolean> {
   });
 }
 
+/** Open a confirmed guided outline only after its plan job completes. */
+export function createGuidedReport(input: NewReportInput, fields: RequestFields, key: string): Promise<boolean> {
+  return attempt(async () => {
+    const { report_id, job_id } = await storeGuidedReport(input, key);
+    await follow(job_id, true, false);
+    const report = await getReport(report_id);
+    keep(report.id);
+    removed.clear();
+    pending.clear();
+    useRequestStore.setState({ created: true, fields });
+    show(report);
+    useViewStore.getState().setLayoutMode("multi");
+  });
+}
+
+export function openBlankReport(): Promise<boolean> {
+  return attempt(async () => {
+    const report = await inTurn(createBlankReport);
+    keep(report.id);
+    removed.clear();
+    pending.clear();
+    useRequestStore.setState({ created: true, fields: { ...EMPTY_REQUEST, request: report.title, reportTypeId: "from-scratch" } });
+    show(report);
+    useViewStore.getState().setLayoutMode("multi");
+  });
+}
+
 /** Brings back the report that was on the canvas before the page was loaded again. */
 export async function resume(): Promise<boolean> {
   const id = kept();
@@ -514,7 +552,7 @@ export async function resume(): Promise<boolean> {
         toneLength: `${intake.tone}, ${intake.length}`,
         economies: intake.economies.join(", "),
         indicators: intake.indicators.map((indicator) => names.get(indicator.id) ?? indicator.id).join("; "),
-        period: `${intake.period.from} to ${intake.period.to}`,
+        period: intake.economies.length ? `${intake.period.from} to ${intake.period.to}` : "",
         // The intake has no sources or external flag yet (not in the contract), so the choices
         // made in this browser are kept.
         sources: useRequestStore.getState().fields.sources ?? [],
@@ -586,22 +624,67 @@ export function rebuild(id: string): Promise<boolean> {
   });
 }
 
-export function addWidget(type: ApiType): Promise<boolean> {
+export type WidgetInsertTarget =
+  | { kind: "section"; id: string }
+  | { kind: "page"; afterId?: string; blank: boolean };
+
+export function addConfiguredWidget(input: AddWidgetInput, target?: WidgetInsertTarget): Promise<boolean> {
   return attempt(async () => {
-    const report = useLive.getState().report;
-    const page = report?.status === "draft" ? report.pages[report.pages.length - 1] : undefined;
-    if (!report || !page) throw new Refusal(m.addAfterGenerate);
-    // A report that names no indicator takes only a text written by hand.
-    const byHand = report.intake.indicators.length === 0;
-    if (byHand && type !== "narrative") throw new Refusal(m.textOnly);
     await settled();
-    // The report is read again in the same turn, so a layout save after it sends the new widget too.
     const made = await inTurn(async () => {
-      const added = await addToPage(page.id, { type, by_hand: byHand });
+      const report = useLive.getState().report;
+      if (!report || (report.status !== "draft" && report.status !== "outline")) throw new Refusal(m.addNeedsReport);
+      const byHand = input.by_hand ?? (input.type === "narrative" && !report.intake.indicators.length);
+      if (input.type !== "narrative" && input.type !== "studio" && !input.indicator && !report.intake.indicators.length) throw new Refusal(m.textOnly);
+
+      const sections = useDraftStore.getState().widgets.filter((widget) => !widget.hidden && studioOf(widget)?.kind === "container");
+      const lastPage = report.pages.at(-1);
+      const anchor = target?.kind === "section" ? target.id : target?.afterId;
+      const page = anchor ? report.pages.find((entry) => entry.widgets.some(({ id }) => id === anchor)) : lastPage;
+      const section = target?.kind === "section" ? sections.find(({ id }) => id === target.id)
+        : !target ? sections.findLast(({ id }) => page?.widgets.some((widget) => widget.id === id)) : undefined;
+      if (!page || (target?.kind === "section" && !section)) throw new Refusal(m.addTargetMissing);
+      const isSectionContent = !["container", "view-switcher", "page-break"].includes(input.studio?.kind ?? "");
+      const sectionId = isSectionContent ? section?.id : undefined;
+      let pageId = page.id;
+      if (target?.kind === "page" && target.blank && page.widgets.length > 0) {
+        pageId = (await addPage(report.id)).id;
+        await redraw(report.id);
+      }
+
+      const added = await addToPage(pageId, {
+        ...input, section_id: sectionId, after_widget_id: sectionId ? undefined : anchor,
+        by_hand: byHand, add_to_outline: true,
+      }).catch((error: unknown) => {
+        if (error instanceof ApiError && error.status === 422) {
+          const fields = error.problem?.errors;
+          if (Array.isArray(fields) && typeof fields[0]?.message === "string") throw new Refusal(fields[0].message);
+        }
+        throw error;
+      });
       await redraw(report.id);
+      const view = useViewStore.getState();
+      view.select(added.widget.id);
+      view.requestReveal(sectionId ?? added.widget.id);
       return added;
     });
     if (made.job_id) await follow(made.job_id);
+  });
+}
+
+export function moveToSection(id: string, sectionId: string | null, beforeId?: string): Promise<boolean> {
+  return attempt(async () => {
+    await settled();
+    await inTurn(async () => {
+      const report = await moveWidgetToSection(id, sectionId, beforeId);
+      const state = useDraftStore.getState();
+      const changed = new Set([id, sectionId, ...state.widgets.filter((widget) => studioOf(widget)?.targets?.includes(id)).map(({ id }) => id)]);
+      // A section changes height as its children move. Let the surrounding sections flow with it.
+      useDraftStore.setState({ widgets: state.widgets.map((widget) => (changed.has(widget.id) || studioOf(widget)?.kind === "container")
+        ? { ...widget, placement: undefined } : widget) });
+      show(report);
+      useViewStore.getState().select(id);
+    });
   });
 }
 
@@ -775,8 +858,8 @@ function editOf(widget: WidgetModel | undefined, server: ApiWidget): WidgetDraft
   if (server.type === "chart") {
     const chosen = (local.content as ChartContent | null)?.chart_type;
     if (chosen && chosen !== (server.content as ChartContent | null)?.chart_type) edit.content = { chart_type: chosen };
-  } else if (server.type === "narrative" && local.content && !same(local.content, server.content)) {
-    edit.content = local.content as TextContent;
+  } else if ((server.type === "narrative" || server.type === "studio") && local.content && !same(local.content, server.content)) {
+    edit.content = local.content as TextContent | import("@/atlas/domain/studio-widget").StudioContent;
   }
   // The API holds an emptied insight as null.
   const insight = local.insight?.children ?? [];
@@ -862,14 +945,18 @@ function push(id: string) {
     return;
   }
   pending.add(id);
-  // The API takes an edit of a filled widget in a draft. Any other edit waits until then.
-  const takes = (now: ApiWidget) => now.state === "draft" || now.state === "hidden";
-  if (report.status !== "draft" || !takes(server)) return;
+  // A hand-written block is editable as soon as it is on the outline.
+  const takes = (now: ApiWidget) => {
+    const status = useLive.getState().report?.status;
+    return (now.state === "draft" || now.state === "hidden") &&
+      (status === "draft" || (status === "outline" && (now.type === "narrative" || now.type === "studio") && now.plan === null));
+  };
+  if (!takes(server)) return;
   sending.add(id);
   inTurn(() => {
     // The canvas is read when the turn comes, so the call carries the latest edit.
     const now = known.get(id);
-    const edit = now && takes(now) && useLive.getState().report?.status === "draft" ? editOf(drawn(id), now) : {};
+    const edit = now && takes(now) ? editOf(drawn(id), now) : {};
     return now && Object.keys(edit).length > 0 ? saveWidgetDraft(id, edit, now.row_version) : Promise.resolve(null);
   })
     .then((saved) => {

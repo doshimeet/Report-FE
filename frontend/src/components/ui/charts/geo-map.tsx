@@ -149,7 +149,8 @@ export function GeoMap({
 
   return (
     <div className="flex h-full min-h-0 flex-col gap-2">
-      <div ref={box} className="relative min-h-0 flex-1 overflow-hidden rounded-xl bg-page">
+      <div ref={box} data-export-pending={!failed && !drawn ? "" : undefined}
+        data-export-failed={failed ? "" : undefined} className="relative min-h-0 flex-1 overflow-hidden rounded-xl bg-page">
         {failed ? (
           <p className="absolute inset-0 grid place-items-center text-xs text-ink-muted">{labels.failed}</p>
         ) : !drawn ? (
