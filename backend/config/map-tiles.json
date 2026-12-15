@@ -1,0 +1,18 @@
+[
+  ["", "CAN", "", "", "", "", "", "ISL", "", "", "", "", "NOR", "SWE", "FIN", "", "", "", "", "", "", "", "", "", ""],
+  ["", "USA", "", "", "", "", "", "", "IRL", "GBR", "", "DNK", "EST", "LVA", "", "RUS", "", "", "", "", "", "", "", "", ""],
+  ["", "MEX", "", "BHS", "CUB", "", "", "", "PRT", "BEL", "NLD", "DEU", "POL", "LTU", "BLR", "KAZ", "MNG", "", "PRK", "KOR", "JPN", "", "", "", ""],
+  ["", "GTM", "BLZ", "HTI", "DOM", "JAM", "", "", "ESP", "FRA", "LUX", "CZE", "SVK", "UKR", "GEO", "UZB", "KGZ", "CHN", "", "", "", "", "", "", ""],
+  ["", "SLV", "HND", "NIC", "KNA", "ATG", "", "", "AND", "CHE", "AUT", "HUN", "ROU", "MDA", "ARM", "AZE", "TKM", "TJK", "NPL", "BTN", "", "", "", "", ""],
+  ["", "CRI", "PAN", "", "LCA", "DMA", "", "", "MCO", "ITA", "SVN", "HRV", "SRB", "BGR", "TUR", "SYR", "IRN", "AFG", "PAK", "IND", "BGD", "MMR", "LAO", "", ""],
+  ["", "", "COL", "VEN", "VCT", "GRD", "", "", "ALB", "GRC", "BIH", "MNE", "XKX", "MKD", "CYP", "LBN", "IRQ", "KWT", "BHR", "LKA", "THA", "VNM", "TWN", "", ""],
+  ["", "", "ECU", "GUY", "SUR", "TTO", "", "", "MAR", "DZA", "TUN", "MLT", "SMR", "ISR", "PSE", "JOR", "SAU", "QAT", "ARE", "MDV", "KHM", "PHL", "", "", ""],
+  ["", "", "PER", "BRA", "", "BRB", "", "", "MRT", "MLI", "NER", "LBY", "EGY", "ERI", "DJI", "YEM", "OMN", "", "", "", "MYS", "SGP", "BRN", "", ""],
+  ["", "", "BOL", "PRY", "", "", "", "", "SEN", "GMB", "BFA", "TCD", "SDN", "SSD", "ETH", "SOM", "", "", "", "", "IDN", "TLS", "PNG", "SLB", ""],
+  ["", "", "CHL", "ARG", "URY", "", "", "", "GNB", "GIN", "CIV", "NGA", "CAF", "UGA", "KEN", "", "", "", "", "", "AUS", "VUT", "FJI", "WSM", ""],
+  ["", "", "", "", "", "", "", "", "CPV", "SLE", "GHA", "CMR", "COD", "RWA", "TZA", "SYC", "", "", "", "", "NZL", "FSM", "TON", "KIR", ""],
+  ["", "", "", "", "", "", "", "", "", "LBR", "TGO", "GNQ", "COG", "BDI", "MWI", "COM", "", "", "", "", "", "PLW", "MHL", "NRU", "TUV"],
+  ["", "", "", "", "", "", "", "", "", "STP", "BEN", "GAB", "AGO", "ZMB", "MOZ", "MDG", "MUS", "", "", "", "", "", "", "", ""],
+  ["", "", "", "", "", "", "", "", "", "", "", "NAM", "BWA", "ZWE", "SWZ", "LSO", "", "", "", "", "", "", "", "", ""],
+  ["", "", "", "", "", "", "", "", "", "", "", "", "ZAF", "", "", "", "", "", "", "", "", "", "", "", ""]
+]
