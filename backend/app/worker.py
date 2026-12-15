@@ -32,6 +32,9 @@ def run_plan(session, report: db.Report, job: db.Job) -> None:
         guided.apply(report, use_model)
     else:
         plan.apply(report)
+    if report.intake.get("output_layout") == "document":
+        for page in report.pages:
+            page.placement = db.PagePlacement(box={"x": 40, "y": 40, "width": 794, "height": 1123})
     job.done = job.total
     # A report with nothing to fill in is a draft at once. Its author adds the widgets.
     db.touch(session, report, status="outline" if any(page.widgets for page in report.pages) else "draft")

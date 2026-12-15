@@ -9,6 +9,7 @@ from sqlalchemy import select
 from app import catalog, checks, db, files, model, plan, queue, suggest, usage, versions
 from app.auth import Caller
 from app.errors import Problem, invalid
+from app.report_intent import infer_layout
 from app.schemas import (CreateReport, ExportAccepted, Intake, JobAccepted, OutlineEdit, Report, ReportSummary, StudioContent,
                          Suggestion, Version)
 
@@ -85,9 +86,11 @@ def create_report(body: CreateReport, user: Caller, session: db.Db) -> Report:
     if errors := not_in_the_catalog(body.intake):
         raise invalid(errors)
     now = db.now()
+    intake = body.intake.model_dump(by_alias=True)
+    intake.setdefault("output_layout", "canvas" if body.intake.report_type == "scratch" else infer_layout(body.intake.request))
     row = db.Report(id=db.new_id("rep"), owner_id=user.id, owner_name=user.name,
                     title=body.title or body.intake.request[:80], status="intake",
-                    created_at=now, updated_at=now, intake=body.intake.model_dump(by_alias=True))
+                    created_at=now, updated_at=now, intake=intake)
     session.add(row)
     session.commit()
     return row

@@ -6,7 +6,7 @@ from pydantic import Field, StringConstraints
 
 from app import db, plan, verifier
 from app.errors import Failure, invalid
-from app.schemas import Model, SectionLayout, StudioContent, TextContent
+from app.schemas import CanvasBox, Model, SectionLayout, StudioContent, TextContent
 
 Title = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
 PageId = Annotated[str, StringConstraints(pattern=r"^pg_[a-zA-Z0-9_-]+$", max_length=40)]
@@ -17,6 +17,7 @@ class PageLayout(Model):
     id: PageId
     title: Title
     sections: list[SectionLayout] = Field(max_length=100)
+    frame: CanvasBox | None = None
 
 
 class WidgetEdit(Model):
@@ -158,6 +159,12 @@ def apply(session, report: db.Report, body: LayoutSave) -> None:
     for position, layout in enumerate(body.pages):
         page = pages.get(layout.id) or db.Page(id=layout.id, columns=2)
         page.title, page.position, page.widgets = layout.title, position, assigned[layout.id]
+        if layout.frame is None:
+            page.placement = None
+        elif page.placement is None:
+            page.placement = db.PagePlacement(box=layout.frame.model_dump())
+        else:
+            page.placement.box = layout.frame.model_dump()
         for index, widget in enumerate(page.widgets):
             widget.position = index
         ordered.append(page)

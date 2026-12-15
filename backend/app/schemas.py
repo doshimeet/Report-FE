@@ -5,6 +5,8 @@ from typing import Annotated, Literal
 from pydantic import BaseModel, ConfigDict, Field, PlainSerializer, StringConstraints, field_validator, model_validator
 from pydantic_core import PydanticCustomError
 
+from app.report_intent import OutputLayout
+
 Timestamp = Annotated[datetime, PlainSerializer(lambda t: t.strftime("%Y-%m-%dT%H:%M:%SZ"), return_type=str)]
 ReportStatus = Literal["intake", "planning", "outline", "generating", "draft", "finalised"]
 
@@ -93,6 +95,7 @@ class Intake(Model):
     indicators: list[IndicatorRef] = Field(max_length=50)
     period: Period
     mode: Literal["freeform", "guided"] | None = Field(default=None, exclude_if=lambda value: value is None)
+    output_layout: OutputLayout | None = Field(default=None, exclude_if=lambda value: value is None)
 
     @field_validator("economies")
     @classmethod
@@ -283,6 +286,7 @@ class Page(Model):
     columns: int
     widgets: list[Widget]
     sections: list[SectionLayout] = Field(default_factory=list)
+    frame: CanvasBox | None = Field(default=None, exclude_if=lambda value: value is None)
 
 
 class ReportSummary(Model):

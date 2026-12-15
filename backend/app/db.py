@@ -109,12 +109,25 @@ class Page(Base):
     title: Mapped[str] = mapped_column(String(200))
     columns: Mapped[int]
     widgets: Mapped[list["Widget"]] = relationship(order_by="Widget.position", cascade="all, delete-orphan")
+    placement: Mapped["PagePlacement | None"] = relationship(cascade="all, delete-orphan", single_parent=True)
+
+    @property
+    def frame(self):
+        return self.placement.box if self.placement else None
 
     @property
     def sections(self):
         from app.report_layout import sections
 
         return sections(self)
+
+
+class PagePlacement(Base):
+    """Optional geometry for a page that appears as a widget on the canvas."""
+    __tablename__ = "page_placements"
+
+    page_id: Mapped[str] = mapped_column(ForeignKey("pages.id", ondelete="CASCADE"), primary_key=True)
+    box: Mapped[dict] = mapped_column(JSON)
 
 
 class ReportDocument(Base):
