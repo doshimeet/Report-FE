@@ -7,15 +7,20 @@ const GAP = 14;
 const LIMIT = 100000;
 const SIZE_LIMIT = 12000;
 const DEFAULT_WIDTH = 720;
+const PAGE_WIDTH = 794;
+const PAGE_HEIGHT = 1123;
+const PAGE_MARGIN = 32;
+const PAGE_GAP = 48;
 
 export type Point = Pick<CanvasBox, "x" | "y">;
 export type CanvasItem = {
   id: string;
-  type: "section" | "group" | "widget";
+  type: "page" | "section" | "group" | "widget";
   title: string;
   box: CanvasBox;
   parent: string | null;
-  section: LayoutSection;
+  page: LayoutPage;
+  section?: LayoutSection;
   group?: LayoutGroup;
   placement?: Placement;
   appearance?: CanvasAppearance | null;
@@ -62,13 +67,25 @@ function groupGeometry(group: LayoutGroup, frame: CanvasBox) {
   };
 }
 
+export function isPageWidget(doc: DocumentLayout, page: LayoutPage) {
+  return doc.outputLayout === "document" || !!page.frame;
+}
+
 export function canvasItems(doc: DocumentLayout): CanvasItem[] {
   const items: CanvasItem[] = [];
   let nextY = 40;
   for (const page of doc.pages) {
+    const framed = isPageWidget(doc, page);
+    const suppliedFrame = page.frame ?? insertBox("page", { x: 40, y: nextY });
+    const frame = doc.outputLayout === "document" ? { ...suppliedFrame, x: 40, y: nextY } : suppliedFrame;
+    let sectionY = framed ? PAGE_MARGIN : nextY;
+    let extent = frame.height;
+    let widest = frame.width;
+    const pageIndex = items.length;
     for (const section of page.sections) {
       if (section.hidden) continue;
-      const base = section.box ?? { x: 40, y: nextY, width: DEFAULT_WIDTH, height: 162 };
+      const base = section.box ?? { x: framed ? PAGE_MARGIN : 40, y: sectionY,
+        width: framed ? Math.max(48, frame.width - 2 * PAGE_MARGIN) : DEFAULT_WIDTH, height: 162 };
       const pad = section.loose ? 0 : section.appearance?.padding ?? CANVAS_PAD;
       let nextGroupY = pad;
       const groups = section.groups.map((group) => {
@@ -82,33 +99,71 @@ export function canvasItems(doc: DocumentLayout): CanvasItem[] {
         width: Math.max(base.width, ...groups.map(({ box }) => box.x + box.width + pad)),
         height: Math.max(base.height, ...groups.map(({ box }) => box.y + box.height + pad)),
       });
-      nextY = Math.max(nextY, sectionBox.y + sectionBox.height + 42);
-      if (!section.loose) items.push({ id: section.id, type: "section", title: section.title, box: sectionBox, parent: null, section,
-        appearance: section.appearance });
+      sectionY = Math.max(sectionY, sectionBox.y + sectionBox.height + 24);
+      extent = Math.max(extent, sectionBox.y + sectionBox.height + PAGE_MARGIN);
+      widest = Math.max(widest, sectionBox.x + sectionBox.width + PAGE_MARGIN);
+      const world = framed ? absolute(sectionBox, frame) : sectionBox;
+      const pageParent = framed ? page.id : null;
+      if (!section.loose) items.push({ id: section.id, type: "section", title: section.title, box: world,
+        parent: pageParent, page, section, appearance: section.appearance });
       for (const { group, box, widgetBoxes } of groups) {
-        const groupBox = absolute(box, sectionBox);
-        if (!section.loose) items.push({ id: group.id, type: "group", title: group.title, box: groupBox, parent: section.id, section, group });
+        const groupBox = absolute(box, world);
+        if (!section.loose) items.push({ id: group.id, type: "group", title: group.title, box: groupBox,
+          parent: section.id, page, section, group });
         group.widgets.forEach((placement, index) => {
           items.push({ id: placement.id, type: "widget", title: "", box: absolute(widgetBoxes[index], groupBox),
-            parent: section.loose ? null : group.id, section, group, placement, appearance: placement.appearance });
+            parent: section.loose ? pageParent : group.id, page, section, group, placement, appearance: placement.appearance });
         });
       }
     }
+    if (framed) {
+      const box = clampBox({ ...frame, height: extent, width: widest });
+      items.splice(pageIndex, 0, { id: page.id, type: "page", title: page.title, box, parent: null, page });
+      nextY = Math.max(nextY, box.y + box.height + PAGE_GAP);
+    } else nextY = Math.max(nextY, sectionY);
   }
   return items;
 }
 
-/** Preserve the initial coordinates of older reports when the first editing action takes place. */
+export function pageLocalBox(items: CanvasItem[], page: LayoutPage, world: CanvasBox) {
+  const frame = items.find(({ id }) => id === page.id)?.box;
+  return frame ? relative(world, frame) : clampBox(world);
+}
+
+function sectionWorldOrigin(items: CanvasItem[], page: LayoutPage, section: LayoutSection): Point {
+  const own = items.find(({ id }) => id === section.id);
+  if (own) return own.box;
+  return absolute(section.box ?? { x: 0, y: 0, width: 48, height: 32 },
+    items.find(({ id }) => id === page.id)?.box ?? { x: 0, y: 0 });
+}
+
+export function pageInsertionPoint(doc: DocumentLayout, page: LayoutPage): Point {
+  const items = canvasItems(doc);
+  const frame = items.find(({ id }) => id === page.id)?.box;
+  if (!frame) return nextCanvasPosition(doc);
+  const children = items.filter(({ parent }) => parent === page.id);
+  return {
+    x: frame.x + PAGE_MARGIN,
+    y: Math.max(frame.y + PAGE_MARGIN, ...children.map(({ box }) => box.y + box.height + GAP)),
+  };
+}
+
+/** Keep current positions when an older report first uses the open canvas. */
 export function materializeCanvas(doc: DocumentLayout) {
   const legacy = new Set(doc.pages.flatMap(({ sections }) => sections.filter(({ box }) => !box).map(({ id }) => id)));
-  for (const item of canvasItems(doc)) {
-    if (item.type === "section") item.section.box ??= item.box;
-    if (item.type === "group" && item.group && item.section.box) {
-      item.group.box ??= relative(item.box, item.section.box);
-    }
-    if (item.type === "widget" && item.placement && item.group) {
-      const origin = absolute(item.group.box ?? { x: 0, y: 0 }, item.section.box ?? { x: 0, y: 0 });
-      item.placement.box ??= relative(item.box, origin);
+  const items = canvasItems(doc);
+  for (const item of items) {
+    if (item.type === "page") {
+      item.page.frame ??= insertBox("page", item.box);
+    } else if (item.section) {
+      if (item.type === "section") item.section.box ??= pageLocalBox(items, item.page, item.box);
+      const origin = sectionWorldOrigin(items, item.page, item.section);
+      if (item.type === "group" && item.group) item.group.box ??= relative(item.box, origin);
+      if (item.type === "widget" && item.placement && item.group) {
+        item.placement.box ??= relative(item.box, absolute(item.group.box ?? {
+          x: 0, y: 0, width: 48, height: 32,
+        }, origin));
+      }
     }
   }
   for (const page of doc.pages) {
@@ -120,12 +175,12 @@ export function materializeCanvas(doc: DocumentLayout) {
 
 export function nextCanvasPosition(doc: DocumentLayout): Point {
   const items = canvasItems(doc).filter(({ parent }) => !parent);
-  return { x: items[0]?.box.x ?? 40, y: Math.max(0, ...items.map(({ box }) => box.y + box.height)) + 42 };
+  return { x: items[0]?.box.x ?? 40, y: Math.max(0, ...items.map(({ box }) => box.y + box.height)) + PAGE_GAP };
 }
 
 export function insertBox(kind: InsertKind, point: Point): CanvasBox {
   const sizes = {
-    section: [540, 235], group: [240, 110], narrative: [380, 145], heading: [380, 96],
+    page: [PAGE_WIDTH, PAGE_HEIGHT], section: [540, 235], group: [240, 110], narrative: [380, 145], heading: [380, 96],
     divider: [380, 40], chart: [400, 300], table: [400, 280], kpi: [280, 155],
   };
   const [width, height] = sizes[kind];
@@ -145,13 +200,22 @@ function contains(box: CanvasBox, point: Point, allowance = 0) {
 
 export function dropTarget(doc: DocumentLayout, items: CanvasItem[], item: DragItem, point: Point, box: CanvasBox): CanvasTarget {
   const source = item.kind === "move" ? locate(doc, item.id) : undefined;
-  if (source?.type === "section") return { parent: source.page.id, world: point, box };
-  if (item.kind === "insert" && item.type === "section") return { parent: "canvas", world: point, box };
-  const candidates = items.filter((item) => item.type === "section" && contains(item.box, point, 38));
+  if (source?.type === "page" || item.kind === "insert" && item.type === "page") {
+    return { parent: "report", world: point, box };
+  }
+  const pages = items.filter(({ type }) => type === "page");
+  const hitPage = pages.findLast(({ box }) => contains(box, point));
+  const page = hitPage ?? (doc.outputLayout === "document"
+    ? pages.find(({ id }) => id === source?.page.id) ?? pages.find(({ box }) => point.y < box.y + box.height) ?? pages.at(-1)
+    : undefined);
+  const parent = page?.id ?? "canvas";
+  if (source?.type === "section" || item.kind === "insert" && item.type === "section") return { parent, world: point, box };
+  const candidates = items.filter((item) => item.type === "section" && (!page || item.page.id === page.id) && contains(item.box, point, 38));
   const section = candidates.findLast((item) => contains(item.box, point)) ?? candidates.at(-1);
-  if (source?.type === "group") return { parent: section?.id ?? "canvas", world: point, box };
-  if (item.kind === "insert" && item.type === "group") return { parent: section?.id ?? "canvas", world: point, box };
-  if (!section) return { parent: "canvas", world: point, box };
+  if (source?.type === "group" || item.kind === "insert" && item.type === "group") {
+    return { parent: section?.id ?? parent, world: point, box };
+  }
+  if (!section) return { parent, world: point, box };
   const candidatesInSection = items.filter((item) => item.type === "group" && item.parent === section.id);
   const group = candidatesInSection.findLast((item) => contains(item.box, point, 16));
   if (!group?.group || group.group.layout === "free") {
@@ -163,15 +227,43 @@ export function dropTarget(doc: DocumentLayout, items: CanvasItem[], item: DragI
   return { parent: group.id, world: point, box, before: before?.id };
 }
 
+export function pageForDrop(doc: DocumentLayout, current: LayoutPage, target?: CanvasTarget) {
+  const destination = locate(doc, target?.parent ?? null);
+  if (destination) return destination.page;
+  if (target?.parent !== "canvas" || doc.outputLayout === "document" || !current.frame) return current;
+  const existing = doc.pages.find(({ frame }) => !frame);
+  if (existing) return existing;
+  const loose: LayoutPage = { id: nodeId("pg"), title: "Open canvas", sections: [] };
+  doc.pages.push(loose);
+  return loose;
+}
+
+function fitOnPage(items: CanvasItem[], page: LayoutPage, box: CanvasBox): CanvasBox {
+  const frame = items.find(({ id }) => id === page.id)?.box;
+  if (!frame) return box;
+  const maxWidth = Math.max(48, frame.width - PAGE_MARGIN * 2);
+  const width = Math.min(maxWidth, box.width);
+  return clampBox({
+    ...box, width,
+    x: Math.max(frame.x + PAGE_MARGIN, Math.min(box.x, frame.x + frame.width - width - PAGE_MARGIN)),
+    y: Math.max(frame.y + PAGE_MARGIN, box.y),
+  });
+}
+
+export function sectionBoxForPage(items: CanvasItem[], page: LayoutPage, box: CanvasBox) {
+  return pageLocalBox(items, page, fitOnPage(items, page, box));
+}
+
 export function insertCanvasWidget(doc: DocumentLayout, page: LayoutPage, placement: Placement, target?: CanvasTarget) {
-  const fallback = nextCanvasPosition(doc);
+  const fallback = pageInsertionPoint(doc, page);
   const box = clampBox(target?.box ?? { ...fallback, width: placement.width <= 6 ? 340 : 440, height: placement.height });
   const targetNode = locate(doc, target?.parent ?? null);
+  const geometry = canvasItems(doc);
   if (targetNode?.type !== "group" && targetNode?.type !== "section") {
-    page.sections.push(looseSection(placement, box));
+    const holder = pageForDrop(doc, page, target);
+    holder.sections.push(looseSection(placement, sectionBoxForPage(geometry, holder, box)));
     return;
   }
-  const geometry = canvasItems(doc);
   let group: LayoutGroup;
   if (targetNode.type === "section") {
     const section = geometry.find(({ id }) => id === targetNode.node.id)?.box ?? targetNode.node.box!;
@@ -180,8 +272,8 @@ export function insertCanvasWidget(doc: DocumentLayout, page: LayoutPage, placem
       box: { ...p, x: Math.max(0, p.x), y: Math.max(0, p.y) } };
     targetNode.node.groups.push(group);
   } else group = targetNode.node;
-  const section = targetNode.section.box!;
-  const origin = absolute(group.box ?? { x: CANVAS_PAD, y: CANVAS_PAD }, section);
+  const section = sectionWorldOrigin(geometry, targetNode.page, targetNode.section);
+  const origin = absolute(group.box ?? { x: CANVAS_PAD, y: CANVAS_PAD, width: box.width, height: box.height }, section);
   if (group.layout === "free") {
     const pos = target?.world ? relative(box, origin) : { ...box, x: 0, y: Math.max(0, ...group.widgets.map(({ box }) => box ? box.y + box.height + GAP : 0)) };
     placement.box = { ...pos, x: Math.max(0, pos.x), y: Math.max(0, pos.y) };
@@ -194,50 +286,69 @@ export function commitCanvasMove(doc: DocumentLayout, id: string, target: Canvas
   const source = locate(doc, id);
   const box = target.box;
   if (!source || !box) return;
+  const items = canvasItems(doc);
+  if (source.type === "page") {
+    source.page.frame = clampBox(box);
+    return;
+  }
+  const destination = locate(doc, target.parent);
   if (source.type === "section") {
-    source.section.box = clampBox(box);
+    const page = pageForDrop(doc, source.page, target);
+    source.section.box = sectionBoxForPage(items, page, box);
+    if (page !== source.page) {
+      source.page.sections = source.page.sections.filter(({ id }) => id !== source.section.id);
+      page.sections.push(source.section);
+    }
     return;
   }
   if (source.type === "group") {
-    const destination = locate(doc, target.parent);
-    const section: LayoutSection = destination?.type === "section" ? destination.section : target.parent === "canvas" ? {
-      id: nodeId("wid"), title: source.group.title,
-      box: clampBox({ x: box.x - CANVAS_PAD, y: box.y - CANVAS_PAD, width: box.width + CANVAS_PAD * 2, height: box.height + CANVAS_PAD * 2 }),
-      groups: [],
-    } : source.section;
-    const origin = section.box ?? box;
+    const page = pageForDrop(doc, source.page, target);
+    const newSection = destination?.type !== "section";
+    const world = { x: box.x - CANVAS_PAD, y: box.y - CANVAS_PAD, width: box.width + CANVAS_PAD * 2, height: box.height + CANVAS_PAD * 2 };
+    const section: LayoutSection = destination?.type === "section" ? destination.section : {
+      id: nodeId("wid"), title: source.group.title, box: sectionBoxForPage(items, page, world), groups: [],
+    };
+    const origin = newSection ? fitOnPage(items, page, world) : sectionWorldOrigin(items, page, section);
     const p = relative(box, origin);
     source.group.box = { ...p, x: Math.max(0, p.x), y: Math.max(0, p.y) };
     if (section !== source.section) {
       source.section.groups = source.section.groups.filter((group) => group.id !== id);
       if (!source.section.groups.length) source.section.groups.push(groupDefault());
       section.groups.push(source.group);
-      if (target.parent === "canvas") source.page.sections.push(section);
+      if (newSection) page.sections.push(section);
     }
     return;
   }
-  if (source.type !== "widget") return;
-  const destination = locate(doc, target.parent);
-  if (source.section.loose && target.parent === "canvas") {
-    source.section.box = clampBox(box);
+  const holder = pageForDrop(doc, source.page, target);
+  if (source.section.loose && holder === source.page && (!destination || destination.type === "page")) {
+    const local = sectionBoxForPage(items, holder, box);
+    source.section.box = local;
+    source.group.box = { ...local, x: 0, y: 0 };
+    source.node.box = { ...local, x: 0, y: 0 };
     return;
   }
   if (destination?.type === "group" && destination.group === source.group && destination.group.layout === "free") {
-    const origin = absolute(source.group.box ?? { x: CANVAS_PAD, y: CANVAS_PAD }, source.section.box ?? box);
+    const origin = items.find(({ id }) => id === source.group.id)?.box ?? sectionWorldOrigin(items, source.page, source.section);
     const p = relative(box, origin);
     source.node.box = { ...p, x: Math.max(0, p.x), y: Math.max(0, p.y) };
     return;
   }
   source.group.widgets = source.group.widgets.filter((widget) => widget.id !== id);
   if (source.section.loose) source.page.sections = source.page.sections.filter((section) => section.id !== source.section.id);
-  insertCanvasWidget(doc, source.page, source.node, target);
+  insertCanvasWidget(doc, holder, source.node, target);
 }
 
 export function resizeCanvasItem(doc: DocumentLayout, id: string, patch: Partial<CanvasBox>) {
   const found = locate(doc, id);
-  const current = canvasItems(doc).find((item) => item.id === id);
-  if (!found || !current || found.type === "page") return;
+  const items = canvasItems(doc);
+  const current = items.find((item) => item.id === id);
+  if (!found || !current) return;
   const box = clampBox({ ...current.box, ...patch });
+  if (found.type === "page") {
+    found.page.frame = { ...box, x: doc.outputLayout === "document" ? (found.page.frame?.x ?? box.x) : box.x,
+      y: doc.outputLayout === "document" ? (found.page.frame?.y ?? box.y) : box.y };
+    return;
+  }
   if (found.type === "section") {
     const prior = found.section.box ?? current.box;
     const inset = found.section.appearance?.padding ?? CANVAS_PAD;
@@ -248,15 +359,15 @@ export function resizeCanvasItem(doc: DocumentLayout, id: string, patch: Partial
         }
       }
     }
-    found.section.box = box;
+    found.section.box = pageLocalBox(items, found.page, box);
   }
-  else if (found.type === "group") found.group.box = relative(box, found.section.box ?? current.box);
+  else if (found.type === "group") found.group.box = relative(box, sectionWorldOrigin(items, found.page, found.section));
   else if (found.section.loose) {
-    found.section.box = box;
+    found.section.box = pageLocalBox(items, found.page, box);
     found.group.box = { ...box, x: 0, y: 0 };
     found.node.box = { ...box, x: 0, y: 0 };
   } else {
-    const origin = absolute(found.group.box ?? { x: CANVAS_PAD, y: CANVAS_PAD }, found.section.box ?? current.box);
+    const origin = items.find(({ id }) => id === found.group.id)?.box ?? sectionWorldOrigin(items, found.page, found.section);
     found.node.box = relative(box, origin);
   }
 }

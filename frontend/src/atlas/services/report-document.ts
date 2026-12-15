@@ -3,6 +3,7 @@ import { seg } from "./serve";
 import type { ApiJob, ApiReport, ApiType, ApiVersion, JobAccepted, TextContent } from "./types";
 
 export interface CanvasBox { x: number; y: number; width: number; height: number }
+export type OutputLayout = "document" | "canvas";
 export interface CanvasAppearance { fill?: string | null; border?: string | null; padding?: number | null; show_title?: boolean | null }
 
 export interface Placement {
@@ -35,9 +36,11 @@ export interface LayoutPage {
   id: string;
   title: string;
   sections: LayoutSection[];
+  frame?: CanvasBox | null;
 }
 export interface DocumentLayout {
   title: string;
+  outputLayout: OutputLayout;
   pages: LayoutPage[];
 }
 export interface WidgetEdit {
@@ -75,9 +78,9 @@ export const startGeneration = (id: string) => apiFetch<JobAccepted>(`/reports/$
 export const retryWidget = (id: string) => apiFetch<JobAccepted>(`/widgets/${seg(id)}/regenerate`, { method: "POST" });
 export const retryOutline = (id: string) => apiFetch<JobAccepted>(`/reports/${seg(id)}/outline`, { method: "POST" });
 
-export function saveDocument(id: string, layout: DocumentLayout, edits: WidgetEdit[], rowVersion: number) {
+export function saveDocument(id: string, { title, pages }: DocumentLayout, edits: WidgetEdit[], rowVersion: number) {
   return apiFetch<ApiReport>(`/reports/${seg(id)}/document`, {
-    method: "PUT", body: { ...layout, edits, row_version: rowVersion },
+    method: "PUT", body: { title, pages, edits, row_version: rowVersion },
   });
 }
 

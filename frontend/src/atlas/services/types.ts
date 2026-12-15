@@ -50,6 +50,7 @@ export interface Intake {
   indicators: IndicatorRef[];
   period: { from: number; to: number };
   mode?: "freeform" | "guided";
+  output_layout?: import("./report-document").OutputLayout;
 }
 /** With no source, the indicator is from data360. */
 export interface IndicatorRef {
@@ -239,6 +240,7 @@ export interface ApiPage {
   columns: number;
   widgets: ApiWidget[];
   sections?: import("./report-document").LayoutSection[];
+  frame?: import("./report-document").CanvasBox | null;
 }
 export interface ApiReport {
   id: Id;

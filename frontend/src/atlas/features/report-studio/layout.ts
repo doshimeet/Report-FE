@@ -2,7 +2,7 @@ import type { ApiReport, ApiWidget } from "@/atlas/services/types";
 import type { DocumentLayout, LayoutGroup, LayoutPage, LayoutSection, Placement } from "@/atlas/services/report-document";
 
 export type WidgetType = "narrative" | "chart" | "table" | "kpi";
-export type InsertKind = WidgetType | "heading" | "divider" | "section" | "group";
+export type InsertKind = WidgetType | "heading" | "divider" | "page" | "section" | "group";
 export type NodeType = "page" | "section" | "group" | "widget";
 export type DragItem = { kind: "insert"; type: InsertKind } | { kind: "move"; id: string; level: NodeType };
 export type Destination = { parent: string; before?: string; x?: number; y?: number };
@@ -27,8 +27,9 @@ export function initialPlacement(id: string, type: ApiWidget["type"], width = 12
 export function layoutOf(report: ApiReport): DocumentLayout {
   return {
     title: report.title,
-    pages: report.pages.map(({ id, title, sections, widgets, columns }) => ({
-      id, title,
+    outputLayout: report.intake.output_layout ?? "canvas",
+    pages: report.pages.map(({ id, title, sections, widgets, columns, frame }) => ({
+      id, title, frame,
       sections: sections ?? (widgets.length ? [{
         id: `wid_${id}_main`, title, groups: [{
           id: `grp_${id}_main`, title: "Group 1", layout: columns > 1 ? "columns" : "stack",

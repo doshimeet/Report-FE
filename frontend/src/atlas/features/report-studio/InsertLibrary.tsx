@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { BarChart3, Hash, Heading, LayoutPanelTop, Layers, Minus, Search, Table2, Type } from "lucide-react";
+import { BarChart3, File, Hash, Heading, LayoutPanelTop, Layers, Minus, Search, Table2, Type } from "lucide-react";
 
 import { type DragItem, type InsertKind, widgetNames } from "./layout";
 import styles from "./studio.module.css";
@@ -14,6 +14,7 @@ const elements = [
   { kind: "divider", title: "Divider", Icon: Minus },
 ] as const;
 const containers = [
+  { kind: "page", title: "Page", Icon: File },
   { kind: "section", title: "Section", Icon: LayoutPanelTop },
   { kind: "group", title: "Group", Icon: Layers },
 ] as const;

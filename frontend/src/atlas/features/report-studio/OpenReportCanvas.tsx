@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type DragEvent } from "react";
-import { Expand, Hand, Layers, LayoutPanelTop, Minus, MousePointer2, Plus, Type } from "lucide-react";
+import { Expand, File, Hand, Layers, LayoutPanelTop, Minus, MousePointer2, Plus, Type } from "lucide-react";
 import {
   Background, NodeResizer, Panel, ReactFlow, ReactFlowProvider, ViewportPortal, useReactFlow,
   type Node as FlowNode, type NodeProps, type OnNodeDrag,
@@ -53,7 +53,7 @@ function CanvasNodeView({ data }: NodeProps<CanvasNode>) {
   const { item, widget, selected, editable, editingText, report, sources, showName } = data;
   const appearance = item.appearance;
   const frame = item.type !== "widget";
-  const Icon = item.type === "group" ? Layers : LayoutPanelTop;
+  const Icon = item.type === "page" ? File : item.type === "group" ? Layers : LayoutPanelTop;
   const hideTitle = widget?.type === "narrative" ? appearance?.show_title !== true : appearance?.show_title === false;
   const initial = widget?.type === "narrative" ? widget.content as TextContent | null : null;
   return <>
@@ -93,10 +93,12 @@ function OpenCanvas({ report, layout, widgets, editing, focus, overview, sources
   const [target, setTarget] = useState<CanvasTarget | null>(null);
   const [guides, setGuides] = useState<AlignmentGuide[]>([]);
   const lastFocus = useRef<number | null>(null);
+  const initialPageFit = useRef(false);
   const items = canvasItems(layout).filter(({ type, id, section }) => {
     const widget = widgets.get(id);
     return type === "widget" ? Boolean(widget && (editing || widget.state !== "hidden")) :
-      Boolean(editing || section.groups.some(({ widgets: items }) => items.some(({ id }) => widgets.get(id)?.state !== "hidden" && widgets.has(id))));
+      type === "page" || Boolean(editing || section?.groups.some(({ widgets: items }) =>
+        items.some(({ id }) => widgets.get(id)?.state !== "hidden" && widgets.has(id))));
   });
   const baseById = new Map(items.map((item) => [item.id, item]));
   const owns = (item: CanvasItem, id: string): boolean => item.parent === id ||
@@ -113,9 +115,20 @@ function OpenCanvas({ report, layout, widgets, editing, focus, overview, sources
     const item = canvasItems(layout).find(({ id }) => id === focus.id);
     if (!item) return;
     lastFocus.current = focus.revision;
+    if (item.type === "page") {
+      void flow.fitView({ ...bounds, nodes: [{ id: item.id }], duration: 170 });
+      return;
+    }
     void flow.setCenter(item.box.x + item.box.width / 2, item.box.y + item.box.height / 2,
       { zoom: Math.min(1.1, Math.max(.55, flow.getZoom())), duration: 170 });
   }, [flow, focus, layout]);
+
+  useEffect(() => {
+    if (initialPageFit.current || !flow.viewportInitialized || layout.outputLayout !== "document" || !layout.pages[0]) return;
+    const first = layout.pages[0].id;
+    initialPageFit.current = true;
+    void flow.fitView({ ...bounds, nodes: [{ id: first }] });
+  }, [flow, layout]);
 
   useEffect(() => {
     if (overview) void flow.fitView({ ...bounds, duration: 160 });
@@ -133,12 +146,13 @@ function OpenCanvas({ report, layout, widgets, editing, focus, overview, sources
     return {
       id: item.id, type: "report-widget", position: { x: box.x, y: box.y },
       width: box.width, height: box.height, selected: false,
-      draggable: editable && editingText !== item.id, selectable: false, focusable: editable,
-      zIndex: item.type === "section" ? 1 : item.type === "group" ? 2 : 3 + Number(selected),
+      draggable: editable && editingText !== item.id && (item.type !== "page" || layout.outputLayout === "canvas"),
+      selectable: false, focusable: editable,
+      zIndex: item.type === "page" ? 0 : item.type === "section" ? 1 : item.type === "group" ? 2 : 3 + Number(selected),
       ariaLabel: widgets.get(item.id)?.title ?? item.title,
       data: {
         item, widget: widgets.get(item.id), selected, drop: target?.parent === item.id,
-        editable, report, sources: sources?.[item.id], showName: Boolean(editing && item.type === "section"),
+        editable, report, sources: sources?.[item.id], showName: item.type === "page" || Boolean(editing && item.type === "section"),
         editingText: editable && editingText === item.id, running: editing?.running.has(item.id),
         previewSize: (box) => setLiveBox({ id: item.id, box }),
         commitSize: (box) => { setLiveBox(null); editing?.resize(item.id, clampBox(box)); },
@@ -194,7 +208,7 @@ function OpenCanvas({ report, layout, widgets, editing, focus, overview, sources
   }
 
   return (
-    <div className={styles.openViewport} data-tool={hand ? "hand" : "select"}
+    <div className={styles.openViewport} data-output={layout.outputLayout} data-tool={hand ? "hand" : "select"}
       onDragOver={(event) => {
         const drop = nativeTarget(event);
         if (!drop) return;
@@ -211,7 +225,7 @@ function OpenCanvas({ report, layout, widgets, editing, focus, overview, sources
         setTarget(null);
       }}>
       <ReactFlow<CanvasNode> nodes={nodes} edges={emptyEdges} nodeTypes={nodeTypes}
-        fitView fitViewOptions={{ ...bounds, minZoom: .52 }} minZoom={0.08} maxZoom={2.8}
+        fitView={layout.outputLayout === "canvas"} fitViewOptions={{ ...bounds, minZoom: .52 }} minZoom={0.08} maxZoom={2.8}
         snapToGrid snapGrid={grid} nodesDraggable={editable} nodesConnectable={false} elementsSelectable={false}
         deleteKeyCode={null} disableKeyboardA11y
         panOnDrag zoomOnScroll={false} panOnScroll zoomOnDoubleClick={false}
@@ -224,8 +238,8 @@ function OpenCanvas({ report, layout, widgets, editing, focus, overview, sources
         }}
         onNodeDragStart={(_, node) => { setEditingText(null); editing?.select(node.id); }}
         onNodeDrag={onNodeDrag} onNodeDragStop={onNodeDragStop}
-        proOptions={{ hideAttribution: true }} aria-label="Open report canvas">
-        <Background color="#b6c7d7" bgColor="#ecf2f8" gap={20} size={1.05} />
+        proOptions={{ hideAttribution: true }} aria-label={layout.outputLayout === "document" ? "Report pages" : "Open report canvas"}>
+        {layout.outputLayout === "canvas" && <Background color="#b6c7d7" bgColor="#ecf2f8" gap={20} size={1.05} />}
         {guides.length > 0 && <ViewportPortal><AlignmentGuides guides={guides} /></ViewportPortal>}
         {target?.box && editing?.drag && !regularDrop && <ViewportPortal>
           <div className={styles.openDropPreview} style={{

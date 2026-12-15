@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/router";
 import {
-  ArrowLeft, ArrowUpRight, Check, ChevronRight, CircleAlert, Eye, FileText, Grid2X2, Layers,
+  ArrowLeft, ArrowUpRight, Check, ChevronLeft, ChevronRight, CircleAlert, Eye, FileText, Grid2X2, Layers,
   ListTree, PanelLeft, PanelRight, Plus, Rocket, Sparkles, X,
 } from "lucide-react";
 
@@ -17,7 +17,7 @@ import { Inspector } from "./Inspector";
 import { InsertLibrary } from "./InsertLibrary";
 import { ReportOutline } from "./ReportOutline";
 import { OpenReportCanvas } from "./OpenReportCanvas";
-import { CANVAS_PAD, canvasItems, clampBox, commitCanvasMove, insertBox, insertCanvasWidget, looseSection, nextCanvasPosition, resizeCanvasItem, type CanvasTarget } from "./canvas-geometry";
+import { CANVAS_PAD, canvasItems, clampBox, commitCanvasMove, insertBox, insertCanvasWidget, isPageWidget, looseSection, nextCanvasPosition, pageForDrop, pageInsertionPoint, resizeCanvasItem, sectionBoxForPage, type CanvasTarget } from "./canvas-geometry";
 import { IconButton, StudioBrand, StudioButton } from "./StudioChrome";
 import {
   activeGroup, groupDefault, initialPlacement, locate, moveItem, nodeId, relativeMove, sectionDefault,
@@ -79,6 +79,9 @@ export function ReportEditor({ id }: { id: string }) {
   const failed = [...widgets.values()].some((item) => item.state === "failed");
   const published = report.status === "finalised" ? report.current_version : null;
   const geometry = canvasItems(layout);
+  const pageWidgets = layout.pages.filter((page) => isPageWidget(layout, page));
+  const documentMode = layout.outputLayout === "document";
+  const pageIndex = Math.max(0, pageWidgets.findIndex(({ id }) => id === page?.id));
   const groups = layout.pages.flatMap(({ sections }) => sections.filter(({ loose, hidden }) => !loose && !hidden)
     .flatMap((section) => section.groups.map(({ id, title }) => ({ id, label: `${section.title} / ${title}` }))));
 
@@ -101,19 +104,38 @@ export function ReportEditor({ id }: { id: string }) {
   function add(kind: InsertKind, target?: CanvasTarget) {
     if (!editable || (!canInsertData && (kind === "kpi" || kind === "chart" || kind === "table"))) return;
     const destination = target ? locate(layout!, target.parent) : undefined;
-    const activePage = destination?.page ?? page ?? { id: nodeId("pg"), title: "Report", sections: [] };
-    const here = target?.world ?? nextCanvasPosition(layout!);
+    const activePage = destination?.page ?? page ?? { id: nodeId("pg"), title: "Open canvas", sections: [] };
+    if (kind === "page") {
+      const id = nodeId("pg");
+      const frame = insertBox("page", target?.world ?? nextCanvasPosition(layout!));
+      const before = target?.before ?? (documentMode && target?.world ? geometry.find(({ type, box }) =>
+        type === "page" && target.world!.y < box.y + box.height / 2)?.id : undefined);
+      state.update((doc) => {
+        const next = { id, title: `Page ${doc.pages.length + 1}`, frame: clampBox(frame), sections: [] };
+        const at = doc.pages.findIndex(({ id }) => id === before);
+        doc.pages.splice(at < 0 ? doc.pages.length : at, 0, next);
+      });
+      setPageId(id);
+      setSelected([id]);
+      setTab("outline");
+      reveal(id);
+      return;
+    }
+    const here = target?.world ?? pageInsertionPoint(layout!, activePage);
     const section = destination?.type === "section" ? destination.section :
       !target && selection && "section" in selection && !selection.section.loose ? selection.section : undefined;
     if (kind === "section" || kind === "group") {
       const container = sectionDefault(kind === "section" ? "Section" : "Widget section");
-      container.box = clampBox(insertBox("section", here));
       container.groups[0].layout = "free";
+      const hostBox = geometry.find(({ id }) => id === section?.id)?.box;
       const group = { ...groupDefault(undefined, "Widget group"), layout: "free" as const,
-        box: target?.world && section?.box ? { x: Math.max(0, here.x - section.box.x), y: Math.max(0, here.y - section.box.y), width: 240, height: 110 } : undefined };
+        box: target?.world && hostBox ? { x: Math.max(0, here.x - hostBox.x), y: Math.max(0, here.y - hostBox.y), width: 240, height: 110 } : undefined };
+      let currentPageId = activePage.id;
       state.update((doc) => {
         if (!doc.pages.length) doc.pages.push(activePage);
-        const current = doc.pages.find(({ id }) => id === activePage.id)!;
+        const current = pageForDrop(doc, doc.pages.find(({ id }) => id === activePage.id)!, target);
+        currentPageId = current.id;
+        container.box = sectionBoxForPage(geometry, current, insertBox("section", here));
         const host = section ? locate(doc, section.id) : undefined;
         if (kind === "group" && host?.type === "section") {
           const before = host.section.groups.findIndex(({ id }) => id === target?.before);
@@ -123,6 +145,7 @@ export function ReportEditor({ id }: { id: string }) {
           current.sections.splice(before < 0 ? current.sections.length : before, 0, container);
         }
       });
+      setPageId(currentPageId);
       setSelected([kind === "group" && section ? group.id : container.id]);
       reveal(kind === "group" && section ? group.id : container.id);
       return;
@@ -141,8 +164,11 @@ export function ReportEditor({ id }: { id: string }) {
     state.update((doc) => {
       if (!doc.pages.length) doc.pages.push(activePage);
       const holder = doc.pages.find(({ id }) => id === activePage.id)!;
-      insertCanvasWidget(doc, holder, placement, target ?? { parent: groupTarget?.id ?? "canvas", box: size });
+      insertCanvasWidget(doc, holder, placement, target ?? {
+        parent: groupTarget?.id ?? (isPageWidget(doc, holder) ? holder.id : "canvas"), box: size,
+      });
     }, edit);
+    setPageId(activePage.id);
     setSelected([id]);
     reveal(id);
   }
@@ -159,13 +185,30 @@ export function ReportEditor({ id }: { id: string }) {
     if (!editable) return;
     const current = locate(layout!, id);
     const next = locate(layout!, destination.parent);
-    if (current?.type === "widget" && (next?.type === "section" || next?.type === "group" && current.group.id !== next.group.id)) {
+    if (current?.type === "widget" && (next?.type === "section" ||
+       next?.type === "page" && (next.page.id !== current.page.id || !current.section.loose) ||
+       next?.type === "group" && current.group.id !== next.group.id)) {
       const item = geometry.find((item) => item.id === id);
       const group = geometry.find((item) => item.id === next.node.id);
       if (item && group) {
-        const held = next.type === "section" || next.group.widgets.length > 0;
-        const pos = { ...item.box, x: group.box.x, y: group.box.y + (held ? group.box.height + 12 : 0) };
+        const held = next.type === "section" || next.type === "group" && next.group.widgets.length > 0;
+        const position = next.type === "page" ? pageInsertionPoint(layout!, next.page) :
+          { x: group.box.x, y: group.box.y + (held ? group.box.height + 12 : 0) };
+        const pos = { ...item.box, ...position };
         moveOnCanvas(id, { ...destination, box: pos, world: pos });
+        return;
+      }
+    }
+    if (current?.type === "section" && next?.type === "page" && current.page !== next.page) {
+      const item = geometry.find((item) => item.id === id);
+      if (item) {
+        const position = pageInsertionPoint(layout!, next.page);
+        state.update((doc) => {
+          commitCanvasMove(doc, id, { ...destination, box: { ...item.box, ...position }, world: position });
+          if (destination.before) moveItem(doc, id, destination);
+        });
+        setPageId(next.page.id);
+        setSelected([id]);
         return;
       }
     }
@@ -242,11 +285,17 @@ export function ReportEditor({ id }: { id: string }) {
     const width = Math.max(...chosen.map(({ box }) => box.x + box.width)) - x;
     const height = Math.max(...chosen.map(({ box }) => box.y + box.height)) - y;
     const field = { ...groupDefault(undefined, "Widget group"), layout: "free" as const, box: clampBox({ x: 20, y: 20, width, height }) };
-    const frame = { ...sectionDefault("Widget section"), box: clampBox({ x: x - 20, y: y - 20, width: width + 40, height: height + 40 }), groups: [field] };
+    const section = chosen[0].section;
+    if (chosen.some((item) => item.page.id !== chosen[0].page.id) && chosen.some(({ page }) => isPageWidget(layout!, page))) {
+      setActionError("Move the widgets onto the same page before grouping them.");
+      return;
+    }
+    const frame = { ...sectionDefault("Widget section"), box: sectionBoxForPage(geometry, page,
+      { x: x - 20, y: y - 20, width: width + 40, height: height + 40 }), groups: [field] };
     state.update((doc) => {
       const holder = doc.pages.find(({ id }) => id === page.id)!;
-      const same = chosen.every(({ section }) => section.id === chosen[0].section.id) && !chosen[0].section.loose;
-      const host = same ? locate(doc, chosen[0].section.id) : null;
+      const same = section && !section.loose && chosen.every((item) => item.section?.id === section.id);
+      const host = same ? locate(doc, section.id) : null;
       for (const item of chosen) {
         const found = locate(doc, item.id);
         if (found?.type !== "widget") continue;
@@ -254,9 +303,10 @@ export function ReportEditor({ id }: { id: string }) {
         found.group.widgets = found.group.widgets.filter(({ id }) => id !== item.id);
         if (found.section.loose) found.page.sections = found.page.sections.filter(({ id }) => id !== found.section.id);
       }
-      if (host?.type === "section" && host.section.box) {
-        field.box.x = x - host.section.box.x;
-        field.box.y = y - host.section.box.y;
+      const hostBox = geometry.find(({ id }) => id === host?.node.id)?.box;
+      if (host?.type === "section" && hostBox) {
+        field.box.x = x - hostBox.x;
+        field.box.y = y - hostBox.y;
         host.section.groups = [...host.section.groups.filter(({ widgets }) => widgets.length), field];
       } else holder.sections.push(frame);
     });
@@ -271,7 +321,7 @@ export function ReportEditor({ id }: { id: string }) {
       if (found?.type !== "group") return;
       const loose = found.group.widgets.flatMap((widget) => {
         const box = geometry.find(({ id }) => id === widget.id)?.box;
-        return box ? [looseSection(widget, box)] : [];
+        return box ? [looseSection(widget, sectionBoxForPage(geometry, found.page, box))] : [];
       });
       found.section.groups = found.section.groups.filter(({ id }) => id !== at);
       const index = found.page.sections.indexOf(found.section);
@@ -281,14 +331,18 @@ export function ReportEditor({ id }: { id: string }) {
   }
 
   function removeSelected() {
-    if (!editable || !selection || selection.type === "page") return;
+    if (!editable || !selection || selection.type === "page" && layout!.pages.length <= 1) return;
     const name = widget?.title ?? ("title" in selection.node ? selection.node.title : "widget");
     if (!window.confirm(`Remove “${name}” from this report?`)) return;
+    const sections = selection.type === "page" ? selection.page.sections :
+      selection.type === "section" ? [selection.section] : [];
     const removed = selection.type === "widget" ? [selection.node.id] : selection.type === "group"
-      ? selection.group.widgets.map(({ id }) => id) : selection.section.groups.flatMap(({ widgets }) => widgets.map(({ id }) => id));
+      ? selection.group.widgets.map(({ id }) => id) :
+        sections.flatMap(({ groups }) => groups.flatMap(({ widgets }) => widgets.map(({ id }) => id)));
     state.update((doc) => {
       const found = locate(doc, selection.node.id);
-      if (found?.type === "widget" && !found.section.loose) found.group.widgets = found.group.widgets.filter(({ id }) => id !== found.node.id);
+      if (found?.type === "page") doc.pages = doc.pages.filter(({ id }) => id !== found.page.id);
+      else if (found?.type === "widget" && !found.section.loose) found.group.widgets = found.group.widgets.filter(({ id }) => id !== found.node.id);
       else if (found?.type === "section" || found?.type === "widget") found.page.sections = found.page.sections.filter(({ id }) => id !== found.section.id);
       else if (found?.type === "group") {
         found.section.groups = found.section.groups.filter(({ id }) => id !== found.node.id);
@@ -346,7 +400,7 @@ export function ReportEditor({ id }: { id: string }) {
   }
 
   const running = new Set(job?.widgets?.filter(({ state }) => state === "generating").map(({ widget_id }) => widget_id));
-  const names = [selection && "section" in selection && !selection.section.loose ? selection.section.title : null,
+  const names = [selection && isPageWidget(layout, selection.page) ? selection.page.title : null, selection && "section" in selection && !selection.section.loose ? selection.section.title : null,
     selection?.type === "group" ? selection.group.title : null, widget?.title].filter(Boolean);
   const error = state.error || actionError;
   const edit = (patch: Partial<WidgetEdit>) => {
@@ -411,7 +465,7 @@ export function ReportEditor({ id }: { id: string }) {
           </div>
           {tab === "insert" && editable ? <InsertLibrary dataReady={canInsertData} add={add} startDrag={beginDrag} stopDrag={() => setDrag(null)} /> :
             <ReportOutline layout={layout} widgets={widgets} selected={selected} drag={drag} canEdit={editable}
-              onSelect={(id, multiple) => select(id, multiple, true)} onAdd={() => add("section")} onDrag={beginDrag} onEnd={() => setDrag(null)}
+              onSelect={(id, multiple) => select(id, multiple, true)} onAdd={() => add(documentMode ? "page" : "section")} onDrag={beginDrag} onEnd={() => setDrag(null)}
               onDrop={drop} onMove={moveRelative} />}
         </aside>}
         <main className={styles.canvasArea} id="main">
@@ -421,7 +475,7 @@ export function ReportEditor({ id }: { id: string }) {
                 onClick={() => setShowPanels((value) => ({ ...value, left: !value.left }))} />}
               {display === "preview" ? <span className={styles.canvasLabel}>Report preview</span> :
                 <div className={styles.viewSwitch} role="group" aria-label="Canvas view">
-                  <button aria-pressed={display === "canvas"} type="button" onClick={() => setDisplay("canvas")}><FileText size={14} />Canvas</button>
+                  <button aria-pressed={display === "canvas"} type="button" onClick={() => setDisplay("canvas")}><FileText size={14} />{documentMode ? "Pages" : "Canvas"}</button>
                   <button aria-pressed={display === "overview"} type="button" onClick={() => setDisplay("overview")}><Grid2X2 size={14} />Overview</button>
                 </div>}
             </div>
@@ -443,12 +497,18 @@ export function ReportEditor({ id }: { id: string }) {
               {names.length ? names.map((name, index) => <span key={index}>{index > 0 && <ChevronRight size={12} />}{name}</span>) :
                 <span>Report canvas</span>}
             </div>
-            <span className={styles.counter}>{geometry.filter(({ type }) => type === "widget").length} widgets</span>
+            {pageWidgets.length > 0 ? <div className={styles.canvasBarGroup} aria-label="Page navigation">
+              <IconButton icon={ChevronLeft} label="Previous page" disabled={pageIndex === 0}
+                onClick={() => select(pageWidgets[pageIndex - 1]?.id ?? null, false, true)} />
+              <span className={styles.counter}>Page {pageIndex + 1} of {pageWidgets.length}</span>
+              <IconButton icon={ChevronRight} label="Next page" disabled={pageIndex >= pageWidgets.length - 1}
+                onClick={() => select(pageWidgets[pageIndex + 1]?.id ?? null, false, true)} />
+            </div> : <span className={styles.counter}>{geometry.filter(({ type }) => type === "widget").length} widgets</span>}
           </footer>}
         </main>
         {display !== "preview" && showPanels.right && <Inspector selection={selection} widget={widget} report={report}
           editable={editable} selectedCount={selected.length} onClose={() => setShowPanels((value) => ({ ...value, right: false }))}
-          reportTitle={layout.title} box={geometry.find(({ id }) => id === selection?.node.id)?.box}
+          reportTitle={layout.title} documentMode={documentMode} canRemove={selection?.type !== "page" || layout.pages.length > 1} box={geometry.find(({ id }) => id === selection?.node.id)?.box}
           rename={rename} renameReport={(title) => state.update((doc) => { doc.title = title; })}
           edit={edit} remove={removeSelected} setLayout={changeLayout} appearance={appearance}
           resize={(size) => { if (selection) resize(selection.node.id, size); }}

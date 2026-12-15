@@ -1,9 +1,10 @@
 import { useState, type DragEvent, type KeyboardEvent, type ReactNode } from "react";
-import { ChevronDown, ChevronRight, Layers, LayoutPanelTop, Plus, type LucideIcon } from "lucide-react";
+import { ChevronDown, ChevronRight, File, Layers, LayoutPanelTop, Plus, type LucideIcon } from "lucide-react";
 
 import type { DocumentLayout } from "@/atlas/services/report-document";
 import type { ApiWidget } from "@/atlas/services/types";
 
+import { isPageWidget } from "./canvas-geometry";
 import { IconButton } from "./StudioChrome";
 import { widgetIcons } from "./InsertLibrary";
 import { type Destination, type DragItem, type NodeType } from "./layout";
@@ -12,27 +13,32 @@ import styles from "./studio.module.css";
 type Row = { id: string; title: string; level: NodeType; Icon: LucideIcon; parent: string; state?: ApiWidget["state"]; children?: Row[] };
 
 function rows(layout: DocumentLayout, widgets: Map<string, ApiWidget>): Row[] {
-    return layout.pages.flatMap((page) => page.sections.filter((section) => !section.hidden).flatMap((section) => {
-    const groups: Row[] = section.groups.map((group) => ({
-      id: group.id, title: group.title, level: "group", Icon: Layers, parent: section.id,
-      children: group.widgets.flatMap(({ id }) => {
-        const widget = widgets.get(id);
-        return widget ? [{ id, title: widget.title, level: "widget" as const, parent: group.id,
-          Icon: widgetIcons[widget.type], state: widget.state }] : [];
-      }),
-    }));
-    if (section.loose) return groups.flatMap((group) => group.children ?? []);
-    return [{ id: section.id, title: section.title, level: "section", Icon: LayoutPanelTop,
-      parent: page.id, children: groups }];
-  }));
+  return layout.pages.flatMap((page) => {
+    const children = page.sections.filter(({ hidden }) => !hidden).flatMap((section) => {
+      const groups: Row[] = section.groups.map((group) => ({
+        id: group.id, title: group.title, level: "group", Icon: Layers, parent: section.id,
+        children: group.widgets.flatMap(({ id }) => {
+          const widget = widgets.get(id);
+          return widget ? [{ id, title: widget.title, level: "widget" as const, parent: group.id,
+            Icon: widgetIcons[widget.type], state: widget.state }] : [];
+        }),
+      }));
+      if (section.loose) return groups.flatMap((group) => group.children ?? []);
+      return [{ id: section.id, title: section.title, level: "section" as const, Icon: LayoutPanelTop,
+        parent: page.id, children: groups }];
+    });
+    return isPageWidget(layout, page) ? [{ id: page.id, title: page.title, level: "page", Icon: File,
+      parent: "report", children }] : children;
+  });
 }
 
 function targetFor(item: DragItem | null, row: Row): Destination | undefined {
   if (!item || (item.kind === "move" && row.id === item.id)) return;
-  const level = item.kind === "move" ? item.level : item.type === "section" || item.type === "group" ? item.type : "widget";
+  const level = item.kind === "move" ? item.level :
+    item.type === "page" || item.type === "section" || item.type === "group" ? item.type : "widget";
   if (level === row.level) return { parent: row.parent, before: row.id };
-  if ((level === "widget" && (row.level === "group" || row.level === "section")) ||
-    (level === "group" && row.level === "section")) return { parent: row.id };
+  if ((level === "widget" && (row.level === "group" || row.level === "section" || row.level === "page")) ||
+    (level === "group" && row.level === "section") || (level === "section" && row.level === "page")) return { parent: row.id };
 }
 
 export function ReportOutline({ layout, widgets, selected, drag, canEdit, onSelect, onAdd, onDrag, onEnd, onDrop, onMove }: {
@@ -103,7 +109,7 @@ export function ReportOutline({ layout, widgets, selected, drag, canEdit, onSele
 
   return (
     <div className={styles.outline}>
-      <div className={styles.panelHeading}><h2>Layers</h2>{canEdit && <IconButton icon={Plus} label="Add section" onClick={onAdd} />}</div>
+      <div className={styles.panelHeading}><h2>Layers</h2>{canEdit && <IconButton icon={Plus} label={layout.outputLayout === "document" ? "Add page" : "Add section"} onClick={onAdd} />}</div>
       <ul aria-label="Report outline">{rows(layout, widgets).map((row) => render(row, 0))}</ul>
       {canEdit && <div className={styles.outlineHint}>
         <p><kbd>Alt</kbd> + arrow keys to move items</p>

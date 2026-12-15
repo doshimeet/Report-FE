@@ -92,8 +92,6 @@
 .examples button:hover { background: var(--tint); border-color: #b6d5e9; }
 .intakeFooter { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 15px 24px; background: #f9fbfd; border-top: 1px solid var(--line); }
 .intakeFooter > .button { min-height: 40px; padding-inline: 16px; flex-direction: row-reverse; }
-.intakeFields { display: grid; gap: 18px; margin-top: 25px; padding-top: 21px; border-top: 1px solid var(--line); }
-.intakeFields h2 { font-size: 19px; }
 .intakeBody > .error { margin-top: 16px; }
 
 .editor { height: 100dvh; display: flex; flex-direction: column; overflow: hidden; }
@@ -418,3 +416,17 @@
 
 .emptyText { color: var(--quiet); font-size: 13px; }
 .openDropLine { position: absolute; height: 3px; z-index: 10; border-radius: 3px; background: #007cae; pointer-events: none; }
+
+.intakeFormHead { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.openViewport[data-output="document"] { background: #eef2f6; }
+.openNode[data-kind="page"] {
+  border: 1px solid #c9d7e4; border-radius: 3px; background: white;
+  box-shadow: 0 4px 16px #203f5a1a;
+}
+.openNode[data-kind="page"] > .frameName { font-size: 14px; color: var(--navy); }
+.openViewport[data-output="document"] .openNode[data-kind="section"]:not([data-selected="true"]):not([data-drop="true"]) {
+  border-color: transparent; background-color: transparent;
+}
+.openViewport[data-output="document"] .openNode[data-kind="section"] > .frameName {
+  font-size: 12px;
+}

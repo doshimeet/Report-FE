@@ -38,12 +38,12 @@ const layoutChoices = [
 ] as const;
 
 export function Inspector({ selection, widget, report, editable, selectedCount, reportTitle, onClose, rename, renameReport, edit, setLayout, resize,
-  move, moveTo, groups, groupSelected, ungroup, remove, canUngroup, canMoveUp, canMoveDown, box, appearance, autoSize }: {
+  move, moveTo, groups, groupSelected, ungroup, remove, canUngroup, canMoveUp, canMoveDown, box, appearance, autoSize, documentMode, canRemove }: {
   selection?: Located; widget?: ApiWidget; report: ApiReport; editable: boolean; selectedCount: number;
   reportTitle: string; onClose: () => void; rename: (title: string) => void; renameReport: (title: string) => void;
   edit: (patch: Partial<WidgetEdit>) => void; remove: () => void;
   setLayout: (layout: LayoutGroup["layout"]) => void; resize: (size: Partial<CanvasBox>) => void;
-  box?: CanvasBox; appearance: (patch: Partial<CanvasAppearance>) => void; autoSize: (enabled: boolean) => void;
+  box?: CanvasBox; documentMode: boolean; canRemove: boolean; appearance: (patch: Partial<CanvasAppearance>) => void; autoSize: (enabled: boolean) => void;
   move: (direction: -1 | 1) => void; moveTo: (id: string) => void; groups: { id: string; label: string }[];
   groupSelected: () => void; ungroup: () => void; canUngroup: boolean; canMoveUp: boolean; canMoveDown: boolean;
 }) {
@@ -101,7 +101,7 @@ export function Inspector({ selection, widget, report, editable, selectedCount, 
           </div>}
           {box && <div className={styles.inspectBlock}><h3>Position and size</h3>
             <div className={styles.dimensions}>
-              {controls.map(({ key, title, min, max }) => <Field key={key} label={title}>
+              {controls.filter(({ key }) => !(documentMode && type === "page" && (key === "x" || key === "y"))).map(({ key, title, min, max }) => <Field key={key} label={title}>
                 <input key={box[key]} type="number" min={min} max={max} disabled={!editable} defaultValue={box[key]}
                   onBlur={(event) => {
                     const value = event.currentTarget.valueAsNumber;
@@ -163,7 +163,7 @@ export function Inspector({ selection, widget, report, editable, selectedCount, 
               <StudioButton icon={ArrowUp} onClick={() => move(-1)} disabled={!canMoveUp}>Move up</StudioButton>
               <StudioButton icon={ArrowDown} onClick={() => move(1)} disabled={!canMoveDown}>Move down</StudioButton>
             </div>
-            {widget?.state !== "generating" && <StudioButton icon={Trash2} onClick={remove}>Remove {type}</StudioButton>}
+            {canRemove && widget?.state !== "generating" && <StudioButton icon={Trash2} onClick={remove}>Remove {type}</StudioButton>}
           </div>}
         </>}
     </aside>
