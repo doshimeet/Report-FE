@@ -10,14 +10,15 @@
 
 What it does, in order:
   1. checks Python 3.13 and Node.js 20.9 or later (it says what to install when one is missing);
-  2. uses the bundled frontend/ folder or ATLAS_WEB_DIR, with a download fallback if the frontend is missing;
+  2. uses the bundled frontend/ folder or ATLAS_WEB_DIR. If both are absent, it can fetch from ATLAS_WEB_REPO;
   3. makes backend/.venv, installs the API packages, and runs "npm ci" in the frontend when needed;
   4. writes backend/.env.local from the example when there is none, with the local queue (jobs wait in the database, no Service Bus) and
      exports in the folder exports/;
   5. starts the API, the worker and the front end as background programs, waits until they answer and prints where to open.
 
 Needs nothing else: SQLite for the data, the database itself as the job queue (QUEUE_CONNECTION=local) and a folder for exported files.
-Settings: ATLAS_API_PORT (default 8000), ATLAS_WEB_PORT (3000), ATLAS_WEB_DIR. A busy port is skipped for the next free one.
+Settings: ATLAS_API_PORT (default 8000), ATLAS_WEB_PORT (3000), ATLAS_WEB_DIR, ATLAS_WEB_REPO and ATLAS_WEB_BRANCH (dev).
+A busy port is skipped for the next free one.
 
 Data leaves this computer in two cases, both off or public-only by default: Data360 (DATA360_URL, the public World Bank MCP endpoint; only
 codes, years and the search text a person types are sent) and the AI model (MODEL_URL, empty: no model is called and a template writes).
@@ -27,7 +28,7 @@ Only the Python standard library is used here.
 On a locked-down computer (only Python and Node.js, no Docker, no git):
   - Python 3.13 is needed. ATLAS_PYTHON=<path to python.exe or python3> picks one when several are installed. ATLAS_ALLOW_OLDER_PYTHON=1
     accepts 3.11 or 3.12 (NOT tested: the project declares 3.13).
-  - A copy that lacks frontend/ can fetch it from GitHub as a clone or a zip.
+  - If frontend/ is missing, set ATLAS_WEB_REPO to an approved repository URL. The launcher can use a GitHub ZIP without git.
   - Behind a company proxy set HTTPS_PROXY (pip, npm and git use it). For a company certificate set SSL_CERT_FILE (Python, pip) and
     NODE_EXTRA_CA_CERTS (Node, npm). run.py's own checks of this computer never go through the proxy.
   - The summary says whether Data360 can be reached from this computer; when it cannot, only the saved replies in data360-replies/ answer.
@@ -44,6 +45,7 @@ import subprocess
 import sys
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 from pathlib import Path
 
@@ -55,8 +57,8 @@ RUN, LOGS = STATE / "pids", STATE / "logs"
 ENV_FILE = BACKEND / ".env.local"
 SERVICES = ("api", "worker", "web")
 WINDOWS = os.name == "nt"
-WEB_REPO = "https://github.com/doshimeet/Report-FE"
-WEB_BRANCH = "dev"
+WEB_REPO = os.environ.get("ATLAS_WEB_REPO", "").strip()
+WEB_BRANCH = os.environ.get("ATLAS_WEB_BRANCH", "dev")
 DATA360 = "https://maimcpext.worldbank.org/ext/data360/mcp"
 API_PORT = int(os.environ.get("ATLAS_API_PORT", "8000"))
 WEB_PORT = int(os.environ.get("ATLAS_WEB_PORT", "3000"))
@@ -128,7 +130,10 @@ def check_node():
 
 def download_web(vpy, repo):
     """The front end as a zip from GitHub, for a computer without git. Done with the virtual environment's Python (it has certifi)."""
-    say(f"Downloading the front end from {WEB_REPO} (branch {WEB_BRANCH}) as a zip ...")
+    address = urllib.parse.urlsplit(WEB_REPO)
+    if address.scheme != "https" or address.hostname != "github.com" or address.username or address.password:
+        stop("ZIP download requires an HTTPS GitHub repository URL. Set ATLAS_WEB_DIR to a local frontend folder instead.")
+    say(f"Downloading the front end (branch {WEB_BRANCH}) as a ZIP ...")
     code = (
         "import io,sys,shutil,urllib.request,zipfile,pathlib\n"
         "url,dest=sys.argv[1],pathlib.Path(sys.argv[2])\n"
@@ -140,13 +145,15 @@ def download_web(vpy, repo):
     ca = subprocess.run([vpy, "-c", "import certifi;print(certifi.where())"], capture_output=True, text=True)
     if "SSL_CERT_FILE" not in env and ca.returncode == 0 and ca.stdout.strip():
         env["SSL_CERT_FILE"] = ca.stdout.strip()
-    if run([vpy, "-c", code, f"{WEB_REPO}/archive/refs/heads/{WEB_BRANCH}.zip", repo], env=env) != 0:
-        stop(f"The download failed. Download {WEB_REPO} yourself (Code, Download ZIP), unzip it as {repo}, and run this again. "
+    base = WEB_REPO.rstrip("/").removesuffix(".git")
+    branch = urllib.parse.quote(WEB_BRANCH, safe="/")
+    if run([vpy, "-c", code, f"{base}/archive/refs/heads/{branch}.zip", repo], env=env) != 0:
+        stop(f"The download failed. Download the configured repository as a ZIP, unzip it as {repo}, and run this again. "
              "Behind a company proxy set HTTPS_PROXY (and SSL_CERT_FILE for a company certificate).")
 
 
 def find_web(vpy):
-    """The front end's folder (the one with package.json). Fetched from GitHub when it is missing: cloned with git, or as a zip without it."""
+    """Find the local front end, or fetch it from the configured repository."""
     if (WEB_DIR / "package.json").exists():
         return WEB_DIR
     repo = WEB_DIR.parent
@@ -154,10 +161,12 @@ def find_web(vpy):
         stop(f"ATLAS_WEB_DIR is {WEB_DIR} but there is no package.json in it.")
     if repo.exists():
         stop(f"{repo} exists but has no frontend/package.json. Remove it or set ATLAS_WEB_DIR to the front end's folder.")
+    if not WEB_REPO:
+        stop("The front end is missing. Set ATLAS_WEB_DIR to a local frontend folder or set ATLAS_WEB_REPO to its repository URL.")
     repo.parent.mkdir(parents=True, exist_ok=True)
     if shutil.which("git"):
-        say(f"The frontend is missing: cloning {WEB_REPO} (branch {WEB_BRANCH}) into {repo} ...")
-        if run(["git", "clone", "--branch", WEB_BRANCH, WEB_REPO, repo]) != 0:
+        say(f"The front end is missing. Cloning branch {WEB_BRANCH} into {repo} ...")
+        if run(["git", "clone", "--branch", WEB_BRANCH, "--", WEB_REPO, repo]) != 0:
             stop("git clone failed. Clone the front end yourself, or set ATLAS_WEB_DIR. Behind a company proxy set HTTPS_PROXY.")
     else:
         download_web(vpy, repo)

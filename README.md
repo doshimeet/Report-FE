@@ -21,6 +21,8 @@ The launcher creates `backend/.env.local` if it is missing. It uses SQLite, a lo
 
 The launcher starts at ports 3000 for the frontend and 8000 for the API. If a port is busy, it uses the next free port. Set `ATLAS_WEB_PORT` or `ATLAS_API_PORT` to change the defaults.
 
+The launcher uses the bundled `frontend/` folder. To use a separate copy, set `ATLAS_WEB_DIR` to the folder that contains `package.json`. To download a missing frontend, set `ATLAS_WEB_REPO` to its repository URL. Set `ATLAS_WEB_BRANCH` if the branch differs from `dev`.
+
 | Read this | For |
 | --- | --- |
 | [frontend/README.md](frontend/README.md) | Setup, scripts, routes, signing in, project layout, known gaps and the testing milestone |

@@ -73,7 +73,7 @@ export function HeroMap({ className }: { className: string }) {
       aria-hidden
       focusable={false}
       viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
-      preserveAspectRatio="xMidYMid meet"
+      preserveAspectRatio="xMidYMid"
       className={className}
     >
       <defs>

@@ -50,7 +50,7 @@ function slicePath(cx: number, cy: number, r: number, inner: number, from: numbe
 function Slices({ shares, inner, fills }: { shares: number[]; inner: number; fills: string[] }) {
   const ends = shares.map((_, index) => shares.slice(0, index + 1).reduce((a, b) => a + b, 0));
   return (
-    <svg {...svgProps} viewBox="0 0 60 60" preserveAspectRatio="xMidYMid meet">
+    <svg {...svgProps} viewBox="0 0 60 60" preserveAspectRatio="xMidYMid">
       {shares.map((share, index) => {
         const from = ends[index] - share;
         return (
@@ -157,7 +157,7 @@ const BUBBLE_FILLS = ["fill-chart-1", "fill-chart-5", "fill-chart-3", "fill-char
 
 export function BubbleChart() {
   return (
-    <svg {...svgProps} viewBox="0 0 100 60" preserveAspectRatio="xMidYMid meet">
+    <svg {...svgProps} viewBox="0 0 100 60" preserveAspectRatio="xMidYMid">
       {BUBBLES.map((bubble, index) => (
         <circle
           key={index}
@@ -178,7 +178,7 @@ export function RadarChart() {
     RADAR.map((_, i) => spoke(i / RADAR.length, length).join(",")).join(" ");
   const data = RADAR.map((value, i) => spoke(i / RADAR.length, value).join(",")).join(" ");
   return (
-    <svg {...svgProps} viewBox="0 0 60 60" preserveAspectRatio="xMidYMid meet">
+    <svg {...svgProps} viewBox="0 0 60 60" preserveAspectRatio="xMidYMid">
       <polygon points={ring(1)} className="fill-muted" />
       <polygon points={ring(0.55)} className="fill-card" />
       <polygon
@@ -195,7 +195,7 @@ export function RadarChart() {
 export function GaugeChart() {
   const [bx, by] = polar(30, 34, 26, 0.75 + GAUGE / 2);
   return (
-    <svg {...svgProps} viewBox="0 0 60 38" preserveAspectRatio="xMidYMid meet">
+    <svg {...svgProps} viewBox="0 0 60 38" preserveAspectRatio="xMidYMid">
       <path d="M4,34 A26,26 0 0 1 56,34" fill="none" strokeWidth={8} className="stroke-muted" />
       <path
         d={`M4,34 A26,26 0 0 1 ${bx},${by}`}
