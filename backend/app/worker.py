@@ -11,8 +11,8 @@ from azure.servicebus import ServiceBusClient
 from azure.servicebus.exceptions import ServiceBusError
 from sqlalchemy import select, update
 
-from app import assist, db, export, generate, model, plan, queue, suggest, usage, versions
-from app.errors import Failure
+from app import assist, db, export, generate, guided, model, plan, published, queue, suggest, usage, versions
+from app.errors import Failure, Problem
 from app.settings import settings
 
 log = logging.getLogger(__name__)
@@ -22,7 +22,16 @@ SWEEP_EVERY = 15
 
 
 def run_plan(session, report: db.Report, job: db.Job) -> None:
-    plan.apply(report)
+    if job.instruction == guided.PLAN_INSTRUCTION:
+        use_model = model.on()
+        if use_model:
+            try:
+                usage.allow(session, job.owner_id)
+            except Problem:
+                use_model = False
+        guided.apply(report, use_model)
+    else:
+        plan.apply(report)
     job.done = job.total
     # A report with nothing to fill in is a draft at once. Its author adds the widgets.
     db.touch(session, report, status="outline" if any(page.widgets for page in report.pages) else "draft")
@@ -32,7 +41,7 @@ def run_plan(session, report: db.Report, job: db.Job) -> None:
 # Each counts its own progress.
 JOBS = {"plan": (run_plan, None, None), "generate": (generate.apply, "draft", "generation_complete"),
         "assist": (assist.apply, "draft", None), "suggest": (suggest.apply, None, None),
-        "export": (export.apply, None, None)}
+        "refresh": (published.refresh, None, None), "export": (export.apply, None, None)}
 
 
 def run(job_id: str) -> None:
@@ -46,6 +55,7 @@ def run(job_id: str) -> None:
         session.commit()
         log.info("job %s (%s) taken off %s, request %s", job_id, job.kind, queue.QUEUES[job.kind], job.correlation_id)
         work, status_when_done, event = JOBS[job.kind]
+        refreshing = job.kind == "refresh"
         # A job that was waiting when AI work was stopped runs without the model.
         model.stopped = usage.stopped(session)
         model.used.clear()
@@ -55,6 +65,8 @@ def run(job_id: str) -> None:
                 db.touch(session, report, status=status_when_done)
             if event and not job.widget_id:
                 versions.create(report, event)
+            if not refreshing and job.kind in ("plan", "generate"):
+                versions.save_document(session, report)
             job.status = "succeeded"
         except Exception as error:
             # Nothing of the step that failed is kept. A plan leaves the pages the report had before.
@@ -65,17 +77,18 @@ def run(job_id: str) -> None:
                 log.exception("job %s failed", job_id)
                 job.error = {"code": "internal", "message": "The job failed. Its ID identifies it in the logs."}
             job.status = "failed"
-            for page in report.pages:
+            for page in ([] if refreshing else report.pages):
                 for widget in page.widgets:
                     if widget.state == "generating":
                         widget.state, widget.stage = "planned" if widget.content is None else "draft", None
             if job.kind == "export":
                 session.get(db.Export, job.export_id).status = "failed"
-            elif job.kind != "suggest":
+            elif job.kind != "suggest" and not refreshing:
                 # Work on one widget leaves the report a draft. A whole plan or generate job puts it back a step.
                 db.touch(session, report, status="draft" if job.widget_id else "outline" if report.pages else "intake")
         model.stopped = False
-        usage.record(session, job)
+        if not refreshing:
+            usage.record(session, job)
         job.updated_at = db.now()
         db.touch(session, report)
         session.commit()
