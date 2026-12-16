@@ -316,6 +316,8 @@ def studio_body(content: dict, styles: dict, widgets: dict, grouped: set) -> lis
             drawing.add(Circle(35, 35, 23, **look))
         elif variant == "diamond":
             drawing.add(Polygon([105, 62, 192, 35, 105, 8, 18, 35], **look))
+        elif variant == "triangle":
+            drawing.add(Polygon([105, 62, 192, 8, 18, 8], **look))
         elif variant == "check":
             drawing.add(Line(18, 30, 29, 19, strokeColor=color, strokeWidth=content["stroke"]))
             drawing.add(Line(29, 19, 56, 52, strokeColor=color, strokeWidth=content["stroke"]))

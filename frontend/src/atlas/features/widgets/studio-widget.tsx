@@ -22,10 +22,23 @@ const words = (body = "") => [...new Set(body.split("\n").map((line) => line.tri
 const isMedia = (kind: StudioContent["kind"]) => kind === "image" || kind === "audio" || kind === "video";
 const isGraphic = (kind: StudioContent["kind"]) => ["shape", "icon", "connector", "line-rule"].includes(kind);
 
-function Graphic({ content }: { content: StudioContent }) {
+export function StudioGraphic({ content, fitBox = false }: { content: StudioContent; fitBox?: boolean }) {
   const { kind, variant, color, stroke = 2, background } = content;
   const Icon = icons[variant as keyof typeof icons] ?? Star;
   if (kind === "icon") return <Icon aria-hidden className="mx-auto size-16" color={color} strokeWidth={stroke} />;
+  if (fitBox) {
+    const lockRatio = variant === "circle" || variant === "square";
+    const outline = { vectorEffect: "non-scaling-stroke" as const };
+    return <svg aria-hidden viewBox="0 0 100 100" preserveAspectRatio={lockRatio ? "xMidYMid meet" : "none"}
+      className="block h-full w-full" fill={background ?? "none"} stroke={color ?? "currentColor"} strokeWidth={stroke}>
+      {kind === "line-rule" ? <path d="M3 50H97" {...outline} /> :
+        kind === "connector" ? <path d="M4 90L94 10M81 10H94V25" strokeLinejoin="round" fill="none" {...outline} /> :
+          variant === "triangle" ? <path d="M50 5L95 94H5Z" {...outline} /> :
+            variant === "diamond" ? <path d="M50 5L95 50L50 95L5 50Z" {...outline} /> :
+              variant === "circle" || variant === "ellipse" ? <ellipse cx="50" cy="50" rx="45" ry="45" {...outline} /> :
+                <rect x="5" y="5" width="90" height="90" {...outline} />}
+    </svg>;
+  }
   return (
     <svg aria-hidden viewBox="0 0 240 104" className="mx-auto h-auto w-full max-w-72" fill={background ?? "none"}
       stroke={color ?? "currentColor"} strokeWidth={stroke}>
@@ -33,6 +46,7 @@ function Graphic({ content }: { content: StudioContent }) {
         <path d={kind === "connector" ? "M12 82 L228 22 M212 18 L228 22 L218 38" : "M12 52 H228"} />
       </> : variant === "ellipse" ? <ellipse cx="120" cy="52" rx="104" ry="36" />
         : variant === "diamond" ? <path d="M120 10 L220 52 L120 94 L20 52 Z" />
+          : variant === "triangle" ? <path d="M120 10 L220 94 L20 94 Z" />
         : <rect x="14" y="12" width="212" height="80" rx="8" />}
     </svg>
   );
@@ -283,7 +297,7 @@ export function StudioWidgetBody({ widget }: { widget: WidgetModel }) {
   } else if (kind === "page-break") {
     view = <div className="border-t border-dashed border-current pt-2 text-sm">Next page</div>;
   } else if (isGraphic(kind)) {
-    view = <><Graphic content={content} />{label ? <p>{label}</p> : null}</>;
+    view = <><StudioGraphic content={content} />{label ? <p>{label}</p> : null}</>;
   } else {
     view = <p className="whitespace-pre-wrap">{body || "Add a note in Settings."}</p>;
   }
@@ -349,7 +363,7 @@ export function StudioWidgetEditor({ widget, onChange }: { widget: WidgetModel; 
     {kind === "manual-table" ? field("body", "Table rows. Paste from a spreadsheet. The first row contains headings.", true) : null}
     {kind === "manual-chart" ? <>{field("body", "Chart data. Paste one label and one number per row from a spreadsheet.", true)}
       {select("variant", "Chart type", ["bar", "line", "area"], "bar")}</> : null}
-    {kind === "shape" ? select("variant", "Shape", ["rectangle", "ellipse", "diamond"], "rectangle") : null}
+    {kind === "shape" ? select("variant", "Shape", ["rectangle", "ellipse", "circle", "diamond", "triangle"], "rectangle") : null}
     {kind === "icon" ? select("variant", "Icon", ["star", "circle", "square", "check", "arrow"], "star") : null}
     {isGraphic(kind) ? field("label", "Label") : null}
     {kind === "footnote" ? field("body", "Note", true) : null}

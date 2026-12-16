@@ -1,6 +1,7 @@
 import type { CanvasAppearance, CanvasBox, DocumentLayout, LayoutGroup, LayoutPage, LayoutSection, Placement } from "@/atlas/services/report-document";
 
 import { groupDefault, locate, nodeId, type Destination, type DragItem, type InsertKind } from "./layout";
+import { graphics, isGraphicInsert } from "./report-graphics";
 
 export const CANVAS_PAD = 20;
 const GAP = 14;
@@ -179,6 +180,7 @@ export function nextCanvasPosition(doc: DocumentLayout): Point {
 }
 
 export function insertBox(kind: InsertKind, point: Point): CanvasBox {
+  if (isGraphicInsert(kind)) return { ...point, width: graphics[kind].width, height: graphics[kind].height };
   const sizes = {
     page: [PAGE_WIDTH, PAGE_HEIGHT], section: [540, 235], group: [240, 110], narrative: [380, 145], heading: [380, 96],
     divider: [380, 40], chart: [400, 300], table: [400, 280], kpi: [280, 155],

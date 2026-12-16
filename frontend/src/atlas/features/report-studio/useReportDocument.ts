@@ -24,7 +24,8 @@ function widgetWithEdit(widget: ApiWidget | undefined, edit: WidgetEdit): ApiWid
       content: { blocks: edit.text.split("\n\n").map((text) => ({ type: "paragraph", children: [{ text }] })) },
     }),
     ...(edit.rich_text === undefined ? {} : { state: "draft", failure: null, content: edit.rich_text }),
-    ...(edit.finding === undefined ? {} : { insight: { children: [{ text: edit.finding }] } }),
+    ...(edit.studio === undefined ? {} : { state: "draft", failure: null, content: edit.studio }),
+    ...(edit.finding === undefined ? {} : { insight: edit.finding ? { children: [{ text: edit.finding }] } : null }),
   };
 }
 
@@ -103,12 +104,14 @@ export function useReportDocument(id: string) {
     return flight.current;
   }, [id]);
 
-  function update(change: (next: DocumentLayout) => void, edit?: WidgetEdit, removed?: string[]) {
+  function update(change: (next: DocumentLayout) => void, changes?: WidgetEdit | WidgetEdit[], removed?: string[]) {
     if (!working.current) return;
     const next = structuredClone(working.current);
     change(next);
     materializeCanvas(next);
-    if (edit) edits.current.set(edit.id, { ...edits.current.get(edit.id), ...edit });
+    for (const edit of Array.isArray(changes) ? changes : changes ? [changes] : []) {
+      edits.current.set(edit.id, { ...edits.current.get(edit.id), ...edit });
+    }
     for (const id of removed ?? []) edits.current.delete(id);
     working.current = next;
     revision.current += 1;

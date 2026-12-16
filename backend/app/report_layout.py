@@ -27,6 +27,7 @@ class WidgetEdit(Model):
     indicator: int | None = Field(default=None, ge=0)
     text: str | None = Field(default=None, max_length=18000)
     rich_text: TextContent | None = None
+    studio: StudioContent | None = None
     finding: str | None = Field(default=None, max_length=3000)
 
 
@@ -114,8 +115,15 @@ def apply(session, report: db.Report, body: LayoutSave) -> None:
             raise problem("Keep the type of each saved widget.")
         if existing and (existing.state == "generating" or existing.proposal) and edit:
             raise problem("Wait until the widget job or proposal is complete.")
-        if not existing and (not edit or not edit.title or edit.type == "studio"):
+        if not existing and (not edit or not edit.title or (edit.type == "studio" and edit.studio is None)):
             raise problem("Supply a type and title for each new widget.")
+        if edit and edit.studio is not None:
+            if edit.type != "studio" or edit.studio.kind not in ("shape", "line-rule", "connector"):
+                raise problem("Choose a shape, line, or arrow for this widget.")
+            if existing and (existing.content or {}).get("kind") != edit.studio.kind:
+                raise problem("Keep the kind of the saved widget.")
+            if edit.studio.targets or edit.studio.offsets:
+                raise problem("Shapes and lines are standalone widgets.")
     removed = set(items) - set(ids)
     if any(items[id].state == "generating" or items[id].proposal for id in removed):
         raise problem("Wait until the widget job or proposal is complete before removing it.")
@@ -177,6 +185,9 @@ def apply(session, report: db.Report, body: LayoutSave) -> None:
 def apply_edit(report: db.Report, widget: db.Widget, edit: WidgetEdit) -> None:
     if edit.title is not None:
         widget.title = edit.title
+    if edit.studio is not None and widget.type == "studio":
+        widget.content = edit.studio.model_dump()
+        widget.state, widget.failure = "draft", None
     if edit.text is not None and widget.type == "narrative":
         widget.content = {"blocks": [{"type": "paragraph", "children": [{"text": part}]}
                                      for part in edit.text.split("\n\n")[:200] if part.strip()]}
@@ -195,7 +206,7 @@ def apply_edit(report: db.Report, widget: db.Widget, edit: WidgetEdit) -> None:
         if not any("claim" in piece for block in content["blocks"] for piece in block["children"]):
             widget.source_line = None
     if edit.finding is not None and widget.type in ("kpi", "table", "chart"):
-        widget.insight = {"children": [{"text": edit.finding}], "origin": "hand"}
+        widget.insight = {"children": [{"text": edit.finding}], "origin": "hand"} if edit.finding else None
     if widget.type in ("kpi", "chart", "table") and (edit.indicator is not None or not widget.plan):
         indicators = report.intake["indicators"]
         index = edit.indicator if edit.indicator is not None else 0

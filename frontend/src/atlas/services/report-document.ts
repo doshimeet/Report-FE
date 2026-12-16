@@ -1,10 +1,19 @@
 import { apiFetch } from "./http";
+import type { StudioContent } from "@/atlas/domain/studio-widget";
 import { seg } from "./serve";
 import type { ApiJob, ApiReport, ApiType, ApiVersion, JobAccepted, TextContent } from "./types";
 
 export interface CanvasBox { x: number; y: number; width: number; height: number }
 export type OutputLayout = "document" | "canvas";
-export interface CanvasAppearance { fill?: string | null; border?: string | null; padding?: number | null; show_title?: boolean | null }
+export interface CanvasAppearance {
+  fill?: string | null;
+  border?: string | null;
+  border_width?: number | null;
+  border_style?: "solid" | "dashed" | "dotted" | null;
+  border_radius?: number | null;
+  padding?: number | null;
+  show_title?: boolean | null;
+}
 
 export interface Placement {
   id: string;
@@ -50,6 +59,7 @@ export interface WidgetEdit {
   indicator?: number;
   text?: string;
   rich_text?: TextContent;
+  studio?: StudioContent;
   finding?: string;
 }
 export interface PublishedReport {

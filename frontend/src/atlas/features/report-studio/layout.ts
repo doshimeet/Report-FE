@@ -1,8 +1,9 @@
 import type { ApiReport, ApiWidget } from "@/atlas/services/types";
-import type { DocumentLayout, LayoutGroup, LayoutPage, LayoutSection, Placement } from "@/atlas/services/report-document";
+import type { CanvasAppearance, DocumentLayout, LayoutGroup, LayoutPage, LayoutSection, Placement } from "@/atlas/services/report-document";
+import type { GraphicInsert } from "./report-graphics";
 
 export type WidgetType = "narrative" | "chart" | "table" | "kpi";
-export type InsertKind = WidgetType | "heading" | "divider" | "page" | "section" | "group";
+export type InsertKind = WidgetType | GraphicInsert | "heading" | "divider" | "page" | "section" | "group";
 export type NodeType = "page" | "section" | "group" | "widget";
 export type DragItem = { kind: "insert"; type: InsertKind } | { kind: "move"; id: string; level: NodeType };
 export type Destination = { parent: string; before?: string; x?: number; y?: number };
@@ -15,6 +16,20 @@ export type Located =
 export const widgetNames = {
   narrative: "Text", chart: "Chart", table: "Table", kpi: "Key figure", studio: "Element",
 };
+
+export function usesSeparateText(widget?: ApiWidget): widget is ApiWidget & { type: "chart" | "kpi" | "table" } {
+  return widget?.type === "chart" || widget?.type === "kpi" || widget?.type === "table";
+}
+
+export function appearanceStyle(appearance?: CanvasAppearance | null) {
+  const width = appearance?.border_width ?? (appearance?.border ? 1 : undefined);
+  return {
+    backgroundColor: appearance?.fill ?? undefined,
+    border: width === 0 ? "none" : width !== undefined
+      ? `${width}px ${appearance?.border_style ?? "solid"} ${appearance?.border ?? "#d1deea"}` : undefined,
+    borderRadius: appearance?.border_radius ?? undefined,
+  };
+}
 
 export const nodeId = (prefix: string) => `${prefix}_${crypto.randomUUID().replaceAll("-", "").slice(0, 24)}`;
 export const groupDefault = (id = nodeId("grp"), title = "Group 1"): LayoutGroup => ({ id, title, layout: "stack", widgets: [] });

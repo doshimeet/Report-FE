@@ -18,7 +18,7 @@ export interface StudioContent {
   background?: string | null;
   align?: "left" | "center" | "right";
   fit?: "contain" | "cover";
-  variant?: "rectangle" | "ellipse" | "diamond" | "star" | "circle" | "square" | "check" | "arrow" | "bar" | "line" | "area";
+  variant?: "rectangle" | "ellipse" | "diamond" | "star" | "circle" | "square" | "check" | "arrow" | "bar" | "line" | "area" | "triangle";
   layout?: "stack" | "row" | "columns" | "grid" | "layered";
   columns?: number;
   first_column?: number;

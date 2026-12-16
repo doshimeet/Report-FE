@@ -241,6 +241,9 @@ class CanvasBox(Model):
 class CanvasAppearance(Model):
     fill: Annotated[str, StringConstraints(pattern=r"^#[0-9a-fA-F]{6}$")] | None = None
     border: Annotated[str, StringConstraints(pattern=r"^#[0-9a-fA-F]{6}$")] | None = None
+    border_width: int | None = Field(default=None, ge=0, le=24, exclude_if=lambda value: value is None)
+    border_style: Literal["solid", "dashed", "dotted"] | None = Field(default=None, exclude_if=lambda value: value is None)
+    border_radius: int | None = Field(default=None, ge=0, le=64, exclude_if=lambda value: value is None)
     padding: int | None = Field(default=None, ge=0, le=64)
     show_title: bool | None = None
 
@@ -468,7 +471,7 @@ class StudioContent(Model):
     align: Literal["left", "center", "right"] = "left"
     fit: Literal["contain", "cover"] = "contain"
     variant: Literal["rectangle", "ellipse", "diamond", "star", "circle", "square", "check", "arrow",
-                     "bar", "line", "area"] = "rectangle"
+                     "bar", "line", "area", "triangle"] = "rectangle"
     layout: Literal["stack", "row", "columns", "grid", "layered"] = "stack"
     columns: int = Field(default=2, ge=1, le=6)
     first_column: int = Field(default=50, ge=15, le=85)
