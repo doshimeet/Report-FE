@@ -6,13 +6,11 @@ import { UserAvatar } from "@/development-dataworkbench/features/auth/UserAvatar
 import { AppBar } from "@/development-dataworkbench/features/shell/AppBar";
 import { ReportGeneratorLink } from "@/development-dataworkbench/features/shell/ReportGeneratorLink";
 
-import { EditorBand } from "./EditorBand";
 import { LandingFooter } from "./LandingFooter";
 import { LandingHero } from "./LandingHero";
-import { LandingSources } from "./LandingSources";
+import { AskScreen, FilesScreen, PagesScreen, ProofScreen, WidgetsScreen } from "./LandingStory";
 import { StatsBand } from "./StatsBand";
 import { SAMPLES_ALLOWED } from "@/development-dataworkbench/services/config";
-import { ValueStatements } from "./ValueStatements";
 
 // Presentational (R-27): static content only, so no screen hook is needed yet.
 // PROPOSED (R-35): skip link at an 8px offset with 16px/8px padding. Other sizes are noted in each part.
@@ -38,11 +36,13 @@ export function LandingScreen() {
       </AppBar>
       <main id="main" className="flex-1">
         <LandingHero />
-        <LandingSources />
-        <ValueStatements />
+        <WidgetsScreen />
+        <ProofScreen />
+        <AskScreen />
+        <PagesScreen />
         {/* Its figures are those of the sample report, which live mode does not have. */}
         {SAMPLES_ALLOWED ? <StatsBand /> : null}
-        <EditorBand />
+        <FilesScreen />
       </main>
       <LandingFooter />
     </div>

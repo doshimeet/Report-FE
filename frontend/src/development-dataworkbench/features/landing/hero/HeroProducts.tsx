@@ -1,8 +1,8 @@
 import type { ReactNode } from "react";
 
+import { ACCESS_2024, BANGLADESH } from "@/development-dataworkbench/domain/electricity-access";
 import { messages } from "@/development-dataworkbench/platform/messages";
 
-import { ACCESS_2024, BANGLADESH } from "./hero-flow-data";
 import styles from "./hero-flow.module.css";
 
 const m = messages.landing.flow;
@@ -55,7 +55,7 @@ function Report() {
       ))}
       <Lines x={74} y={39} widths={[90, 72]} />
       <Trend x={74} y={56} w={90} h={40} />
-      <text x={74} y={114} className={styles.strong} fontSize={13}>{latest}</text>
+      <text x={74} y={114} className={styles.figure} fontSize={13}>{latest}</text>
       <Checked x={117} y={105} scale={0.8} />
       <Lines x={74} y={122} widths={[90, 90, 60]} />
     </>
@@ -68,7 +68,7 @@ function SlideDeck() {
       <Sheet x={30} y={2} w={200} h={118} r={5} />
       <Sheet x={19} y={10} w={200} h={118} r={5} />
       <Sheet x={8} y={18} w={200} h={118} r={5} />
-      <text x={22} y={50} className={styles.strong} fontSize={25}>{latest}</text>
+      <text x={22} y={50} className={styles.figure} fontSize={25}>{latest}</text>
       <Checked x={98} y={37} scale={1.1} />
       <text x={22} y={66} className={styles.quiet} fontSize={9.5}>{m.sampleClaim}</text>
       <Trend x={8.5} y={76} w={199} h={59.5} />
@@ -82,7 +82,7 @@ function Dashboard() {
       {ACCESS_2024.slice(0, 3).map(({ country, value }, i) => (
         <g key={country} transform={`translate(${i * 80} 2)`}>
           <Sheet x={0} y={0} w={76} h={42} r={5} />
-          <text x={9} y={19} className={styles.strong} fontSize={14}>{value}%</text>
+          <text x={9} y={19} className={styles.figure} fontSize={14}>{value}%</text>
           <text x={9} y={33} className={styles.quiet} fontSize={8.5}>{country}</text>
         </g>
       ))}
@@ -102,7 +102,7 @@ function Widget() {
   return (
     <>
       <Sheet x={43} y={4} w={152} h={134} r={12} />
-      <text x={58} y={42} className={styles.strong} fontSize={27}>{latest}</text>
+      <text x={58} y={42} className={styles.figure} fontSize={27}>{latest}</text>
       <Checked x={139} y={27} scale={1.2} />
       <text x={58} y={59} className={styles.quiet} fontSize={8.5}>{m.sampleClaim}</text>
       <Trend x={58} y={72} w={122} h={50} />

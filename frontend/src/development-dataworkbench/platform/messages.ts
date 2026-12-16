@@ -51,17 +51,14 @@ export const messages = {
     navLabel: "Primary",
     heroEyebrow: "Development Data Workbench",
     heroTitle: "The platform behind every development product",
+    heroTitleAccent: "development product",
     heroOpen: "Open workspace",
     // The hero's picture, top to bottom (owner's choice 2026-12-15: the glass tower).
     flow: {
       description:
-        "Data from around the world goes to a data source, then through the Development Data Workbench, which gathers it, checks it and creates a product: a report, a slide deck, a dashboard, a widget, a template or a structure.",
-      scaleTitle: "People with electricity, 2024",
-      scaleNote: "few to all · World Bank",
-      source: "Data source",
-      workbench: ["Development", "Data Workbench"] as const,
+        "The Development Data Workbench gathers data, checks it and creates a product: a report, a slide deck, a dashboard, a chart, a template or a structure.",
       jobs: ["Gathers", "Checks", "Creates"] as const,
-      products: { report: "Report", slides: "Slide deck", dashboard: "Dashboard", widget: "Widget", template: "Template", structure: "Structure" },
+      products: { report: "Report", slides: "Slide deck", dashboard: "Dashboard", widget: "Chart", template: "Template", structure: "Structure" },
       sampleTitle: ["Lighting up", "Bangladesh"] as const,
       sampleClaim: "of Bangladeshis have electricity",
       templateSlots: ["Title", "Chart", "Figure", "Text"] as const,
@@ -83,7 +80,6 @@ export const messages = {
         "An illustration in three layers. At the bottom, data sources. In the middle, a canvas of widgets built from them: a chart, key figures, a table and a map. On top, the finished report. Data flows upward from the sources to the report.",
       layers: { sources: "Sources", canvas: "Canvas", report: "Report" },
     },
-    sourcesHeading: "Draws on sources you can check",
     // The side panel of the hero: invented figures that show what a report summary looks like.
     glance: {
       label: SAMPLES_ALLOWED ? "Sample report summary" : "Report summary, an illustration",
@@ -97,7 +93,7 @@ export const messages = {
       note: "Invented values. In a real report each number links to its source.",
     },
     heroBody:
-      "It gathers the data, checks every number against its source, and creates what you need: reports, slide decks, dashboards or a single widget.",
+      "It gathers the data, checks every number against its source, and creates what you need: reports, slide decks, dashboards or a single chart.",
     ctaNew: "New report",
     ctaStart: "Get started",
     ctaExplore: "Explore the widgets",
@@ -185,7 +181,7 @@ export const messages = {
       sample: "Sample report, for illustration",
       items: [
         { value: 27, suffix: "", label: "numbers checked against source" },
-        { value: 9, suffix: "", label: "widgets across two pages" },
+        { value: 9, suffix: "", label: "products across two pages" },
         { value: 3, suffix: "", label: "sources cited" },
         { value: 100, suffix: "%", label: "of figures link to a series" },
       ],
@@ -196,39 +192,52 @@ export const messages = {
       productLabel: "Product",
       linksLabel: "Footer",
     },
-    valuesLabel: "What Development Data Workbench offers",
-    valuesEyebrow: "How it works",
-    valuesHeading: "Three things every report gets",
-    // The dark band under the values.
-    band: {
-      eyebrow: "The editor",
-      heading: "Compact tools, large clear shapes",
-      body: "Chat on the left, the report in the middle and its outline on the right. Every panel folds away when you need the room.",
-      items: [
-        { title: "Chat beside the canvas", body: "Ask for a widget or a change, then keep working on the page." },
-        { title: "Rows that reflow", body: "Resize one widget and the others in its row share the rest." },
-        { title: "Eight widget kinds", body: "Bar, line, area, scatter, pie, key figure, table and text." },
-      ],
+    // The screens under the hero (owner request 2026-12-15): one point each, with the key words in blue.
+    // The homepage says "product" where the app says "widget" (owner request 2026-12-15, for now).
+    widgets: {
+      title: "A product for every way to show data",
+      accent: "product",
+      body: "Charts, key figures, tables, text, maps and pictures. Change a chart from bars to a line and its data stays the same.",
+      kinds: { line: "Line chart", stat: "Key figure", pie: "Pie chart", bar: "Bar chart", datatable: "Table", scatter: "Scatter plot", text: "Text" },
     },
-    values: [
-      {
-        title: "Every number shows its status",
-        body: LIVE
-          ? "Numbers that match their claim carry a badge. Numbers that do not are shown with a warning mark."
-          : "Numbers that match their claim carry a badge. Numbers that do not are still shown, with no badge and no warning mark.",
-      },
-      {
-        title: "Evidence is one click away",
-        body: "Open a badge to see the indicator, economy, period, source and retrieval time behind the number.",
-      },
-      {
-        title: "Edit on an infinite canvas",
-        body: "Arrange pages and widgets side by side. An outline gives the same structure as a list, with keyboard reordering.",
-      },
-    ],
+    proof: {
+      title: "See where every number came from",
+      accent: "every number",
+      body: LIVE
+        ? "The data comes from Data360. Open a number to see its indicator, economy, period and source. A number that does not match its source carries a warning mark."
+        : "The data comes from Data360. Open a number to see its indicator, economy, period and source.",
+      example: "An example: the evidence behind one number in a product",
+      claim: ["By 2024,", "of people in Bangladesh had electricity."] as const,
+      fields: [
+        ["Value", "99.5%"],
+        ["Indicator", "Access to electricity (% of population)"],
+        ["Economy", "Bangladesh"],
+        ["Period", "2024"],
+        ["Source", "World Bank, EG.ELC.ACCS.ZS"],
+        ["Retrieved", "December 15, 2026"],
+      ] as const,
+    },
+    ask: {
+      title: "Ask a question, get a product",
+      accent: "get a product",
+      body: "Ask in plain words. When an answer is useful, add its products to your report.",
+      example: "An example: a question and its answer",
+      question: "How has access to electricity changed in Bangladesh?",
+      answer: "It rose from 14.3% of people in 1991 to 99.5% in 2024.",
+    },
+    pages: {
+      title: "Products line up into pages",
+      accent: "pages",
+      body: "Give a product a third, half or all of the width. Resize one and the rest of its row makes room.",
+    },
+    files: {
+      title: "Take the finished report with you",
+      accent: "finished report",
+      formats: { pdf: "PDF", word: "Word", slides: "PowerPoint", web: "Web page" },
+    },
     // With the API, the editor's figures and verdicts are real ones (see development-dataworkbench/live).
     closingNote: LIVE
-      ? "Development Data Workbench is in development. The figures on this page are an illustration. In the app, figures come from the data source and verdicts are verifier output."
+      ? "Development Data Workbench is in development. The figures on this page are from World Bank open data, read on December 15, 2026. In the app, figures come from the data source and verdicts are verifier output."
       : "Development Data Workbench is in development. Any figure shown in the app is sample data, not production data, and verdicts are fixtures, not verifier output.",
   },
   flow: {
@@ -1082,6 +1091,7 @@ export const messages = {
     undo: "Undo",
     dismiss: "Dismiss",
     welcome: "Which data would you like to explore?",
+    welcomeAccent: "data",
     writing: "Preparing a response…",
     reading: "Reading the file…",
     readingFile: (name: string) => `Reading ${name}…`,
@@ -1342,6 +1352,24 @@ export const messages = {
     announceSwitched: (mode: string) => `Switched to ${mode}.`,
     // Decorative label inside an empty-slot frame on the canvas (aria-hidden).
     emptySlot: "Empty slot",
+  },
+  // The words in the small pictures of pages (templates and layouts). The figures are the World Bank's.
+  thumbnail: {
+    titles: ["Lighting up Bangladesh", "Where access lags", "Half still wait"],
+    texts: [
+      "In 1991, 14.3% of people in Bangladesh had electricity. By 2024, 99.5% did.",
+      "Nigeria reached 62.5% in 2024, ahead of Ethiopia at 56.6% and Tanzania at 52.4%.",
+      "In Mali, 49.5% of people had electricity in 2024, so about half did not.",
+    ],
+    access: "Access to electricity, %",
+    bangladesh: "Bangladesh, % with power",
+    life: "Life expectancy, years",
+    lifeShort: "Life, years",
+    accessAxis: "Access, %",
+    with: "With power",
+    without: "Without",
+    have: "have electricity",
+    country: "Country, 2024",
   },
   pageTemplate: {
     // The Canva-like galleries (owner request 2026-12-10).

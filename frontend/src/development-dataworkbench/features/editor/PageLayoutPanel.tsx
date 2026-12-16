@@ -7,12 +7,11 @@ import {
   type PageLayoutId,
   type PageLayoutPreset,
 } from "@/development-dataworkbench/domain/page-layout";
-import type { WidgetSize } from "@/development-dataworkbench/domain/widget";
 import { messages } from "@/development-dataworkbench/platform/messages";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 
-import { BlurredPreview, PREVIEW_CYCLE } from "./BlurredPreview";
 import { GalleryTileBody, tileClass, toneAt } from "./GalleryTile";
+import { PageThumbnail, THUMBNAIL_CYCLE } from "./PageThumbnail";
 import { PaneSection } from "./PaneSection";
 
 // Visible focus (R-21). shadcn's own ring is a 50% tint, so add a solid outline. `outline-none` in
@@ -23,35 +22,15 @@ const FOCUS =
 // The value of the "No layout" item: a ToggleGroup value cannot be null.
 const NONE = "none";
 
-// Thumbnail columns: a page row is six columns, so a third is 2, a half is 3 and a full is 6.
-const SPAN: Record<WidgetSize, string> = {
-  third: "col-span-2",
-  half: "col-span-3",
-  full: "col-span-6",
-};
-
-// A mini diagram, drawn in the "iPhone widget" style of the canvas (PROPOSED, R-35): a grey page
-// with white, borderless, softly shadowed tiles. A mini diagram of one page's grid, built from CSS. Decorative: the option's name carries the
-// meaning (R-20), so the whole diagram is aria-hidden. Tokens only (R-34).
+/** A layout as a small page, with a widget of a different kind in each place. */
 export function LayoutDiagram({ preset }: { preset: PageLayoutPreset }) {
+  const before = (row: number) => preset.rows.slice(0, row).flat().length;
   return (
-    <span
-      aria-hidden="true"
-      className="flex aspect-[8/7] w-full flex-col gap-1 rounded-lg bg-surface-2 p-1.5"
-    >
-      {preset.rows.map((row, rowIndex) => (
-        <span key={rowIndex} className="grid min-h-0 flex-1 grid-cols-6 gap-1">
-          {row.map((size, slotIndex) => (
-            <span
-              key={slotIndex}
-              className={`${SPAN[size]} relative overflow-hidden rounded-[5px] bg-card shadow-[0_2px_5px_color-mix(in_srgb,var(--navy)_10%,transparent)]`}
-            >
-              <BlurredPreview variant={PREVIEW_CYCLE[(rowIndex * 3 + slotIndex) % PREVIEW_CYCLE.length]} />
-            </span>
-          ))}
-        </span>
-      ))}
-    </span>
+    <PageThumbnail
+      rows={preset.rows.map((row, r) =>
+        row.map((size, i) => ({ size, kind: THUMBNAIL_CYCLE[(before(r) + i) % THUMBNAIL_CYCLE.length] }))
+      )}
+    />
   );
 }
 

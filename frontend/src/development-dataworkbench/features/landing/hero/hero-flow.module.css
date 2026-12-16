@@ -3,8 +3,10 @@
 .root {
   --hero-bg: #fafafa;
   --hero-card: #fff;
-  --hero-ink: #171717;
-  --hero-quiet: #5f5f5f;
+  /* docs/design.md: ink-heading and ink-muted. Blue is for the headline's key words, the button and
+     the figures only (owner request 2026-12-15). */
+  --hero-ink: #012740;
+  --hero-quiet: #4b5e71;
   --hero-line: #e8e8e8;
   --hero-tint: #e3f0f9;
   --hero-blue: #0071bc;
@@ -45,22 +47,23 @@
   margin-top: 1.5rem;
   padding-inline: 1.5rem;
   border-radius: 999px;
-  background: var(--hero-ink);
+  background: var(--hero-blue);
   color: var(--hero-bg);
   font-size: 0.9375rem;
   font-weight: 500;
 }
-.cta:hover { opacity: 0.85; }
+.cta:hover { background: color-mix(in srgb, var(--hero-blue) 82%, #000); }
 .cta:focus-visible { outline: 2px solid var(--ring); outline-offset: 3px; }
 
 /* Small screens: the picture under the text. Its side notes are dropped and it is drawn larger than
    the screen, so only the empty edges are cut. */
-.stage { position: relative; overflow: hidden; padding-bottom: 1.5rem; }
-.picture { display: block; width: 143%; max-width: 46rem; height: auto; margin-left: 50%; transform: translateX(-50%); }
+.stage { position: relative; overflow: hidden; padding-block: 2rem 1.5rem; }
+.picture { display: block; width: 128%; max-width: 40rem; height: auto; margin-left: 50%; transform: translateX(-50%); }
 .wide { display: none; }
-.note { margin: 0.75rem 1.25rem 0; color: var(--hero-quiet); font-size: 0.75rem; text-align: center; }
 
 .strong { font-weight: 600; fill: var(--hero-ink); letter-spacing: -0.02em; }
+.accent { color: var(--hero-blue); }
+.figure { font-weight: 600; fill: var(--hero-blue); letter-spacing: -0.02em; }
 .quiet { fill: var(--hero-quiet); }
 .job { font-size: 15px; font-weight: 500; fill: var(--hero-ink); }
 
@@ -74,7 +77,6 @@
   .picture { width: 100%; max-width: none; height: 100%; margin: 0; transform: none; }
   .wide { display: inline; }
   .job { font-size: 13px; transform: translateX(40px); }
-  .note { display: none; }
 }
 
 /* Still by default: the report shows. Motion only where it is welcome. */

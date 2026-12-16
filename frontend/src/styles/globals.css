@@ -860,6 +860,31 @@ html.dark[data-theme="plum"] {
 }
 
 /* The message box's soft lift on the chat page. */
+/* The lines of data behind the chat. They keep clear of the words: round the welcome on a new chat,
+   and only beside the column once there is a conversation. */
+.chat-lines {
+  mask-image: radial-gradient(ellipse 38rem 19rem at 50% 46%, transparent 62%, #000 135%);
+}
+.chat-lines[data-talking="true"] {
+  opacity: 0.55;
+  mask-image: linear-gradient(90deg, #000, transparent calc(50% - 31rem), transparent calc(50% + 31rem), #000);
+}
+.chat-line-pulse {
+  stroke-dasharray: 3 97;
+  stroke-dashoffset: 3;
+  opacity: 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .chat-lines { transition: opacity 500ms; }
+  .chat-line-pulse { opacity: 0.7; animation: chat-line-run 16s linear infinite; }
+  .chat-line-pulse[data-busy] { opacity: 0; transition: opacity 400ms; animation-duration: 3.2s; }
+  .chat-lines[data-busy="true"] .chat-line-pulse[data-busy] { opacity: 1; }
+}
+@keyframes chat-line-run {
+  from { stroke-dashoffset: 103; }
+  to { stroke-dashoffset: 3; }
+}
+
 .chat-shadow {
   box-shadow:
     0 14px 36px -10px color-mix(in srgb, var(--accent-foreground) 14%, transparent),

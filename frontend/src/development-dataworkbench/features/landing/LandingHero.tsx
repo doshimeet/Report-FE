@@ -1,5 +1,6 @@
 import Link from "next/link";
 
+import { AccentText } from "@/development-dataworkbench/features/shell/AccentText";
 import { messages } from "@/development-dataworkbench/platform/messages";
 import { ROUTES } from "@/development-dataworkbench/platform/routes";
 
@@ -16,7 +17,7 @@ export function LandingHero() {
     <section aria-labelledby="landing-hero-title" className={styles.root}>
       <div className={styles.inner}>
         <div className={`${styles.copy} enter-seq`}>
-          <h1 id="landing-hero-title" className={styles.title}>{m.heroTitle}</h1>
+          <h1 id="landing-hero-title" className={styles.title}><AccentText text={m.heroTitle} accent={m.heroTitleAccent} className={styles.accent} /></h1>
           <p className={styles.sub}>{m.heroBody}</p>
           <Link href={ROUTES.chat} className={styles.cta}>{m.heroOpen}</Link>
         </div>

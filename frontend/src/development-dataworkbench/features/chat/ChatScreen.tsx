@@ -8,6 +8,7 @@ import { useChatStore } from "@/development-dataworkbench/state/chat-store";
 import { useReportList } from "@/development-dataworkbench/state/reports-store";
 import { Button } from "@/components/ui/button";
 
+import { ChatLines } from "./ChatLines";
 import { ChatPanel, type PanelTab } from "./ChatPanel";
 import { ChatThread } from "./ChatThread";
 import { ReportPane } from "./ReportPane";
@@ -29,6 +30,7 @@ export function ChatScreen() {
   // The sidebar's panel beside its rail: closed until a tab opens it.
   const [shown, setShown] = useState(false);
   const [notice, setNotice] = useState("");
+  const busy = useChatStore((s) => s.busyChatId !== null && s.busyChatId === s.activeId);
   const reportOpen = useChatStore((s) => s.reportOpen);
   const { setReportOpen } = useChatStore.getState();
   const hasReport = useReportList().length > 0;
@@ -67,9 +69,9 @@ export function ChatScreen() {
           />
         </aside>
         <section
-          // One calm background, with no frame, sky or dots (layout B, owner request 2026-12-15).
-          className={`${panelOpen || showReport ? "hidden lg:flex" : "flex"} relative min-h-0 min-w-0 flex-1 flex-col overflow-hidden`}
+          className={`${panelOpen || showReport ? "hidden lg:flex" : "flex"} relative isolate min-h-0 min-w-0 flex-1 flex-col overflow-hidden`}
         >
+          <ChatLines busy={busy} talking={chat.messages.length > 0} />
           {/* No bar above the conversation (owner request 2026-12-11): the button sits in the corner with no
               background or border. It takes its own row, so the conversation never scrolls under it. */}
           <div className={`flex shrink-0 flex-wrap justify-end gap-2 px-4 pt-3 ${showReport ? "hidden" : ""}`}>

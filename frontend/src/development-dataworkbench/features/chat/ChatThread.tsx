@@ -2,6 +2,7 @@ import { ArrowUp, BadgeCheck, Square } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef } from "react";
 
 import type { Chat, ChatMessage } from "@/development-dataworkbench/domain/chat";
+import { AccentText } from "@/development-dataworkbench/features/shell/AccentText";
 import { CHAT_LIVE } from "@/development-dataworkbench/live/chat-live";
 import { messages } from "@/development-dataworkbench/platform/messages";
 import { exportChat } from "@/development-dataworkbench/services";
@@ -185,7 +186,7 @@ export function ChatThread({
                 // While the first answer is prepared it stays as an unseen spacer, so the box does not move.
                 <div aria-hidden={waiting || undefined} className={`flex flex-col items-center text-center ${waiting ? "invisible" : ""}`}>
                   <p className="max-w-[13em] text-[clamp(2.25rem,4.4vw,3.5rem)] leading-[1.02] font-normal tracking-[-0.055em] text-balance text-ink-heading">
-                    {m.welcome}
+                    <AccentText text={m.welcome} accent={m.welcomeAccent} />
                   </p>
                   <p className="mt-4 max-w-[38rem] text-base text-pretty text-ink-muted sm:text-[1.0625rem]">{m.welcomeBody}</p>
                 </div>
@@ -401,7 +402,7 @@ export function ChatThread({
                   type="submit"
                   size={compact ? "icon-lg" : "lg"}
                   aria-label={compact ? m.send : undefined}
-                  className={`rounded-full ${compact ? "" : "h-9 bg-ink-heading px-4 font-medium text-card hover:bg-ink-heading/85"} ${FOCUS}`}
+                  className={`rounded-full ${compact ? "" : "h-9 px-4 font-medium"} ${FOCUS}`}
                   disabled={!chat.draft.trim() || busyChatId !== null}
                 >
                   <ArrowUp aria-hidden />

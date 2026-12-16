@@ -88,7 +88,9 @@ function AddToReport({
     );
   const holding = reports.filter((report) => placesIn(report).length === widgets.length);
   const shown = holding.find((report) => report.open) ?? holding[0];
-  const free = reports.filter((report) => !holding.includes(report));
+  // A finalised report takes no more widgets, so it is not offered; with no other report, a new one is made.
+  const closed = useLive((state) => state.report?.status === "finalised");
+  const free = reports.filter((report) => !holding.includes(report) && !(closed && report.open));
 
   // Add to report turns into View report, so focus goes to the button that takes its place.
   useEffect(() => {
@@ -155,7 +157,7 @@ function AddToReport({
       {label}
     </Button>
   );
-  return reports.length > 1 ? choice(button()) : button(() => add(reports[0]?.id ?? null));
+  return reports.length > 1 ? choice(button()) : button(() => add(free[0]?.id ?? null));
 }
 
 /** The data of a chat answer as widgets, drawn as they will be in the report. */
@@ -201,7 +203,8 @@ export function AnswerWidgets({
   async function addLive(chosen: WidgetModel[], reportId: string | null) {
     // The canvas holds one report from the API. Any other choice makes a new one.
     const open = useRequestStore.getState().reportId;
-    const onCanvas = useLive.getState().report?.id ?? null;
+    const canvas = useLive.getState().report;
+    const onCanvas = canvas && canvas.status !== "finalised" ? canvas.id : null;
     const done = await useChatStore
       .getState()
       .addLive(chatId, messageId, chosen.map((widget) => widget.id), reportId === open ? onCanvas : null);

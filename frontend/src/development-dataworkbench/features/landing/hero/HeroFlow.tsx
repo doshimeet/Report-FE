@@ -7,7 +7,7 @@ import styles from "./hero-flow.module.css";
 
 const m = messages.landing.flow;
 
-const X = 360; // Everything hangs on one line down the middle of the 720 wide drawing.
+const X = 360; // Everything stands on one line down the middle of the drawing.
 const SIZE = 168; // A glass layer's side, before it is laid flat.
 const HALF = SIZE / 2;
 const DEPTH = 13;
@@ -62,39 +62,20 @@ const CREATED = [
 ] as const;
 
 // The landing hero's picture (owner's choice 2026-12-15, "A, glass tower", from
-// design/hero-workbench-samples.html): the world's data goes to a data source, through the
-// Workbench, which gathers, checks and creates, and comes out as a product that keeps changing.
-// One drawing, 720 by 844, so it scales as a whole. Screen readers get one description.
+// design/hero-workbench-samples.html; the globe and the data source above it were taken away the same
+// day): the Workbench gathers, checks and creates, and out comes a product that keeps changing. The
+// tower stands in the middle. One drawing, so it scales as a whole. Screen readers get one description.
 export function HeroFlow() {
   return (
     <div className={styles.stage}>
-      <svg viewBox="0 0 720 844" className={styles.picture} role="img" aria-label={m.description}>
+      <svg viewBox="40 270 640 574" className={styles.picture} role="img" aria-label={m.description}>
         <defs>
           <radialGradient id="hero-halo"><stop offset="0" stopColor="#0071bc" stopOpacity={0.26} /><stop offset="1" stopColor="#0071bc" stopOpacity={0} /></radialGradient>
           <linearGradient id="hero-lid" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#0a86d8" /><stop offset="1" stopColor="#064a82" /></linearGradient>
-          <linearGradient id="hero-scale"><stop offset="0" stopColor="#1f6299" /><stop offset=".55" stopColor="#4fa9e6" /><stop offset="1" stopColor="#f2f9ff" /></linearGradient>
           <filter id="hero-card-shadow" x="-30%" y="-60%" width="160%" height="320%"><feDropShadow dx="0" dy="12" stdDeviation="12" floodColor="#003c6e" floodOpacity=".13" /></filter>
         </defs>
 
         <ellipse cx={X} cy={452} rx={290} ry={190} fill="url(#hero-halo)" />
-
-        <Flow from={190} to={214} />
-        <image href="/hero/data-globe.webp" x={X - 103.2} y={0.8} width={206.4} height={206.4} />
-        <g className={styles.wide}>
-          <text x={474} y={90} className={styles.quiet} fontSize={12}>{m.scaleTitle}</text>
-          <rect x={474} y={101} width={96} height={6} rx={3} fill="url(#hero-scale)" stroke="#e3e3e3" strokeWidth={0.6} />
-          <text x={474} y={125} className={styles.quiet} fontSize={12}>{m.scaleNote}</text>
-        </g>
-
-        <Flow from={256} to={LAYERS[0] - 78} />
-        <g transform={`translate(${X - 75} 214)`}>
-          <rect width={150} height={42} rx={10} fill="var(--hero-card)" stroke="var(--hero-line)" filter="url(#hero-card-shadow)" />
-          <g transform="translate(14 10)" fill="none" stroke="var(--hero-blue)" strokeWidth={1.4}>
-            <ellipse cx={11} cy={5} rx={7.5} ry={3} />
-            <path d="M3.5 5v12c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3V5M3.5 11c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3" />
-          </g>
-          <text x={46} y={26.5} className={styles.strong} fontSize={15}>{m.source}</text>
-        </g>
 
         <Flow from={594} to={634} />
         <Layer index={2} face="rgba(255,255,255,.94)" side="#bcd9ec" rim="#9ccbe8">
@@ -128,13 +109,9 @@ export function HeroFlow() {
             <text y={4.5} className={styles.job}>{job}</text>
           </g>
         ))}
-        <g textAnchor="end" className={styles.wide}>
-          {m.workbench.map((line, i) => <text key={line} x={X - SIZE - 22} y={LAYERS[1] + i * 18} className={styles.strong} fontSize={15}>{line}</text>)}
-        </g>
 
         <HeroProducts x={X - 136} y={634} />
       </svg>
-      <p className={styles.note}>{m.scaleTitle}: {m.scaleNote}</p>
     </div>
   );
 }

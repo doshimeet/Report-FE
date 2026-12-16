@@ -141,6 +141,36 @@ test("L11 the chats sidebar stays open from chat to chat, and has its own close 
   await expect(rail).toBeFocused();
 });
 
+test("L12 Add to report starts a new report when the open one is finalised", async ({ page }) => {
+  await page.goto("/reports");
+  await page.getByRole("listitem").filter({ hasText: "Prices in Ghana" }).getByRole("button", { name: /^Open/ }).click();
+  await expect(page).toHaveURL(/\/workspace/);
+  await expect(page.getByText("Inflation in Ghana").first()).toBeVisible();
+  await page.getByRole("link", { name: "Chat", exact: true }).click();
+  const box = page.getByRole("textbox", { name: "Message" });
+  await box.fill("Inflation in Kenya and Uganda, 2019 to 2021");
+  await box.press("Enter");
+  await expect(page.getByText("Response ready.")).toBeAttached();
+
+  const sent = () => page.waitForResponse((response) => response.url().endsWith("/widgets/from-chat"));
+  const first = sent();
+  await page.getByRole("button", { name: /^Add to report.*bar chart/ }).click();
+  const made = await first;
+  expect(made.url()).toContain("/reports/new/");
+  expect(made.status()).toBe(201);
+  await expect(page.getByRole("button", { name: /^View report.*bar chart/ })).toBeVisible();
+  if (process.env.SHOT_ADD) await page.screenshot({ path: process.env.SHOT_ADD });
+
+  // The new report is a draft and open now, so the next widget can go into it.
+  const second = sent();
+  await page.getByRole("button", { name: /^Add to report.*line chart/ }).click();
+  const choice = page.getByRole("menuitem").first();
+  if (await choice.isVisible().catch(() => false)) await choice.click();
+  const into = await second;
+  expect(into.status()).toBe(201);
+  expect(into.url()).not.toContain("/reports/new/");
+});
+
 test("L9 the top bar's Workspace opens the chat, and from the chat the canvas", async ({ page }) => {
   await page.goto("/reports");
   const nav = page.getByRole("navigation", { name: "Main" });

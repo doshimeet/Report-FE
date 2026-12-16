@@ -5,11 +5,10 @@ import {
   type PageTemplate,
   type PageTemplateId,
 } from "@/development-dataworkbench/domain/page-template";
-import type { WidgetSize } from "@/development-dataworkbench/domain/widget";
 import { messages } from "@/development-dataworkbench/platform/messages";
 import { Button } from "@/components/ui/button";
 
-import { BlurredPreview, previewForKind } from "./BlurredPreview";
+import { PageThumbnail } from "./PageThumbnail";
 import { PaneSection } from "./PaneSection";
 
 // Visible focus (R-21). `outline-none` in the shadcn base also clears the width, so the solid style
@@ -17,42 +16,13 @@ import { PaneSection } from "./PaneSection";
 const FOCUS =
   "focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-ring";
 
-// Thumbnail columns: a page row is six columns, so a third is 2, a half is 3 and a full is 6.
-const SPAN: Record<WidgetSize, string> = {
-  third: "col-span-2",
-  half: "col-span-3",
-  full: "col-span-6",
-};
-
 // The "iPhone widget" card of the canvas (PROPOSED, R-35): white, no visible border, a soft shadow and
 // a 16px corner; a light tint on hover.
 const CARD = "rounded-2xl border-transparent bg-card shadow-[var(--widget-shadow)] hover:bg-tint-hover";
 
-// A mini diagram, drawn in the "iPhone widget" style of the canvas (PROPOSED, R-35): a grey page
-// with white, borderless, softly shadowed tiles. A mini diagram of the page, built from CSS. Each block holds a still, blurred preview shaped like
-// its widget kind (text lines, bars, a pie, dots), so the kind is not shown by colour alone (R-20).
-// Decorative: the visible name carries the meaning, so the whole diagram is aria-hidden. Tokens only
-// (R-34).
+/** A template as a small page of its own widgets. */
 export function TemplateDiagram({ template }: { template: PageTemplate }) {
-  return (
-    <span
-      aria-hidden="true"
-      className="flex aspect-[8/7] w-full flex-col gap-1 rounded-lg bg-surface-2 p-1.5"
-    >
-      {template.rows.map((row, rowIndex) => (
-        <span key={rowIndex} className="grid min-h-0 flex-1 grid-cols-6 gap-1">
-          {row.map((slot, slotIndex) => (
-            <span
-              key={slotIndex}
-              className={`${SPAN[slot.size]} relative overflow-hidden rounded-[5px] bg-card shadow-[0_2px_5px_color-mix(in_srgb,var(--navy)_10%,transparent)]`}
-            >
-              <BlurredPreview variant={previewForKind(slot.kind)} />
-            </span>
-          ))}
-        </span>
-      ))}
-    </span>
-  );
+  return <PageThumbnail rows={template.rows} />;
 }
 
 // Presentational (R-27). The "Page templates" section of the left pane: plain action buttons, not a

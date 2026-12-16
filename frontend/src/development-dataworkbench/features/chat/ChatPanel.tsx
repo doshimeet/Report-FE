@@ -25,7 +25,7 @@ import { VerifiedBadge } from "./ChatThread";
 import { FIELD, FOCUS } from "./styles";
 
 const m = messages.chatPage;
-const SEARCH = "h-10 rounded-xl border-0 bg-ink/[0.06] px-3 shadow-none dark:bg-ink/[0.06]";
+const SEARCH = "h-10 shrink-0 rounded-xl border-0 bg-ink/[0.06] px-3 shadow-none dark:bg-ink/[0.06]";
 
 export type PanelTab = "chats" | "documents" | "sources" | "agent";
 

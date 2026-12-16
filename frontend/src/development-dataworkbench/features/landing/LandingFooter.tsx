@@ -18,7 +18,7 @@ const LINKS = [
 export function LandingFooter() {
   return (
     <footer className="border-t border-line bg-card text-ink">
-      <div className="mx-auto flex max-w-[75rem] flex-col gap-10 px-4 pt-14 pb-6 sm:px-6">
+      <div className="mx-auto flex max-w-[90rem] flex-col gap-10 px-5 pt-14 pb-6 min-[60rem]:px-[clamp(2rem,5vw,4.5rem)]">
         <div className="flex flex-wrap gap-10">
           <Reveal className="flex min-w-0 flex-[2_1_18rem] flex-col gap-2">
             <span className="text-base font-bold text-ink-heading">{messages.app.name}</span>

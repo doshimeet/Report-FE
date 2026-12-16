@@ -71,6 +71,7 @@ function seedReports() {
   reports = [
     { id: "rpt_kenya", title: "Kenya since 2019: income per person", status: "draft", updated_at: "2026-12-12T09:30:00Z", verified: { n: 11, m: 12 } },
     { id: "rpt_trade", title: "Trade in East Africa", status: "outline", updated_at: "2026-12-10T14:05:00Z", verified: { n: 0, m: 0 } },
+    { id: "rpt_ghana", title: "Prices in Ghana", status: "finalised", updated_at: "2026-12-09T10:00:00Z", verified: { n: 3, m: 3 } },
   ];
 }
 
@@ -176,6 +177,13 @@ function generate(report) {
   report.claims = Object.fromEntries(["clm_2021", "clm_2022", "clm_2023"].map((c) => [c, { indicator: "GDP growth (annual %)" }]));
 }
 
+/** A draft made of a chat answer's widgets. */
+function fromChat(title, widgets) {
+  const intake = { request: title, report_type: "scratch", persona: { id: "economist", version: 1 }, audience: "Economists", tone: "Analytical", length: "Medium", economies: ["KEN", "UGA"], indicators: [], period: { from: 2019, to: 2021 } };
+  const page = { id: id("pg"), title: "Page 1", columns: 2, position: 0, widgets };
+  return { id: id("rep"), title, status: "draft", row_version: 1, intake, verified: { n: 3, m: 3 }, current_version: null, claims: {}, pages: [page] };
+}
+
 const findWidget = (wid) => {
   for (const report of made.values()) for (const page of report.pages) for (const w of page.widgets) if (w.id === wid) return { report, page, w };
   return null;
@@ -185,6 +193,12 @@ function seed() {
   seedReports();
   seedChats();
   made.clear();
+  // A finalised report that can be opened: it takes no more widgets.
+  made.set("rpt_ghana", {
+    ...fromChat("Prices in Ghana", [widget("wid_ghana", "Inflation in Ghana", "line")]),
+    id: "rpt_ghana",
+    status: "finalised",
+  });
   jobs.clear();
   images.clear();
   sent.length = 0;
@@ -294,6 +308,19 @@ const server = http.createServer(async (req, res) => {
   if ((m = path.match(/^\/reports\/([^/]+)$/)) && req.method === "GET") {
     const report = made.get(m[1]);
     return report ? send(res, 200, report) : send(res, 404, { status: 404, code: "not_found" });
+  }
+  // H10: Add to report. As the real API, a finalised report refuses, and "new" makes a draft.
+  if ((m = path.match(/^\/reports\/([^/]+)\/widgets\/from-chat$/)) && req.method === "POST") {
+    const answer = messages.get(body.chat_id).find((message) => message.id === body.message_id);
+    const added = body.widget_ids.map((wid) => ({ ...answer.widgets.find((w) => w.id === wid), id: id("wid") }));
+    let report = made.get(m[1]);
+    if (report && report.status !== "draft") return send(res, 409, { status: 409, code: "wrong-state", title: "A widget cannot be added now" });
+    if (report) report.pages[0].widgets.push(...added);
+    else {
+      report = fromChat("Inflation, Kenya and Uganda", added);
+      made.set(report.id, report);
+    }
+    return send(res, 201, { report_id: report.id, widgets: added });
   }
   if ((m = path.match(/^\/reports\/([^/]+)\/(outline|generate)$/)) && req.method === "POST") {
     const job = id("job");
