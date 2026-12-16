@@ -2,6 +2,7 @@ import { useState } from "react";
 import { BarChart3, File, Hash, Heading, LayoutPanelTop, Layers, Minus, Search, Table2, Type } from "lucide-react";
 
 import { type DragItem, type InsertKind, widgetNames } from "./layout";
+import { graphics, type GraphicInsert } from "./report-graphics";
 import styles from "./studio.module.css";
 
 export const widgetIcons = { narrative: Type, chart: BarChart3, table: Table2, kpi: Hash, studio: LayoutPanelTop };
@@ -18,6 +19,7 @@ const containers = [
   { kind: "section", title: "Section", Icon: LayoutPanelTop },
   { kind: "group", title: "Group", Icon: Layers },
 ] as const;
+const shapes = (Object.keys(graphics) as GraphicInsert[]).map((kind) => ({ kind, ...graphics[kind] }));
 
 export function InsertLibrary({ dataReady, add, startDrag, stopDrag }: {
   dataReady: boolean; add: (kind: InsertKind) => void;
@@ -27,7 +29,7 @@ export function InsertLibrary({ dataReady, add, startDrag, stopDrag }: {
   const [query, setQuery] = useState("");
   const matches = (title: string) => title.toLowerCase().includes(query.trim().toLowerCase());
 
-  function shelf(title: string, entries: readonly (typeof elements[number] | typeof containers[number])[]) {
+  function shelf(title: string, entries: readonly (typeof elements[number] | typeof containers[number] | typeof shapes[number])[]) {
     const choices = entries.filter((entry) => matches(entry.title));
     return choices.length ? <><h2>{title}</h2><div className={styles.libraryGrid}>
       {choices.map((entry) => {
@@ -44,8 +46,9 @@ export function InsertLibrary({ dataReady, add, startDrag, stopDrag }: {
       <input aria-label="Search widgets" placeholder="Search widgets" value={query} onChange={(event) => setQuery(event.target.value)} />
     </label>
     {shelf("Widgets", elements)}
+    {shelf("Shapes and lines", shapes)}
     {shelf("Containers", containers)}
     {!dataReady && <p className={styles.quiet}>Data widgets need an indicator in the report request.</p>}
-    {query && ![...elements, ...containers].some(({ title }) => matches(title)) && <p className={styles.quiet}>No matching widgets.</p>}
+    {query && ![...elements, ...shapes, ...containers].some(({ title }) => matches(title)) && <p className={styles.quiet}>No matching widgets.</p>}
   </div>;
 }

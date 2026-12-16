@@ -13,6 +13,7 @@ import {
 } from "@/atlas/services/report-document";
 import type { ApiJob } from "@/atlas/services/types";
 
+import { DocumentPages } from "./DocumentPages";
 import { Inspector } from "./Inspector";
 import { InsertLibrary } from "./InsertLibrary";
 import { ReportOutline } from "./ReportOutline";
@@ -21,9 +22,10 @@ import { CANVAS_PAD, canvasItems, clampBox, commitCanvasMove, insertBox, insertC
 import { IconButton, StudioBrand, StudioButton } from "./StudioChrome";
 import {
   activeGroup, groupDefault, initialPlacement, locate, moveItem, nodeId, relativeMove, sectionDefault,
-  widgetNames, type Destination, type DragItem, type InsertKind,
+  usesSeparateText, widgetNames, type Destination, type DragItem, type InsertKind,
 } from "./layout";
 import { useReportDocument } from "./useReportDocument";
+import { graphicContent, graphics, isGraphicInsert } from "./report-graphics";
 import styles from "./studio.module.css";
 
 type JobAction = "generate" | "outline" | "retry" | "publish";
@@ -79,14 +81,19 @@ export function ReportEditor({ id }: { id: string }) {
   const failed = [...widgets.values()].some((item) => item.state === "failed");
   const published = report.status === "finalised" ? report.current_version : null;
   const geometry = canvasItems(layout);
+  const visibleWidgets = geometry.flatMap((item) => {
+    const visible = widgets.get(item.id);
+    return item.type === "widget" && visible && visible.state !== "hidden" ? [visible] : [];
+  });
   const pageWidgets = layout.pages.filter((page) => isPageWidget(layout, page));
   const documentMode = layout.outputLayout === "document";
+  const documentPreview = documentMode && display === "preview";
   const pageIndex = Math.max(0, pageWidgets.findIndex(({ id }) => id === page?.id));
   const groups = layout.pages.flatMap(({ sections }) => sections.filter(({ loose, hidden }) => !loose && !hidden)
     .flatMap((section) => section.groups.map(({ id, title }) => ({ id, label: `${section.title} / ${title}` }))));
 
   function reveal(id: string) {
-    setDisplay("canvas");
+    setDisplay((current) => current === "preview" ? current : "canvas");
     setFocus((last) => ({ id, revision: (last?.revision ?? 0) + 1 }));
   }
 
@@ -101,7 +108,7 @@ export function ReportEditor({ id }: { id: string }) {
     if (show) reveal(id);
   }
 
-  function add(kind: InsertKind, target?: CanvasTarget) {
+  function add(kind: InsertKind, target?: CanvasTarget, moveSavedText = false) {
     if (!editable || (!canInsertData && (kind === "kpi" || kind === "chart" || kind === "table"))) return;
     const destination = target ? locate(layout!, target.parent) : undefined;
     const activePage = destination?.page ?? page ?? { id: nodeId("pg"), title: "Open canvas", sections: [] };
@@ -151,23 +158,37 @@ export function ReportEditor({ id }: { id: string }) {
       return;
     }
 
-    const type = kind === "heading" || kind === "divider" ? "narrative" : kind;
+    const graphic = isGraphicInsert(kind);
+    const type = graphic ? "studio" : kind === "heading" || kind === "divider" ? "narrative" : kind;
     const id = nodeId("wid");
     const placement = initialPlacement(id, type, 6);
     const size = insertBox(kind, here);
     placement.height = Math.max(96, size.height);
-    const title = kind === "heading" ? "Heading" : kind === "divider" ? "Divider" : widgetNames[type];
+    if (graphic) placement.appearance = { padding: 0, show_title: false };
+    const title = graphic ? graphics[kind].title : kind === "heading" ? "Heading" : kind === "divider" ? "Divider" : widgetNames[type];
+    const dataWidget = !target && kind === "narrative" && usesSeparateText(widget) ? widget : undefined;
+    const savedText = moveSavedText ? dataWidget?.insight?.children : undefined;
     const edit: WidgetEdit = { id, type, title };
+    if (graphic) edit.studio = graphicContent(kind);
     if (type === "narrative") edit.rich_text = { format: "richtext", blocks: kind === "divider" ? [{ type: "rule", children: [] }]
-      : kind === "heading" ? [{ type: "heading1", children: [{ text: "Heading" }] }] : [] };
+      : kind === "heading" ? [{ type: "heading1", children: [{ text: "Heading" }] }]
+        : savedText?.length ? [{ type: "paragraph", children: savedText }] : [] };
+    const edits: WidgetEdit[] = [edit];
+    if (dataWidget && savedText?.length) edits.push({ id: dataWidget.id, type: dataWidget.type, finding: "" });
     const groupTarget = selection && "group" in selection && !selection.section.loose ? selection.group : section?.groups[0];
     state.update((doc) => {
       if (!doc.pages.length) doc.pages.push(activePage);
       const holder = doc.pages.find(({ id }) => id === activePage.id)!;
+      const dataPlacement = dataWidget ? locate(doc, dataWidget.id) : undefined;
+      if (dataWidget && dataPlacement?.type === "widget" && dataPlacement.section.loose) {
+        dataPlacement.section.loose = false;
+        dataPlacement.section.title = `${widgetNames[dataWidget.type]} and text`;
+      }
       insertCanvasWidget(doc, holder, placement, target ?? {
-        parent: groupTarget?.id ?? (isPageWidget(doc, holder) ? holder.id : "canvas"), box: size,
+        parent: dataPlacement?.type === "widget" ? dataPlacement.group.id :
+          groupTarget?.id ?? (isPageWidget(doc, holder) ? holder.id : "canvas"), box: size,
       });
-    }, edit);
+    }, edits);
     setPageId(activePage.id);
     setSelected([id]);
     reveal(id);
@@ -407,8 +428,7 @@ export function ReportEditor({ id }: { id: string }) {
     if (editable && widget) state.update(() => {}, { id: widget.id, type: widget.type, ...patch });
   };
 
-  return (
-    <div className={`${styles.studio} ${styles.editor}`}>
+  return <div className={`${styles.studio} ${styles.editor}`}>
       <StudioBrand beforeNavigate={state.flush} />
       <header className={styles.editorHeader}>
         <div className={styles.documentTitle}>
@@ -427,8 +447,8 @@ export function ReportEditor({ id }: { id: string }) {
           </div>
         </div>
         <div className={styles.editorActions}>
-          <StudioButton icon={display === "preview" ? ArrowLeft : Eye} onClick={() => setDisplay(display === "preview" ? "canvas" : "preview")}>
-            {display === "preview" ? "Back to editor" : "Preview"}
+          <StudioButton icon={Eye} aria-pressed={display === "preview"}
+            onClick={() => setDisplay((current) => current === "preview" ? "canvas" : "preview")}>Preview
           </StudioButton>
           {published ? <Link className={`${styles.button} ${styles.primary}`} href={publishedReportPath(published.id)}>View published<ArrowUpRight size={15} /></Link> :
             report.status === "intake" ? <StudioButton primary icon={Sparkles} disabled={!!action} onClick={() => void run("outline")}>Retry outline</StudioButton> :
@@ -436,7 +456,7 @@ export function ReportEditor({ id }: { id: string }) {
                 ? <StudioButton primary icon={Sparkles} disabled={!!(action || serverWorking)} onClick={() => void run("generate")}>
                   {report.status === "generating" || action === "generate" ? "Generating…" : "Generate report"}</StudioButton>
                 : <StudioButton primary icon={Rocket} disabled={!!(action || serverWorking) || report.status !== "draft"}
-                  onClick={() => { setDisplay("preview"); setConfirmPublish(true); }}>Publish</StudioButton>}
+                  onClick={() => setConfirmPublish(true)}>Publish</StudioButton>}
         </div>
       </header>
       {(error || action || serverWorking || confirmPublish) && <div className={styles.messageBar}>
@@ -457,8 +477,8 @@ export function ReportEditor({ id }: { id: string }) {
           <StudioButton primary icon={Rocket} onClick={() => void run("publish")}>Publish version</StudioButton>
         </div>}
       </div>}
-      <div className={styles.workspace} data-left={display !== "preview" && showPanels.left} data-right={display !== "preview" && showPanels.right}>
-        {display !== "preview" && showPanels.left && <aside className={styles.sidebar} aria-label="Editor tools">
+      <div className={styles.workspace} data-left={showPanels.left} data-right={showPanels.right}>
+        {showPanels.left && <aside className={styles.sidebar} aria-label="Editor tools">
           <div className={styles.sidebarTabs} role="group" aria-label="Editor tools">
             <button type="button" aria-pressed={tab === "outline"} onClick={() => setTab("outline")}><ListTree size={16} />Outline</button>
             {editable && <button type="button" aria-pressed={tab === "insert"} onClick={() => setTab("insert")}><Plus size={17} />Insert</button>}
@@ -472,28 +492,33 @@ export function ReportEditor({ id }: { id: string }) {
         <main className={styles.canvasArea} id="main">
           <div className={styles.canvasBar}>
             <div className={styles.canvasBarGroup}>
-              {display !== "preview" && <IconButton label={showPanels.left ? "Hide outline" : "Show outline"} icon={PanelLeft}
-                onClick={() => setShowPanels((value) => ({ ...value, left: !value.left }))} />}
-              {display === "preview" ? <span className={styles.canvasLabel}>Report preview</span> :
-                <div className={styles.viewSwitch} role="group" aria-label="Canvas view">
-                  <button aria-pressed={display === "canvas"} type="button" onClick={() => setDisplay("canvas")}><FileText size={14} />{documentMode ? "Pages" : "Canvas"}</button>
-                  <button aria-pressed={display === "overview"} type="button" onClick={() => setDisplay("overview")}><Grid2X2 size={14} />Overview</button>
-                </div>}
+              <IconButton label={showPanels.left ? "Hide outline" : "Show outline"} icon={PanelLeft}
+                onClick={() => setShowPanels((value) => ({ ...value, left: !value.left }))} />
+              <div className={styles.viewSwitch} role="group" aria-label="Canvas view">
+                <button aria-pressed={display === "canvas"} type="button" onClick={() => setDisplay("canvas")}><FileText size={14} />{documentMode ? "Pages" : "Canvas"}</button>
+                <button aria-pressed={display === "overview"} type="button" onClick={() => setDisplay("overview")}><Grid2X2 size={14} />Overview</button>
+              </div>
             </div>
             <div className={styles.canvasBarGroup}>
-              {editable && display !== "preview" && <StudioButton icon={Plus} onClick={() => showInsert()}>Insert</StudioButton>}
-              {display !== "preview" && <IconButton label={showPanels.right ? "Hide properties" : "Show properties"} icon={PanelRight}
-                onClick={() => setShowPanels((value) => ({ ...value, right: !value.right }))} />}
+              {editable && <StudioButton icon={Plus} onClick={() => showInsert()}>Insert</StudioButton>}
+              <IconButton label={showPanels.right ? "Hide properties" : "Show properties"} icon={PanelRight}
+                onClick={() => setShowPanels((value) => ({ ...value, right: !value.right }))} />
             </div>
           </div>
-          <OpenReportCanvas report={report} layout={layout} widgets={widgets} focus={display === "preview" ? null : focus}
-            overview={display === "overview"} selectedView={display === "preview" ? null : selected.at(-1)}
-            editing={editable && display !== "preview" ? {
-              selected, select, drag, drop, move: moveOnCanvas, resize,
-              editText: (id, richText) => state.update(() => {}, { id, type: "narrative", rich_text: richText }),
-              insert: showInsert, retry: (id) => void run("retry", id), running,
-            } : undefined} />
-          {display !== "preview" && <footer className={styles.canvasFooter}>
+          <div className={styles.canvasView}>
+            <div className={styles.canvasSurface} data-preview-hidden={documentPreview || undefined} inert={documentPreview || undefined}>
+              <OpenReportCanvas report={report} layout={layout} widgets={widgets} focus={display === "preview" ? null : focus}
+                overview={display === "overview"} selectedView={display === "preview" ? null : selected.at(-1)}
+                surface={display === "preview" && !documentPreview ? "reader" : "editor"}
+                editing={editable && display !== "preview" ? {
+                  selected, select, drag, drop, move: moveOnCanvas, resize,
+                  editText: (id, richText) => state.update(() => {}, { id, type: "narrative", rich_text: richText }),
+                  insert: showInsert, retry: (id) => void run("retry", id), running,
+                } : undefined} />
+            </div>
+            {documentPreview && <DocumentPages layout={layout} widgets={widgets} claims={report.claims} inEditor initialPage={page?.id} />}
+          </div>
+          <footer className={styles.canvasFooter}>
             <div className={styles.canvasTrail} aria-label="Current selection"><Layers size={14} />
               {names.length ? names.map((name, index) => <span key={index}>{index > 0 && <ChevronRight size={12} />}{name}</span>) :
                 <span>Report canvas</span>}
@@ -505,13 +530,16 @@ export function ReportEditor({ id }: { id: string }) {
               <IconButton icon={ChevronRight} label="Next page" disabled={pageIndex >= pageWidgets.length - 1}
                 onClick={() => select(pageWidgets[pageIndex + 1]?.id ?? null, false, true)} />
             </div> : <span className={styles.counter}>{geometry.filter(({ type }) => type === "widget").length} widgets</span>}
-          </footer>}
+          </footer>
         </main>
-        {display !== "preview" && showPanels.right && <Inspector selection={selection} widget={widget} report={report}
+        {showPanels.right && <Inspector selection={selection} widget={widget} report={report}
           editable={editable} selectedCount={selected.length} onClose={() => setShowPanels((value) => ({ ...value, right: false }))}
           reportTitle={layout.title} documentMode={documentMode} canRemove={selection?.type !== "page" || layout.pages.length > 1} box={geometry.find(({ id }) => id === selection?.node.id)?.box}
+          visibleWidgets={visibleWidgets} onSelectWidget={(id) => select(id, false, true)}
+          retryData={() => { if (widget) void run("retry", widget.id); }} running={Boolean(widget && running.has(widget.id))}
           rename={rename} renameReport={(title) => state.update((doc) => { doc.title = title; })}
-          edit={edit} remove={removeSelected} setLayout={changeLayout} appearance={appearance}
+          edit={edit} addTextToGroup={() => add("narrative", undefined, true)}
+          remove={removeSelected} setLayout={changeLayout} appearance={appearance}
           resize={(size) => { if (selection) resize(selection.node.id, size); }}
           autoSize={(enabled) => {
             if (selection?.type !== "section") return;
@@ -526,6 +554,5 @@ export function ReportEditor({ id }: { id: string }) {
           canMoveUp={!!(selection && relativeMove(layout, selection.node.id, -1, false))}
           canMoveDown={!!(selection && relativeMove(layout, selection.node.id, 1, false))} />}
       </div>
-    </div>
-  );
+  </div>;
 }

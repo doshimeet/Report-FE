@@ -189,6 +189,20 @@
 .orderButtons .button { font-size: 12px; padding-inline: 5px; }
 .dataDetails { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 5px 9px; font-size: 12px; overflow-wrap: anywhere; }
 .dataDetails dt { color: var(--quiet); }
+.editorActions .button[aria-pressed="true"] { background: var(--tint); border-color: var(--accent); }
+.canvasView { position: relative; flex: 1; min-width: 0; min-height: 0; }
+.canvasSurface { position: absolute; inset: 0; display: flex; flex-direction: column; }
+.canvasSurface[data-preview-hidden="true"] { visibility: hidden; }
+.inspectDataError { display: grid; gap: 8px; justify-items: start; }
+.inspectDisclosure { min-width: 0; font-size: 12px; }
+.inspectDisclosure summary { color: var(--blue); cursor: pointer; padding: 5px 0; overflow-wrap: anywhere; }
+.inspectDisclosure summary span { margin-inline-start: 4px; color: var(--quiet); font-variant-numeric: tabular-nums; }
+.inspectDisclosure[open] > :not(summary) { margin-top: 6px; }
+.inspectDisclosure pre { max-height: 180px; overflow: auto; padding: 8px; background: #f0f5f9; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+.sourceNote { color: var(--quiet); font-size: 12px; overflow-wrap: anywhere; }
+.sourceLinks { display: grid; gap: 5px; list-style: none; padding: 0; margin: 0; font-size: 12px; }
+.sourceLinks :is(a, button) { color: var(--blue); text-align: start; text-decoration: underline; overflow-wrap: anywhere; }
+.sourceLinks a svg { display: inline; margin-inline-start: 3px; vertical-align: baseline; }
 
 .canvasArea { min-width: 0; min-height: 0; display: flex; flex-direction: column; }
 .canvasBar, .canvasFooter {
@@ -236,6 +250,8 @@
 .chartUnit, .chartDetails, .legend, .dataNote { color: var(--quiet); font-size: 12px; }
 .dataNote { color: #704c16; }
 .chart { width: 100%; height: 160px; aspect-ratio: auto; --chart-grid: #dce5ee; --color-muted-foreground: #526677; }
+.widgetResult[data-document-chart="true"] { display: flex; flex-direction: column; height: 100%; }
+.widgetResult[data-document-chart="true"] > .chart { flex: 1; min-height: 96px; }
 .legend { display: flex; gap: 7px 12px; align-items: center; flex-wrap: wrap; }
 .legend span { display: inline-flex; align-items: center; gap: 5px; }
 .legend i { width: 8px; height: 8px; border-radius: 50%; }
@@ -251,6 +267,9 @@
 .keyFigures strong { color: var(--navy); letter-spacing: -.025em; line-height: 1.15; font-size: 26px; overflow-wrap: anywhere; }
 .keyFigures span, .keyFigures small { color: var(--quiet); line-height: 1.3; font-size: 12px; }
 .keyFigures strong span { color: inherit; font-size: inherit; }
+.keyFigureDetails summary { cursor: pointer; list-style: none; }
+.keyFigureDetails summary::-webkit-details-marker { display: none; }
+.keyFigureDetails[open] > :not(summary) { margin-top: 6px; }
 .reader, .reportList { max-width: 1160px; margin-inline: auto; padding: 37px 28px 65px; }
 .readerHeading { display: grid; grid-template-columns: 1fr auto; row-gap: 9px; align-items: start; margin-bottom: 22px; }
 .readerHeading h1, .readerHeading p, .versionLinks { grid-column: 1 / -1; }
@@ -427,6 +446,7 @@
 .openViewport[data-output="document"] .openNode[data-kind="section"]:not([data-selected="true"]):not([data-drop="true"]) {
   border-color: transparent; background-color: transparent;
 }
+.openViewport[data-output="document"] .openNode[data-kind="widget"] { background: transparent; border-color: transparent; }
 .openViewport[data-output="document"] .openNode[data-kind="section"] > .frameName {
   font-size: 12px;
 }
