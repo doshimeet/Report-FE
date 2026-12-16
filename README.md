@@ -2,14 +2,12 @@
 
 The web app of Development DataWorkBench: you pick economies and indicators from World Bank [Data360](https://data360.worldbank.org/), and it builds a report with charts, key figures, tables and text, with the evidence for every number.
 
-It is a [Next.js](https://nextjs.org/) app (React, TypeScript) in the `frontend/` folder. The data comes from the back end API, which is a separate project: [KG-Report-BE](https://github.com/doshimeet/KG-Report-BE).
+It is a [Next.js](https://nextjs.org/) app (React, TypeScript) in the `frontend/` folder. The data comes from the back end API, which is a separate project: KG-Report-BE.
 
 ## Contents
 
 - [Requirements](#requirements)
 - [Quick start](#quick-start)
-- [Run it with your own back end](#run-it-with-your-own-back-end)
-- [Settings](#settings)
 - [Commands](#commands)
 - [Tests](#tests)
 - [Troubleshooting](#troubleshooting)
@@ -22,42 +20,6 @@ It is a [Next.js](https://nextjs.org/) app (React, TypeScript) in the `frontend/
 ## Quick start
 
 This runs the front end against a back end that someone else runs for you and shares through a web address. You need two things from the person who runs the back end: the **token** and, if it is not the default, the **API address**.
-
-```
-git clone -b dev https://github.com/doshimeet/Report-FE.git
-cd Report-FE
-python3 run.py
-```
-
-The first time, `run.py` makes a file called `.env` in this folder and stops. Open `.env`, put the token in it, and save:
-
-```
-ATLAS_API_TOKEN=<the token you were sent>
-```
-
-Then run it again:
-
-```
-python3 run.py
-```
-
-It installs the packages the first time (a minute or two), checks that the API answers and accepts the token, starts the app, and prints a link. Open it and press Sign in. Ctrl+C stops it.
-
-The token never reaches the browser. The app has a small server route of its own that adds the token and forwards each call to the API.
-
-## Run it with your own back end
-
-To run the API on your own computer, use the back end's `run.py`. It starts the API, the worker and this front end together. Put the two projects side by side in one folder and follow the Quick start in the [back end README](https://github.com/doshimeet/KG-Report-BE#quick-start).
-
-## Settings
-
-All of these are in `.env`, which is never committed. They can also be set as environment variables, which win over `.env`.
-
-| Setting | What it does |
-|---|---|
-| `ATLAS_API_TOKEN` | The token for the API. Required |
-| `ATLAS_API_URL` | The address of the API, with or without `/api/v1` at the end. Already set; change it only if you are told to |
-| `ATLAS_WEB_PORT` | The port of the app (default 3000). A busy port is skipped for the next free one |
 
 ## Commands
 
