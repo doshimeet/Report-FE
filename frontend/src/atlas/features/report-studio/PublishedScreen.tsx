@@ -9,6 +9,7 @@ import {
 } from "@/atlas/services/report-document";
 import type { ApiVersion } from "@/atlas/services/types";
 
+import { DocumentPages } from "./DocumentPages";
 import { layoutOf } from "./layout";
 import { OpenReportCanvas } from "./OpenReportCanvas";
 import { ReportOutline } from "./ReportOutline";
@@ -77,6 +78,7 @@ export function PublishedScreen({ id }: { id: string }) {
 
   const { report } = version;
   const layout = layoutOf(report);
+  const documentMode = layout.outputLayout === "document";
   const widgets = new Map(report.pages.flatMap(({ widgets }) => widgets.map((widget) => [widget.id, widget] as const)));
   return <div className={styles.studio}>
     <StudioBrand />
@@ -102,7 +104,7 @@ export function PublishedScreen({ id }: { id: string }) {
           <StudioButton primary onClick={() => void publishRefresh()}>Refresh and publish</StudioButton></> :
           <span className={styles.running}>Refreshing data and saving a new version…</span>}
       </div>}
-      <div className={styles.publishedCanvas}>
+      {documentMode ? <DocumentPages layout={layout} widgets={widgets} claims={report.claims} /> : <div className={styles.publishedCanvas}>
         <aside aria-label="Published report outline" className={styles.sidebar}>
           <ReportOutline layout={layout} widgets={new Map([...widgets].filter(([, widget]) => widget.state !== "hidden"))}
             selected={focus ? [focus.id] : []}
@@ -110,7 +112,7 @@ export function PublishedScreen({ id }: { id: string }) {
         </aside>
         <OpenReportCanvas report={report} layout={layout} widgets={widgets} sources={version.sources}
           focus={focus} selectedView={focus?.id} />
-      </div>
+      </div>}
     </main>
   </div>;
 }

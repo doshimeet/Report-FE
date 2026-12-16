@@ -36,8 +36,9 @@ function EvidenceTable({ headers, rows }: { headers: string[]; rows: ReactNode[]
   );
 }
 
-export function LiveDataChart({ content, label, figure }: {
+export function LiveDataChart({ content, label, figure, showEvidence = true, interactive = true }: {
   content: SnapshotChartContent | ScatterChartContent; label: string; figure: (mark: Mark) => ReactNode;
+  showEvidence?: boolean; interactive?: boolean;
 }) {
   if (content.chart_type === "scatter") {
     const xTitle = [content.x.title, content.x.unit].filter(Boolean).join(" · ");
@@ -45,16 +46,16 @@ export function LiveDataChart({ content, label, figure }: {
     return (
       <div className="flex h-full min-h-52 flex-col gap-2">
         <div className="min-h-32 flex-1">
-          <ScatterChartView ariaLabel={label} xLabel={xTitle} yLabel={yTitle}
+          <ScatterChartView ariaLabel={label} xLabel={xTitle} yLabel={yTitle} interactive={interactive}
             data={content.points.map(({ name, period, x, y }) => ({ label: `${name}, ${period}`, x, y }))} />
         </div>
         <div className="grid gap-0.5 text-xs text-ink-muted">
           <span>{m.x} · {xTitle}</span>
           <span>{m.y} · {yTitle}</span>
-          {content.unmatched ? <span>{m.matchedRows(content.unmatched)}</span> : null}
+          {showEvidence && content.unmatched > 0 && <span>{m.matchedRows(content.unmatched)}</span>}
         </div>
-        <EvidenceTable headers={[m.economy, m.year, content.x.title, content.y.title]}
-          rows={content.points.map(({ name, period, x_value, y_value }) => [name, period, figure(x_value), figure(y_value)])} />
+        {showEvidence && <EvidenceTable headers={[m.economy, m.year, content.x.title, content.y.title]}
+          rows={content.points.map(({ name, period, x_value, y_value }) => [name, period, figure(x_value), figure(y_value)])} />}
       </div>
     );
   }
@@ -64,22 +65,22 @@ export function LiveDataChart({ content, label, figure }: {
     <div className="flex h-full min-h-52 flex-col gap-2">
       <div className="min-h-32 flex-1">
         {content.chart_type === "pie" ? (
-          <PieChartView ariaLabel={label} data={content.items.map((item) => ({ label: item.name, value: item.number }))} />
+          <PieChartView ariaLabel={label} interactive={interactive} data={content.items.map((item) => ({ label: item.name, value: item.number }))} />
         ) : (
           <GeoMap values={content.items.map((item) => ({
             key: item.economy, code: item.economy, name: item.name, value: item.number, bin: binOf(item.number, bins),
-          }))} bins={bins} shapeKey={iso3ForShape} zoomToData ariaLabel={label}
+          }))} bins={bins} shapeKey={iso3ForShape} zoomToData ariaLabel={label} interactive={interactive}
             labels={{ loading: g.mapLoading, failed: g.mapFailed, noData: g.mapNoData, legend: g.mapLegend,
               hint: g.mapHint, country: g.mapTile }} />
         )}
       </div>
-      <p className="text-xs text-ink-muted">{title}</p>
-      {content.chart_type === "pie" ? <p className="text-xs text-ink-muted">{m.shareOfSelection}</p> : null}
-      {content.missing.length ? (
+      {(showEvidence ? title : content.y.unit) && <p className="text-xs text-ink-muted">{showEvidence ? title : content.y.unit}</p>}
+      {showEvidence && content.chart_type === "pie" && <p className="text-xs text-ink-muted">{m.shareOfSelection}</p>}
+      {showEvidence && content.missing.length ? (
         <p className="text-xs text-ink-muted">{m.missingEconomies(content.missing.map(displayName).join(", "))}</p>
       ) : null}
-      <EvidenceTable headers={[m.economy, m.year, content.y.title]}
-        rows={content.items.map(({ name, period, value }) => [name, period, figure(value)])} />
+      {showEvidence && <EvidenceTable headers={[m.economy, m.year, content.y.title]}
+        rows={content.items.map(({ name, period, value }) => [name, period, figure(value)])} />}
     </div>
   );
 }

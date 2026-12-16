@@ -71,6 +71,7 @@ export function GeoMap({
   zoomToData,
   ariaLabel,
   labels,
+  interactive = true,
 }: {
   values: GeoMapValue[]
   bins: GeoMapBin[]
@@ -79,6 +80,7 @@ export function GeoMap({
   /** Fit the map to the countries with data instead of the whole world. */
   zoomToData: boolean
   ariaLabel: string
+  interactive?: boolean
   labels: {
     loading: string
     failed: string
@@ -151,10 +153,10 @@ export function GeoMap({
     <div className="flex h-full min-h-0 flex-col gap-2">
       <div ref={box} data-export-pending={!failed && !drawn ? "" : undefined}
         data-export-failed={failed ? "" : undefined} className="relative min-h-0 flex-1 overflow-hidden rounded-xl bg-page">
-        {failed ? (
-          <p className="absolute inset-0 grid place-items-center text-xs text-ink-muted">{labels.failed}</p>
-        ) : !drawn ? (
-          <p className="absolute inset-0 grid place-items-center text-xs text-ink-muted">{labels.loading}</p>
+        {failed || !drawn ? (
+          <p className={interactive ? "absolute inset-0 grid place-items-center text-xs text-ink-muted" : "sr-only"}>
+            {failed ? labels.failed : labels.loading}
+          </p>
         ) : (
           <svg
             role="group"
@@ -181,16 +183,16 @@ export function GeoMap({
                   <path
                     key={s.id}
                     d={s.d}
-                    role="button"
-                    tabIndex={0}
+                    role={interactive ? "button" : "img"}
+                    tabIndex={interactive ? 0 : undefined}
                     aria-label={labels.country(datum.name, datum.code)}
                     fill={GEO_SHADES[datum.bin] ?? GEO_SHADES[0]}
                     stroke={isActive ? "var(--ring)" : "var(--card)"}
                     strokeWidth={isActive ? 2 : 0.6}
                     className="cursor-default outline-none"
-                    onMouseEnter={() => setActiveKey(datum.key)}
-                    onFocus={() => setActiveKey(datum.key)}
-                    onBlur={() => setActiveKey(null)}
+                    onMouseEnter={interactive ? () => setActiveKey(datum.key) : undefined}
+                    onFocus={interactive ? () => setActiveKey(datum.key) : undefined}
+                    onBlur={interactive ? () => setActiveKey(null) : undefined}
                   />
                 )
               })}
@@ -198,7 +200,7 @@ export function GeoMap({
         )}
       </div>
 
-      <p aria-live="polite" className="min-h-5 text-xs text-ink-muted">
+      {interactive && <p aria-live="polite" className="min-h-5 text-xs text-ink-muted">
         {active ? (
           <>
             <span className="font-semibold text-ink-heading">{labels.country(active.name, active.code)}</span>
@@ -210,7 +212,7 @@ export function GeoMap({
         ) : (
           labels.hint
         )}
-      </p>
+      </p>}
 
       {bins.length ? (
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-ink-muted">

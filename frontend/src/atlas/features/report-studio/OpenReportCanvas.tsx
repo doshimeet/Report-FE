@@ -12,10 +12,10 @@ import type { CanvasBox, DocumentLayout } from "@/atlas/services/report-document
 import type { ApiReport, ApiWidget, TextContent } from "@/atlas/services/types";
 
 import { canvasItems, clampBox, dropTarget, insertBox, type CanvasItem, type CanvasTarget } from "./canvas-geometry";
-import type { DragItem } from "./layout";
+import { appearanceStyle, usesSeparateText, type DragItem } from "./layout";
 import { RichTextEditor } from "./RichTextEditor";
 import { IconButton, StudioButton } from "./StudioChrome";
-import { WidgetContent } from "./WidgetContent";
+import { WidgetContent, type WidgetSurface } from "./WidgetContent";
 import styles from "./studio.module.css";
 
 interface CanvasEditing {
@@ -39,12 +39,13 @@ interface CanvasProps {
   selectedView?: string | null;
   focus?: { id: string; revision: number } | null;
   overview?: boolean;
+  surface?: Exclude<WidgetSurface, "document">;
   sources?: Record<string, { label: string; url: string }[]>;
 }
 
 type CanvasNode = FlowNode<{
   item: CanvasItem; widget?: ApiWidget; selected: boolean; drop: boolean; editable: boolean; editingText: boolean;
-  report: ApiReport; sources?: { label: string; url: string }[]; running?: boolean; showName: boolean;
+  report: ApiReport; sources?: { label: string; url: string }[]; running?: boolean; showName: boolean; surface: WidgetSurface;
   previewSize: (box: CanvasBox) => void; commitSize: (box: CanvasBox) => void;
   editText: (value: TextContent) => void; startText: () => void; stopText: () => void; retry?: () => void;
 }, "report-widget">;
@@ -54,14 +55,14 @@ function CanvasNodeView({ data }: NodeProps<CanvasNode>) {
   const appearance = item.appearance;
   const frame = item.type !== "widget";
   const Icon = item.type === "page" ? File : item.type === "group" ? Layers : LayoutPanelTop;
-  const hideTitle = widget?.type === "narrative" ? appearance?.show_title !== true : appearance?.show_title === false;
+  const showTitle = !usesSeparateText(widget) && (appearance?.show_title ?? widget?.type !== "narrative");
   const initial = widget?.type === "narrative" ? widget.content as TextContent | null : null;
   return <>
     <NodeResizer isVisible={editable && selected && !editingText} minWidth={48} minHeight={32} maxWidth={12000} maxHeight={12000}
       color="#007cae" onResize={(_, box) => data.previewSize(box)} onResizeEnd={(_, box) => data.commitSize(box)} />
     <div className={styles.openNode} data-kind={item.type} data-selected={selected || undefined}
       data-drop={data.drop || undefined} data-editing={editingText || undefined}
-      style={{ backgroundColor: appearance?.fill ?? undefined, borderColor: appearance?.border ?? undefined }}>
+      style={appearanceStyle(appearance)}>
       {frame ? (showName || selected) && <span className={styles.frameName}><Icon size={13} />{item.title}</span> :
         widget && <>
           {selected && editable && widget.type === "narrative" && !editingText &&
@@ -70,9 +71,10 @@ function CanvasNodeView({ data }: NodeProps<CanvasNode>) {
           {editingText ? <RichTextEditor key={widget.id} initial={initial ?? { blocks: [] }} inline change={data.editText} onDone={data.stopText} /> :
             <div className={styles.openWidgetBody} style={{ padding: appearance?.padding ?? undefined }}
               onDoubleClick={editable && widget.type === "narrative" ? (event) => { event.stopPropagation(); data.startText(); } : undefined}>
-              {!hideTitle && <h3>{widget.title}</h3>}
+              {showTitle && <h3>{widget.title}</h3>}
               {editable && initial && !initial.blocks.length ? <p className={styles.emptyText}>Double-click to add text</p> :
-                <WidgetContent widget={widget} claims={report.claims} links={sources} running={data.running} onRetry={data.retry} />}
+                <WidgetContent widget={widget} claims={report.claims} links={sources} running={data.running} surface={data.surface}
+                  onRetry={data.retry} />}
             </div>}
         </>}
     </div>
@@ -84,7 +86,7 @@ const emptyEdges: [] = [];
 const bounds = { padding: 0.16, maxZoom: 1 };
 const grid: [number, number] = [4, 4];
 
-function OpenCanvas({ report, layout, widgets, editing, focus, overview, sources, selectedView }: CanvasProps) {
+function OpenCanvas({ report, layout, widgets, editing, focus, overview, sources, selectedView, surface = "reader" }: CanvasProps) {
   const flow = useReactFlow<CanvasNode>();
   const [hand, setHand] = useState(false);
   const [zoom, setZoom] = useState(100);
@@ -152,7 +154,7 @@ function OpenCanvas({ report, layout, widgets, editing, focus, overview, sources
       ariaLabel: widgets.get(item.id)?.title ?? item.title,
       data: {
         item, widget: widgets.get(item.id), selected, drop: target?.parent === item.id,
-        editable, report, sources: sources?.[item.id], showName: item.type === "page" || Boolean(editing && item.type === "section"),
+        editable, report, surface, sources: sources?.[item.id], showName: item.type === "page" || Boolean(editing && item.type === "section"),
         editingText: editable && editingText === item.id, running: editing?.running.has(item.id),
         previewSize: (box) => setLiveBox({ id: item.id, box }),
         commitSize: (box) => { setLiveBox(null); editing?.resize(item.id, clampBox(box)); },

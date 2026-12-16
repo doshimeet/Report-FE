@@ -26,11 +26,13 @@ export function ScatterChartView({
   xLabel,
   yLabel,
   ariaLabel,
+  interactive = true,
 }: {
   data: ScatterChartDatum[]
   xLabel: string
   yLabel: string
   ariaLabel: string
+  interactive?: boolean
 }) {
   const animate = useChartAnimation()
   const config = {
@@ -44,7 +46,7 @@ export function ScatterChartView({
       aria-label={ariaLabel}
       className="aspect-auto h-full w-full"
     >
-      <ScatterChart accessibilityLayer margin={{ left: 4, right: 12 }}>
+      <ScatterChart accessibilityLayer={interactive} margin={{ left: 4, right: 12 }}>
         <CartesianGrid />
         <XAxis
           type="number"
@@ -62,10 +64,10 @@ export function ScatterChartView({
           width={36}
         />
         <ZAxis range={[70, 70]} />
-        <ChartTooltip
+        {interactive && <ChartTooltip
           cursor={{ strokeDasharray: "3 3" }}
           content={<ChartTooltipContent hideLabel />}
-        />
+        />}
         <Scatter isAnimationActive={animate} data={data} fill="var(--color-points)" />
       </ScatterChart>
     </ChartContainer>

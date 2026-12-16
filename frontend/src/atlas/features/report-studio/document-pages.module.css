@@ -1,0 +1,66 @@
+.documentPages {
+  padding: clamp(12px, 4vw, 36px);
+  background: #edf1f5;
+  color: #15283a;
+}
+
+.documentPages[data-in-editor="true"] {
+  position: absolute;
+  inset: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+.pageStack {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: clamp(14px, 3vw, 30px);
+}
+
+.page {
+  position: relative;
+  flex: none;
+  isolation: isolate;
+  overflow: hidden;
+  background: #fff;
+  box-shadow: 0 3px 18px rgb(0 34 68 / 12%);
+  scroll-margin-top: 12px;
+}
+
+.section,
+.widget {
+  position: absolute;
+  box-sizing: border-box;
+}
+
+.widget {
+  z-index: 1;
+}
+
+.widget .widgetBody {
+  overflow: clip;
+}
+
+@media print {
+  .documentPages,
+  .documentPages[data-in-editor="true"] {
+    position: static;
+    padding: 0;
+    overflow: visible;
+    background: white;
+  }
+
+  .pageStack {
+    display: block;
+  }
+
+  .page {
+    break-inside: avoid;
+    box-shadow: none;
+  }
+
+  .page + .page {
+    break-before: page;
+  }
+}

@@ -21,9 +21,11 @@ const SLICE_COLOR_COUNT = 7
 export function PieChartView({
   data,
   ariaLabel,
+  interactive = true,
 }: {
   data: PieChartDatum[]
   ariaLabel: string
+  interactive?: boolean
 }) {
   const animate = useChartAnimation()
   // Slices get stable keys so labels with spaces never become CSS variable names.
@@ -49,10 +51,10 @@ export function PieChartView({
       aria-label={ariaLabel}
       className="aspect-auto h-full w-full"
     >
-      <PieChart accessibilityLayer>
-        <ChartTooltip
+      <PieChart accessibilityLayer={interactive}>
+        {interactive && <ChartTooltip
           content={<ChartTooltipContent hideLabel nameKey="slice" />}
-        />
+        />}
         <Pie isAnimationActive={animate} data={slices} dataKey="value" nameKey="slice" innerRadius="45%" />
         <ChartLegend content={<ChartLegendContent nameKey="slice" />} />
       </PieChart>
