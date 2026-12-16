@@ -1,5 +1,6 @@
 import { apiFetch } from "./http";
 import { resolveEconomyNames } from "./intake";
+import { seg } from "./serve";
 import type { NewReportInput } from "./types";
 import type { OutputLayout } from "./report-document";
 
@@ -55,13 +56,17 @@ export function discoverGuided(question: string, economyHints: string[]) {
   });
 }
 
-export async function findGuidedEconomies(query: string): Promise<GuidedEconomy[]> {
-  const matches = await resolveEconomyNames(query, "data360");
+export async function findGuidedEconomies(query: string, signal?: AbortSignal): Promise<GuidedEconomy[]> {
+  const matches = await resolveEconomyNames(query, "data360", signal);
   return matches.filter((match) => !match.is_group);
 }
 
-export function findGuidedIndicators(query: string, economies: string[]) {
-  return apiFetch<GuidedIndicator[]>("/guided/indicators", { query: { q: query, economies: economies.join(";") } });
+export function findGuidedIndicators(query: string, economies: string[], signal?: AbortSignal) {
+  return apiFetch<GuidedIndicator[]>("/guided/indicators", { query: { q: query, economies: economies.join(";") }, signal });
+}
+
+export function getGuidedIndicatorMetadata({ database, id }: GuidedIndicator, signal?: AbortSignal) {
+  return apiFetch<Pick<GuidedIndicator, "unit" | "definition">>(`/guided/indicators/${seg(database)}/${seg(id)}`, { signal });
 }
 
 export function checkGuidedCoverage(scope: GuidedScope) {

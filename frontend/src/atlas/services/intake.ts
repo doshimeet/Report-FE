@@ -40,9 +40,9 @@ export function answerClarifications(reportId: string, answers: ClarifyAnswer[])
 }
 
 /** The ten best matches for one economy name, each with its code. One name per call. */
-export function resolveEconomyNames(name: string, source?: string): Promise<EconomyMatch[]> {
+export function resolveEconomyNames(name: string, source?: string, signal?: AbortSignal): Promise<EconomyMatch[]> {
   return serve("intake", "resolveEconomyNames", () =>
-    apiFetch("/lookup/economies", { method: "GET", query: { q: name, source } })
+    apiFetch("/lookup/economies", { method: "GET", query: { q: name, source }, signal })
   );
 }
 

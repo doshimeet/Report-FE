@@ -7,7 +7,7 @@ from pydantic import Field, StringConstraints, ValidationError
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 
-from app import db, guided
+from app import data360, db, guided
 from app.api.reports import not_in_the_catalog, start_job
 from app.auth import Caller
 from app.errors import Failure, Problem, invalid
@@ -34,6 +34,11 @@ class ReviewRequest(Model):
     scope: guided.Scope | None = None
 
 
+class IndicatorMetadata(Model):
+    unit: str | None
+    definition: str | None
+
+
 @router.post("/discover", response_model=guided.Discovery)
 def discover(body: Question):
     return guided.discover(body.question, body.economy_hints)
@@ -45,6 +50,19 @@ def indicators(q: SearchText, economies: Annotated[str, Query(max_length=550)] =
         return guided.indicator_choices(q, economies.split(";") if economies else [])
     except Failure as error:
         raise Problem(502, "source-unavailable", "Indicator search did not complete", error.message) from error
+
+
+@router.get("/indicators/{database}/{id}")
+def indicator_metadata(database: guided.Code, id: guided.Code) -> IndicatorMetadata:
+    try:
+        metadata = data360.indicator(database, id)
+    except Failure as error:
+        status = 404 if error.code == "indicator-not-found" else 502
+        raise Problem(status, error.code, "Indicator details are unavailable", error.message) from error
+    return IndicatorMetadata(
+        unit=metadata.get("measurement_unit"),
+        definition=metadata.get("definition_long") or metadata.get("definition_short"),
+    )
 
 
 def check_scope(scope: guided.Scope):
