@@ -25,6 +25,29 @@ def title(type: str, shown: dict) -> str:
             "table": f"{short} by year"}[type]
 
 
+def set_outline(report: db.Report, pages: list[db.Page]) -> None:
+    """Keep one automatically planned chart per series in the report's confirmed scope."""
+    chart_series = set()
+    outline = []
+    for page in pages:
+        widgets = []
+        for widget in page.widgets:
+            if widget.type == "chart":
+                series = widget.plan["indicator"]
+                key = (series.get("source", "data360"), series["database"], series["id"])
+                if key in chart_series:
+                    continue
+                chart_series.add(key)
+            widget.position = len(widgets)
+            widgets.append(widget)
+        if page.widgets and not widgets:
+            continue
+        page.widgets = widgets
+        page.position = len(outline)
+        outline.append(page)
+    report.pages = outline
+
+
 def apply(report: db.Report) -> None:
     """Replaces the pages of the report with the pages of its report type.
 
@@ -44,8 +67,5 @@ def apply(report: db.Report) -> None:
                           None if planned.type == "narrative" else one)
                    for number, one in enumerate(shown) for planned in page.widgets
                    if planned.type != "narrative" or number == 0]
-        for position, planned in enumerate(widgets):
-            planned.position = position
-        pages.append(db.Page(id=db.new_id("pg"), position=len(pages), title=page.title, columns=page.columns,
-                             widgets=widgets))
-    report.pages = pages
+        pages.append(db.Page(id=db.new_id("pg"), title=page.title, columns=page.columns, widgets=widgets))
+    set_outline(report, pages)

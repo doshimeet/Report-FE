@@ -138,8 +138,6 @@ def test_after_two_refusals_the_template_writes(answers):
 def test_when_the_model_does_not_answer_the_template_writes(answers):
     answers(Failure("model-unavailable", "The AI model gave no usable answer."))
     assert text(writer.write(KENYA, READER))[0].startswith("GDP per capita (constant 2015 US$) in Kenya was [1,811.22]")
-    answers(Failure("model-unavailable", "The AI model gave no usable answer."))
-    assert writer.insight("chart", KENYA)["origin"] == "template"
 
 
 def test_a_number_in_the_name_of_an_indicator_may_be_typed(answers):
@@ -150,11 +148,10 @@ def test_a_number_in_the_name_of_an_indicator_may_be_typed(answers):
     assert text(writer.write(poverty)) == ["It was [35.00]."]
 
 
-def test_an_insight_by_the_model_says_so_and_may_carry_numbers(answers):
+def test_a_requested_key_figure_note_may_carry_numbers(answers):
     answers({"text": "The latest value, [C5], is the highest of the five years."})
-    made = writer.insight("kpi", KENYA, READER)
-    assert made["origin"] == "model"
-    assert [piece.get("display") for piece in made["children"]] == [None, "1,811.22", None]
+    _, paragraphs, _ = writer.by_model("kpi", KENYA, READER)
+    assert [piece.get("display") for piece in paragraphs[0]] == [None, "1,811.22", None]
     assert "key figure" in answers.asked[0] and "one sentence" in answers.asked[0]
 
 
@@ -183,13 +180,12 @@ def test_too_many_facts_are_not_sent(answers, monkeypatch):
 
 
 def test_a_report_written_by_the_model_is_checked_like_any_other(client, planned, run_jobs, answers):
-    answers(*[{"text": "The latest value, [C5], is the highest."}] * 3, GOOD)
+    answers(GOOD)
     client.post(f"/reports/{planned['id']}/generate")
     run_jobs()
     now = client.get(f"/reports/{planned['id']}").json()
     widgets = {widget["type"]: widget for widget in now["pages"][0]["widgets"]}
     assert len(widgets["narrative"]["content"]["blocks"]) == 2
-    assert {type: widget["insight"] and widget["insight"]["origin"] for type, widget in widgets.items()} == {
-        "kpi": "model", "narrative": None, "chart": "model", "table": "model"}
-    assert now["verified"] == {"n": 17, "m": 17}
+    assert all(widget["insight"] is None for widget in widgets.values())
+    assert now["verified"] == {"n": 14, "m": 14}
     assert "Audience: Economists and analysts. Tone: Analytical." in answers.asked[0]

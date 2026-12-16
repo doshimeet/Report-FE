@@ -47,8 +47,6 @@ def refresh(session, report: db.Report, job: db.Job) -> None:
             observed.update({claim["id"]: claim for claim in made})
             widget.update(content=content, source_line=source_line(made), state="finalised", failure=None)
             widget["plan"]["unit"] = series[0][0].get("measurement_unit")
-            if (widget.get("insight") or {}).get("origin") != "hand":
-                widget["insight"] = generate.data_insight(widget["type"], made, allow_model=False)
         job.done += 1
 
     known.update(observed)

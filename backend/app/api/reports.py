@@ -6,6 +6,7 @@ from sqlalchemy import select
 
 from app import catalog, checks, db, files, model, plan, queue, suggest, usage, versions
 from app.auth import Caller
+from app.builders import BUILDERS
 from app.errors import Problem, invalid
 from app.report_intent import infer_layout
 from app.schemas import (CreateReport, ExportAccepted, Intake, JobAccepted, OutlineEdit, Report, ReportSummary, StudioContent,
@@ -49,7 +50,8 @@ def start_job(session, request: Request, report: db.Report, kind: str, total: in
 
     With a widget the job works on that widget alone.
     """
-    if kind in usage.AI_WORK and model.on():
+    data_only = kind == "generate" and widget is not None and widget.type in BUILDERS
+    if kind in usage.AI_WORK and not data_only and model.on():
         usage.allow(session, report.owner_id)
     now = db.now()
     job = db.Job(id=db.new_id("job"), report_id=report.id, owner_id=report.owner_id, kind=kind, status="queued",

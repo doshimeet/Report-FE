@@ -176,41 +176,6 @@ def write(made: list[dict], reader: dict | None = None, instruction: str | None 
     return {"blocks": [paragraph(list(series)) for _, series in groupby(in_order(made), key=subject)]}
 
 
-def insight(type: str, series: list[dict], reader: dict | None = None, instruction: str | None = None,
-            *, allow_model=True) -> dict | None:
-    """What stands out in the claims of a key figure, a chart or a table. The model writes it, or else the template.
-
-    The template types no value. It gives None when there is nothing short and true to say: one period, several
-    economies, or two periods that share the highest or the lowest value.
-    """
-    if allow_model and model.on():
-        try:
-            return {"children": by_model(type, series, reader, instruction)[1][0], "origin": "model"}
-        except Failure as error:
-            log.warning("the template writes the insight: %s", error.message)
-    values = [Decimal(claim["value"]) for claim in series]
-    if len(values) < 2 or len({claim["economy"]["code"] for claim in series}) > 1:
-        return None
-    top, bottom = values.index(max(values)), values.index(min(values))
-    if values.count(max(values)) > 1 or values.count(min(values)) > 1:
-        top = bottom = None
-    first, last, change = series[0]["period"], series[-1]["period"], values[-1] - values[0]
-    if type == "kpi":
-        step = values[-1] - values[-2]
-        said = (f"The highest value of the period, {first} to {last}." if top == len(values) - 1
-                else f"The lowest value of the period, {first} to {last}." if bottom == len(values) - 1
-                else f"{'Up' if step > 0 else 'Down' if step < 0 else 'Unchanged'} from {series[-2]['period']}.")
-    elif type == "chart":
-        said = trend(series).strip() or (f"{'Higher' if change > 0 else 'Lower'} in {last} than in {first}." if change
-                                         else f"The same in {last} as in {first}.")
-    elif top is not None:
-        said = (f"Values from {first} to {last}. The highest is in {series[top]['period']} "
-                f"and the lowest in {series[bottom]['period']}.")
-    else:
-        return None
-    return {"children": [{"text": said}], "origin": "template"}
-
-
 def trend(series: list[dict]) -> str:
     """One sentence on how a series moved, with no value in it, for the description of a chart. Empty when unsure."""
     kind, turn, steady = shape(series)

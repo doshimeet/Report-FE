@@ -79,30 +79,6 @@ def test_the_chart_description_says_how_the_value_moved_without_a_value(values, 
     assert writer.trend(series(*values)) == sentence
 
 
-@pytest.mark.parametrize("type, values, said", [
-    ("kpi", ("1", "2", "3"), "The highest value of the period, 2019 to 2021."),
-    ("kpi", ("3", "2", "1"), "The lowest value of the period, 2019 to 2021."),
-    ("kpi", ("1", "5", "3", "4"), "Up from 2021."),
-    ("kpi", ("1", "5", "4", "3"), "Down from 2021."),
-    ("kpi", ("1", "5", "3", "3"), "Unchanged from 2021."),
-    ("kpi", ("7",), None),
-    ("chart", ("3", "1", "2", "4"), "The value is lowest in 2020 and rises in each later year."),
-    ("chart", ("2", "3", "3", "4"), "Higher in 2022 than in 2019."),
-    ("chart", ("4", "3", "3", "2"), "Lower in 2022 than in 2019."),
-    ("chart", ("2", "3", "3", "2"), "The same in 2022 as in 2019."),
-    ("table", ("3", "1", "2", "4"), "Values from 2019 to 2022. The highest is in 2022 and the lowest in 2020."),
-    ("table", ("3", "1", "1", "4"), None),
-    ("table", ("7",), None),
-])
-def test_an_insight_says_what_stands_out_without_a_value(type, values, said):
-    made = writer.insight(type, series(*values))
-    assert made == (said and {"children": [{"text": said}], "origin": "template"})
-
-
-def test_two_economies_get_no_insight_from_the_template():
-    assert writer.insight("chart", series("1", "2", "3") + series("1", "2", "3", economy=("USA", "United States"))) is None
-
-
 def test_the_source_line_names_each_database_once():
     other = series("1", indicator=("X", "Another"))
     other[0]["database"] = {"id": "IMF_WEO", "name": "World Economic Outlook"}

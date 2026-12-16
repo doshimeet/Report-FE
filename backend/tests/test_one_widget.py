@@ -311,12 +311,13 @@ def test_what_the_author_asks_for_a_new_widget_reaches_the_model(client, draft, 
     assert client.get(f"/widgets/{made['id']}/draft").json()["content"]["blocks"][0]["children"][1]["display"] == "1,811.22"
 
 
-def test_what_the_author_asks_also_shapes_the_insight_of_a_new_data_widget(client, add, answers, run_jobs):
+def test_a_new_chart_has_no_generated_insight(client, add, answers, run_jobs):
     answers({"text": "For the minister: the low point is [C2]."})
     made = add(type="chart", instruction="Point at the low year.").json()["widget"]
     run_jobs()
-    assert answers.asked[0].endswith("The author asks: Point at the low year.")
-    assert client.get(f"/widgets/{made['id']}/draft").json()["insight"]["origin"] == "model"
+    made = client.get(f"/widgets/{made['id']}/draft").json()
+    assert made["content"]["series"] and made["insight"] is None
+    assert not answers.asked
 
 
 @pytest.mark.parametrize("body, status", [

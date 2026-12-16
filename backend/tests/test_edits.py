@@ -139,10 +139,11 @@ def test_one_widget_is_read_on_its_own(client, widget):
     assert client.get(f"/widgets/{widget('chart')['id']}/draft").json() == widget("chart")
 
 
-def test_each_data_widget_has_an_insight_and_the_text_has_none(example, widget):
-    expected = {w["type"]: w["insight"] for w in example("report-draft")["pages"][0]["widgets"]}
-    assert {type: widget(type)["insight"] for type in expected} == expected
-    assert expected["narrative"] is None and expected["chart"]["origin"] == "template"
+def test_generated_widgets_have_no_inline_insight(widget):
+    assert widget("chart")["insight"] is None
+    assert widget("kpi")["insight"] is None
+    assert widget("table")["insight"] is None
+    assert widget("narrative")["insight"] is None
 
 
 def test_an_insight_is_edited_and_its_numbers_are_checked(client, edit, widget, claim_of, draft):
@@ -155,6 +156,7 @@ def test_an_insight_is_edited_and_its_numbers_are_checked(client, edit, widget, 
 
 
 def test_an_insight_is_removed_with_null_and_kept_when_not_sent(edit, widget):
-    kept = edit(widget("chart"), title="Another title").json()
-    assert kept["insight"] == widget("chart")["insight"]
+    saved = edit(widget("table"), insight={"children": [{"text": "Author note"}]}).json()
+    kept = edit(saved, title="Another title").json()
+    assert kept["insight"] == saved["insight"]
     assert edit(kept, insight=None).json()["insight"] is None

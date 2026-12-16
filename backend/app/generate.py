@@ -57,10 +57,6 @@ def apply(session, report: db.Report, job: db.Job) -> None:
                     fail(widget, job, error.message, error.code not in FINAL)
                 else:
                     widget.content, widget.source_line = content, source_line(made)
-                    # Multi-indicator views describe their axes or figures directly.
-                    if ((widget.insight or {}).get("origin") != "hand" and
-                            target.get("display") not in ("pie", "scatter", "map", "stats")):
-                        widget.insight = data_insight(widget.type, made, report.intake, job.instruction)
                     filled(widget, job)
         job.done += len(widgets)
         job.updated_at = db.now()
@@ -103,17 +99,6 @@ def build_data(kind: str, target: dict, series: list, previous: dict | None) -> 
             content["partial_data"] = True
             break
     return content
-
-
-def data_insight(kind: str, made: list[dict], intake=None, instruction=None, *, allow_model=True) -> dict:
-    insight = writer.insight(kind, made, intake, instruction, allow_model=allow_model)
-    if insight is not None:
-        return insight
-    first, last = min(claim["period"] for claim in made), max(claim["period"] for claim in made)
-    scope = f"{first} to {last}" if first != last else first
-    description = (f"Latest available values within {scope}." if kind == "kpi" else
-                   f"Data360 observations for {scope}.")
-    return {"origin": "template", "children": [{"text": description}]}
 
 
 def get_series(ref: dict, target: dict, cache: dict, *, refresh=False) -> tuple[dict, list[dict]]:

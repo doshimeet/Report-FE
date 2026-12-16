@@ -7,13 +7,12 @@ from app import catalog, db, model
 from app.errors import Failure
 
 TEXT = {"text": "It was [C5] in 2023."}
-NOTE = {"text": "The latest value is [C5]."}
 
 
 @pytest.fixture
 def written(client, planned, run_jobs, answers):
-    """The Kenya report written by the model: three insights and one text, so four calls."""
-    answers(NOTE, NOTE, NOTE, TEXT)
+    """The Kenya report written by the model: one text widget, so one call."""
+    answers(TEXT)
     job = client.post(f"/reports/{planned['id']}/generate").json()["job_id"]
     run_jobs()
     return client.get(f"/reports/{planned['id']}").json() | {"job_id": job}
@@ -32,7 +31,7 @@ def widget_of(report, type):
 # The ledger
 
 def test_every_call_of_a_job_becomes_a_ledger_row(written):
-    assert rows() == [("usr_dev", written["id"], written["job_id"], None, "writer-test", 400, 100)] * 4
+    assert rows() == [("usr_dev", written["id"], written["job_id"], None, "writer-test", 400, 100)]
     assert model.used == []
 
 
@@ -41,10 +40,10 @@ def test_a_ledger_row_carries_the_person_the_job_belongs_to(client, switch_autho
     theirs = client.post("/reports", json=intake_request).json()
     client.post(f"/reports/{theirs['id']}/outline")
     run_jobs()
-    answers(NOTE, NOTE, NOTE, TEXT)
+    answers(TEXT)
     client.post(f"/reports/{theirs['id']}/generate")
     run_jobs()
-    assert {row[0] for row in rows()} == {"usr_other"} and client.get("/usage/me").json()["tokens"] == 2000
+    assert {row[0] for row in rows()} == {"usr_other"} and client.get("/usage/me").json()["tokens"] == 500
 
 
 def test_nothing_is_written_down_when_no_model_is_set_up(draft):
@@ -56,7 +55,7 @@ def test_work_on_one_widget_names_the_widget_in_the_ledger(client, written, run_
     answers({"text": "Shorter: [C5]."})
     client.post(f"/widgets/{text['id']}/assist", json={"instruction": "Make it shorter."})
     run_jobs()
-    assert len(rows()) == 5 and rows()[-1][3] == text["id"]
+    assert len(rows()) == 2 and rows()[-1][3] == text["id"]
 
 
 def test_a_job_that_fails_still_pays_for_its_calls(client, written, run_jobs, answers):
@@ -80,7 +79,7 @@ def test_calls_left_over_from_before_a_job_are_not_charged_to_it(client, planned
 def test_a_person_reads_what_they_used_today(client, written, example):
     reply = client.get("/usage/me")
     assert reply.status_code == 200 and set(reply.json()) == set(example("usage-me"))
-    assert reply.json() | {"day": None} == {"day": None, "calls": 4, "tokens": 2000, "cap": 200000, "ai_work_stopped": False}
+    assert reply.json() | {"day": None} == {"day": None, "calls": 1, "tokens": 500, "cap": 200000, "ai_work_stopped": False}
     assert reply.json()["day"] == db.now().date().isoformat()
 
 
@@ -91,7 +90,7 @@ def test_usage_starts_at_nothing(client):
 
 def test_what_one_report_used(client, written, intake_request, switch_author):
     other = client.post("/reports", json=intake_request).json()
-    assert client.get(f"/reports/{written['id']}/usage").json() == {"calls": 4, "tokens": 2000}
+    assert client.get(f"/reports/{written['id']}/usage").json() == {"calls": 1, "tokens": 500}
     assert client.get(f"/reports/{other['id']}/usage").json() == {"calls": 0, "tokens": 0}
     switch_author()
     assert client.get(f"/reports/{written['id']}/usage").status_code == 404
@@ -102,7 +101,7 @@ def test_what_one_report_used(client, written, intake_request, switch_author):
 
 @pytest.fixture
 def small_cap(monkeypatch):
-    monkeypatch.setattr(catalog.LIMITS, "tokens_per_person_per_day", 2000)
+    monkeypatch.setattr(catalog.LIMITS, "tokens_per_person_per_day", 500)
 
 
 def ai_requests(client, report):
@@ -117,7 +116,7 @@ def ai_requests(client, report):
 def test_at_the_cap_new_ai_work_is_refused(client, written, small_cap):
     for reply in ai_requests(client, written):
         assert (reply.status_code, reply.headers["content-type"]) == (429, "application/problem+json")
-        assert reply.json()["type"].endswith("/usage-cap-reached") and "2,000 tokens a day" in reply.json()["detail"]
+        assert reply.json()["type"].endswith("/usage-cap-reached") and "500 tokens a day" in reply.json()["detail"]
     now = client.get(f"/reports/{written['id']}").json()
     assert {w["state"] for w in now["pages"][0]["widgets"]} == {"draft"} and len(now["pages"][0]["widgets"]) == 4
 
@@ -131,6 +130,13 @@ def test_generating_a_whole_report_is_refused_at_the_cap(client, written, small_
 
 
 def test_at_the_cap_everything_else_still_works(client, written, small_cap, edit, run_jobs):
+    for kind in ("chart", "kpi", "table"):
+        widget = widget_of(written, kind)
+        made = client.post(f"/widgets/{widget['id']}/regenerate")
+        assert made.status_code == 202
+        run_jobs()
+        assert client.get(f"/jobs/{made.json()['job_id']}").json()["status"] == "succeeded"
+    assert client.get(f"/reports/{written['id']}/usage").json() == {"calls": 1, "tokens": 500}
     assert edit(widget_of(written, "narrative"), title="By hand").status_code == 200
     assert client.post("/widgets", json={"page_id": written["pages"][0]["id"], "type": "narrative", "by_hand": True}).status_code == 201
     version = client.post(f"/reports/{written['id']}/finalise").json()["id"]
@@ -140,7 +146,7 @@ def test_at_the_cap_everything_else_still_works(client, written, small_cap, edit
 
 
 def test_one_token_under_the_cap_is_let_through(client, written, monkeypatch):
-    monkeypatch.setattr(catalog.LIMITS, "tokens_per_person_per_day", 2001)
+    monkeypatch.setattr(catalog.LIMITS, "tokens_per_person_per_day", 501)
     assert client.post(f"/widgets/{widget_of(written, 'narrative')['id']}/regenerate").status_code == 202
 
 
@@ -225,7 +231,7 @@ def test_a_report_that_waited_in_the_queue_is_written_by_the_template_once_stopp
     run_jobs()
     now = client.get(f"/reports/{planned['id']}").json()
     assert now["status"] == "draft" and now["verified"] == {"n": 14, "m": 14}
-    assert widget_of(now, "kpi")["insight"]["origin"] == "template" and answers.asked == [] and rows() == []
+    assert widget_of(now, "table")["insight"] is None and answers.asked == [] and rows() == []
     assert model.stopped is False
 
 
@@ -237,7 +243,7 @@ def test_a_request_to_the_ai_that_waited_in_the_queue_fails_once_stopped(client,
     run_jobs()
     assert client.get(f"/jobs/{job}").json()["error"]["code"] == "ai-work-stopped"
     assert client.get(f"/widgets/{text['id']}/draft").json() | {"row_version": 0} == text | {"row_version": 0}
-    assert len(rows()) == 4
+    assert len(rows()) == 1
 
 
 def test_the_limits_file_is_checked_when_it_is_read():

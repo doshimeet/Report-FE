@@ -92,14 +92,7 @@
               }
             ]
           },
-          "insight": {
-            "children": [
-              {
-                "text": "The highest value of the period, 2019 to 2023."
-              }
-            ],
-            "origin": "template"
-          },
+          "insight": null,
           "proposal": null
         },
         {
@@ -243,14 +236,7 @@
             ],
             "description": "Line chart of GDP per capita in Kenya from 2019 to 2023. The value is lowest in 2020 and rises in each later year."
           },
-          "insight": {
-            "children": [
-              {
-                "text": "The value is lowest in 2020 and rises in each later year."
-              }
-            ],
-            "origin": "template"
-          },
+          "insight": null,
           "proposal": null
         },
         {
@@ -347,14 +333,7 @@
               }
             ]
           },
-          "insight": {
-            "children": [
-              {
-                "text": "Values from 2019 to 2023. The highest is in 2023 and the lowest in 2020."
-              }
-            ],
-            "origin": "template"
-          },
+          "insight": null,
           "proposal": null
         }
       ]
