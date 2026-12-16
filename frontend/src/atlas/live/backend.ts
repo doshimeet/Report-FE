@@ -477,6 +477,7 @@ export function createReport(fields: RequestFields): Promise<boolean> {
       storeReport({
         intake: {
           request: fields.request,
+          mode: "guided",
           report_type:
             fields.reportTypeId === "from-scratch" ? "scratch" : fields.reportTypeId.replace(/-/g, "_"),
           persona: { id: persona.id, version: persona.version },

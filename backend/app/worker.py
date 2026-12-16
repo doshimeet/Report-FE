@@ -11,7 +11,7 @@ from azure.servicebus import ServiceBusClient
 from azure.servicebus.exceptions import ServiceBusError
 from sqlalchemy import select, update
 
-from app import assist, db, export, generate, guided, model, plan, published, queue, suggest, usage, versions
+from app import assist, db, document_outline, export, generate, guided, model, plan, published, queue, suggest, usage, versions
 from app.errors import Failure, Problem
 from app.settings import settings
 
@@ -33,8 +33,11 @@ def run_plan(session, report: db.Report, job: db.Job) -> None:
     else:
         plan.apply(report)
     if report.intake.get("output_layout") == "document":
+        if job.instruction == guided.PLAN_INSTRUCTION or report.intake.get("mode"):
+            document_outline.apply(report)
         for page in report.pages:
-            page.placement = db.PagePlacement(box={"x": 40, "y": 40, "width": 794, "height": 1123})
+            page.placement = db.PagePlacement(box={"x": 40, "y": 40, "width": document_outline.WIDTH,
+                                                   "height": document_outline.HEIGHT})
     job.done = job.total
     # A report with nothing to fill in is a draft at once. Its author adds the widgets.
     db.touch(session, report, status="outline" if any(page.widgets for page in report.pages) else "draft")

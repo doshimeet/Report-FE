@@ -11,6 +11,8 @@ SHOWN = re.compile(r"-?\d+(?:,\d{3})*(?:\.\d+)?")
 TYPED = re.compile(r"(?<![A-Za-z0-9.,])(?<![A-Za-z]-)\d+(?:,\d{3})*(?:\.\d+)?(?![A-Za-z\d])")
 # A year on its own is not counted, so a value typed as 1850 passes for one. A comma or a decimal makes it a number.
 YEAR = re.compile(r"(?:18|19|20)\d\d")
+# A figure or table number in a heading identifies a widget, not a statistic.
+CAPTION = re.compile(r"^(?:Figure|Table) [1-9]\d?\. ")
 
 
 def typed(text: str, named: set = frozenset()) -> list[str]:
@@ -38,7 +40,7 @@ def check(content, claims: dict) -> tuple:
     """
     count, named = {"n": 0, "m": 0}, in_names(claims)
 
-    def walk(node):
+    def walk(node, caption=False):
         if isinstance(node, list):
             return [walk(item) for item in node]
         if not isinstance(node, dict):
@@ -50,8 +52,11 @@ def check(content, claims: dict) -> tuple:
             count["m"] += 1
             return {**node, "verified": same}
         if "text" in node:
-            count["m"] += len(typed(node["text"], named))
+            words = CAPTION.sub("", node["text"]) if caption else node["text"]
+            count["m"] += len(typed(words, named))
             return node
+        if node.get("type") in ("heading", "heading1", "heading2") and isinstance(node.get("children"), list):
+            return {**node, "children": [walk(piece, caption=index == 0) for index, piece in enumerate(node["children"])]}
         return {key: walk(value) for key, value in node.items()}
 
     return walk(content), count
