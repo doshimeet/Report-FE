@@ -51,6 +51,14 @@ interface DraftState {
   /** A layout change (R-14). Replaces the widgets (same ones, new order or sizes) and the number
    *  of pages kept, used by a resize and when whole pages are reordered. */
   setPages: (widgets: WidgetModel[], minPages: number) => void;
+  /** Puts an edit of the report JSON in place at once (Dev mode), so it is saved as one change. The
+   *  widgets it took out can be brought back with Undo. */
+  applyEdit: (edit: {
+    widgets: WidgetModel[];
+    removed: { widget: WidgetModel; index: number }[];
+    minPages: number;
+    orientation: PageOrientation;
+  }) => void;
   /** A layout change (R-14). Rewrites the sizes of just these widgets (one page) from the preset's
    *  slots, in the order given. Custom sizes are cleared. The report-level preset and every other
    *  widget are left as they are. */
@@ -96,6 +104,13 @@ export const useDraftStore = create<DraftState>()((set, get) => ({
   setOrientation: (orientation) => set({ orientation }),
   setMinPages: (count) => set({ minPages: Math.max(0, count) }),
   setPages: (widgets, minPages) => set({ widgets: stamp(widgets), minPages: Math.max(0, minPages) }),
+  applyEdit: ({ widgets, removed, minPages, orientation }) =>
+    set((state) => ({
+      widgets,
+      minPages: Math.max(0, minPages),
+      orientation,
+      removed: removed.length > 0 ? removed : state.removed,
+    })),
   applyLayoutToWidgets: (ids, id) =>
     set((state) => {
       const preset = getPageLayout(id);

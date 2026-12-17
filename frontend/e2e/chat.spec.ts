@@ -23,7 +23,7 @@ test.describe("the questions", () => {
   test("C01 a complete request is answered in the chat, on the same page", async ({ page }) => {
     await workbench.say(COMPLETE);
     await expect(page).toHaveURL(/\/chat$/);
-    await expect(page.getByText(/Here is the data you asked for/)).toContainText("Inflation in Kenya and Uganda, 2015 to 2020");
+    await expect(page.getByText(/The requested data are presented below/)).toContainText("Inflation in Kenya and Uganda, 2015 to 2020");
     await expect(cards()).toHaveCount(3);
     await expect(card("bar")).toContainText("Inflation");
     await expect(card("datatable")).toContainText("Uganda");
@@ -35,12 +35,12 @@ test.describe("the questions", () => {
   test("C02 a follow-up changes only what it names", async ({ page }) => {
     await workbench.say(COMPLETE);
     await workbench.say("Use 2018 to 2022 instead");
-    await expect(page.getByText(/I have updated the data/)).toContainText("Inflation in Kenya and Uganda, 2018 to 2022");
+    await expect(page.getByText(/The data have been updated/)).toContainText("Inflation in Kenya and Uganda, 2018 to 2022");
   });
 
   test("C03 a follow-up can ask for another visual", async () => {
     await workbench.say(COMPLETE);
-    await workbench.button("Show it on a map").click();
+    await workbench.button("Display the data on a map").click();
     await workbench.waitForReply();
     await expect(cards()).toHaveCount(1);
     await expect(card("map")).toBeVisible();
@@ -69,14 +69,14 @@ test.describe("the questions", () => {
     await page.getByText("India", { exact: true }).click();
     await workbench.button("Continue").click();
     await workbench.waitForReply();
-    await expect(page.getByText("Which indicators do you need?")).toBeVisible();
+    await expect(page.getByText("Which indicators are required?")).toBeVisible();
     await page.getByText("Life expectancy", { exact: true }).click();
     await workbench.button("Continue").click();
     await workbench.waitForReply();
     await expect(page.getByText("Which years should the data cover?")).toBeVisible();
     await workbench.button("2016 to 2025").click();
     await workbench.waitForReply();
-    await expect(page.getByText(/Here is the data you asked for/)).toContainText("Life expectancy in Kenya and India, 2016 to 2025");
+    await expect(page.getByText(/The requested data are presented below/)).toContainText("Life expectancy in Kenya and India, 2016 to 2025");
     await expect(card("bar")).toBeVisible();
     await expect(page).toHaveURL(/\/chat$/);
   });
@@ -107,10 +107,10 @@ test.describe("the questions", () => {
   test("C08 the choices can be left to the assistant", async ({ page }) => {
     await workbench.say("Hello");
     for (let i = 0; i < 3; i++) {
-      await workbench.button("Choose for me").click();
+      await workbench.button("Select on my behalf").click();
       await workbench.waitForReply();
     }
-    await expect(page.getByText(/As you left the choice to me, I have suggested the following/)).toBeVisible();
+    await expect(page.getByText(/In the absence of a selection, the following are proposed/)).toBeVisible();
     await expect(cards().first()).toBeVisible();
   });
 
@@ -119,7 +119,7 @@ test.describe("the questions", () => {
     await expect(page.getByText(/Data are available for 1990 to 2025/)).toBeVisible();
     await workbench.say("1980 to 2000");
     await expect(page.getByText(/Data are available only for 1990 to 2025, so the period was adjusted/)).toBeVisible();
-    await expect(page.getByText(/Here is the data you asked for/)).toContainText("1990 to 2000");
+    await expect(page.getByText(/The requested data are presented below/)).toContainText("1990 to 2000");
   });
 });
 
@@ -175,7 +175,7 @@ test.describe("add to report", () => {
     // Two reports now: the next widget has to say where it goes.
     await add("stats").click();
     const menu = page.getByRole("menu");
-    await expect(menu).toContainText("Which report?");
+    await expect(menu).toContainText("Select a report");
     await expect(menu.getByRole("menuitem")).toHaveCount(3);
     await menu.getByRole("menuitem").nth(1).click();
     await card("stats").getByRole("button", { name: /^View report/ }).click();
@@ -189,7 +189,7 @@ test.describe("add to report", () => {
 
   test("C14 the chat opens the report when asked to", async ({ page }) => {
     await workbench.say("Show me my report");
-    await expect(page.getByText("There is no report yet.", { exact: false })).toBeVisible();
+    await expect(page.getByText("No report is available.", { exact: false })).toBeVisible();
     await expect(pane()).toHaveCount(0);
     await workbench.say(COMPLETE);
     await add("bar").click();
@@ -198,7 +198,7 @@ test.describe("add to report", () => {
     await expect(page.getByText("Your report is open beside this chat.", { exact: false })).toBeVisible();
     // The question about the report is no part of the data request.
     await workbench.say("Use 2018 to 2022 instead");
-    await expect(page.getByText(/I have updated the data/)).toContainText("Inflation in Kenya and Uganda, 2018 to 2022");
+    await expect(page.getByText(/The data have been updated/)).toContainText("Inflation in Kenya and Uganda, 2018 to 2022");
   });
 
   test("C15 the report opens in the workspace with the same chat beside it", async ({ page }) => {
@@ -208,7 +208,7 @@ test.describe("add to report", () => {
     await pane().getByRole("button", { name: "Edit in the workspace" }).click();
     await expect(page).toHaveURL(/\/workspace\?chat=open$/);
     await expect(workbench.cards).toHaveCount(3);
-    await expect(page.getByText(/Here is the data you asked for/)).toBeVisible();
+    await expect(page.getByText(/The requested data are presented below/)).toBeVisible();
     // Added with its data, and the same numbers as in the chat.
     const json = await workbench.json();
     expect(json.query).toBe(COMPLETE);
@@ -216,7 +216,7 @@ test.describe("add to report", () => {
     const bar = widgetsOf(json).find((w) => w.kind === "bar")!.content as { data: { label: string }[] };
     expect(bar.data.map((d) => d.label)).toEqual(["Kenya", "Uganda"]);
     // Still chatting, and still adding.
-    await workbench.say("Show it on a map");
+    await workbench.say("Display the data on a map");
     await add("map").click();
     await expect(workbench.cards).toHaveCount(4);
   });
@@ -319,7 +319,7 @@ test.describe("a guided report and the chat", () => {
     const fields = (await workbench.json()).query;
     await page.getByRole("button", { name: "New chat" }).first().click();
     await workbench.say("Show life expectancy");
-    await expect(page.getByText(/I used the economies and period of the report beside this chat/)).toBeVisible();
+    await expect(page.getByText(/The economies and period of the report beside this chat were used/)).toBeVisible();
     await add("stats").click();
     await expect(workbench.cards).toHaveCount(before + 1);
     expect((await workbench.json()).query).toBe(fields);

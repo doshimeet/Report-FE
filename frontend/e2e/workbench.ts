@@ -164,12 +164,13 @@ export class Workbench {
   // ---- The report ----
 
   async json(): Promise<ReportJson> {
-    const open = this.page.getByRole("button", { name: "View the report as JSON" });
-    const panel = this.page.getByRole("dialog", { name: "Report JSON" });
+    const open = this.page.getByRole("button", { name: "Dev mode: view and edit the report as JSON" });
+    const panel = this.page.getByRole("dialog", { name: "Dev mode" });
     await open.click();
     await expect(panel).toBeVisible();
-    const text = await panel.locator("pre").innerText();
-    await panel.getByRole("button", { name: "Close" }).click();
+    await panel.getByRole("button", { name: "Edit", exact: true }).click();
+    const text = await panel.getByRole("textbox", { name: "Report JSON" }).inputValue();
+    await panel.getByRole("button", { name: "Turn off Dev mode" }).click();
     await expect(panel).toBeHidden();
     return JSON.parse(text) as ReportJson;
   }

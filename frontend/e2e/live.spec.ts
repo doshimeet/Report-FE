@@ -58,9 +58,9 @@ test("L2 the Reports page lists the reports the API keeps", async ({ page }) => 
   await page.goto("/reports");
   const kenya = page.getByRole("listitem").filter({ hasText: "Kenya since 2019: income per person" });
   const trade = page.getByRole("listitem").filter({ hasText: "Trade in East Africa" });
-  await expect(kenya).toContainText("11 of 12 numbers verified");
+  await expect(kenya).toContainText("11 of 12 figures verified");
   await expect(kenya).toContainText("Draft");
-  await expect(trade).toContainText("No numbers yet");
+  await expect(trade).toContainText("No figures available");
   await expect(trade).toContainText("Outline ready");
 
   // Delete asks first, then calls the API: the report stays gone after a reload.
@@ -223,7 +223,7 @@ async function guidedReport(page: import("@playwright/test").Page, { freeform = 
   } else {
     await next.click();
     // With the API on, the API picks each page's widgets, so the last step counts pages only, at no sample rate.
-    await expect(page.getByText(/Your report will have \d+ pages?, one for each template you picked/)).toBeVisible();
+    await expect(page.getByText(/The report will contain \d+ pages?, one for each selected template/)).toBeVisible();
   }
   await page.getByRole("button", { name: "Build the report" }).click();
   // The canvas says what is happening while the API plans the report and fetches its data.
@@ -305,13 +305,133 @@ test("L7 the eleven designs are offered and drawn from the API's data", async ({
   await expect(page.getByRole("button", { name: "Replace the picture" }).last()).toBeVisible();
 });
 
+test("L13 Dev mode shows the report as JSON, and the JSON and the widgets change each other", async ({ page, request }) => {
+  await guidedReport(page);
+  await expect(page.getByRole("button", { name: /5\.7/ }).first()).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByText("Generating the data and layout")).toHaveCount(0);
+  const toggle = page.getByRole("button", { name: "Dev mode: view and edit the report as JSON" });
+  const code = page.getByRole("textbox", { name: "Report JSON" });
+  const apply = page.getByRole("button", { name: "Apply changes" });
+
+  // Off: no JSON anywhere.
+  await expect(toggle).toHaveAttribute("aria-pressed", "false");
+  await expect(code).toHaveCount(0);
+  await toggle.click();
+  await expect(toggle).toHaveAttribute("aria-pressed", "true");
+
+  // It opens as a tree that folds like the browser's inspector; Edit shows the text to change.
+  const tree = page.locator(".json-tree");
+  await expect(tree).toBeVisible();
+  await expect(code).toHaveCount(0);
+  await page.getByRole("button", { name: "Collapse all" }).click();
+  await expect(tree.locator("details[open]")).toHaveCount(0);
+  await page.getByRole("button", { name: "Expand all" }).click();
+  await expect(tree.locator("details:not([open])")).toHaveCount(0);
+  await page.getByRole("button", { name: "Edit", exact: true }).click();
+  await expect(code).toBeVisible();
+
+  type Node = {
+    widget_instance_id: string; kind: string; title: string; description: string; hidden: boolean; size: string;
+    visual: string; template: string | null; legend: string[] | null;
+    frame: { x: number; y: number; width: number; height: number };
+    content: { api: { id: string; title: string; content: { chart_type?: string; series?: { points: { display: string }[] }[] } } };
+  };
+  type Tree = { version: number; routes: { pages: { sections: { widgets: Node[] }[] }[] }[] };
+  const read = async () => JSON.parse(await code.inputValue()) as Tree;
+  const nodes = (tree: Tree) => tree.routes[0].pages.flatMap((p) => p.sections.flatMap((s) => s.widgets));
+  const write = async (change: (tree: Tree) => void) => {
+    const tree = await read();
+    change(tree);
+    await code.fill(JSON.stringify(tree, null, 2));
+    await apply.click();
+  };
+  const chartOf = (tree: Tree) => nodes(tree).find((node) => node.kind === "chart")!;
+  const reportId = await page.evaluate(() => sessionStorage.getItem("atlas.report"));
+  type Stored = { pages: { widgets: { id: string; title: string; state: string; width: string; content: { chart_type?: string } }[] }[] };
+  const stored = async () => ((await (await request.get(`${API}/reports/${reportId}`)).json()) as Stored).pages.flatMap((p) => p.widgets);
+
+  // Widget to JSON: a chart style picked on the canvas shows in it.
+  await page.getByRole("group", { name: "Chart type" }).first().getByRole("button", { name: "Bar" }).click();
+  await expect.poll(async () => chartOf(await read()).content.api.content.chart_type).toBe("bar");
+  // Each widget names its visual, the template of its page and, for a chart, what its legend lists.
+  // The visual follows the chart style; the fields are read from the widget, so editing them is refused.
+  const chartNode = chartOf(await read());
+  expect(chartNode.visual).toBe("bar");
+  expect(chartNode.template).not.toBeNull();
+  expect(chartNode.legend?.length ?? 0).toBeGreaterThan(0);
+  expect(nodes(await read()).every((node) => typeof node.visual === "string" && node.template !== null)).toBe(true);
+  await code.fill((await code.inputValue()).replace(/"visual": "bar"/, '"visual": "pie"'));
+  await apply.click();
+  await expect(page.getByText(/visual cannot be changed here/)).toBeVisible();
+  await page.getByRole("button", { name: "Discard changes" }).click();
+
+  // JSON to widget: title, chart style and size, on the canvas and in the API.
+  const id = chartOf(await read()).content.api.id;
+  await write((tree) => {
+    const chart = chartOf(tree);
+    chart.title = "Written in the JSON";
+    chart.content.api.content.chart_type = "area";
+    chart.size = chart.size === "full" ? "half" : "full";
+  });
+  await expect(page.getByText("Changes applied to the report.").first()).toBeVisible();
+  const card = page.locator(`.react-flow__node[data-id="${id}"]`);
+  await expect(card.getByText("Written in the JSON").first()).toBeVisible();
+  await expect(card.locator(".recharts-area").first()).toBeAttached();
+  await expect.poll(async () => (await stored()).find((w) => w.id === id)).toMatchObject({ title: "Written in the JSON", content: { chart_type: "area" } });
+  const size = chartOf(await read()).size;
+  await expect.poll(async () => (await stored()).find((w) => w.id === id)?.width).toBe(size);
+  await expect.poll(async () => chartOf(await read()).content.api.title).toBe("Written in the JSON");
+
+  // What cannot be changed says so, and nothing of that edit is applied.
+  await write((tree) => {
+    chartOf(tree).title = "Not applied";
+    chartOf(tree).content.api.content.series![0].points[0].display = "99.9";
+  });
+  await expect(page.getByText(/figures come from the data source and cannot be typed/)).toBeVisible();
+  await expect(card.getByText("Not applied")).toHaveCount(0);
+  await code.fill("{ not json");
+  await apply.click();
+  await expect(page.getByText(/This is not valid JSON/)).toBeVisible();
+
+  // An edit that waits survives a change on the canvas, and Discard goes back to the report.
+  await page.getByRole("button", { name: "Discard changes" }).click();
+  const pending = await read();
+  chartOf(pending).title = "Waiting";
+  await code.fill(JSON.stringify(pending, null, 2));
+  await page.getByRole("group", { name: "Chart type" }).first().getByRole("button", { name: "Line" }).click();
+  await expect(page.getByText(/The report has changed since you started editing/)).toBeVisible();
+  await apply.click();
+  await expect(card.getByText("Waiting").first()).toBeVisible();
+  expect(chartOf(await read()).content.api.content.chart_type).toBe("line");
+
+  // The order of the JSON is the order of the report, and a widget taken out of it can be brought back.
+  const order = nodes(await read()).map((node) => node.widget_instance_id);
+  expect(order.length).toBeGreaterThan(1);
+  await write((tree) => {
+    const widgets = tree.routes[0].pages[0].sections.flatMap((s) => s.widgets).reverse();
+    tree.routes[0].pages[0].sections = [{ ...tree.routes[0].pages[0].sections[0], widgets }];
+  });
+  await expect.poll(async () => nodes(await read())[0].widget_instance_id).not.toBe(order[0]);
+  const gone = nodes(await read())[0];
+  await write((tree) => {
+    tree.routes[0].pages[0].sections[0].widgets.shift();
+  });
+  await expect(page.locator(`.react-flow__node[data-id="${gone.content.api.id}"]`)).toHaveCount(0);
+  await expect.poll(async () => (await stored()).find((w) => w.id === gone.content.api.id)?.state).toBe("hidden");
+
+  // Off again: the JSON is gone.
+  await page.getByRole("button", { name: "Turn off Dev mode" }).click();
+  await expect(code).toHaveCount(0);
+  await expect(toggle).toHaveAttribute("aria-pressed", "false");
+});
+
 test.describe("when the API cannot be reached", () => {
   test.use({ allowErrors: true });
 
   test("L4 the app says so and never falls back to sample data", async ({ page }) => {
     await page.route(`${API}/me`, (route) => route.abort("connectionrefused"));
     await page.goto("/chat");
-    await expect(page.getByRole("heading", { name: "Development Data Workbench is not available right now" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Development Data Workbench is currently unavailable" })).toBeVisible();
     await expect(page.getByRole("textbox", { name: "Message" })).toHaveCount(0);
     await expect(page.locator("body")).not.toContainText(SAMPLE);
 

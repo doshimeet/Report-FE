@@ -359,7 +359,15 @@ const server = http.createServer(async (req, res) => {
   }
   if ((m = path.match(/^\/pages\/([^/]+)\/layout$/)) && req.method === "PATCH") {
     const report = [...made.values()].find((r) => r.pages.some((p) => p.id === m[1]));
-    return send(res, 200, report.pages.find((p) => p.id === m[1]));
+    const page = report.pages.find((p) => p.id === m[1]);
+    // As the real API: the page takes these widgets in this order, also from another page.
+    if (body.widgets) {
+      const all = report.pages.flatMap((p) => p.widgets);
+      const ids = new Set(body.widgets.map((w) => w.id));
+      for (const p of report.pages) p.widgets = p.widgets.filter((w) => !ids.has(w.id));
+      page.widgets = body.widgets.map(({ id: one, width }) => Object.assign(all.find((w) => w.id === one), width ? { width } : {}));
+    }
+    return send(res, 200, page);
   }
   if (req.method === "POST" && path === "/images") {
     const image = { id: id("img"), type: "image/png", width: 80, height: 40 };

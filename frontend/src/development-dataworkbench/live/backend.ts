@@ -10,7 +10,7 @@ import { SOURCES, type RequestFields } from "@/development-dataworkbench/domain/
 import { getArrangement } from "@/development-dataworkbench/domain/page-layout";
 import type { PagePlan } from "@/development-dataworkbench/state/request-store";
 import type { PageTemplateId } from "@/development-dataworkbench/domain/page-template";
-import { LIVE_KIND_OF, LIVE_KINDS, apiTypeOf, isLiveKind, type LiveKind, type WidgetModel } from "@/development-dataworkbench/domain/widget";
+import { LIVE_KIND_OF, LIVE_KINDS, apiTypeOf, isLiveKind, withInstanceIds, type LiveKind, type WidgetModel } from "@/development-dataworkbench/domain/widget";
 import { messages } from "@/development-dataworkbench/platform/messages";
 import {
   ApiError,
@@ -209,17 +209,30 @@ function show(report: ApiReport, job?: ApiJob) {
   // A widget taken off the canvas stays off once the API hides it, and while its delete waits or is on its way.
   const off = (widget: ApiWidget) =>
     removed.has(widget.id) && (widget.state === "hidden" || (open && pending.has(widget.id)));
+  // The API makes one page for each template of the request, in its order.
+  const templates = report.intake.pages ?? [];
   let models = report.pages
-    .flatMap((page) =>
-      page.widgets.filter((widget) => !off(widget)).map((widget, index) => ({ widget, first: index === 0 }))
+    .flatMap((page, at) =>
+      page.widgets
+        .filter((widget) => !off(widget))
+        .map((widget, index) => ({ widget, first: index === 0, template: templates[at]?.template }))
     )
-    .map(({ widget, first }, index) => {
+    .map(({ widget, first, template }, index) => {
       // The first widget on show of each page starts it.
-      const model = toModel(widget, index, first && index > 0);
+      const model = toModel(widget, index, first && index > 0, template);
       const local = onCanvas.get(widget.id);
       if (!local || !again) return model;
       // What the API does not store stays as it is on the canvas: where a widget sits, and its own size.
-      const kept: WidgetModel = { ...model, position: local.position, width: local.width, height: local.height };
+      // So do its readable id, the formatting of its sections and a row of its own.
+      const kept: WidgetModel = {
+        ...model,
+        instanceId: local.instanceId,
+        position: local.position,
+        width: local.width,
+        height: local.height,
+        sections: local.sections,
+        rowBreakBefore: local.rowBreakBefore,
+      };
       if (!open) return kept;
       if (keepLayout) {
         kept.size = local.size;
@@ -264,7 +277,11 @@ function show(report: ApiReport, job?: ApiJob) {
   if (!again) {
     useDraftStore.getState().loadWidgets(models);
     useViewStore.setState({ editingId: null, selectedId: null, selectedPage: null });
-  } else useDraftStore.setState({ widgets: models });
+  } else {
+    // A widget new to the canvas gets the next number of its kind. A deleted one keeps its own for Undo.
+    const undo = (useDraftStore.getState().removed ?? []).map((entry) => entry.widget);
+    useDraftStore.setState({ widgets: withInstanceIds(models, undo) });
+  }
   shownId = report.id;
 }
 

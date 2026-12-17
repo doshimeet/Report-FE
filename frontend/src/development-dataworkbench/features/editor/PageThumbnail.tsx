@@ -1,8 +1,8 @@
 import {
   ACCESS_2024,
   ACCESS_AND_LIFE,
-  BANGLADESH,
-  BANGLADESH_FROM,
+  WORLD,
+  WORLD_FROM,
 } from "@/development-dataworkbench/domain/electricity-access";
 import type { WidgetKind, WidgetSize } from "@/development-dataworkbench/domain/widget";
 import { messages } from "@/development-dataworkbench/platform/messages";
@@ -75,14 +75,14 @@ function Bars({ w, h }: Box) {
   return (
     <>
       <Title>{w > 120 ? m.access : m.accessAxis}</Title>
-      {ACCESS_2024.map(({ country, code, value }, i) => {
+      {ACCESS_2024.map(({ name, short, code, value }, i) => {
         const tall = ((foot - top) * value) / 100;
         const x = i * step + step / 2;
         return (
-          <g key={country} textAnchor="middle">
+          <g key={name} textAnchor="middle">
             <rect x={x - wide / 2} y={foot - tall} width={wide} height={tall} rx={2} fill="var(--chart-1)" />
             {step > 20 ? <text x={x} y={foot - tall - 3} fontSize={8} fontWeight={600} fill={INK}>{value}</text> : null}
-            <text x={x} y={h} fontSize={step > 20 ? 8 : 6.5} fill={QUIET}>{step > 44 ? country : code}</text>
+            <text x={x} y={h} fontSize={step > 20 ? 8 : 6.5} fill={QUIET}>{step > 60 ? short : code}</text>
           </g>
         );
       })}
@@ -95,12 +95,12 @@ function Trend({ w, h, filled }: Box & { filled: boolean }) {
   const left = 18;
   const top = 22;
   const foot = h - 12;
-  const at = BANGLADESH.map((v, i) => [left + (i / (BANGLADESH.length - 1)) * (w - left - 4), foot - (v / 100) * (foot - top)] as const);
+  const at = WORLD.map((v, i) => [left + (i / (WORLD.length - 1)) * (w - left - 4), foot - (v / 100) * (foot - top)] as const);
   const line = at.map(([x, y]) => `${x.toFixed(1)} ${y.toFixed(1)}`).join("L");
   const [endX, endY] = at[at.length - 1];
   return (
     <>
-      <Title>{w > 140 ? m.bangladesh : ACCESS_2024[0].country}</Title>
+      <Title>{w > 140 ? m.world : ACCESS_2024[0].name}</Title>
       {[0, 50, 100].map((v) => {
         const y = foot - (v / 100) * (foot - top);
         return (
@@ -113,14 +113,14 @@ function Trend({ w, h, filled }: Box & { filled: boolean }) {
       {filled ? <path d={`M${left} ${foot}L${line}L${endX} ${foot}Z`} fill="var(--chart-1)" opacity={0.22} /> : null}
       <path d={`M${line}`} fill="none" stroke="var(--chart-1)" strokeWidth={2.4} strokeLinejoin="round" strokeLinecap="round" />
       <circle cx={endX} cy={endY} r={3.4} fill="var(--chart-1)" />
-      <text x={left} y={h} fontSize={8} fill={QUIET}>{BANGLADESH_FROM}</text>
-      <text x={w} y={h} fontSize={8} fill={QUIET} textAnchor="end">{BANGLADESH_FROM + BANGLADESH.length - 1}</text>
+      <text x={left} y={h} fontSize={8} fill={QUIET}>{WORLD_FROM}</text>
+      <text x={w} y={h} fontSize={8} fill={QUIET} textAnchor="end">{WORLD_FROM + WORLD.length - 1}</text>
     </>
   );
 }
 
 function Donut({ w, h }: Box) {
-  const { country, value } = ACCESS_2024[1];
+  const { name, short, value } = ACCESS_2024[2];
   const side = Math.min(w, h - 18);
   const r = side / 2 - 8;
   const beside = w - side > 62;
@@ -133,7 +133,7 @@ function Donut({ w, h }: Box) {
   ];
   return (
     <>
-      <Title>{country}</Title>
+      <Title>{w > 150 ? name : short}</Title>
       <g fill="none" strokeWidth={Math.min(15, r * 0.6)} transform={`rotate(-90 ${cx} ${cy})`}>
         <circle cx={cx} cy={cy} r={r} stroke="var(--chart-2)" />
         <circle cx={cx} cy={cy} r={r} stroke="var(--card)" strokeDasharray={`${(value / 100) * round + 3} ${round}`} strokeDashoffset={1.5} />
@@ -175,11 +175,11 @@ function Scatter({ w, h }: Box) {
 }
 
 function Figure({ w, h, nth }: Box) {
-  const { country, value } = ACCESS_2024[nth % ACCESS_2024.length];
+  const { name, short, value } = ACCESS_2024[nth % ACCESS_2024.length];
   const size = Math.min(30, w / 2.9);
   return (
     <>
-      <Title>{country}</Title>
+      <Title>{w > 150 ? name : short}</Title>
       <text y={h / 2 + size / 2 + 2} fontSize={size} fontWeight={700} letterSpacing="-0.04em" fill="var(--chart-1)">{value}%</text>
       <text y={h} fontSize={8} fill={QUIET}>{m.have}</text>
     </>
@@ -194,10 +194,10 @@ function Table({ w, h }: Box) {
       <rect x={-3} y={-3} width={w + 6} height={15} rx={3} fill="var(--tint)" />
       <text y={8} fontSize={9} fontWeight={700} fill={INK}>{m.country}</text>
       <text x={w} y={8} fontSize={9} fontWeight={700} fill={INK} textAnchor="end">{w > 160 ? m.access : "%"}</text>
-      {ACCESS_2024.slice(0, rows).map(({ country, value }, i) => (
-        <g key={country} transform={`translate(0 ${14 + i * step})`}>
+      {ACCESS_2024.slice(0, rows).map(({ name, short, value }, i) => (
+        <g key={name} transform={`translate(0 ${14 + i * step})`}>
           {i ? <path d={`M0 0H${w}`} stroke={GRID} /> : null}
-          <text y={step / 2 + 3.5} fontSize={9.5} fill={QUIET}>{country}</text>
+          <text y={step / 2 + 3.5} fontSize={9.5} fill={QUIET}>{w > 150 ? name : short}</text>
           <text x={w} y={step / 2 + 3.5} fontSize={9.5} fontWeight={600} fill={INK} textAnchor="end">{value}</text>
         </g>
       ))}

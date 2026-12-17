@@ -2,7 +2,8 @@
 //
 // The report as nested JSON (owner request 2026-12-11): route → page → section → widget. It is
 // derived from the draft widgets and the layout the canvas draws, never stored, so it changes the
-// moment a widget does. Only routes that hold widgets are listed; today that is the workspace.
+// moment a widget does. Edited in Dev mode, it is turned back into the report by ui-tree-edit.ts.
+// Only routes that hold widgets are listed; today that is the workspace.
 // A report page has no sections of its own, so each row of widgets on a page is a section: widgets
 // whose boxes overlap top to bottom share a row (owner decision 2026-12-11).
 // Reviewer feedback 2026-12-12: the root carries its id, the query and the version; every node names
@@ -10,6 +11,7 @@
 // own readable id (`widget_instance_id`). Keys are snake_case throughout.
 
 import { PAGE_HEADER_HEIGHT, PAGE_PADDING, type LayoutMode, type LayoutResult } from "./layout";
+import { visualTemplateOf } from "./widget-anatomy";
 import {
   WIDGET_TYPE_IDS,
   widgetHeight,
@@ -21,7 +23,7 @@ import {
 
 /** Bump when the shape changes, so readers can tell formats apart. The report's own revision is
  *  `version`. */
-export const UI_TREE_SCHEMA = "dataworkbench.ui-tree/2";
+export const UI_TREE_SCHEMA = "dataworkbench.ui-tree/3";
 
 export interface UiTreeWidget {
   entity_type: "widget";
@@ -30,6 +32,13 @@ export interface UiTreeWidget {
   /** This widget in this report, for example "bar-chart-01". */
   widget_instance_id: string;
   kind: WidgetContent["kind"];
+  /** How the data are drawn: "bar", "line", "area", "pie", "scatter", "stat", "datatable", "map",
+   *  "image", "kpi", "table" and so on; "text" for a text. Read from the content. */
+  visual: string;
+  /** The page template the widget was added with, by id, or null when it was added on its own. */
+  template: string | null;
+  /** What the chart's legend lists: the series, or a pie's slices. Null for a widget with no legend. */
+  legend: string[] | null;
   title: string;
   description: string;
   citation: string;
@@ -38,11 +47,15 @@ export interface UiTreeWidget {
    *  the top left of the page's content area; in freeform, from the canvas origin. */
   frame: { x: number; y: number; width: number; height: number };
   hidden: boolean;
-  is_sample: boolean;
+  /** Left out for a widget of the API, which is never sample data. */
+  is_sample?: boolean;
   proposed: boolean;
   /** The widget's content and anatomy, with their keys in snake_case. */
   content: unknown;
   anatomy: unknown;
+  /** The order, removal and formatting of its title, description, content and source. Only when the
+   *  person changed them. */
+  sections?: unknown;
 }
 
 export interface UiTreeSection {
@@ -141,6 +154,28 @@ function contentOrigin(origin: { x: number; y: number }): { x: number; y: number
   return { x: origin.x + PAGE_PADDING, y: origin.y + PAGE_PADDING + PAGE_HEADER_HEIGHT };
 }
 
+/** What a chart's legend lists: its series when there are several (or any, from the API), a pie's
+ *  slices. Null for a widget that has no legend. */
+export function legendOf(widget: WidgetModel): string[] | null {
+  const { content } = widget;
+  switch (content.kind) {
+    case "bar":
+    case "line":
+    case "area":
+      return content.series && content.series.length > 0 ? content.series.map((s) => s.name) : null;
+    case "pie":
+      return content.data.map((d) => d.label);
+    case "chart": {
+      const held = content.api.content;
+      if (!held || !("series" in held) || !Array.isArray(held.series)) return null;
+      if (held.chart_type === "pie") return held.series[0]?.points.map((p) => p.x) ?? null;
+      return held.series.map((s) => s.name);
+    }
+    default:
+      return null;
+  }
+}
+
 function widgetNode(placed: Placed, origin: { x: number; y: number }): UiTreeWidget {
   const w = placed.widget;
   return {
@@ -149,6 +184,9 @@ function widgetNode(placed: Placed, origin: { x: number; y: number }): UiTreeWid
     // Widgets of the API are not numbered here: they keep the id the API gave them.
     widget_instance_id: w.instanceId ?? w.id,
     kind: w.content.kind,
+    visual: visualTemplateOf(w) ?? "text",
+    template: w.template ?? null,
+    legend: legendOf(w),
     title: w.title,
     description: w.description,
     citation: w.citation,
@@ -160,10 +198,11 @@ function widgetNode(placed: Placed, origin: { x: number; y: number }): UiTreeWid
       height: Math.round(placed.height),
     },
     hidden: w.hidden,
-    is_sample: w.isSample,
+    ...("api" in w.content ? {} : { is_sample: w.isSample }),
     proposed: w.proposed === true,
     content: snakeKeys(w.content),
     anatomy: snakeKeys(w.anatomy ?? null),
+    ...(w.sections ? { sections: snakeKeys(w.sections) } : {}),
   };
 }
 

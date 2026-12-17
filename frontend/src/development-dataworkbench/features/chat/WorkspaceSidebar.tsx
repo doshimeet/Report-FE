@@ -19,6 +19,8 @@ import { messages } from "@/development-dataworkbench/platform/messages";
 import { ROUTES } from "@/development-dataworkbench/platform/routes";
 import { useChatStore } from "@/development-dataworkbench/state/chat-store";
 
+import { SidebarResizer, useSidebarWidth } from "./SidebarResizer";
+
 import { Button } from "@/components/ui/button";
 
 import { ChatRow } from "./ChatRow";
@@ -94,6 +96,8 @@ export function WorkspaceSidebar({
   const [query, setQuery] = useState("");
   const [notice, setNotice] = useState("");
   const searchRef = useRef<HTMLInputElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
+  const [width, setWidth] = useSidebarWidth();
   const openChatPage = () => void router.push(ROUTES.chat);
 
   const needle = query.trim().toLowerCase();
@@ -399,18 +403,22 @@ export function WorkspaceSidebar({
     <aside
       data-enter="left"
       aria-label={m.sidebarLabel}
-      className="z-20 flex shrink-0 border-e border-line bg-page"
+      className="relative z-20 flex shrink-0 border-e border-line bg-page"
     >
       {/* The conversation gets a wider sidebar than the menu and the tools (reviewer feedback
           2026-12-12), within what a small window leaves. */}
       <div
+        ref={panelRef}
+        style={width === null ? undefined : { width }}
         className={cn(
           "flex flex-col",
-          view === "chat" ? "w-[min(26rem,calc(100vw-4.5rem))]" : "w-72 2xl:w-80",
+          width !== null ? "max-w-[calc(100vw-4.5rem)]" : view === "chat" ? "w-[min(26rem,calc(100vw-4.5rem))]" : "w-72 2xl:w-80",
         )}
       >
         {panel}
       </div>
+      {/* Its right edge can be dragged to any width the user prefers (owner request 2026-12-17). */}
+      <SidebarResizer target={panelRef} width={width} onWidth={setWidth} />
     </aside>
   );
 }

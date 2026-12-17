@@ -453,6 +453,7 @@ export function useEditorScreen() {
         position: positions[index],
         size: entry.size,
         ...entry.draft,
+        template: id,
         proposed: getWidgetDefinition(entry.draft.content.kind).ownContent ? undefined : true,
         ...(index === 0 && blank && widgets.length > 0 ? { pageBreakBefore: true } : {}),
       }));
@@ -1148,8 +1149,18 @@ export function useEditorScreen() {
     undoNote && undoNote.widgets === widgets && removed
       ? undoNote.cleared
         ? messages.clearCanvas.cleared(messages.layout.widgets(removed.length))
-        : messages.outline.removedNotice(removed[0].widget.title || messages.widget.untitled)
+        : removed.length > 1
+          ? messages.outline.removedManyNotice(messages.layout.widgets(removed.length))
+          : messages.outline.removedNotice(removed[0].widget.title || messages.widget.untitled)
       : null;
+  // Widgets taken out in Dev mode are offered back the same way.
+  const widgetsRemoved = useCallback(
+    (ids: string[]) => {
+      afterDelete(ids);
+      setUndoNote({ cleared: false, widgets: useDraftStore.getState().widgets });
+    },
+    [afterDelete]
+  );
   const undoClear = useCallback(() => {
     const cleared = undoNote?.cleared;
     undoDelete();
@@ -1164,6 +1175,7 @@ export function useEditorScreen() {
     clearCanvas,
     clearNote,
     undoClear,
+    widgetsRemoved,
     dismissClearNote: () => setUndoNote(null),
     flow,
     panes,

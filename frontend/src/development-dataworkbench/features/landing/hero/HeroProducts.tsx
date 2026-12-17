@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 
-import { ACCESS_2024, BANGLADESH } from "@/development-dataworkbench/domain/electricity-access";
+import { ACCESS_2024, WORLD } from "@/development-dataworkbench/domain/electricity-access";
 import { messages } from "@/development-dataworkbench/platform/messages";
 
 import styles from "./hero-flow.module.css";
@@ -22,7 +22,7 @@ function Lines({ x, y, widths }: { x: number; y: number; widths: readonly number
 }
 
 function Trend({ x, y, w, h }: { x: number; y: number; w: number; h: number }) {
-  const points = BANGLADESH.map((v, i) => `${(x + (i / (BANGLADESH.length - 1)) * w).toFixed(1)},${(y + h - (v / 100) * h).toFixed(1)}`).join(" ");
+  const points = WORLD.map((v, i) => `${(x + (i / (WORLD.length - 1)) * w).toFixed(1)},${(y + h - (v / 100) * h).toFixed(1)}`).join(" ");
   return (
     <>
       <polygon points={`${x},${y + h} ${points} ${x + w},${y + h}`} fill={TINT} />
@@ -79,17 +79,17 @@ function SlideDeck() {
 function Dashboard() {
   return (
     <>
-      {ACCESS_2024.slice(0, 3).map(({ country, value }, i) => (
-        <g key={country} transform={`translate(${i * 80} 2)`}>
+      {ACCESS_2024.slice(0, 3).map(({ short, value }, i) => (
+        <g key={short} transform={`translate(${i * 80} 2)`}>
           <Sheet x={0} y={0} w={76} h={42} r={5} />
           <text x={9} y={19} className={styles.figure} fontSize={14}>{value}%</text>
-          <text x={9} y={33} className={styles.quiet} fontSize={8.5}>{country}</text>
+          <text x={9} y={33} className={styles.quiet} fontSize={8.5}>{short}</text>
         </g>
       ))}
       <Sheet x={0} y={50} w={236} h={92} r={5} />
-      {ACCESS_2024.map(({ country, value }, i) => (
-        <g key={country} transform={`translate(0 ${59 + i * 16})`}>
-          <text x={10} y={7} className={styles.quiet} fontSize={8.5}>{country}</text>
+      {ACCESS_2024.map(({ short, value }, i) => (
+        <g key={short} transform={`translate(0 ${59 + i * 16})`}>
+          <text x={10} y={7} className={styles.quiet} fontSize={8.5}>{short}</text>
           <rect x={66} width={158} height={8} rx={4} fill={LINE} />
           <rect x={66} width={(158 * value) / 100} height={8} rx={4} fill={BLUE} />
         </g>

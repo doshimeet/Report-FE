@@ -407,8 +407,8 @@ test("R29 each source is only as wide as its name", async ({ page }) => {
 
 test("R25 the JSON opens on the right and never covers the properties", async ({ page }) => {
   await workbench.buildGuided();
-  const toggle = page.getByRole("button", { name: "View the report as JSON" });
-  const panel = page.getByRole("dialog", { name: "Report JSON" });
+  const toggle = page.getByRole("button", { name: "Dev mode: view and edit the report as JSON" });
+  const panel = page.getByRole("dialog", { name: "Dev mode" });
   const box = async () => (await panel.boundingBox())!;
   const width = page.viewportSize()!.width;
   await page.keyboard.press("Escape");

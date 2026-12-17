@@ -859,32 +859,25 @@ html.dark[data-theme="plum"] {
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 18%, transparent);
 }
 
-/* The message box's soft lift on the chat page. */
-/* The lines of data behind the chat. They keep clear of the words: round the welcome on a new chat,
-   and only beside the column once there is a conversation. */
-.chat-lines {
+/* Behind the chat page: dots as on the report canvas but further apart (GAP in ChatGraphs.tsx), and the
+   graphs that form on them. Both thin out behind the words. */
+.chat-dots {
+  background-image: radial-gradient(circle, color-mix(in srgb, var(--brand) 42%, transparent) 1.3px, transparent 1.8px);
+  background-size: 40px 40px;
+  mask-image: radial-gradient(ellipse 38rem 19rem at 50% 46%, rgb(0 0 0 / 0.25) 62%, #000 135%);
+}
+.chat-graphs {
+  color: var(--brand);
   mask-image: radial-gradient(ellipse 38rem 19rem at 50% 46%, transparent 62%, #000 135%);
 }
-.chat-lines[data-talking="true"] {
-  opacity: 0.55;
+.chat-backdrop[data-talking="true"] .chat-dots {
+  mask-image: linear-gradient(90deg, #000, rgb(0 0 0 / 0.2) calc(50% - 31rem), rgb(0 0 0 / 0.2) calc(50% + 31rem), #000);
+}
+.chat-backdrop[data-talking="true"] .chat-graphs {
   mask-image: linear-gradient(90deg, #000, transparent calc(50% - 31rem), transparent calc(50% + 31rem), #000);
 }
-.chat-line-pulse {
-  stroke-dasharray: 3 97;
-  stroke-dashoffset: 3;
-  opacity: 0;
-}
-@media (prefers-reduced-motion: no-preference) {
-  .chat-lines { transition: opacity 500ms; }
-  .chat-line-pulse { opacity: 0.7; animation: chat-line-run 16s linear infinite; }
-  .chat-line-pulse[data-busy] { opacity: 0; transition: opacity 400ms; animation-duration: 3.2s; }
-  .chat-lines[data-busy="true"] .chat-line-pulse[data-busy] { opacity: 1; }
-}
-@keyframes chat-line-run {
-  from { stroke-dashoffset: 103; }
-  to { stroke-dashoffset: 3; }
-}
 
+/* The message box's soft lift on the chat page. */
 .chat-shadow {
   box-shadow:
     0 14px 36px -10px color-mix(in srgb, var(--accent-foreground) 14%, transparent),
@@ -906,3 +899,66 @@ html.dark[data-theme="plum"] {
     transform: translateX(300%);
   }
 }
+
+/* The left sidebar's draggable edge (owner request 2026-12-17): a thin line that shows on hover,
+   on keyboard focus and while dragging. */
+.sidebar-resizer > span {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 50%;
+  width: 2px;
+  transform: translateX(-50%);
+  background: transparent;
+  transition: background-color 120ms;
+}
+.sidebar-resizer:hover > span {
+  background: color-mix(in srgb, var(--brand) 55%, transparent);
+}
+.sidebar-resizer:focus-visible > span,
+.sidebar-resizer[data-dragging] > span {
+  background: var(--brand);
+}
+
+/* Dev mode's JSON tree (owner request 2026-12-17): folds like the browser's inspector. */
+.json-tree {
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 0.75rem;
+  line-height: 1.6;
+  color: var(--ink);
+}
+.json-row {
+  display: block;
+  padding-inline-start: 1rem;
+  white-space: nowrap;
+}
+.json-node > summary {
+  cursor: pointer;
+  list-style: none;
+  position: relative;
+  border-radius: 3px;
+}
+.json-node > summary::-webkit-details-marker { display: none; }
+.json-node > summary::before {
+  content: "";
+  position: absolute;
+  inset-inline-start: 0.3rem;
+  top: 0.55em;
+  border-block: 0.3em solid transparent;
+  border-inline-start: 0.42em solid var(--ink-muted);
+  transition: transform 120ms;
+}
+.json-node[open] > summary::before { transform: rotate(90deg); }
+.json-node > summary:hover { background: var(--tint); }
+.json-node > summary:focus-visible { outline: 2px solid var(--ring); outline-offset: 1px; }
+.json-children {
+  margin-inline-start: 0.55rem;
+  padding-inline-start: 0.45rem;
+  border-inline-start: 1px solid var(--line);
+}
+.json-key { color: #881391; }
+.json-string { color: #1a1aa6; }
+.json-number, .json-boolean { color: #0a7a55; }
+.json-quiet, .json-preview { color: var(--ink-muted); }
+.dark .json-key { color: #e0a3f5; }
+.dark .json-string { color: #9cc4ff; }
+.dark .json-number, .dark .json-boolean { color: #7fd8b0; }

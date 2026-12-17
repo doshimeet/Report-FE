@@ -2,7 +2,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 
 import { ACCESS_2024 } from "@/development-dataworkbench/domain/electricity-access";
-import { ChatLines } from "@/development-dataworkbench/features/chat/ChatLines";
+import { ChatGraphs } from "@/development-dataworkbench/features/chat/ChatGraphs";
 import { PageThumbnail, WidgetDrawing, type ThumbnailSlot } from "@/development-dataworkbench/features/editor/PageThumbnail";
 import { AccentText } from "@/development-dataworkbench/features/shell/AccentText";
 import { Reveal } from "@/development-dataworkbench/features/shell/Reveal";
@@ -105,7 +105,7 @@ export function ProofScreen() {
 
 export function AskScreen() {
   return (
-    <Screen id="ask" text={m.ask} className={styles.ask} backdrop={<ChatLines busy={false} talking={false} />}>
+    <Screen id="ask" text={m.ask} className={styles.ask} backdrop={<ChatGraphs busy={false} talking={false} />}>
       <figure aria-label={m.ask.example} className={styles.talk}>
         <Reveal><p className={styles.question}>{m.ask.question}</p></Reveal>
         <Reveal delay={0.25}><p className={styles.answer}>{m.ask.answer}</p></Reveal>

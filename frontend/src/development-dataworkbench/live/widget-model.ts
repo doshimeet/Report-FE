@@ -8,8 +8,9 @@ import type { ApiWidget } from "@/development-dataworkbench/services";
 
 const m = messages.live;
 
-/** `index` stacks it on the canvas; `startsPage` puts a page break before it. */
-export function toModel(api: ApiWidget, index: number, startsPage: boolean): WidgetModel {
+/** `index` stacks it on the canvas; `startsPage` puts a page break before it; `template` is the page
+ *  template of its page, when the report was planned from templates. */
+export function toModel(api: ApiWidget, index: number, startsPage: boolean, template?: string): WidgetModel {
   const { plan } = api;
   return {
     id: api.id,
@@ -44,5 +45,6 @@ export function toModel(api: ApiWidget, index: number, startsPage: boolean): Wid
         : EMPTY_TAGS,
     }),
     ...(startsPage ? { pageBreakBefore: true } : {}),
+    ...(template ? { template } : {}),
   };
 }

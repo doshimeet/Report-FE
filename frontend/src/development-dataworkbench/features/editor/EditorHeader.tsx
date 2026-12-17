@@ -33,8 +33,8 @@ export function EditorHeader({
   canExport,
   onDownload,
   exportBusy,
-  onOpenJson,
-  jsonOpen = false,
+  onToggleDevMode,
+  devMode = false,
 }: {
   /** A report exists: the title shows its request line. Otherwise it invites describing one. */
   created: boolean;
@@ -52,9 +52,9 @@ export function EditorHeader({
   onDownload: (format: ExportFormat) => void;
   /** The format being made, or null. */
   exportBusy: ExportFormat | null;
-  /** Opens the report JSON panel (route, page, section, widget). */
-  onOpenJson?: () => void;
-  jsonOpen?: boolean;
+  /** Turns Dev mode on or off. The report JSON is there only while it is on. */
+  onToggleDevMode?: () => void;
+  devMode?: boolean;
 }) {
   const [docRef, doc] = usePopover();
   return (
@@ -181,18 +181,18 @@ export function EditorHeader({
       </nav>
 
       <div className="flex flex-1 shrink-0 items-center justify-end gap-2 sm:gap-2.5">
-        {onOpenJson ? (
+        {onToggleDevMode ? (
           <Button
             type="button"
             variant="outline"
             size="sm"
             aria-label={messages.uiTree.openLabel}
             title={messages.uiTree.openLabel}
-            aria-expanded={jsonOpen}
-            onClick={onOpenJson}
+            aria-pressed={devMode}
+            onClick={onToggleDevMode}
             // On the navy bar: transparent with the bar's line and hover tint (the outline variant's
             // light fill would put white text on near-white).
-            className={`border-border bg-transparent text-ink hover:bg-accent hover:text-ink aria-expanded:bg-tint aria-expanded:text-ink ${FOCUS}`}
+            className={`border-border bg-transparent text-ink hover:bg-accent hover:text-ink aria-pressed:border-primary aria-pressed:bg-tint aria-pressed:text-ink ${FOCUS}`}
           >
             <Braces aria-hidden />
             <span className="hidden sm:inline">{messages.uiTree.open}</span>

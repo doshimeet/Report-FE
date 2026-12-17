@@ -8,7 +8,7 @@ import { useChatStore } from "@/development-dataworkbench/state/chat-store";
 import { useReportList } from "@/development-dataworkbench/state/reports-store";
 import { Button } from "@/components/ui/button";
 
-import { ChatLines } from "./ChatLines";
+import { ChatGraphs } from "./ChatGraphs";
 import { ChatPanel, type PanelTab } from "./ChatPanel";
 import { ChatThread } from "./ChatThread";
 import { ReportPane } from "./ReportPane";
@@ -71,7 +71,7 @@ export function ChatScreen() {
         <section
           className={`${panelOpen || showReport ? "hidden lg:flex" : "flex"} relative isolate min-h-0 min-w-0 flex-1 flex-col overflow-hidden`}
         >
-          <ChatLines busy={busy} talking={chat.messages.length > 0} />
+          <ChatGraphs busy={busy} talking={chat.messages.length > 0} />
           {/* No bar above the conversation (owner request 2026-12-11): the button sits in the corner with no
               background or border. It takes its own row, so the conversation never scrolls under it. */}
           <div className={`flex shrink-0 flex-wrap justify-end gap-2 px-4 pt-3 ${showReport ? "hidden" : ""}`}>

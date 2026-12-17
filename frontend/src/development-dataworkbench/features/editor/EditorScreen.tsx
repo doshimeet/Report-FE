@@ -58,7 +58,7 @@ import { WidgetPalette } from "./WidgetPalette";
 // Properties). PROPOSED sizes (R-35): header 56px, sub-bar 38px, chat 20% (at least 17rem), panel 20rem.
 export function EditorScreen() {
   const screen = useEditorScreen();
-  // The report as live JSON: route, page, section (a row of widgets), widget (owner request 2026-12-11).
+  // Dev mode: the report as live JSON that can be edited. Route, page, section (a row of widgets), widget (owner request 2026-12-11).
   const reportId = useRequestStore((state) => state.reportId);
   const { versions, version: currentVersion, exportReady } = screen.flow.finalise;
   const uiTree = useUiTree(
@@ -67,6 +67,11 @@ export function EditorScreen() {
     exportReady
       ? { number: currentVersion?.revision ?? 1, status: "final" }
       : { number: lastRevision(versions, reportId) + 1, status: "draft" },
+    {
+      // With the API on, a finalised report takes no more edits.
+      locked: screen.addLocked ? "busy" : LIVE && exportReady ? "final" : null,
+      onRemoved: screen.widgetsRemoved,
+    },
   );
   // The entrance motion plays once, when the workspace opens (design refresh 2026-12-11).
   const entering = useEnteringOnce();
@@ -278,8 +283,8 @@ export function EditorScreen() {
           canExport={flow.finalise.exportReady}
           onDownload={screen.reportExport.download}
           exportBusy={screen.reportExport.busy}
-          onOpenJson={() => uiTree.setOpen(!uiTree.open)}
-          jsonOpen={uiTree.open}
+          onToggleDevMode={() => uiTree.setOpen(!uiTree.open)}
+          devMode={uiTree.open}
         />
         <JsonPanel state={uiTree} besideProperties={selectionContext !== null} />
         {/* The workspace is the left sidebar and the canvas only (owner request 2026-12-10). */}

@@ -152,6 +152,9 @@ export interface WidgetModel {
   /** The order, removal and formatting of the widget's sections (title, description, content,
    *  source): see widget-sections.ts. Presentation only, never the data. Absent: the defaults. */
   sections?: WidgetSections;
+  /** The page template it was added with, by id (owner request 2026-12-17). Absent when it was added
+   *  on its own. */
+  template?: string;
 }
 
 /** The fields a user can edit from the properties panel. */
