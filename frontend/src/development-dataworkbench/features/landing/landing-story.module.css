@@ -1,7 +1,7 @@
 /* The screens under the landing hero. Light headlines as in the hero, colours from docs/design.md
    through the app's tokens, so the themes and dark mode follow. */
 .screen { position: relative; isolation: isolate; overflow: hidden; background: var(--bg); color: var(--ink); }
-.widgets, .ask { --bg: var(--card); }
+.ask { --bg: var(--card); }
 .proof, .pages { --bg: var(--page); }
 .files { --bg: var(--card); }
 
@@ -13,11 +13,41 @@
 .card { display: flex; flex-direction: column; min-width: 0; padding: 1.25rem; border: 1px solid var(--line); border-radius: 1rem; background: var(--card); }
 .drawing { display: block; width: 100%; height: auto; }
 .roomy { display: none; }
-.kind { margin: 1rem 0 0 0.3rem; color: var(--ink-muted); font-size: 0.875rem; line-height: 1.25rem; }
 
-/* Widgets */
-.grid { display: grid; gap: 1rem; }
-.grid .drawing { flex: 1; min-height: 0; }
+/* The map. The section is navy in every theme, so it sets the colours its parts use: the map, its
+   legend and the text then need none of their own. */
+.widgets {
+  --bg: var(--navy-deep);
+  --card: var(--navy-deep);
+  --ink: #e3eaf1;
+  --ink-heading: #ffffff;
+  --ink-muted: #b4c4d4;
+  --primary: var(--splash);
+  --accent-blue: var(--splash);
+  --chart-1: color-mix(in srgb, var(--splash) 78%, var(--navy-deep));
+  --brand-ink: #ffffff;
+  --muted: color-mix(in srgb, #ffffff 9%, var(--navy-deep));
+  --tint: color-mix(in srgb, #ffffff 10%, transparent);
+  --ring: var(--splash);
+  background: radial-gradient(90% 70% at 50% 62%, var(--navy-2), var(--navy-deep) 78%);
+}
+.widgets .copy { position: relative; z-index: 2; pointer-events: none; }
+.mapPlace, .mapStage { position: relative; height: 24rem; margin-inline: -1.25rem; }
+.mapFigure .key { position: relative; z-index: 2; }
+.key { margin-top: 1.5rem; }
+.keyFoot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem 1.5rem; margin-top: 1rem; }
+.keyFoot p { color: var(--ink-muted); font-size: 0.8125rem; line-height: 1.5; }
+.keyFoot button { display: inline-flex; align-items: center; gap: 0.5rem; min-height: 2.25rem; padding-inline: 0.875rem; border: 1px solid color-mix(in srgb, #ffffff 24%, transparent); border-radius: 999px; color: var(--ink-heading); font-size: 0.8125rem; font-weight: 500; }
+.keyFoot button:hover { background: var(--tint); }
+.keyFoot svg { width: 0.875rem; height: 0.875rem; }
+.bands { display: grid; gap: 0.25rem; }
+.bands button { display: grid; grid-template-columns: 1.5rem 1fr auto; align-items: center; gap: 0.75rem; min-height: 2.75rem; padding: 0.375rem 0.5rem; border-radius: 0.5rem; text-align: start; }
+.bands button:hover, .bands button[aria-pressed="true"] { background: var(--tint); }
+.bands button:focus-visible, .keyFoot button:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+.bands button[aria-pressed="true"] b { color: var(--primary); }
+.bands i { height: 0.625rem; border-radius: 1rem; }
+.bands b { color: var(--ink-heading); font-size: 0.9375rem; font-weight: 500; }
+.bands span { color: var(--ink-muted); font-size: 0.8125rem; }
 
 /* Where a number came from */
 .claimCard { padding: 1.5rem; }
@@ -55,8 +85,8 @@
   .roomy { display: block; }
   .narrow { display: none; }
   .sheets { grid-template-columns: repeat(3, 1fr); align-items: start; gap: 1rem; }
-  .grid { grid-template-columns: 1fr 1fr; }
-  .big, .wide { grid-column: span 2; }
+  .bands { grid-template-columns: repeat(5, 1fr); gap: 0.5rem; }
+  .bands button { grid-template-columns: 1fr; align-content: start; gap: 0.25rem; }
   .formats { grid-template-columns: repeat(4, 1fr); }
   .talk { width: 100%; max-width: 44rem; margin-inline: auto; }
 }
@@ -71,8 +101,13 @@
   .widgets .body, .pages .body { margin: 0; }
   .widgets .inner { padding-block: 3rem; }
   .widgets .copy { margin-bottom: 2rem; }
-  .grid { grid-template-columns: repeat(4, 1fr); }
-  .big { grid-row: span 2; }
+  /* The map fills the whole screen; the text and the legend lie over it, where it fades out. */
+  .widgets .inner { justify-content: space-between; }
+  .mapFigure { display: contents; }
+  .mapFigure[data-flat] { display: block; width: min(100%, 60rem); margin-inline: auto; }
+  .mapPlace, .mapStage { position: absolute; inset: 0; height: auto; margin: 0; }
+  .mapStage { --map-mask: linear-gradient(transparent 14%, #000 42%, #000 68%, transparent 92%); }
+  .key { margin: 0; }
 
   .proof .inner { display: grid; grid-template-columns: 1fr 1.35fr; align-items: center; gap: clamp(2rem, 5vw, 5rem); }
   .proof .copy { margin: 0; }

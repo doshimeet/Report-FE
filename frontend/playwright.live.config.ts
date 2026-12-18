@@ -41,6 +41,8 @@ export default defineConfig({
         NEXT_DIST_DIR: ".next-live",
         NEXT_PUBLIC_DATA_MODE: "live",
         NEXT_PUBLIC_AUTH_BYPASS: "true",
+        // No map loads on the Mapbox account from tests.
+        NEXT_PUBLIC_MAPBOX_TOKEN: "",
         NEXT_PUBLIC_API_BASE_URL: `http://localhost:${API}/api/v1`,
       },
     },

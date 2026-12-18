@@ -271,6 +271,23 @@ test("L7 the eleven designs are offered and drawn from the API's data", async ({
   await expect(styles.getByRole("button", { name: "Pie" })).toHaveAttribute("aria-pressed", "true");
   await expect(page.locator(".recharts-pie").first()).toBeAttached();
 
+  // The same widget shows statistics of its values: 7.6, 4.8 and 5.7 in the mock API.
+  await page.getByRole("button", { name: "Calculate" }).first().click();
+  const calculation = page.getByRole("combobox", { name: "Calculation" });
+  await calculation.selectOption("Summary");
+  const summary = page.getByRole("table", { name: /^Statistics for/ }).first();
+  await expect(summary.getByRole("row", { name: /^Mean/ })).toContainText("6.03");
+  await expect(summary.getByRole("row", { name: /^Median/ })).toContainText("5.7");
+  await expect(summary.getByRole("row", { name: /^Standard deviation/ })).toContainText("1.43");
+  await expect(summary.getByRole("row", { name: /^Minimum/ })).toContainText("4.8 (2022)");
+  await expect(summary.getByRole("row", { name: /^Trend per year/ })).toContainText("-0.95");
+  await expect(page.getByText("These figures are not verified against the source.").first()).toBeVisible();
+  await calculation.selectOption("Box plot");
+  await expect(page.getByText(/^Too few values for a box plot/).first()).toBeVisible();
+  await calculation.selectOption("None");
+  await expect(summary).toHaveCount(0);
+  await page.keyboard.press("Escape");
+
   const add = async (name: string) => {
     await page.getByRole("button", { name: "Add widget" }).click();
     await page.getByRole("menuitem", { name: `Add ${name}`, exact: true }).click();

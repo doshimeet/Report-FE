@@ -1,14 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from "react"
 import { geoNaturalEarth1, geoPath, type GeoPermissibleObjects } from "d3-geo"
-import type { Feature, FeatureCollection, Geometry } from "geojson"
 
 import { cn } from "cn"
 import { ClaimValue } from "@/components/ui/claim-value"
+import { loadShapes, type CountryFeature } from "./geo-shapes"
 
 // Choropleth world map: country shapes from world-atlas (Natural Earth 110m, public domain),
 // converted with topojson-client and drawn as SVG paths with d3-geo's Natural Earth projection.
-// Owner decision 2026-12-07: these three libraries are approved (R-40) and imported only here
-// (R-28). The shapes file (about 100 KB) loads lazily, the first time a map is shown.
+// Owner decision 2026-12-07: these three libraries are approved (R-40) and imported only here,
+// in geo-shapes.ts and in heat-map.tsx (R-28). The shapes file (about 100 KB) loads lazily, the first time a map is shown.
 //
 // Presentational (R-27): which shape is which economy, the values, shades and texts come in as
 // props. Meaning is not carried by colour alone (R-20): shaded countries are focusable and named,
@@ -25,28 +25,6 @@ export const GEO_SHADES = [
   "color-mix(in srgb, var(--chart-1) 50%, var(--brand-ink))",
   "var(--brand-ink)",
 ]
-
-type CountryFeature = Feature<Geometry, { name?: string }>
-
-let shapesPromise: Promise<CountryFeature[]> | null = null
-function loadShapes(): Promise<CountryFeature[]> {
-  shapesPromise ??= Promise.all([
-    import("world-atlas/countries-110m.json"),
-    import("topojson-client"),
-  ]).then(([countries, topojson]) => {
-    // The JSON module's default export is the TopoJSON topology.
-    const topology = (countries.default ?? countries) as unknown as Parameters<typeof topojson.feature>[0] & {
-      objects: { countries: Parameters<typeof topojson.feature>[1] }
-    }
-    const collection = topojson.feature(topology, topology.objects.countries) as unknown as FeatureCollection<
-      Geometry,
-      { name?: string }
-    >
-    // Antarctica (010) takes a lot of room and carries no economy data.
-    return collection.features.filter((f) => String(f.id) !== "010")
-  })
-  return shapesPromise
-}
 
 export interface GeoMapValue {
   /** The economy key the shapes are matched on (for example ISO3 KEN). */

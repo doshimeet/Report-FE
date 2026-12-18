@@ -180,7 +180,7 @@ export type ChartType = "line" | "bar" | "area" | "pie" | "scatter";
 export interface ChartContent {
   chart_type: ChartType;
   allowed_chart_types: ChartType[];
-  y: { title: string };
+  y: { title: string; unit?: string };
   series: { name: string; points: (Mark & { x: string; y: number })[] }[];
 }
 /** The latest value of each economy, for a map. */
@@ -197,7 +197,7 @@ export interface ImageContent {
   fit: "contain" | "cover";
 }
 export interface TableContent {
-  columns: { key: string; label: string }[];
+  columns: { key: string; label: string; unit?: string }[];
   rows: Record<string, string | Mark>[];
 }
 export interface ApiWidget {

@@ -31,6 +31,10 @@ export type ServiceName = (typeof SERVICE_NAMES)[number];
 export const API_BASE_URL = (process.env.NEXT_PUBLIC_API_BASE_URL ?? "/api/v1").replace(/\/+$/, "");
 export const API_SCOPE = process.env.NEXT_PUBLIC_API_SCOPE ?? "";
 
+// The landing page's map. Only a public token (pk.) may reach the browser; without one the map is drawn flat.
+const mapboxSetting = (process.env.NEXT_PUBLIC_MAPBOX_TOKEN ?? "").trim();
+export const MAPBOX_TOKEN = mapboxSetting.startsWith("pk.") ? mapboxSetting : "";
+
 export type DataMode = "live" | "demo" | "mixed";
 
 const modeSetting = (process.env.NEXT_PUBLIC_DATA_MODE ?? "").trim().toLowerCase();

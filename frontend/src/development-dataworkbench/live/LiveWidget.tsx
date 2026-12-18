@@ -14,6 +14,7 @@ import { ScatterWidgetBody } from "@/development-dataworkbench/features/widgets/
 import { StatWidgetBody } from "@/development-dataworkbench/features/widgets/stat-widget";
 import { StatsWidgetBody } from "@/development-dataworkbench/features/widgets/stats-widget";
 import { TableWidgetBody } from "@/development-dataworkbench/features/widgets/table-widget";
+import { StatisticsBody, StatisticsControls } from "@/development-dataworkbench/features/widgets/widget-statistics";
 import {
   getImage,
   uploadImage,
@@ -27,6 +28,7 @@ import {
   type TextContent,
 } from "@/development-dataworkbench/services";
 import { useEvidenceStore } from "@/development-dataworkbench/state/evidence-store";
+import { useCalculation } from "@/development-dataworkbench/state/statistics-store";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -278,6 +280,7 @@ function LiveImage({ api, content }: { api: ApiWidget; content: ImageContent }) 
 export function LiveWidgetBody({ widget }: { widget: WidgetModel }) {
   const claims = useLive((state) => state.report?.claims);
   const views = useFigureViews((state) => state.views);
+  const statistics = useCalculation(widget.id).view;
   // A number in the name of an indicator is part of the name, as the API counts it.
   const named = useMemo(() => inNames(Object.values(claims ?? {}).map((claim) => claim.indicator)), [claims]);
   if (!("api" in widget.content)) return null;
@@ -305,13 +308,20 @@ export function LiveWidgetBody({ widget }: { widget: WidgetModel }) {
             </p>
           ))
         : null}
-      {api.type === "chart" ? <ChartStyles api={api} content={api.content as ChartContent} /> : null}
+      {api.type === "chart" || api.type === "table" ? (
+        <div className="flex flex-wrap items-start justify-between gap-1">
+          <StatisticsControls widget={widget} />
+          {api.type === "chart" && statistics === "values" ? <ChartStyles api={api} content={api.content as ChartContent} /> : null}
+        </div>
+      ) : null}
       {api.type === "kpi" ? <FigureViews api={api} view={figures} /> : null}
       {Designed && designed ? (
         // Each part keeps the room it needs, so nothing is drawn over the part below: a chart at least
         // its chart's height. A widget too small scrolls (the frame's content area) instead.
         <div className={cn("min-w-0", api.type === "chart" ? "min-h-48 flex-1" : api.type === "kpi" && "flex-1")}>
-          <Designed widget={designed} />
+          <StatisticsBody widget={widget}>
+            <Designed widget={designed} />
+          </StatisticsBody>
         </div>
       ) : null}
       {api.type === "map" ? <LiveMap widget={widget} content={api.content as MapContent} /> : null}

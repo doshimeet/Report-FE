@@ -1,0 +1,20 @@
+.stage { position: absolute; inset: 0; overflow: hidden; cursor: grab; touch-action: pan-y; user-select: none; }
+.stage:active { cursor: grabbing; }
+/* Two classes, because Mapbox's own stylesheet sets a position on the same element. */
+.stage .canvas { position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity 0.9s ease-out; }
+/* Only the picture fades out at its edges: the Mapbox logo must stay clear. */
+.canvas :global(.mapboxgl-canvas-container) { mask-image: var(--map-mask, none); }
+.stage[data-ready] .canvas, .stage[data-ready] .places { opacity: 1; }
+
+/* Each figure stands on a thin stem over its region and travels with it. */
+.places { position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity 0.9s ease-out 0.5s; }
+.places li { position: absolute; top: 0; left: 0; width: 0; height: 0; will-change: transform; --stem: 4.5rem; }
+.places li[data-high] { --stem: 8.5rem; }
+.places li::before { content: ""; position: absolute; bottom: 0; left: 0; width: 1px; height: var(--stem); background: linear-gradient(to top, transparent, var(--ink-heading)); }
+.places p { position: absolute; bottom: var(--stem); left: 0; display: flex; align-items: baseline; gap: 0.5rem; padding: 0.5rem 0.875rem; border: 1px solid color-mix(in srgb, var(--ink-heading) 22%, transparent); border-radius: 999px; background: color-mix(in srgb, var(--card) 62%, transparent); backdrop-filter: blur(10px); color: var(--ink-heading); white-space: nowrap; transform: translateX(-50%); }
+.places strong { font-size: 1.25rem; font-weight: 500; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.places span { color: var(--ink-muted); font-size: 0.8125rem; }
+
+@media (prefers-reduced-motion: reduce) {
+  .canvas, .places { transition: none; }
+}

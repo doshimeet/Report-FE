@@ -29,6 +29,6 @@ export default defineConfig({
     url: "http://localhost:3000/home",
     reuseExistingServer: !process.env.CI,
     timeout: 120_000,
-    env: { NEXT_PUBLIC_AUTH_BYPASS: "true", NEXT_PUBLIC_API_LIVE: "false" },
+    env: { NEXT_PUBLIC_AUTH_BYPASS: "true", NEXT_PUBLIC_API_LIVE: "false", NEXT_PUBLIC_MAPBOX_TOKEN: "" },
   },
 });

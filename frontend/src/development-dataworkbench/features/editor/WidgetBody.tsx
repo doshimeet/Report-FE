@@ -1,12 +1,15 @@
 import { Component, type ErrorInfo, type ReactNode } from "react";
 import { RotateCcw, TriangleAlert } from "lucide-react";
 
-import { hasNoData } from "@/development-dataworkbench/domain/widget";
+import { hasNoData, type WidgetKind } from "@/development-dataworkbench/domain/widget";
 import { messages } from "@/development-dataworkbench/platform/messages";
 import { getWidgetDefinition, type WidgetBodyProps } from "@/development-dataworkbench/registries/widget-registry";
+import { StatisticsBody, StatisticsControls } from "@/development-dataworkbench/features/widgets/widget-statistics";
 import { Button } from "@/components/ui/button";
 
 const m = messages.widget;
+
+const WITH_STATISTICS: ReadonlySet<WidgetKind> = new Set(["bar", "line", "area", "scatter", "datatable"]);
 
 // Each widget has its own error boundary (R-09): when its content cannot be drawn, only that card
 // says so and offers Retry; the other widgets and the page carry on.
@@ -64,7 +67,18 @@ function Content(props: WidgetBodyProps & { query: string }) {
   if (hasNoData(body.widget.content)) {
     return <p className="text-sm text-ink-muted">{m.noData(query.trim(), label.toLowerCase())}</p>;
   }
-  return <Body {...body} />;
+  // An API widget places its statistics itself, beside its chart styles (LiveWidget).
+  if (!WITH_STATISTICS.has(body.widget.content.kind)) return <Body {...body} />;
+  return (
+    <div className="flex h-full flex-col gap-3">
+      <StatisticsControls widget={body.widget} />
+      <div className="min-h-0 flex-1">
+        <StatisticsBody widget={body.widget}>
+          <Body {...body} />
+        </StatisticsBody>
+      </div>
+    </div>
+  );
 }
 
 /** The content of a widget, the same on the canvas, in the larger view and in print: its type's body

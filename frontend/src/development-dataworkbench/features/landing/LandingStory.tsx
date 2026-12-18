@@ -1,3 +1,4 @@
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import type { ReactNode } from "react";
 
@@ -16,7 +17,8 @@ const m = messages.landing;
 
 // The screens under the hero (owner request 2026-12-15: a longer page, at least five screens, that
 // talks about widgets). Each makes one point with one picture, at least as high as the window on a
-// computer. They follow the order of the work: widgets, their evidence, the chat, pages, files. Every
+// computer. They follow the order of the work: the world on
+// a map, the evidence, the chat, pages, files. Every
 // figure is a World Bank figure (domain/electricity-access.ts).
 function Screen({ id, text, className, backdrop, children }: {
   id: string;
@@ -49,30 +51,16 @@ function WideDrawing({ kind, w, h }: { kind: ThumbnailSlot["kind"]; w: number; h
   );
 }
 
-type Kind = keyof typeof m.widgets.kinds;
-
-// w and h are the drawing's own units. Wide cards are drawn wider, so text is one size on all of them.
-const CARDS: readonly { kind: Kind; w: number; h: number; place: string }[] = [
-  { kind: "line", w: 330, h: 204, place: styles.big },
-  { kind: "stat", w: 150, h: 80, place: "" },
-  { kind: "pie", w: 150, h: 80, place: "" },
-  { kind: "bar", w: 330, h: 80, place: styles.wide },
-  { kind: "text", w: 330, h: 80, place: styles.wide },
-  { kind: "scatter", w: 150, h: 80, place: "" },
-  { kind: "datatable", w: 150, h: 80, place: "" },
-];
+// Loaded after the page: the map library and the country shapes are far larger than the page itself.
+const AccessMap = dynamic(() => import("./AccessMap").then((module) => module.AccessMap), {
+  ssr: false,
+  loading: () => <div className={styles.mapPlace} />,
+});
 
 export function WidgetsScreen() {
   return (
     <Screen id="widgets" text={m.widgets} className={styles.widgets}>
-      <ul className={styles.grid}>
-        {CARDS.map(({ kind, w, h, place }, i) => (
-          <Reveal as="li" key={kind} delay={i * 0.06} className={`${styles.card} ${place}`}>
-            {place ? <WideDrawing kind={kind} w={w} h={h} /> : <WidgetDrawing kind={kind} w={w} h={h} className={styles.drawing} />}
-            <p className={styles.kind}>{m.widgets.kinds[kind]}</p>
-          </Reveal>
-        ))}
-      </ul>
+      <AccessMap />
     </Screen>
   );
 }
@@ -134,7 +122,7 @@ export function PagesScreen() {
   );
 }
 
-const FILES: readonly { format: keyof typeof m.files.formats; shape: string; kind: Kind; w: number; h: number }[] = [
+const FILES: readonly { format: keyof typeof m.files.formats; shape: string; kind: ThumbnailSlot["kind"]; w: number; h: number }[] = [
   { format: "pdf", shape: styles.paper, kind: "bar", w: 130, h: 80 },
   { format: "word", shape: styles.paper, kind: "line", w: 130, h: 80 },
   { format: "slides", shape: styles.slide, kind: "pie", w: 150, h: 72 },
