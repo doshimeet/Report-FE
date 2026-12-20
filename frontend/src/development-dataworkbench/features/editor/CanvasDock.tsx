@@ -1,10 +1,12 @@
 import { useEffect, useId, useRef, type ReactNode } from "react";
-import { ChevronUp, LayoutGrid, LoaderCircle, Maximize2, Minimize2, Minus, Plus, Trash2 } from "lucide-react";
+import { Blocks, ChevronUp, LayoutGrid, LoaderCircle, Maximize2, Minimize2, Minus, Plus, Trash2 } from "lucide-react";
 import { cn } from "cn";
 
 import { useCanvasControls } from "@/development-dataworkbench/canvas/reactflow/CanvasControls";
 import type { WidgetKind } from "@/development-dataworkbench/domain/widget";
 import type { WidgetDefinition } from "@/development-dataworkbench/registries/widget-registry";
+import type { SavedWidget } from "@/development-dataworkbench/state/saved-widgets-store";
+import { structureName } from "@/development-dataworkbench/features/widget-builder/names";
 import { messages } from "@/development-dataworkbench/platform/messages";
 
 import { usePopover } from "./use-popover";
@@ -16,13 +18,15 @@ const GHOST =
   "inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-medium text-ink-muted transition-colors hover:bg-accent hover:text-ink";
 
 // Presentational (R-27). The floating action dock at the bottom centre of the canvas: Add widget (a
-// small menu of the widget kinds), Freeform (on: place widgets anywhere; off: they flow onto report
+// small menu of the elements and the widgets), Freeform (on: place widgets anywhere; off: they flow onto report
 // pages that adjust on their own), Focus, Clear, the zoom controls and the Generate button, in one
 // glassy pill. It must sit inside `CanvasProvider`, since the zoom controls drive the canvas.
 // aria-disabled (not disabled) keeps focus on a button that is inactive, and the reason is read out.
 export function CanvasDock({
-  items,
+  elements,
   onAdd,
+  saved,
+  onAddSaved,
   addLocked = false,
   freeform,
   onFreeform,
@@ -36,8 +40,11 @@ export function CanvasDock({
   onGenerate,
   drawer,
 }: {
-  items: readonly WidgetDefinition[];
+  elements: readonly WidgetDefinition[];
   onAdd: (kind: WidgetKind) => void;
+  /** The widgets the person built and saved. */
+  saved: readonly SavedWidget[];
+  onAddSaved: (widget: SavedWidget) => void;
   /** A report is being made, so nothing can be added yet. */
   addLocked?: boolean;
   /** Freeform canvas is on (otherwise the widgets are on report pages). */
@@ -97,6 +104,11 @@ export function CanvasDock({
     };
   }, [drawerOpen, drawerId, closeDrawer]);
 
+  const groups = [
+    { id: "elements" as const, entries: elements.map(({ kind, label, icon }) => ({ key: kind as string, label, Icon: icon, add: () => onAdd(kind) })) },
+    { id: "widgets" as const, entries: saved.map((one) => ({ key: one.id, label: structureName(one), Icon: Blocks, add: () => onAddSaved(one) })) },
+  ].filter(({ entries }) => entries.length > 0);
+
   return (
     <div
       role="group"
@@ -137,23 +149,32 @@ export function CanvasDock({
               id={menuId}
               role="menu"
               aria-label={messages.editorShell.addWidgetMenu}
-              className="absolute bottom-full left-0 z-40 mb-2 w-48 rounded-2xl border border-border bg-popover p-1.5 shadow-xl"
+              className="absolute bottom-full left-0 z-40 mb-2 max-h-[70vh] w-56 overflow-y-auto rounded-2xl border border-border bg-popover p-1.5 shadow-xl"
             >
-              {items.map(({ kind, label, icon: Icon }) => (
-                <li key={kind} role="none">
-                  <button
-                    type="button"
-                    role="menuitem"
-                    aria-label={messages.palette.addLabel(label)}
-                    onClick={() => {
-                      onAdd(kind);
-                      add.setOpen(false);
-                    }}
-                    className={`flex w-full items-center gap-2 rounded-full px-3 py-2 text-start text-xs font-semibold text-ink hover:bg-accent ${FOCUS}`}
-                  >
-                    <Icon aria-hidden className="size-4 text-ink-muted" />
-                    {label}
-                  </button>
+              {groups.map(({ id: group, entries }) => (
+                <li key={group} role="none" className="not-first:mt-1 not-first:border-t not-first:border-border not-first:pt-1">
+                  <p aria-hidden className="px-3 pt-1.5 pb-1 text-[11px] font-bold tracking-[0.12em] text-primary uppercase">
+                    {messages.chat[group]}
+                  </p>
+                  <ul role="group" aria-label={messages.chat[group]}>
+                    {entries.map(({ key, label, Icon, add: addOne }) => (
+                      <li key={key} role="none">
+                        <button
+                          type="button"
+                          role="menuitem"
+                          aria-label={messages.palette.addLabel(label)}
+                          onClick={() => {
+                            addOne();
+                            add.setOpen(false);
+                          }}
+                          className={`flex w-full items-center gap-2 rounded-full px-3 py-1.5 text-start text-xs font-semibold text-ink hover:bg-accent ${FOCUS}`}
+                        >
+                          <Icon aria-hidden className="size-4 shrink-0 text-ink-muted" />
+                          <span className="min-w-0 break-words">{label}</span>
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
                 </li>
               ))}
             </ul>

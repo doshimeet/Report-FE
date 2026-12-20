@@ -1,5 +1,6 @@
 import { Loader } from "lucide-react";
 
+import { StructurePreview } from "@/development-dataworkbench/features/widget-builder/StructurePreview";
 import { getPageTemplate } from "@/development-dataworkbench/domain/page-template";
 import { TemplateDiagram } from "@/development-dataworkbench/features/editor/PageTemplatePanel";
 import { messages } from "@/development-dataworkbench/platform/messages";
@@ -39,9 +40,15 @@ export function GenerationOverlay() {
           </div>
         </div>
         <div className="flex flex-col gap-2">
-            <p className="text-xs font-semibold text-ink-muted">{plan.freeform ? m.freeform : m.preview}</p>
+            <p className="text-xs font-semibold text-ink-muted">{plan.widgets ? m.widgets : plan.freeform ? m.freeform : m.preview}</p>
             <ul className="grid grid-cols-[repeat(auto-fill,minmax(6.5rem,1fr))] gap-2" aria-hidden>
-              {plan.freeform
+              {plan.widgets
+                ? plan.widgets.map((widget) => (
+                    <li key={widget.id} className="motion-safe:animate-pulse">
+                      <StructurePreview elements={widget.elements} />
+                    </li>
+                  ))
+                : plan.freeform
                 ? [0, 1, 2].map((at) => (
                     <li key={at} className="aspect-[8/7] rounded-lg bg-surface-2 motion-safe:animate-pulse" />
                   ))

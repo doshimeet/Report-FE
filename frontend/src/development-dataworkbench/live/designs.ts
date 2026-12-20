@@ -7,24 +7,13 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 
-import type { CategoryDatum, LiveKind, NamedSeries, WidgetContent, WidgetKind, WidgetModel } from "@/development-dataworkbench/domain/widget";
-import type { ApiWidget, ChartContent, ChartType, KpiContent, Mark, TableContent } from "@/development-dataworkbench/services";
+import type { CategoryDatum, NamedSeries, WidgetContent, WidgetKind, WidgetModel } from "@/development-dataworkbench/domain/widget";
+import { ELEMENT_KINDS, type ElementKind } from "@/development-dataworkbench/domain/widget-structure";
+import type { ApiElement, ApiWidget, ChartContent, ChartType, KpiContent, Mark, TableContent } from "@/development-dataworkbench/services";
 
-/** The designs the Add widget menu offers with the API on, in its order. */
-export const LIVE_DESIGNS = [
-  "text",
-  "stat",
-  "stats",
-  "bar",
-  "line",
-  "area",
-  "scatter",
-  "pie",
-  "datatable",
-  "map",
-  "image",
-] as const satisfies readonly WidgetKind[];
-export type LiveDesign = (typeof LIVE_DESIGNS)[number];
+/** The designs the Add widget menu offers with the API on, in its order: the elements of a widget. */
+export const LIVE_DESIGNS = ELEMENT_KINDS satisfies readonly WidgetKind[];
+export type LiveDesign = ElementKind;
 
 export function isLiveDesign(kind: string): kind is LiveDesign {
   return (LIVE_DESIGNS as readonly string[]).includes(kind);
@@ -33,8 +22,10 @@ export function isLiveDesign(kind: string): kind is LiveDesign {
 /** Key figures: the first value alone (Key figure), or one per economy (Key figures). */
 export type FigureView = "one" | "all";
 
+type ElementLiveKind = "narrative" | "kpi" | "chart" | "table" | "live-map" | "live-image";
+
 /** What the API makes for each design: its widget type, and the chart style or figure view it is drawn in. */
-export const DESIGN_SOURCE: Record<LiveDesign, { kind: LiveKind; chart?: ChartType; figures?: FigureView }> = {
+export const DESIGN_SOURCE: Record<LiveDesign, { kind: ElementLiveKind; chart?: ChartType; figures?: FigureView }> = {
   text: { kind: "narrative" },
   stat: { kind: "kpi", figures: "one" },
   stats: { kind: "kpi", figures: "all" },
@@ -47,6 +38,35 @@ export const DESIGN_SOURCE: Record<LiveDesign, { kind: LiveKind; chart?: ChartTy
   map: { kind: "live-map" },
   image: { kind: "live-image" },
 };
+
+const TYPE_OF = {
+  narrative: "narrative",
+  kpi: "kpi",
+  chart: "chart",
+  table: "table",
+  "live-map": "map",
+  "live-image": "image",
+} as const satisfies Record<ElementLiveKind, ApiElement["type"]>;
+
+/** An element as the API takes it. */
+export function apiElement(kind: ElementKind): ApiElement {
+  const { kind: live, chart, figures } = DESIGN_SOURCE[kind];
+  return { type: TYPE_OF[live], ...(chart ? { chart_type: chart } : {}), ...(figures ? { figures } : {}) };
+}
+
+/** The element an API element came from. */
+export function elementKindOf({ type, chart_type, figures }: ApiElement): ElementKind {
+  return (
+    LIVE_DESIGNS.find((kind) => {
+      const source = DESIGN_SOURCE[kind];
+      return (
+        TYPE_OF[source.kind] === type &&
+        (type !== "chart" || source.chart === (chart_type ?? "line")) &&
+        (type !== "kpi" || source.figures === (figures ?? "all"))
+      );
+    }) ?? "text"
+  );
+}
 
 // The figure view chosen for each key figure widget. The API keeps no such field, so the choice is
 // kept in this browser.
@@ -117,7 +137,9 @@ function figuresContent(content: KpiContent, view: FigureView): WidgetContent {
     unit: item.unit,
     mark: markOf(item.value),
   }));
-  return view === "one" ? { kind: "stat", data: rows.slice(0, 1) } : { kind: "stats", data: rows };
+  // One figure of several economies names its own, or it would read as the figure of them all.
+  const caption = content.items.length > 1 ? content.items[0].label : undefined;
+  return view === "one" ? { kind: "stat", data: rows.slice(0, 1), caption } : { kind: "stats", data: rows };
 }
 
 function tableContent(content: TableContent): WidgetContent {
@@ -141,7 +163,9 @@ function tableContent(content: TableContent): WidgetContent {
 
 /** The figure view of a key figure widget: the one chosen, else one value when there is only one. */
 export function figureViewOf(api: ApiWidget, views: Record<string, FigureView>): FigureView {
-  const chosen = views[api.id];
+  // A widget built from elements has its choice in the API.
+  const held = api.type === "kpi" ? (api.content as KpiContent | null)?.figures : undefined;
+  const chosen = held ?? views[api.id];
   if (chosen) return chosen;
   if (api.type !== "kpi") return "all";
   return (api.content as KpiContent | null)?.items?.length === 1 ? "one" : "all";

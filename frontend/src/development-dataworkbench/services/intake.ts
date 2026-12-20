@@ -6,8 +6,10 @@ import type {
   ClarifyAnswer,
   ClarifyResponse,
   CreateReportInput,
+  DataCheckResult,
   EconomyMatch,
   IndicatorMatch,
+  Intake,
   NewReportInput,
   ParseInput,
   ParseResult,
@@ -62,4 +64,12 @@ export function resolveIndicatorNames(name: string, economy?: string): Promise<I
  */
 export function parseRequest(input: ParseInput): Promise<ParseResult> {
   return serve("intake", "parseRequest", () => apiFetch("/requests/parse", { method: "POST", body: input }));
+}
+
+/**
+ * R6: how much data the source holds for a request, before a report is made of it. The body is the
+ * intake of POST /reports without its pages. PROPOSED: the backend does not serve it yet.
+ */
+export function checkRequestData(intake: Intake, signal?: AbortSignal): Promise<DataCheckResult> {
+  return serve("intake", "checkRequestData", () => apiFetch("/requests/data-check", { method: "POST", body: intake, signal }));
 }

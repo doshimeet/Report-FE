@@ -44,3 +44,8 @@ export function restoreWidget(pageId: Id, widgetId: Id): Promise<WidgetSummary> 
     apiFetch(`/pages/${seg(pageId)}/widgets/${seg(widgetId)}/restore`, { method: "POST" })
   );
 }
+
+/** Adds an empty page after the last one, as the API holds pages. */
+export function addReportPage(reportId: Id, page: { title: string; columns: number }): Promise<ApiPage> {
+  return serve("pages", "addReportPage", () => apiFetch(`/reports/${seg(reportId)}/pages`, { method: "POST", body: page }));
+}

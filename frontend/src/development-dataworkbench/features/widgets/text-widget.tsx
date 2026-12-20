@@ -24,11 +24,14 @@ const fit = messages.textFit;
 export function TextWidgetBody({
   widget,
   editing = false,
+  bare = false,
   onChange,
   onDone,
 }: {
   widget: WidgetModel;
   editing?: boolean;
+  /** Its box follows the words, so there is nothing to fit. */
+  bare?: boolean;
   onChange?: (patch: WidgetPatch) => void;
   onDone?: () => void;
 }) {
@@ -63,14 +66,15 @@ export function TextWidgetBody({
   // The body takes the content section's formatting from the format bar (owner request 2026-12-11).
   const look = resolvedSectionStyle(widget.sections, "content");
   const canType = editing && onChange !== undefined;
-  const note = canType && full ? fit.full : over ? fit.overflow : null;
+  const note = bare ? null : canType && full ? fit.full : over ? fit.overflow : null;
   return (
     <div ref={wrapper} className="relative h-full">
       <InlineText
         value={body}
         editing={canType}
         multiline
-        fitBox
+        fitBox={!bare}
+        plain={bare}
         onFull={onFull}
         label={messages.sections.bodyLabel}
         placeholder={messages.sections.bodyLabel}

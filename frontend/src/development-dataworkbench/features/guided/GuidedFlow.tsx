@@ -28,6 +28,7 @@ import { LIVE } from "@/development-dataworkbench/live/mode";
 import { GUIDED_CARD, GuidedProgress, GuidedSummary } from "./GuidedProgress";
 import { IndicatorChoices } from "./IndicatorChoices";
 import { LayoutChoices, TemplateChoices } from "./PageChoices";
+import { WidgetChoices } from "./WidgetChoices";
 import { useGuidedFlow } from "./use-guided-flow";
 
 const g = messages.guidedFlow;
@@ -70,6 +71,8 @@ export function GuidedFlow({ variant = "page" }: { variant?: "page" | "embedded"
         ? "guided-request"
         : step === "scope"
           ? "guided-indicators"
+          : step === "widgets"
+          ? "guided-widgets"
           : step === "template"
           ? `guided-template-${flow.pages.suggestedTemplates[0]}`
           : "guided-source-data360";
@@ -127,7 +130,7 @@ export function GuidedFlow({ variant = "page" }: { variant?: "page" | "embedded"
                   aria-invalid={error === "request"}
                   aria-describedby={error === "request" ? "guided-request-hint guided-request-error" : "guided-request-hint"}
                   onChange={(event) => onChange("request", event.target.value)}
-                  className={`text-base ${FOCUS}`}
+                  className={`rounded-sm text-sm pointer-coarse:text-base ${FOCUS}`}
                 />
                 {error === "request" ? (
                   <p id="guided-request-error" role="alert" className="text-sm font-semibold text-error">
@@ -139,7 +142,7 @@ export function GuidedFlow({ variant = "page" }: { variant?: "page" | "embedded"
                 <p id="guided-examples" className="text-sm font-semibold text-ink-heading">
                   {q.examplesLabel}
                 </p>
-                <ul aria-labelledby="guided-examples" className="flex flex-wrap gap-2">
+                <ul aria-labelledby="guided-examples" className="flex flex-wrap gap-1.5">
                   {q.examples.map((example) => (
                     <li key={example} className="min-w-0 max-w-full">
                       <button
@@ -147,7 +150,7 @@ export function GuidedFlow({ variant = "page" }: { variant?: "page" | "embedded"
                         aria-pressed={values.request === example}
                         onClick={() => onChange("request", example)}
                         className={cn(
-                          "max-w-full rounded-2xl border px-3 py-2 text-start text-sm whitespace-normal transition-colors",
+                          "min-h-8 max-w-full rounded-[6px] border px-3 py-1 text-start text-[0.8125rem] leading-5 pointer-coarse:min-h-11 whitespace-normal transition-colors",
                           values.request === example
                             ? "border-chosen bg-chosen text-white"
                             : "border-line-strong/60 bg-card text-ink hover:bg-tint-hover",
@@ -189,7 +192,7 @@ export function GuidedFlow({ variant = "page" }: { variant?: "page" | "embedded"
                   id="guided-audience"
                   value={values.audience}
                   onChange={(event) => onChange("audience", event.target.value)}
-                  className={`h-11 text-base ${FOCUS}`}
+                  className={`h-9 rounded-[6px] text-sm pointer-coarse:h-11 pointer-coarse:text-base ${FOCUS}`}
                 />
               </div>
               <div className="flex flex-col gap-3">
@@ -268,11 +271,28 @@ export function GuidedFlow({ variant = "page" }: { variant?: "page" | "embedded"
             />
           ) : null}
 
+          {step === "widgets" ? (
+            <WidgetChoices
+              widgets={flow.widgets.structures}
+              onChange={flow.widgets.changeStructures}
+              changed={flow.widgets.changed}
+              dataCheck={flow.widgets.dataCheck}
+              onCheckAgain={flow.widgets.checkAgain}
+              onSkipCheck={flow.widgets.skipCheck}
+              indicators={flow.widgets.indicators}
+              saved={flow.widgets.saved}
+              onSave={flow.widgets.saveWidget}
+              error={error === "widgets"}
+            />
+          ) : null}
+
           {step === "layout" ? (
             <LayoutChoices
               value={flow.pages.layout}
               onChange={flow.pages.setLayout}
               summary={flow.pages.summary}
+              freeform={flow.pages.freeform}
+              onFreeform={LIVE ? flow.pages.toggleFreeform : undefined}
             />
           ) : null}
 

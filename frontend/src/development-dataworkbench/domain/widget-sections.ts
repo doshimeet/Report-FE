@@ -1,10 +1,9 @@
 // Pure TypeScript: no React in the domain layer (R-28).
 //
 // Widget sections (owner request 2026-12-11, Canva-style editing): every widget is made of the same
-// four parts, in an order the person can change:
+// three parts, in an order the person can change (the description was taken out, owner request 2026-12-20):
 //   title        the widget's heading
-//   description  the line under it
-//   content      the chart, table, figures or text itself
+//   content      the chart, table, figures or text itself: in a live widget, its elements one by one
 //   source       the citation (R-10)
 // Each part except the content can be removed (and restored), and each text part has its own
 // formatting: size, font, weight, slant, alignment and colour. Colours are tokens only (R-34); the
@@ -18,7 +17,7 @@ import {
   type TextColor,
 } from "./rich-text";
 
-export const SECTION_IDS = ["title", "description", "content", "source"] as const;
+export const SECTION_IDS = ["title", "content", "source"] as const;
 export type SectionId = (typeof SECTION_IDS)[number];
 
 /** The formatting of one text section. Absent fields take the section's default. */
@@ -46,7 +45,6 @@ export const SECTION_DEFAULTS: Record<SectionId, ResolvedSectionStyle> = {
   // body text, so all widgets read the same (owner request 2026-12-14). It was 16px.
   content: { size: 14, family: "sans", bold: false, italic: false, align: "start", color: "ink" },
   title: { size: 14, family: "sans", bold: true, italic: false, align: "start", color: "ink" },
-  description: { size: 14, family: "sans", bold: false, italic: false, align: "start", color: "muted" },
   source: { size: 12, family: "sans", bold: false, italic: false, align: "center", color: "muted" },
 };
 

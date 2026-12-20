@@ -8,14 +8,16 @@ import { messages } from "@/development-dataworkbench/platform/messages";
 const FOCUS =
   "focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-ring";
 
-// Presentational (R-27). The widget kinds as a grid of cards in the Add tab. Each card can be dragged
+// Presentational (R-27). The elements as a grid of cards in the left sidebar. Each card can be dragged
 // onto the canvas, or pressed to add the widget, so nothing depends on dragging (R-21). The widget
 // icons are the registry's own (R-29).
 export function WidgetPalette({
+  title,
   items,
   onAdd,
   locked = false,
 }: {
+  title: string;
   items: readonly WidgetDefinition[];
   onAdd: (kind: WidgetKind) => void;
   /** A report is being made, so nothing can be added yet. */
@@ -29,12 +31,12 @@ export function WidgetPalette({
   return (
     <div className="p-3">
       <p className="mb-2 px-1 text-[11px] font-bold tracking-[0.12em] text-primary uppercase">
-        {messages.editorShell.sectionWidgets}
+        {title}
       </p>
       <p className="mb-2 px-1 text-xs text-ink-muted">
         {locked ? messages.editorShell.addWidgetLocked : messages.palette.hint}
       </p>
-      <ul className="grid grid-cols-2 gap-2">
+      <ul aria-label={title} className="grid grid-cols-2 gap-2">
         {items.map(({ kind, label, icon: Icon }) => (
           <li
             key={kind}

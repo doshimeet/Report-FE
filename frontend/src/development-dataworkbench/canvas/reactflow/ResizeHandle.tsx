@@ -75,6 +75,8 @@ export function ResizeHandle({
   widgetId,
   width,
   height,
+  lowest,
+  widthOnly = false,
   active,
   preview,
   labels,
@@ -86,6 +88,10 @@ export function ResizeHandle({
   /** The current size, in canvas units. */
   width: number;
   height: number;
+  /** The lowest it can be made. */
+  lowest: number;
+  /** Its height follows its content, so only the sides can be pulled. */
+  widthOnly?: boolean;
   /** The widget is selected: the handles stay visible (hover also shows them). */
   active: boolean;
   /** The live preview of THIS widget, or null when it is not being dragged. */
@@ -165,7 +171,8 @@ export function ResizeHandle({
     const { axis } = current;
     const snapped = snapDimensions(
       axis === "s" ? current.startWidth : current.startWidth + (axis === "w" ? -dx : dx),
-      axis === "e" || axis === "w" ? current.startHeight : current.startHeight + dy
+      axis === "e" || axis === "w" ? current.startHeight : current.startHeight + dy,
+      lowest
     );
     // An edge that is not pulled keeps its size exactly, and no edge passes the page.
     const next: ResizeDimensions = {
@@ -204,7 +211,7 @@ export function ResizeHandle({
       ) : null}
       {/* aria-hidden and not focusable: a pointer shortcut. nodrag and nopan keep React Flow from
           starting a node drag or a pan from it. */}
-      {AXES.filter(({ axis }) => axis !== "w" || (limits?.(widgetId, "w") ?? null) !== null).map(({ axis, className }) => (
+      {AXES.filter(({ axis }) => !(widthOnly && (axis === "s" || axis === "se"))).filter(({ axis }) => axis !== "w" || (limits?.(widgetId, "w") ?? null) !== null).map(({ axis, className }) => (
         <div
           key={axis}
           ref={(node) => {

@@ -58,9 +58,6 @@ import { sectionTextClass, sectionTextStyle } from "./section-style";
 const FOCUS =
   "focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-ring";
 
-// One line on a low card, three on a narrow one (PROPOSED, R-35).
-const CLAMP =
-  "[@container_(max-height:300px)]:line-clamp-1 [@container_(max-width:320px)_and_(min-height:301px)]:line-clamp-3";
 
 // Presentational (R-27). The shell knows nothing about concrete widget types (R-29).
 // Shows the title, content, source line and a sample-data marker (R-10, R-37).
@@ -204,7 +201,7 @@ export function WidgetShell({
   const order = visibleSections(sections);
   const lead: SectionId[] = [];
   for (const id of order) {
-    if (id !== "title" && id !== "description") break;
+    if (id !== "title") break;
     lead.push(id);
   }
   const rest = order.slice(lead.length);
@@ -230,23 +227,6 @@ export function WidgetShell({
           style={css}
         />
       );
-    }
-    if (id === "description") {
-      const canType = typing && !apiText;
-      return widget.description || canType ? (
-        <InlineText
-          value={widget.description}
-          editing={canType}
-          multiline
-          label={name}
-          placeholder={messages.sections.addDescription}
-          onCommit={(text) => onEditText?.(widget.id, { description: text })}
-          onDone={done}
-          // On a small card the description gives its room to the content; all of it is in Properties.
-          className={cn("leading-snug", !canType && CLAMP, look)}
-          style={css}
-        />
-      ) : null;
     }
     const canType = typing && !apiText && !proposed;
     return citation || canType ? (
@@ -381,7 +361,7 @@ export function WidgetShell({
               ) : null}
               <div className="flex min-w-0 flex-1 flex-col gap-1 self-center">
                 {lead.map((id) =>
-                  frame(id, sectionText(id as "title" | "description")),
+                  frame(id, sectionText(id as "title")),
                 )}
                 {/* The "n of m values verified" line left the header (owner request 2026-12-14): the
                     ticks beside the pencil carry the count in their note. */}

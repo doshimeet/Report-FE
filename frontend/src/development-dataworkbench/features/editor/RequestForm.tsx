@@ -263,7 +263,7 @@ export function RequestForm({
             setSourcesError(false);
             onClear();
           }}
-          className={`h-11 px-4 text-base ${FOCUS}`}
+          className={`h-8 rounded-[6px] px-3 text-[0.8125rem] pointer-coarse:h-11 ${FOCUS}`}
         >
           {messages.summary.clear}
         </Button>
@@ -273,7 +273,7 @@ export function RequestForm({
           aria-disabled={pending ? true : undefined}
           aria-busy={pending ? true : undefined}
           aria-describedby={failure ? "request-failure" : pending ? "request-pending" : undefined}
-          className={`h-11 px-6 text-base font-semibold ${FOCUS}${pending ? " opacity-60" : ""}`}
+          className={`h-8 rounded-[6px] px-3 text-[0.8125rem] pointer-coarse:h-11 font-semibold ${FOCUS}${pending ? " opacity-60" : ""}`}
         >
           {pending ? <LoaderCircle aria-hidden className="motion-safe:animate-spin" /> : null}
           {action}

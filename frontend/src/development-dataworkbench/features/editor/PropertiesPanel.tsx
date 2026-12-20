@@ -3,16 +3,22 @@ import { useId, useState } from "react";
 import {
   MAX_WIDGET_HEIGHT,
   MAX_WIDGET_WIDTH,
-  MIN_WIDGET_HEIGHT,
   MIN_WIDGET_WIDTH,
   WIDGET_SIZES,
   dimensionsPatch,
+  fitsContent,
+  isElement,
   isWidgetSize,
+  minWidgetHeight,
   widgetHeight,
   widgetWidth,
   type WidgetModel,
   type WidgetPatch,
 } from "@/development-dataworkbench/domain/widget";
+import { elementCaption } from "@/development-dataworkbench/features/widget-shell/element-caption";
+import { AddElement, useElementRows } from "@/development-dataworkbench/live/ElementDrop";
+import { ElementProperties, usePickedElement } from "@/development-dataworkbench/live/ElementProperties";
+import { StatisticsProperties } from "@/development-dataworkbench/features/widgets/widget-statistics";
 import { messages } from "@/development-dataworkbench/platform/messages";
 import { getWidgetDefinition } from "@/development-dataworkbench/registries/widget-registry";
 import { Input } from "@/components/ui/input";
@@ -94,6 +100,8 @@ export function PropertiesPanel({
   sections?: SectionHandlers;
 }) {
   const id = useId();
+  const elementRows = useElementRows(widget);
+  const picked = usePickedElement(widget);
 
   if (!widget) {
     return (
@@ -107,10 +115,17 @@ export function PropertiesPanel({
     );
   }
 
+  // An element picked inside the widget: its own settings (owner request 2026-12-20).
+  if (picked !== null) return <ElementProperties key={`${widget.id}-${picked}`} widget={widget} at={picked} />;
+
   const definition = getWidgetDefinition(widget.content.kind);
   const Editor = definition.Editor;
   // A proposed widget has no data yet: title, description and size only.
   const proposed = widget.proposed === true;
+  // A single element has no title or sections. The name of its data shows in the line under it.
+  const element = isElement(widget.content.kind);
+  const named = !element || elementCaption({ ...widget, citation: "", isSample: false }) !== "";
+  const lowest = minWidgetHeight(widget);
 
   return (
     <aside className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto p-4">
@@ -121,30 +136,22 @@ export function PropertiesPanel({
         </p>
       </div>
 
-      {sections ? <SectionList widget={widget} handlers={sections} /> : null}
+      {sections && !element ? <SectionList widget={widget} handlers={sections} elements={elementRows} /> : null}
 
-      <div className="grid gap-2">
-        <Label htmlFor={`${id}-title`}>{messages.properties.fieldTitle}</Label>
-        <Input
-          id={`${id}-title`}
-          value={widget.title}
-          onChange={(event) => onChange({ title: event.target.value })}
-        />
-      </div>
-
-      {definition.apiText ? null : (
+      {named ? (
         <div className="grid gap-2">
-          <Label htmlFor={`${id}-description`}>
-            {messages.properties.fieldDescription}
-          </Label>
-          <Textarea
-            id={`${id}-description`}
-            rows={3}
-            value={widget.description}
-            onChange={(event) => onChange({ description: event.target.value })}
+          <Label htmlFor={`${id}-title`}>{element ? messages.element.fieldTitle : messages.properties.fieldTitle}</Label>
+          <Input
+            id={`${id}-title`}
+            value={widget.title}
+            onChange={(event) => onChange({ title: event.target.value })}
           />
         </div>
-      )}
+      ) : null}
+
+      {proposed ? null : <StatisticsProperties key={widget.id} widget={widget} />}
+
+      <AddElement widget={widget} />
 
       {proposed ? (
         <p className="text-sm text-muted-foreground">
@@ -200,24 +207,24 @@ export function PropertiesPanel({
           min={MIN_WIDGET_WIDTH}
           max={MAX_WIDGET_WIDTH}
           describedBy={`${id}-dimensions-hint`}
-          onCommit={(value) => onChange(dimensionsPatch(value, widgetHeight(widget)))}
+          onCommit={(value) => onChange(dimensionsPatch(value, widgetHeight(widget), lowest))}
         />
-        <DimensionField
-          id={`${id}-height`}
-          label={messages.properties.fieldHeight}
-          value={widgetHeight(widget)}
-          min={MIN_WIDGET_HEIGHT}
-          max={MAX_WIDGET_HEIGHT}
-          describedBy={`${id}-dimensions-hint`}
-          onCommit={(value) => onChange(dimensionsPatch(widgetWidth(widget), value))}
-        />
+        {/* A text and a figure are as high as what is in them. */}
+        {fitsContent(widget) ? null : (
+          <DimensionField
+            id={`${id}-height`}
+            label={messages.properties.fieldHeight}
+            value={widgetHeight(widget)}
+            min={lowest}
+            max={MAX_WIDGET_HEIGHT}
+            describedBy={`${id}-dimensions-hint`}
+            onCommit={(value) => onChange(dimensionsPatch(widgetWidth(widget), value, lowest))}
+          />
+        )}
         <p id={`${id}-dimensions-hint`} className="col-span-2 -mt-1 text-xs text-muted-foreground">
-          {messages.properties.fieldDimensionsHint(
-            MIN_WIDGET_WIDTH,
-            MAX_WIDGET_WIDTH,
-            MIN_WIDGET_HEIGHT,
-            MAX_WIDGET_HEIGHT
-          )}
+          {fitsContent(widget)
+            ? messages.element.fieldWidthHint(MIN_WIDGET_WIDTH, MAX_WIDGET_WIDTH)
+            : messages.properties.fieldDimensionsHint(MIN_WIDGET_WIDTH, MAX_WIDGET_WIDTH, lowest, MAX_WIDGET_HEIGHT)}
         </p>
       </div>
 

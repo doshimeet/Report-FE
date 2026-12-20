@@ -1,6 +1,7 @@
 // Message catalogue (R-23): every UI string comes from here.
 // The i18n library is an open question (RULES.md), so this is a plain typed object for now.
 
+import type { StarterId } from "@/development-dataworkbench/domain/widget-structure";
 import type { FontFamily, TextAlign, TextColor } from "@/development-dataworkbench/domain/rich-text";
 import type { SectionId } from "@/development-dataworkbench/domain/widget-sections";
 import type { LayoutMode } from "@/development-dataworkbench/domain/layout";
@@ -56,8 +57,8 @@ export const messages = {
     // The hero's picture, top to bottom (owner's choice 2026-12-15: the glass tower).
     flow: {
       description:
-        "The Development Data Workbench gathers data, checks it and creates a product: a report, a slide deck, a dashboard, a chart, a template or a structure.",
-      jobs: ["Gathers", "Checks", "Creates"] as const,
+        "The Development Data Workbench collects data, validates it and generates a product: a report, slide deck, dashboard, chart, template or structure.",
+      jobs: ["Collect", "Verify", "Generate"] as const,
       products: { report: "Report", slides: "Slide deck", dashboard: "Dashboard", widget: "Chart", template: "Template", structure: "Structure" },
       sampleTitle: ["Access to", "electricity"] as const,
       sampleClaim: "of people worldwide have electricity",
@@ -93,7 +94,7 @@ export const messages = {
       note: "Invented values. In a real report each number links to its source.",
     },
     heroBody:
-      "It gathers the data, verifies every figure against its source, and produces the required output: reports, slide decks, dashboards or a single chart.",
+      "It collects the data, verifies every figure against its source and generates the required output: reports, slide decks, dashboards or an individual chart.",
     ctaNew: "New report",
     ctaStart: "Get started",
     ctaExplore: "Explore the widgets",
@@ -385,10 +386,9 @@ body: "In 2024, 91.9% of people worldwide had electricity. The brighter a countr
     layersHelp: "More about the outline",
     addPage: "Add New Page",
     addPageLabel: "Add a new blank page",
-    sectionWidgets: "Data widgets",
     dockLabel: "Canvas actions",
     addWidget: "Add widget",
-    addWidgetMenu: "Choose a widget to add",
+    addWidgetMenu: "Choose an element or a widget to add",
     // Add widget waits while a report is being made (owner request 2026-12-14).
     addWidgetLocked: "Widgets can be added once the report has finished generating.",
     focus: "Focus",
@@ -532,7 +532,7 @@ body: "In 2024, 91.9% of people worldwide had electricity. The brighter a countr
   // Clarify step of the new-report modal (demo step 3). FIXTURE questions, no backend.
   clarify: {
     heading: "Check the details",
-    intro: "A few quick questions so the report uses the right data. Names are matched to source codes as you answer.",
+    intro: "Several brief questions ensure that the report uses the appropriate data. Names are matched to source codes as each answer is given.",
     resolvedHeading: "Matched to source codes",
     unresolved: "No match found",
     answerLabel: (prompt: string) => `Answer: ${prompt}`,
@@ -569,6 +569,7 @@ body: "In 2024, 91.9% of people worldwide had electricity. The brighter a countr
     sidebarTitle: "Development Data Workbench",
     searchChats: "Search chats",
     searchPlaceholder: "Search chats",
+    elements: "Elements",
     widgets: "Widgets",
     templates: "Templates",
     layouts: "Layouts",
@@ -632,12 +633,21 @@ body: "In 2024, 91.9% of people worldwide had electricity. The brighter a countr
       indicators: "At least one indicator",
       sources: "A data source",
       template: "A page template, or Freeform",
+      widgets: "At least one widget, each with an element",
     },
     summaryGroups: [
       { title: "Request", steps: ["report", "reader", "scope", "sources"] },
-      { title: "Design", steps: ["template", "layout"] },
+      { title: "Design", steps: ["template", "widgets", "layout"] },
     ] as readonly { title: string; steps: readonly string[] }[],
-    stepNames: ["Report", "Audience", "Scope", "Sources", "Template", "Layout"] as const,
+    stepNames: {
+      report: "Report",
+      reader: "Audience",
+      scope: "Scope",
+      sources: "Sources",
+      template: "Template",
+      widgets: "Widgets",
+      layout: "Layout",
+    },
     steps: {
       report: {
         title: "Describe the report",
@@ -659,6 +669,10 @@ body: "In 2024, 91.9% of people worldwide had electricity. The brighter a countr
         title: "Select the page templates",
         intro: "Three templates are recommended on the basis of your answers and are already selected. Pages follow the order of selection.",
       },
+      widgets: {
+        title: "Build the widgets",
+        intro: "Each card is one widget: its elements share one title, one indicator and one source. Continue with the suggested widgets, or edit, remove and add your own.",
+      },
       layout: {
         title: "Select the page layout",
         intro: "Choose the size of the widgets, then how many fit on a page. Each page is filled before the next one starts.",
@@ -667,6 +681,9 @@ body: "In 2024, 91.9% of people worldwide had electricity. The brighter a countr
     freeformTitle: "Freeform",
     freeformMeta: "No page templates. The widgets are placed freely on the canvas.",
     freeformGroup: "Or start without templates",
+    freeformLayoutGroup: "Or use no pages",
+    freeformLayoutMeta: "The widgets are placed freely on the canvas, without pages.",
+    savedWidget: "Saved widget",
     freeformChosen: "Freeform is chosen, so the report has no page templates and opens on a freeform canvas.",
     templatesSuggested: "Recommended for your report",
     templatesOther: "Other templates",
@@ -686,8 +703,8 @@ body: "In 2024, 91.9% of people worldwide had electricity. The brighter a countr
     arrangement: (rows: number, across: number) => (across === 1 ? `${rows} rows, one in each` : `${rows} rows of ${across}`),
     summary: (pages: string, widgets: string, cost: string) =>
       `Your report will contain ${pages} and ${widgets}. Estimated cost: ${cost} (sample rates).`,
-    // With the API on, the API picks each page's widgets, so only the pages are known here.
-    summaryLive: (pages: string) => `The report will contain ${pages}, one for each selected template.`,
+    summaryLive: (pages: string, widgets: string) => `The report will contain ${widgets} on ${pages}.`,
+    summaryFreeform: (widgets: string) => `The report will contain ${widgets} on a freeform canvas.`,
     // SAMPLE text of a report made from a full request (R-37): it restates the request, no figures.
     text: {
       introduction: (c: ReportTextContext, first: boolean) => ({
@@ -1480,16 +1497,19 @@ body: "In 2024, 91.9% of people worldwide had electricity. The brighter a countr
   // change, and an applied edit changes the widgets and pages.
   uiTree: {
     open: "Dev mode",
-    openLabel: "Dev mode: view and edit the report as JSON",
+    openLabel: "View and edit the selection as JSON",
+    switchLabel: "View of the selection",
     title: "Dev mode",
-    description:
-      "The report as JSON. Changes on the canvas show here at once. Edit the JSON and apply it to change the widgets and pages.",
-    counts: (pages: number, sections: number, widgets: number) =>
-      `${pages} ${pages === 1 ? "page" : "pages"} · ${sections} ${sections === 1 ? "section" : "sections"} · ${widgets} ${widgets === 1 ? "widget" : "widgets"}`,
+    pageDescription:
+      "This page as JSON. Changes on the canvas show here at once. Edit the JSON and apply it to change the page and its widgets.",
+    widgetDescription:
+      "This widget as JSON. Changes on the canvas show here at once. Edit the JSON and apply it to change the widget.",
+    counts: (sections: number, widgets: number) =>
+      `${sections} ${sections === 1 ? "section" : "sections"} · ${widgets} ${widgets === 1 ? "widget" : "widgets"}`,
     apply: "Apply changes",
     discard: "Discard changes",
     applied: "Changes applied to the report.",
-    unchanged: "Nothing to change: the JSON matches the report.",
+    unchanged: "Nothing to change: the JSON matches the canvas.",
     discarded: "Changes discarded.",
     unsaved: "Not applied yet. Press Apply changes, or Ctrl+Enter (⌘ Return on a Mac).",
     changedMeanwhile: "The report has changed since you started editing. Apply changes only what you edited and keeps the rest.",
@@ -1505,22 +1525,22 @@ body: "In 2024, 91.9% of people worldwide had electricity. The brighter a countr
       expected: (path: string, accepted?: string) => `${path} has a value it cannot take. Accepted: ${accepted ?? ""}`,
       number: (path: string) => `${path}: figures come from the data source and cannot be typed.`,
       position: (path: string) => `${path} follows the order of the widgets on the page. Move the widget in the JSON instead.`,
-      unknownWidget: (path: string) => `${path} is not in the report. Add a widget from the Widgets menu, then edit it here.`,
-      duplicateWidget: (path: string) => `${path} is in the JSON twice.`,
+      unknownWidget: (path: string) => `${path} is not in this JSON's part of the report. Add it from Elements or Widgets, then edit it here.`,
+      duplicateWidget: (path: string) => `${path} is in the report twice.`,
     },
     copy: "Copy",
     copied: "JSON copied to the clipboard.",
     copyFailed: "The JSON could not be copied. Select the text and copy it manually.",
     download: "Download .json",
     downloaded: (name: string) => `Downloaded ${name}.`,
-    close: "Turn off Dev mode",
-    codeLabel: "Report JSON",
+    pageCodeLabel: "Page JSON",
+    widgetCodeLabel: "Widget JSON",
     viewLabel: "JSON view",
     views: { tree: "Tree", edit: "Edit" },
     expandAll: "Expand all",
     collapseAll: "Collapse all",
     treeInvalid: "The JSON is not valid, so the tree cannot be shown. Open Edit to correct it.",
-    empty: "The report contains no widgets. The JSON is populated as widgets are added.",
+    empty: "This page contains no widgets. The JSON is populated as widgets are added.",
     routeTitle: "Workspace",
     page: (n: number) => `Page ${n}`,
     canvas: "Canvas",
@@ -1601,7 +1621,7 @@ body: "In 2024, 91.9% of people worldwide had electricity. The brighter a countr
   palette: {
     backHome: "Back to home",
     title: "Widgets",
-    hint: "Drag a widget onto the canvas, or choose Add to place it.",
+    hint: "Drag one onto the canvas, or select it to add it.",
     add: "Add",
     addLabel: (name: string) => `Add ${name}`,
   },
@@ -1610,6 +1630,69 @@ body: "In 2024, 91.9% of people worldwide had electricity. The brighter a countr
     full: "The widget is full. Shorten the text or enlarge the widget.",
     overflow: "The text exceeds the available space",
     overflowLong: "Part of the text extends beyond the widget and is excluded from downloads. Shorten the text or enlarge the widget.",
+  },
+  // Building a widget from elements (owner request 2026-12-20).
+  widgetBuilder: {
+    title: "Title",
+    titlePlaceholder: "Optional. The indicator and the years if left empty.",
+    untitled: "New widget",
+    indicator: "Indicator",
+    elements: "Elements, from top to bottom",
+    addElement: "Add an element",
+    full: (max: number) => `A widget holds up to ${max} elements. Remove one to add another.`,
+    holds: (n: number) => (n === 1 ? "The widget has 1 element." : `The widget has ${n} elements.`),
+    preview: "Preview",
+    up: (name: string, at: number) => `Move ${name}, number ${at}, up`,
+    down: (name: string, at: number) => `Move ${name}, number ${at}, down`,
+    remove: (name: string, at: number) => `Remove ${name}, number ${at}`,
+    edit: (name: string, at: number) => `Edit ${name}, number ${at}`,
+    done: "Done",
+    numbered: (at: number) => `Widget ${at}`,
+    earlier: "Move earlier",
+    later: "Move later",
+    moved: (at: number) => `The widget is now number ${at}.`,
+    emptyNotKept: "The widget had no elements, so it was not kept.",
+    useSuggested: "Use the suggested widgets",
+    suggestedBack: "The suggested widgets are back.",
+    choosing: "Selecting the widgets",
+    // What the source holds for the request, above the widgets suggested from it.
+    data: {
+      checking: "Checking how much data is available for your request…",
+      wait: "The available data is still being checked. The widgets will appear in a moment.",
+      found: "Data available for your request. The widgets below are suggested from it.",
+      nothing: "Data360 has no values for these indicators, economies and years. Change the scope, or add a widget below.",
+      size: (indicator: string, values: number, economies: number, from: number | null, to: number | null) =>
+        `${indicator}: ${values.toLocaleString("en-US")} ${values === 1 ? "value" : "values"} for ${economies} ${economies === 1 ? "economy" : "economies"}, ${from === to ? from : `${from} to ${to}`}`,
+      none: (indicator: string) => `${indicator}: no data available, so no widget is suggested`,
+      off: "Select economies and a period in the Scope step to have the available data checked. Until then, the widgets are suggested from your answers.",
+      failed: (reason: string) => `The available data could not be checked. ${reason} The widgets below are suggested from your answers only.`,
+      slow: "The data source did not answer in time.",
+      again: "Check again",
+      skip: "Do not wait",
+      skipped: "The available data was not checked. The widgets below are suggested from your answers only.",
+    },
+    problems: {
+      empty: "Add at least one element.",
+      onlyImages: "Add an element that shows data or text. An image on its own is a widget with one element.",
+    },
+    inReport: (n: number) => (n === 1 ? "1 widget in the report" : `${n} widgets in the report`),
+    addWidget: "Add a widget",
+    fullReport: (max: number) => `A report starts with up to ${max} widgets. More can be added on the canvas.`,
+    added: (at: number) => `Widget ${at} was added to the report.`,
+    noneError: "Add at least one widget.",
+    brokenError: "Complete or remove the widgets marked below.",
+    starters: { headline: "Headline", comparison: "Comparison", place: "Place", blank: "Blank" } satisfies Record<StarterId, string>,
+    blankText: "Choose every element yourself",
+    saveForReuse: "Save for reuse",
+    savedNote: (name: string) => `${name} was saved in this browser. It is under Widgets on the canvas.`,
+    // The Widgets panel of the canvas.
+    create: "New widget",
+    createHint: "Combine elements into one widget. They share one title, one indicator and one source.",
+    save: "Save widget",
+    savedNone: "No saved widgets yet. A widget combines one or more elements.",
+    savedHint: "Select one to add it to the report. Saved widgets are kept in this browser.",
+    deleteSaved: (name: string) => `Delete the saved widget ${name}`,
+    needsApi: "Widgets of several elements need the connection to the API. Single elements can be added from Elements.",
   },
   // The image widget (owner request 2026-12-13).
   image: {
@@ -1650,6 +1733,7 @@ body: "In 2024, 91.9% of people worldwide had electricity. The brighter a countr
     table: { label: "Table", defaultTitle: "Table" },
     "live-map": { label: "Map", defaultTitle: "Map" },
     "live-image": { label: "Picture", defaultTitle: "Picture" },
+    "live-combined": { label: "Widget", defaultTitle: "Widget" },
   } satisfies Record<WidgetKind, { label: string; defaultTitle: string }>,
   // Texts of the connection to the API (see development-dataworkbench/live).
   live: {
@@ -1666,6 +1750,7 @@ body: "In 2024, 91.9% of people worldwide had electricity. The brighter a countr
       fetching: (done: number, total: number) =>
         total === 0 ? "Fetching the data…" : `Fetching the data: ${done} of ${total} widgets ready`,
       preview: "The pages you chose, as they will be laid out",
+      widgets: "The widgets you built",
       freeform: "A freeform canvas: the widgets are placed as they come",
     },
     figureView: "Key figures shown",
@@ -1688,6 +1773,8 @@ body: "In 2024, 91.9% of people worldwide had electricity. The brighter a countr
     nothingToBuild: "Every widget is built. A widget that fails shows its own Retry.",
     addAfterGenerate: "A widget can be added after Generate, until the report is finalised.",
     textOnly: "This report names no indicator, so only a text can be added.",
+    pageTitle: (n: number) => `Page ${n}`,
+    elementNotReady: "Wait until the widget has its data, then add the element.",
     proposedHint: "No data are available yet; the content and its source appear after generation. The title and size can be changed now.",
     failedFinal: "The source cannot provide data for this widget. A further attempt will not resolve the issue.",
     hideFailed: "A widget that failed to build cannot be hidden. Delete it instead.",
@@ -1769,7 +1856,6 @@ body: "In 2024, 91.9% of people worldwide had electricity. The brighter a countr
   sections: {
     names: {
       title: "Title",
-      description: "Description",
       content: "Content",
       source: "Source",
     } satisfies Record<SectionId, string>,
@@ -1803,6 +1889,34 @@ body: "In 2024, 91.9% of people worldwide had electricity. The brighter a countr
     colors: { ink: "Body text", muted: "Muted", primary: "Blue", navy: "Navy" } satisfies Record<TextColor, string>,
     moveEarlier: (title: string) => `Move ${title} earlier in the report`,
     moveLater: (title: string) => `Move ${title} later in the report`,
+  },
+  // A single element on the page: it has no title or card, only its menu (owner request 2026-12-20).
+  element: {
+    menu: (title: string) => `Options: ${title}`,
+    editText: "Edit text",
+    earlier: "Move earlier",
+    later: "Move later",
+    changeVisual: "Change visual",
+    add: "Add an element",
+    emptyText: "No text yet. Select Edit to write it.",
+    rowName: (name: string, at: number) => `element ${at}, ${name}`,
+    pick: (name: string) => `Edit ${name}`,
+    propertiesOf: (name: string) => `Properties of ${name}`,
+    backToWidget: "Whole widget",
+    placeIn: (at: number, count: number, title: string) => `Element ${at} of ${count} in ${title}`,
+    changeVisualHint: "Another chart style keeps the data. Another kind of element is made again from the widget's data.",
+    place: "Place in the widget",
+    up: "Move up",
+    down: "Move down",
+    removeThis: "Remove from the widget",
+    lastOne: "A widget keeps at least one element. To take this one out, remove the widget.",
+    addChoose: "Choose an element",
+    addHint: "It goes under the other elements. To place it above one, drag it from Elements in the sidebar onto the top half of that element.",
+    full: (max: number) => `A widget holds up to ${max} elements. Remove one to add another.`,
+    dropHere: (kind: string) => `Drop to add ${kind} to this widget`,
+    fieldTitle: "Name, shown in the line under it",
+    fieldWidthHint: (min: number, max: number) =>
+      `Width ${min} to ${max}. You can also drag either side. The height follows the content.`,
   },
   widget: {
     untitled: "Untitled widget",

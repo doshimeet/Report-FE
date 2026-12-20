@@ -7,12 +7,15 @@ import { EMPTY_REQUEST, type RequestFields } from "@/development-dataworkbench/d
 import { SAMPLE_REQUEST } from "@/development-dataworkbench/demo/request";
 import { DEFAULT_ARRANGEMENT, type PageArrangementId } from "@/development-dataworkbench/domain/page-layout";
 import type { PageTemplateId } from "@/development-dataworkbench/domain/page-template";
+import type { WidgetStructure } from "@/development-dataworkbench/domain/widget-structure";
 import { LIVE } from "@/development-dataworkbench/live/mode";
 
 /** What a request puts in the report: the widgets of each template, in order, at the size and the
  *  number per page of the arrangement. */
 export interface PagePlan {
   templates: PageTemplateId[];
+  /** With the API on: the widgets the person built, in place of templates (owner request 2026-12-20). */
+  widgets?: WidgetStructure[];
   layout: PageArrangementId;
   /** No page templates: the widgets go on a freeform canvas (owner request 2026-12-14). */
   freeform?: boolean;
@@ -47,6 +50,9 @@ interface RequestState {
   /** The guided flow's last two answers (owner request 2026-12-12). `templates` is null until the
    *  person changes the suggested pages, so the suggestions follow the other answers. */
   templates: PageTemplateId[] | null;
+  /** With the API on, the widgets in place of the templates. Null until the person changes the suggested ones. */
+  structures: WidgetStructure[] | null;
+  setStructures: (structures: WidgetStructure[] | null) => void;
   layout: PageArrangementId;
   setTemplates: (templates: PageTemplateId[] | null) => void;
   setLayout: (layout: PageArrangementId) => void;
@@ -80,6 +86,7 @@ export const useRequestStore = create<RequestState>()((set, get) => ({
       created: false,
       reportId: newReportId(),
       templates: null,
+      structures: null,
       layout: DEFAULT_ARRANGEMENT,
       freeform: false,
       fromGuided: false,
@@ -91,6 +98,8 @@ export const useRequestStore = create<RequestState>()((set, get) => ({
   answers: DEFAULT_REQUEST,
   setAnswer: (key, value) => set((state) => ({ answers: { ...state.answers, [key]: value } })),
   templates: null,
+  structures: null,
+  setStructures: (structures) => set({ structures }),
   layout: DEFAULT_ARRANGEMENT,
   setTemplates: (templates) => set({ templates }),
   setLayout: (layout) => set({ layout }),

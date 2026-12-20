@@ -6,6 +6,8 @@ import type { EvidenceRecord } from "@/development-dataworkbench/domain/evidence
 import type { WidgetKind, WidgetModel, WidgetPatch } from "@/development-dataworkbench/domain/widget";
 import { resolvedSectionStyle } from "@/development-dataworkbench/domain/widget-sections";
 import { messages } from "@/development-dataworkbench/platform/messages";
+import { InlineText } from "@/development-dataworkbench/features/widget-shell/InlineText";
+import { sectionTextClass, sectionTextStyle } from "@/development-dataworkbench/features/widget-shell/section-style";
 import { BarWidgetBody } from "@/development-dataworkbench/features/widgets/bar-widget";
 import { LineWidgetBody } from "@/development-dataworkbench/features/widgets/line-widget";
 import { MapWidgetBody } from "@/development-dataworkbench/features/widgets/map-widget";
@@ -20,6 +22,8 @@ import {
   uploadImage,
   type ApiWidget,
   type ChartContent,
+  type CombinedContent,
+  type ElementContent,
   type ImageContent,
   type KpiContent,
   type MapContent,
@@ -34,6 +38,9 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 
 import { LIVE, change, evidenceOf, marksOf, openClaim, savedMarks, useLive } from "./backend";
+import { ElementDrop } from "./ElementDrop";
+import { useElementFocus } from "./element-focus";
+import { rowsOf } from "@/development-dataworkbench/domain/element-rows";
 import { designedWidget, figureViewOf, useFigureViews, type FigureView } from "./designs";
 import { inNames, isMark, piecesOf, textOf, typedNumbers } from "./text";
 
@@ -95,7 +102,7 @@ function Pieces({ pieces, widgetId, named }: { pieces: Piece[]; widgetId: string
 }
 
 // The chart styles the API offers for a chart, while the report takes edits. The choice is saved there.
-function ChartStyles({ api, content }: { api: ApiWidget; content: ChartContent }) {
+export function ChartStyles({ content, onSave }: { content: ChartContent; onSave: (next: ElementContent) => void }) {
   const editable = useLive((state) => state.report?.status === "draft");
   if (!editable || content.allowed_chart_types.length < 2) return null;
   return (
@@ -105,7 +112,7 @@ function ChartStyles({ api, content }: { api: ApiWidget; content: ChartContent }
           key={type}
           type="button"
           aria-pressed={type === content.chart_type}
-          onClick={() => change(api.id, { content: { ...content, chart_type: type } })}
+          onClick={() => onSave({ ...content, chart_type: type })}
           className={cn(
             "nodrag rounded-sm border border-border px-2 py-0.5 text-xs font-semibold",
             type === content.chart_type ? "bg-primary text-primary-foreground" : "bg-card hover:bg-accent",
@@ -119,10 +126,13 @@ function ChartStyles({ api, content }: { api: ApiWidget; content: ChartContent }
   );
 }
 
-// Key figures of several economies: the first alone, or one each. Kept in this browser (see designs.ts).
-function FigureViews({ api, view }: { api: ApiWidget; view: FigureView }) {
+// Key figures of several economies: the first alone, or one each. A widget built from elements keeps the
+// choice in the API, any other in this browser (see designs.ts).
+export function FigureViews({ api, view, onSave }: { api: ApiWidget; view: FigureView; onSave: (next: ElementContent) => void }) {
   const setView = useFigureViews((state) => state.setView);
-  if ((api.content as KpiContent).items.length < 2) return null;
+  const editable = useLive((state) => state.report?.status === "draft");
+  const content = api.content as KpiContent;
+  if (content.items.length < 2 || (content.figures && !editable)) return null;
   return (
     <div role="group" aria-label={m.figureView} data-print-hide className="flex flex-wrap justify-end gap-1 self-end">
       {(["one", "all"] as const).map((option) => (
@@ -130,7 +140,7 @@ function FigureViews({ api, view }: { api: ApiWidget; view: FigureView }) {
           key={option}
           type="button"
           aria-pressed={option === view}
-          onClick={() => setView(api.id, option)}
+          onClick={() => (content.figures ? onSave({ ...content, figures: option }) : setView(api.id, option))}
           className={cn(
             "nodrag rounded-sm border border-border px-2 py-0.5 text-xs font-semibold",
             option === view ? "bg-primary text-primary-foreground" : "bg-card hover:bg-accent",
@@ -184,7 +194,7 @@ function LiveMap({ widget, content }: { widget: WidgetModel; content: MapContent
 
 // A picture the author chose. It is fetched with the same sign-in as every call, so it is drawn from a
 // local copy. With none yet, a draft offers to upload one.
-function LiveImage({ api, content }: { api: ApiWidget; content: ImageContent }) {
+function LiveImage({ content, onSave }: { content: ImageContent; onSave: (next: ElementContent) => void }) {
   const editable = useLive((state) => state.report?.status === "draft");
   const [url, setUrl] = useState<string | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
@@ -217,7 +227,7 @@ function LiveImage({ api, content }: { api: ApiWidget; content: ImageContent }) 
     uploadImage(file).then(
       (image) => {
         setUploading(false);
-        change(api.id, { content: { ...content, image_id: image.id } });
+        onSave({ ...content, image_id: image.id });
       },
       (error: unknown) => {
         setUploading(false);
@@ -276,11 +286,166 @@ function LiveImage({ api, content }: { api: ApiWidget; content: ImageContent }) 
   );
 }
 
-// The content of a widget the API made, once it has data. Until then the frame shows its plan and its state.
-export function LiveWidgetBody({ widget }: { widget: WidgetModel }) {
-  const claims = useLive((state) => state.report?.claims);
+const wordsOf = (content: TextContent) => content.blocks.map((block) => textOf(block.children)).join("\n\n");
+
+/** Typed words as the API stores them: a blank line starts a paragraph, and a number keeps its claim. */
+const blocksOf = (words: string, widgetId: string, before: TextContent): TextContent => ({
+  blocks: words.split("\n\n").map((part, index) => ({
+    type: before.blocks[index]?.type ?? "paragraph",
+    children: piecesOf(part, savedMarks(widgetId, index, part)),
+  })),
+});
+
+/** The words of a text, in the formatting chosen for it. They are typed in place while it is edited. */
+function LiveText({
+  widget,
+  content,
+  named,
+  editing,
+  bare,
+  onSave,
+  onDone,
+}: {
+  widget: WidgetModel;
+  content: TextContent;
+  named: ReadonlySet<string>;
+  editing: boolean;
+  bare: boolean;
+  onSave: (next: ElementContent) => void;
+  onDone?: () => void;
+}) {
+  const look = resolvedSectionStyle(widget.sections, "content");
+  const style = sectionTextStyle("content", look);
+  if (editing) {
+    return (
+      <InlineText
+        value={wordsOf(content)}
+        editing
+        multiline
+        plain={bare}
+        label={messages.sections.bodyLabel}
+        placeholder={messages.sections.bodyLabel}
+        onCommit={(words) => onSave(blocksOf(words, widget.id, content))}
+        onDone={onDone}
+        className={cn("break-words", sectionTextClass(look))}
+        style={style}
+      />
+    );
+  }
+  // A text just added has no words yet: its place shows, so it can be found and written in.
+  if (content.blocks.length === 0)
+    return (
+      <p className="grid min-h-16 flex-1 place-items-center rounded-md border border-dashed border-line px-3 py-2 text-center text-sm text-ink-muted">
+        {messages.element.emptyText}
+      </p>
+    );
+  return content.blocks.map((block, index) => {
+    // A heading is one step larger than the body (owner request 2026-12-14).
+    const heading = block.type === "heading";
+    return (
+      <p
+        key={index}
+        className={cn("break-words whitespace-pre-line", sectionTextClass(look))}
+        style={heading ? { ...style, fontSize: `${look.size + 2}px`, fontWeight: look.bold ? 700 : 600 } : style}
+      >
+        <Pieces pieces={block.children} widgetId={widget.id} named={named} />
+      </p>
+    );
+  });
+}
+
+/**
+ * One element: the whole of a plain widget, or a part of a combined one. `api` is the widget with this
+ * element's type and content, and `onSave` puts the element's new content in its place.
+ */
+function LiveElement({
+  widget,
+  api,
+  named,
+  part = false,
+  editing = false,
+  bare = false,
+  onSave,
+  onDone,
+}: {
+  widget: WidgetModel;
+  api: ApiWidget;
+  named: ReadonlySet<string>;
+  /** Part of a combined widget: it takes the height it needs, and has no statistics of its own. */
+  part?: boolean;
+  /** Its text is typed in place. */
+  editing?: boolean;
+  /** Alone on the page: its controls are in its menu (ElementTools). */
+  bare?: boolean;
+  onSave: (next: ElementContent) => void;
+  onDone?: () => void;
+}) {
   const views = useFigureViews((state) => state.views);
   const statistics = useCalculation(widget.id).view;
+  const figures = figureViewOf(api, views);
+  const designed = designedWidget(widget, api, figures);
+  const Designed = designed ? DESIGNED[designed.content.kind] : undefined;
+  return (
+    <>
+      {api.type === "narrative" ? (
+        <LiveText
+          widget={widget}
+          content={api.content as TextContent}
+          named={named}
+          editing={editing}
+          bare={bare}
+          onSave={onSave}
+          onDone={onDone}
+        />
+      ) : null}
+      {!bare && (api.type === "chart" || api.type === "table") ? (
+        <div className="flex flex-wrap items-start justify-between gap-1">
+          {part ? null : <StatisticsControls widget={widget} />}
+          {api.type === "chart" && (part || statistics === "values") ? (
+            <ChartStyles content={api.content as ChartContent} onSave={onSave} />
+          ) : null}
+        </div>
+      ) : null}
+      {api.type === "kpi" && !bare ? <FigureViews api={api} view={figures} onSave={onSave} /> : null}
+      {Designed && designed ? (
+        // Each part keeps the room it needs, so nothing is drawn over the part below: a chart at least
+        // its chart's height. A widget too small scrolls (the frame's content area) instead.
+        <div className={cn("min-w-0", api.type === "chart" ? "min-h-48 flex-1" : api.type === "kpi" && !part && "flex-1")}>
+          {part ? (
+            <Designed widget={designed} />
+          ) : (
+            <StatisticsBody widget={widget}>
+              <Designed widget={designed} />
+            </StatisticsBody>
+          )}
+        </div>
+      ) : null}
+      {api.type === "map" ? <LiveMap widget={widget} content={api.content as MapContent} /> : null}
+      {api.type === "image" ? <LiveImage content={api.content as ImageContent} onSave={onSave} /> : null}
+    </>
+  );
+}
+
+/** The combined content with one element's content changed. */
+export const withElement = (content: CombinedContent, at: number, next: ElementContent): CombinedContent => ({
+  elements: content.elements.map((element, index) => (index === at ? { ...element, content: next } : element)),
+});
+
+// The content of a widget the API made, once it has data. Until then the frame shows its plan and its state.
+export function LiveWidgetBody({
+  widget,
+  editing = false,
+  bare = false,
+  onDone,
+}: {
+  widget: WidgetModel;
+  editing?: boolean;
+  bare?: boolean;
+  onDone?: () => void;
+}) {
+  const claims = useLive((state) => state.report?.claims);
+  const focus = useElementFocus((state) => state.focus);
+  const pick = useElementFocus((state) => state.pick);
   // A number in the name of an indicator is part of the name, as the API counts it.
   const named = useMemo(() => inNames(Object.values(claims ?? {}).map((claim) => claim.indicator)), [claims]);
   if (!("api" in widget.content)) return null;
@@ -288,46 +453,63 @@ export function LiveWidgetBody({ widget }: { widget: WidgetModel }) {
   // No data yet: the frame shows the proposed state or the progress instead.
   if (!api.content) return null;
   const count = api.verified;
-  const figures = figureViewOf(api, views);
-  const designed = designedWidget(widget, api, figures);
-  const Designed = designed ? DESIGNED[designed.content.kind] : undefined;
+  const combined = api.type === "combined" ? (api.content as CombinedContent) : null;
+  const grows = (type: string) => ["chart", "map"].includes(type);
   return (
-    // A container, so what is inside sizes to the widget, not the screen (owner request 2026-12-14).
-    // In a small widget the parts keep their least heights, one under the other, and the widget scrolls.
-    <div className={cn("@container flex flex-col gap-3", ["chart", "map", "image", "kpi"].includes(api.type) && "h-full")}>
-      {api.type === "narrative"
-        ? (api.content as TextContent).blocks.map((block, index) => (
-            // The body takes the content section's size from the format bar (14px unless changed), and a
-            // heading is one step larger, so a text widget matches the others (owner request 2026-12-14).
-            <p
-              key={index}
-              className={cn("break-words", block.type === "heading" && "font-semibold")}
-              style={{ fontSize: `${resolvedSectionStyle(widget.sections, "content").size + (block.type === "heading" ? 2 : 0)}px` }}
-            >
-              <Pieces pieces={block.children} widgetId={api.id} named={named} />
-            </p>
-          ))
-        : null}
-      {api.type === "chart" || api.type === "table" ? (
-        <div className="flex flex-wrap items-start justify-between gap-1">
-          <StatisticsControls widget={widget} />
-          {api.type === "chart" && statistics === "values" ? <ChartStyles api={api} content={api.content as ChartContent} /> : null}
+    <ElementDrop api={api} items={combined ? combined.elements : [{}]}>
+    {/* A container, so what is inside sizes to the widget, not the screen (owner request 2026-12-14).
+        In a small widget the parts keep their least heights, one under the other, and the widget scrolls. */}
+    <div className={cn("@container flex flex-col gap-3", ["chart", "map", "image", "kpi", "combined"].includes(api.type) && "h-full")}>
+      {combined ? (
+        // Elements beside each other share a row (owner request 2026-12-20). A narrow widget puts them one under the other.
+        rowsOf(combined.elements).map((row) => (
+          <div
+            key={row[0].at}
+            className={cn("flex min-w-0 flex-col gap-3 @[16rem]:flex-row", row.some(({ item }) => grows(item.type)) && "flex-1")}
+          >
+            {row.map(({ item: element, at: index }) => (
+              <div
+                key={index}
+                data-at={index}
+                data-element={element.type}
+                // A click picks the element, so Properties shows its own settings. The keyboard way is its
+                // row in Properties (R-21). Picked, it has an outline and data-picked, not only a colour (R-20).
+                data-picked={focus?.widgetId === widget.id && focus.at === index ? "" : undefined}
+                onClick={() => pick(widget.id, index)}
+                className={cn(
+                  "flex min-w-0 flex-1 basis-0 flex-col gap-3 rounded-md",
+                  grows(element.type) && "min-h-48",
+                  focus?.widgetId === widget.id && focus.at === index && "outline-2 outline-offset-4 outline-chosen outline-dashed"
+                )}
+              >
+                <LiveElement
+                  widget={widget}
+                  api={{ ...api, type: element.type, content: element.content }}
+                  named={named}
+                  part
+                  editing={editing}
+                  onDone={onDone}
+                  onSave={(next) => change(api.id, { content: withElement(combined, index, next) })}
+                />
+              </div>
+            ))}
+          </div>
+        ))
+      ) : (
+        <div data-at={0} className="flex h-full min-h-0 min-w-0 flex-col gap-3">
+          <LiveElement
+            widget={widget}
+            api={api}
+            named={named}
+            editing={editing}
+            bare={bare}
+            onDone={onDone}
+            onSave={(next) => change(api.id, { content: next })}
+          />
         </div>
-      ) : null}
-      {api.type === "kpi" ? <FigureViews api={api} view={figures} /> : null}
-      {Designed && designed ? (
-        // Each part keeps the room it needs, so nothing is drawn over the part below: a chart at least
-        // its chart's height. A widget too small scrolls (the frame's content area) instead.
-        <div className={cn("min-w-0", api.type === "chart" ? "min-h-48 flex-1" : api.type === "kpi" && "flex-1")}>
-          <StatisticsBody widget={widget}>
-            <Designed widget={designed} />
-          </StatisticsBody>
-        </div>
-      ) : null}
-      {api.type === "map" ? <LiveMap widget={widget} content={api.content as MapContent} /> : null}
-      {api.type === "image" ? <LiveImage api={api} content={api.content as ImageContent} /> : null}
+      )}
       {api.insight && api.insight.children.length > 0 ? (
-        <p className="rounded-lg bg-tint px-3 py-2 text-sm break-words">
+        <p className={cn("text-sm break-words", !bare && "rounded-lg bg-tint px-3 py-2")}>
           <Pieces pieces={api.insight.children} widgetId={api.id} named={named} />
         </p>
       ) : null}
@@ -335,10 +517,73 @@ export function LiveWidgetBody({ widget }: { widget: WidgetModel }) {
         <p className="text-sm font-semibold text-error">{m.verifiedCount(count.n, count.m)}</p>
       ) : null}
     </div>
+    </ElementDrop>
   );
 }
 
-// What the author may change besides the title: the text of a text widget, the insight of the others.
+/** What a single element offers in its menu: the styles of a chart, or how many figures show. */
+export function ElementTools({ widget }: { widget: WidgetModel }) {
+  const views = useFigureViews((state) => state.views);
+  if (!("api" in widget.content)) return null;
+  const { api } = widget.content;
+  const save = (next: ElementContent) => change(api.id, { content: next });
+  if (api.type === "chart" && api.content) return <ChartStyles content={api.content as ChartContent} onSave={save} />;
+  if (api.type === "kpi" && api.content) return <FigureViews api={api} view={figureViewOf(api, views)} onSave={save} />;
+  return null;
+}
+
+/** The words of a text, or of a text in a combined widget. */
+export function TextEditor({ widgetId, content, onSave }: { widgetId: string; content: TextContent; onSave: (next: TextContent) => void }) {
+  const id = useId();
+  return (
+    <div className="grid gap-1.5">
+      <Label htmlFor={id}>{m.text}</Label>
+      <Textarea
+        id={id}
+        rows={7}
+        value={wordsOf(content)}
+        onChange={(event) => onSave(blocksOf(event.target.value, widgetId, content))}
+      />
+      <p className="text-xs text-muted-foreground">{m.numbersHint}</p>
+    </div>
+  );
+}
+
+export function AltEditor({ content, onSave }: { content: ImageContent; onSave: (next: ImageContent) => void }) {
+  const id = useId();
+  return (
+    <div className="grid gap-1.5">
+      <Label htmlFor={id}>{m.imageAlt}</Label>
+      <Textarea
+        id={id}
+        rows={3}
+        maxLength={500}
+        value={content.alt}
+        onChange={(event) => onSave({ ...content, alt: event.target.value })}
+      />
+      <p className="text-xs text-muted-foreground">{m.imageAltHint}</p>
+    </div>
+  );
+}
+
+function InsightEditor({ api, onSave }: { api: ApiWidget; onSave: (next: ApiWidget["insight"]) => void }) {
+  const id = useId();
+  return (
+    <div className="grid gap-1.5">
+      <Label htmlFor={id}>{m.insight}</Label>
+      <Textarea
+        id={id}
+        rows={3}
+        value={textOf(api.insight?.children ?? [])}
+        onChange={(event) => onSave({ children: piecesOf(event.target.value, savedMarks(api.id, "insight")) })}
+      />
+      <p className="text-xs text-muted-foreground">{m.numbersHint}</p>
+    </div>
+  );
+}
+
+// What the author may change besides the title: the text of a text widget, the insight of the others. A
+// combined widget offers the texts and the pictures in it, and an insight when it has no text of its own.
 export function LiveWidgetEditor({
   widget,
   onChange,
@@ -346,58 +591,27 @@ export function LiveWidgetEditor({
   widget: WidgetModel;
   onChange: (patch: WidgetPatch) => void;
 }) {
-  const id = useId();
   if (!("api" in widget.content)) return null;
   const { kind, api } = widget.content;
   if (!api.content) return null;
   const set = (next: Partial<ApiWidget>) => onChange({ content: { kind, api: { ...api, ...next } } });
-  const text = api.type === "narrative" ? (api.content as TextContent) : null;
-  if (api.type === "image") {
-    const picture = api.content as ImageContent;
-    return (
-      <div className="grid gap-1.5">
-        <Label htmlFor={id}>{m.imageAlt}</Label>
-        <Textarea
-          id={id}
-          rows={3}
-          maxLength={500}
-          value={picture.alt}
-          onChange={(event) => set({ content: { ...picture, alt: event.target.value } })}
-        />
-        <p className="text-xs text-muted-foreground">{m.imageAltHint}</p>
-      </div>
-    );
+  if (api.type === "narrative") {
+    return <TextEditor widgetId={api.id} content={api.content as TextContent} onSave={(content) => set({ content })} />;
   }
+  if (api.type === "image") return <AltEditor content={api.content as ImageContent} onSave={(content) => set({ content })} />;
+  const insight = <InsightEditor api={api} onSave={(next) => set({ insight: next })} />;
+  if (api.type !== "combined") return insight;
+  const combined = api.content as CombinedContent;
   return (
-    <div className="grid gap-1.5">
-      <Label htmlFor={id}>{text ? m.text : m.insight}</Label>
-      {text ? (
-        <Textarea
-          id={id}
-          rows={7}
-          value={text.blocks.map((block) => textOf(block.children)).join("\n\n")}
-          onChange={(event) =>
-            set({
-              content: {
-                blocks: event.target.value.split("\n\n").map((part, index) => ({
-                  type: text.blocks[index]?.type ?? "paragraph",
-                  children: piecesOf(part, savedMarks(api.id, index, part)),
-                })),
-              },
-            })
-          }
-        />
-      ) : (
-        <Textarea
-          id={id}
-          rows={3}
-          value={textOf(api.insight?.children ?? [])}
-          onChange={(event) =>
-            set({ insight: { children: piecesOf(event.target.value, savedMarks(api.id, "insight")) } })
-          }
-        />
-      )}
-      <p className="text-xs text-muted-foreground">{m.numbersHint}</p>
+    <div className="grid gap-4">
+      {combined.elements.map((element, index) => {
+        const save = (next: ElementContent) => set({ content: withElement(combined, index, next) });
+        if (element.type === "narrative") {
+          return <TextEditor key={index} widgetId={api.id} content={element.content as TextContent} onSave={save} />;
+        }
+        return element.type === "image" ? <AltEditor key={index} content={element.content as ImageContent} onSave={save} /> : null;
+      })}
+      {combined.elements.some((element) => element.type === "narrative") ? null : insight}
     </div>
   );
 }

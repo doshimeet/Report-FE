@@ -9,7 +9,7 @@
 // The active preset is report structure that outputs depend on, so it lives in the draft store, not
 // the view store (R-30). Applying it rewrites widget SIZES only. Positions are never touched.
 
-import { WIDGET_GAP, WIDGET_HEIGHT, type WidgetModel, type WidgetSize } from "./widget";
+import { WIDGET_GAP, WIDGET_HEIGHT, isElement, type WidgetModel, type WidgetSize } from "./widget";
 
 export const PAGE_LAYOUT_IDS = [
   "full",
@@ -137,10 +137,12 @@ export function applyPresetSizes(
 ): WidgetModel[] {
   return widgets.map((widget, index) => {
     const size = sizeForSlot(preset, index);
-    const custom = widget.width !== undefined || widget.height !== undefined;
+    // An element keeps its height, which is its own and not the default of a widget.
+    const height = isElement(widget.content.kind) ? widget.height : undefined;
+    const custom = widget.width !== undefined || widget.height !== height;
     return widget.size === size && !custom
       ? widget
-      : { ...widget, size, width: undefined, height: undefined };
+      : { ...widget, size, width: undefined, height };
   });
 }
 

@@ -187,11 +187,9 @@ test("L9 the top bar's Workspace opens the chat, and from the chat the canvas", 
 // The designs the Add widget menu offers with the API on: all but rich text, whose formatting the API does not keep.
 const LIVE_MENU = ["Text", "Key figure", "Stats card", "Bar chart", "Line chart", "Area chart", "Scatter plot", "Pie chart", "Table", "Country map", "Image"];
 
-/**
- * Walks the guided flow for Kenya's GDP growth, 2021 to 2023: with the pages it suggests, or Freeform.
- * Kenya is named in the request, so step 3 has it chosen already.
- */
-async function guidedReport(page: import("@playwright/test").Page, { freeform = false } = {}) {
+/** Answers the guided flow's first four steps for Kenya's GDP growth, 2021 to 2023, so its Widgets step
+ *  is open. Kenya is named in the request, so step 3 has it chosen already. */
+async function guidedAnswers(page: import("@playwright/test").Page) {
   await page.goto("/guided");
   const next = page.getByRole("button", { name: "Continue" });
   const request = page.getByRole("textbox", { name: "What topics should the report address?" });
@@ -216,21 +214,42 @@ async function guidedReport(page: import("@playwright/test").Page, { freeform = 
   // Data360 is the one source.
   await expect(page.getByText("World Development Indicators")).toHaveCount(0);
   await next.click();
-  if (freeform) {
-    // No pages, so no layout step: the template step builds the report.
-    await page.getByText("Freeform", { exact: true }).click();
-    await expect(page.getByText("Layout", { exact: true })).toHaveCount(0);
-  } else {
+}
+
+/**
+ * Walks the guided flow for that request: with the widgets it suggests or the ones given by their
+ * elements, on pages or Freeform.
+ */
+async function guidedReport(page: import("@playwright/test").Page, { freeform = false, widgets }: { freeform?: boolean; widgets?: string[][] } = {}) {
+  await guidedAnswers(page);
+  const next = page.getByRole("button", { name: "Continue" });
+  // Three values of one economy are enough for one widget, and it is there already.
+  await expect(page.getByText("GDP growth: 3 values for 1 economy, 2021 to 2023")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "1 widget in the report" })).toBeVisible();
+  if (widgets) {
+    while ((await page.getByRole("button", { name: /^Remove .*, number 1$/ }).count()) > 0)
+      await page.getByRole("button", { name: /^Remove .*, number 1$/ }).first().click();
     await next.click();
-    // With the API on, the API picks each page's widgets, so the last step counts pages only, at no sample rate.
-    await expect(page.getByText(/The report will contain \d+ pages?, one for each selected template/)).toBeVisible();
+    await expect(page.getByRole("alert").filter({ hasText: "Add at least one widget." })).toBeVisible();
+    for (const elements of widgets) {
+      await page.getByRole("button", { name: /^Blank/ }).click();
+      for (const name of elements) await page.getByRole("button", { name: `Add ${name}`, exact: true }).click();
+      await page.getByRole("button", { name: "Done", exact: true }).click();
+    }
+  }
+  await next.click();
+  if (freeform) {
+    await page.getByText("Freeform", { exact: true }).click();
+    await expect(page.getByText(/The report will contain \d+ widgets? on a freeform canvas/)).toBeVisible();
+  } else {
+    await expect(page.getByText(/The report will contain \d+ widgets? on \d+ pages?/)).toBeVisible();
   }
   await page.getByRole("button", { name: "Build the report" }).click();
   // The canvas says what is happening while the API plans the report and fetches its data.
   await expect(page.getByText("Generating the data and layout")).toBeVisible();
 }
 
-test("L6 the guided flow sends its pages to the API, which plans and generates the report", async ({ page, request }) => {
+test("L6 the guided flow sends its widgets to the API, which plans and generates the report", async ({ page, request }) => {
   await guidedReport(page);
   await expect(page).toHaveURL(/\/workspace/);
   // Generated: the numbers are the API's, and verified.
@@ -239,16 +258,22 @@ test("L6 the guided flow sends its pages to the API, which plans and generates t
   expect(intake.economies).toEqual(["KEN"]);
   expect(intake.sources).toEqual(["data360"]);
   expect(intake.period).toEqual({ from: 2021, to: 2023 });
-  expect(intake.pages.length).toBeGreaterThan(0);
-  for (const choice of intake.pages) expect(typeof choice.layout).toBe("string");
+  type Sent = { layout: string; widgets: { elements: unknown[]; layout: { height_px: number } }[] };
+  for (const choice of intake.pages as Sent[]) expect(typeof choice.layout).toBe("string");
+  const built = (intake.pages as Sent[]).flatMap((choice) => choice.widgets);
+  expect(built.map((widget) => widget.elements)).toEqual([
+    [{ type: "kpi", figures: "one" }, { type: "chart", chart_type: "line" }, { type: "narrative" }],
+  ]);
+  for (const widget of built) expect(widget.layout.height_px).toBeGreaterThan(0);
 });
 
-test("L8 Freeform sends no pages, opens a freeform canvas, and the request can be edited in steps", async ({ page, request }) => {
+test("L8 Freeform sends the widgets, opens a freeform canvas, and the request can be edited in steps", async ({ page, request }) => {
   await guidedReport(page, { freeform: true });
   await expect(page.getByRole("button", { name: /5\.7/ }).first()).toBeVisible({ timeout: 15_000 });
   await expect(page.getByText("Generating the data and layout")).toHaveCount(0);
   const intake = (await (await request.get(`${API}/__sent`)).json()).at(-1);
-  expect(intake.pages).toBeNull();
+  expect(intake.pages).toHaveLength(1);
+  expect(intake.pages[0].widgets).toHaveLength(1);
   await expect(page.getByRole("button", { name: /^Freeform canvas/ })).toHaveAttribute("aria-pressed", "true");
 
   // Edit the request goes back to step 1 with the request filled in.
@@ -261,19 +286,23 @@ test("L8 Freeform sends no pages, opens a freeform canvas, and the request can b
 });
 
 test("L7 the eleven designs are offered and drawn from the API's data", async ({ page }) => {
-  await guidedReport(page);
+  await guidedReport(page, { widgets: [["Line chart"], ["Table"]] });
   await expect(page.getByRole("button", { name: /5\.7/ }).first()).toBeVisible({ timeout: 15_000 });
 
   // A chart switches between the five chart styles the API offers, drawn by the designed chart.
-  const styles = page.getByRole("group", { name: "Chart type" }).first();
+  // An element has no controls on it but its menu.
+  await expect(page.getByRole("group", { name: "Chart type" })).toHaveCount(0);
+  const openMenu = () => page.getByRole("button", { name: /^Options: / }).first().click();
+  await openMenu();
+  const menu = page.getByRole("dialog", { name: /^Options: / });
+  const styles = menu.getByRole("group", { name: "Chart type" });
   for (const name of ["Line", "Bar", "Area", "Pie", "Scatter"]) await expect(styles.getByRole("button", { name })).toBeVisible();
   await styles.getByRole("button", { name: "Pie" }).click();
   await expect(styles.getByRole("button", { name: "Pie" })).toHaveAttribute("aria-pressed", "true");
   await expect(page.locator(".recharts-pie").first()).toBeAttached();
 
   // The same widget shows statistics of its values: 7.6, 4.8 and 5.7 in the mock API.
-  await page.getByRole("button", { name: "Calculate" }).first().click();
-  const calculation = page.getByRole("combobox", { name: "Calculation" });
+  const calculation = menu.getByRole("region", { name: "Calculate" }).getByRole("combobox", { name: "Calculation" });
   await calculation.selectOption("Summary");
   const summary = page.getByRole("table", { name: /^Statistics for/ }).first();
   await expect(summary.getByRole("row", { name: /^Mean/ })).toContainText("6.03");
@@ -287,6 +316,21 @@ test("L7 the eleven designs are offered and drawn from the API's data", async ({
   await calculation.selectOption("None");
   await expect(summary).toHaveCount(0);
   await page.keyboard.press("Escape");
+
+  // The same choice is in the widget's properties, and each follows the other.
+  const chart = page.locator(".react-flow__node").filter({ has: page.locator(".recharts-wrapper") }).first();
+  await chart.locator("[data-widget-content]").click({ position: { x: 4, y: 4 } });
+  const inProperties = page.locator("[data-properties]").getByRole("region", { name: "Calculate" }).getByRole("combobox", { name: "Calculation" });
+  await expect(inProperties).toHaveValue("values");
+  await inProperties.selectOption("Summary");
+  await expect(summary.getByRole("row", { name: /^Mean/ })).toContainText("6.03");
+  if (process.env.SHOT_DEV) await page.screenshot({ path: `${process.env.SHOT_DEV}-calculate.png` });
+  await openMenu();
+  await expect(calculation).toHaveValue("summary");
+  await calculation.selectOption("None");
+  await page.keyboard.press("Escape");
+  await expect(inProperties).toHaveValue("values");
+  await expect(summary).toHaveCount(0);
 
   const add = async (name: string) => {
     await page.getByRole("button", { name: "Add widget" }).click();
@@ -322,124 +366,278 @@ test("L7 the eleven designs are offered and drawn from the API's data", async ({
   await expect(page.getByRole("button", { name: "Replace the picture" }).last()).toBeVisible();
 });
 
-test("L13 Dev mode shows the report as JSON, and the JSON and the widgets change each other", async ({ page, request }) => {
-  await guidedReport(page);
+test("L13 Dev mode shows the selected page or widget as JSON, and the JSON and the canvas change each other", async ({ page, request }) => {
+  await guidedReport(page, { widgets: [["Line chart"], ["Table"]] });
   await expect(page.getByRole("button", { name: /5\.7/ }).first()).toBeVisible({ timeout: 15_000 });
   await expect(page.getByText("Generating the data and layout")).toHaveCount(0);
-  const toggle = page.getByRole("button", { name: "Dev mode: view and edit the report as JSON" });
-  const code = page.getByRole("textbox", { name: "Report JSON" });
-  const apply = page.getByRole("button", { name: "Apply changes" });
+  const toggle = page.locator("[data-properties]").getByRole("radio", { name: "Dev mode" });
+  // The inputs lie under their labels, as every chip of the app does, so the label takes the press.
+  const show = (name: "Properties" | "Dev mode") => page.locator("[data-properties] label", { hasText: name }).first().click();
+  const properties = page.locator("[data-properties]");
+  const widgetCode = properties.getByRole("textbox", { name: "Widget JSON" });
+  const pageCode = properties.getByRole("textbox", { name: "Page JSON" });
+  const apply = properties.getByRole("button", { name: "Apply changes" });
+  const edit = properties.getByRole("button", { name: "Edit", exact: true });
+  const discard = properties.getByRole("button", { name: "Discard changes" });
 
-  // Off: no JSON anywhere.
-  await expect(toggle).toHaveAttribute("aria-pressed", "false");
-  await expect(code).toHaveCount(0);
-  await toggle.click();
-  await expect(toggle).toHaveAttribute("aria-pressed", "true");
+  type Widget = {
+    entity_type: string; widget_instance_id: string; kind: string; title: string; size: string;
+    visual: string; template: string | null; legend: string[] | null;
+    content: { api: { id: string; title: string; content: { chart_type?: string; series?: { points: { display: string }[] }[] } } };
+  };
+  type Page = { entity_type: string; page_id: string; sections: { widgets: Widget[] }[] };
+  type Stored = { pages: { widgets: { id: string; title: string; state: string; width: string; content: { chart_type?: string } }[] }[] };
+  const reportId = await page.evaluate(() => sessionStorage.getItem("atlas.report"));
+  const stored = async () => ((await (await request.get(`${API}/reports/${reportId}`)).json()) as Stored).pages.flatMap((p) => p.widgets);
+  const readWidget = async () => JSON.parse(await widgetCode.inputValue()) as Widget;
+  const readPage = async () => JSON.parse(await pageCode.inputValue()) as Page;
+  const write = async (code: typeof widgetCode, value: unknown) => {
+    await code.fill(JSON.stringify(value, null, 2));
+    await apply.click();
+  };
+  const changeWidget = async (change: (widget: Widget) => void) => {
+    const widget = await readWidget();
+    change(widget);
+    await write(widgetCode, widget);
+  };
+  const select = async (card: import("@playwright/test").Locator) => {
+    await card.locator("[data-widget-content]").click({ position: { x: 4, y: 4 } });
+    await expect(properties).toBeVisible();
+  };
+  const selectPage = (n: number) =>
+    page.locator("#canvas-main").getByRole("button", { name: `Select page ${n}`, includeHidden: true }).click();
 
-  // It opens as a tree that folds like the browser's inspector; Edit shows the text to change.
-  const tree = page.locator(".json-tree");
+  // Nothing selected: no toggle. It belongs to the properties of a page or a widget.
+  await expect(toggle).toHaveCount(0);
+
+  // A page: its own JSON, as a tree that folds like the browser's inspector; Edit shows the text to change.
+  await selectPage(1);
+  await expect(toggle).not.toBeChecked();
+  await expect(properties.locator(".json-tree")).toHaveCount(0);
+  await show("Dev mode");
+  await expect(toggle).toBeChecked();
+  const tree = properties.locator(".json-tree");
   await expect(tree).toBeVisible();
-  await expect(code).toHaveCount(0);
   await page.getByRole("button", { name: "Collapse all" }).click();
   await expect(tree.locator("details[open]")).toHaveCount(0);
   await page.getByRole("button", { name: "Expand all" }).click();
   await expect(tree.locator("details:not([open])")).toHaveCount(0);
-  await page.getByRole("button", { name: "Edit", exact: true }).click();
-  await expect(code).toBeVisible();
+  await edit.click();
+  expect(await readPage()).toMatchObject({ entity_type: "page", page_id: "page-1" });
+  if (process.env.SHOT_DEV) await page.screenshot({ path: `${process.env.SHOT_DEV}-page.png` });
 
-  type Node = {
-    widget_instance_id: string; kind: string; title: string; description: string; hidden: boolean; size: string;
-    visual: string; template: string | null; legend: string[] | null;
-    frame: { x: number; y: number; width: number; height: number };
-    content: { api: { id: string; title: string; content: { chart_type?: string; series?: { points: { display: string }[] }[] } } };
+  // A widget: Dev mode stays on, and shows that widget alone.
+  const card = page.locator(".react-flow__node").filter({ has: page.locator(".recharts-wrapper") }).first();
+  const id = (await card.getAttribute("data-id"))!;
+  const chart = page.locator(`.react-flow__node[data-id="${id}"]`);
+  const style = async (name: string) => {
+    await chart.getByRole("button", { name: /^Options: / }).click();
+    await page.getByRole("group", { name: "Chart type" }).getByRole("button", { name }).click();
+    await page.keyboard.press("Escape");
   };
-  type Tree = { version: number; routes: { pages: { sections: { widgets: Node[] }[] }[] }[] };
-  const read = async () => JSON.parse(await code.inputValue()) as Tree;
-  const nodes = (tree: Tree) => tree.routes[0].pages.flatMap((p) => p.sections.flatMap((s) => s.widgets));
-  const write = async (change: (tree: Tree) => void) => {
-    const tree = await read();
-    change(tree);
-    await code.fill(JSON.stringify(tree, null, 2));
-    await apply.click();
-  };
-  const chartOf = (tree: Tree) => nodes(tree).find((node) => node.kind === "chart")!;
-  const reportId = await page.evaluate(() => sessionStorage.getItem("atlas.report"));
-  type Stored = { pages: { widgets: { id: string; title: string; state: string; width: string; content: { chart_type?: string } }[] }[] };
-  const stored = async () => ((await (await request.get(`${API}/reports/${reportId}`)).json()) as Stored).pages.flatMap((p) => p.widgets);
+  await select(chart);
+  await expect(toggle).toBeChecked();
+  await expect(pageCode).toHaveCount(0);
+  await expect(widgetCode).toBeVisible();
+  expect(await readWidget()).toMatchObject({ entity_type: "widget", kind: "chart", content: { api: { id } } });
+  if (process.env.SHOT_DEV) await page.screenshot({ path: `${process.env.SHOT_DEV}-widget.png` });
 
-  // Widget to JSON: a chart style picked on the canvas shows in it.
-  await page.getByRole("group", { name: "Chart type" }).first().getByRole("button", { name: "Bar" }).click();
-  await expect.poll(async () => chartOf(await read()).content.api.content.chart_type).toBe("bar");
-  // Each widget names its visual, the template of its page and, for a chart, what its legend lists.
-  // The visual follows the chart style; the fields are read from the widget, so editing them is refused.
-  const chartNode = chartOf(await read());
-  expect(chartNode.visual).toBe("bar");
-  expect(chartNode.template).not.toBeNull();
-  expect(chartNode.legend?.length ?? 0).toBeGreaterThan(0);
-  expect(nodes(await read()).every((node) => typeof node.visual === "string" && node.template !== null)).toBe(true);
-  await code.fill((await code.inputValue()).replace(/"visual": "bar"/, '"visual": "pie"'));
-  await apply.click();
+  // Canvas to JSON: a chart style picked on the canvas shows in it.
+  await style("Bar");
+  await expect.poll(async () => (await readWidget()).content.api.content.chart_type).toBe("bar");
+  // The widget names its visual and what its legend lists, and no template, as the person built it. They
+  // are read from the widget, so editing them is refused.
+  const node = await readWidget();
+  expect(node.visual).toBe("bar");
+  expect(node.template).toBeNull();
+  expect(node.legend?.length ?? 0).toBeGreaterThan(0);
+  await changeWidget((widget) => void (widget.visual = "pie"));
   await expect(page.getByText(/visual cannot be changed here/)).toBeVisible();
-  await page.getByRole("button", { name: "Discard changes" }).click();
+  await discard.click();
 
-  // JSON to widget: title, chart style and size, on the canvas and in the API.
-  const id = chartOf(await read()).content.api.id;
-  await write((tree) => {
-    const chart = chartOf(tree);
-    chart.title = "Written in the JSON";
-    chart.content.api.content.chart_type = "area";
-    chart.size = chart.size === "full" ? "half" : "full";
+  // JSON to canvas: title, chart style and size, on the canvas and in the API.
+  await changeWidget((widget) => {
+    widget.title = "Written in the JSON";
+    widget.content.api.content.chart_type = "area";
+    widget.size = widget.size === "full" ? "half" : "full";
   });
   await expect(page.getByText("Changes applied to the report.").first()).toBeVisible();
-  const card = page.locator(`.react-flow__node[data-id="${id}"]`);
-  await expect(card.getByText("Written in the JSON").first()).toBeVisible();
-  await expect(card.locator(".recharts-area").first()).toBeAttached();
+  await expect(chart.getByText("Written in the JSON").first()).toBeVisible();
+  await expect(chart.locator(".recharts-area").first()).toBeAttached();
   await expect.poll(async () => (await stored()).find((w) => w.id === id)).toMatchObject({ title: "Written in the JSON", content: { chart_type: "area" } });
-  const size = chartOf(await read()).size;
+  const size = (await readWidget()).size;
   await expect.poll(async () => (await stored()).find((w) => w.id === id)?.width).toBe(size);
-  await expect.poll(async () => chartOf(await read()).content.api.title).toBe("Written in the JSON");
+  await expect.poll(async () => (await readWidget()).content.api.title).toBe("Written in the JSON");
 
   // What cannot be changed says so, and nothing of that edit is applied.
-  await write((tree) => {
-    chartOf(tree).title = "Not applied";
-    chartOf(tree).content.api.content.series![0].points[0].display = "99.9";
+  await changeWidget((widget) => {
+    widget.title = "Not applied";
+    widget.content.api.content.series![0].points[0].display = "99.9";
   });
   await expect(page.getByText(/figures come from the data source and cannot be typed/)).toBeVisible();
-  await expect(card.getByText("Not applied")).toHaveCount(0);
-  await code.fill("{ not json");
+  await expect(chart.getByText("Not applied")).toHaveCount(0);
+  await widgetCode.fill("{ not json");
   await apply.click();
   await expect(page.getByText(/This is not valid JSON/)).toBeVisible();
+  await write(widgetCode, []);
+  await expect(page.getByText(/JSON has a value it cannot take/)).toBeVisible();
+  await discard.click();
 
-  // An edit that waits survives a change on the canvas, and Discard goes back to the report.
-  await page.getByRole("button", { name: "Discard changes" }).click();
-  const pending = await read();
-  chartOf(pending).title = "Waiting";
-  await code.fill(JSON.stringify(pending, null, 2));
-  await page.getByRole("group", { name: "Chart type" }).first().getByRole("button", { name: "Line" }).click();
+  // An edit that waits survives a change on the canvas and another selection.
+  const pending = await readWidget();
+  pending.title = "Waiting";
+  await widgetCode.fill(JSON.stringify(pending, null, 2));
+  await style("Line");
   await expect(page.getByText(/The report has changed since you started editing/)).toBeVisible();
+  await selectPage(1);
+  await expect(pageCode).toBeVisible();
+  await expect(discard).toHaveCount(0);
+  await select(chart);
+  expect((await readWidget()).title).toBe("Waiting");
   await apply.click();
-  await expect(card.getByText("Waiting").first()).toBeVisible();
-  expect(chartOf(await read()).content.api.content.chart_type).toBe("line");
+  await expect(chart.getByText("Waiting").first()).toBeVisible();
+  expect((await readWidget()).content.api.content.chart_type).toBe("line");
 
-  // The order of the JSON is the order of the report, and a widget taken out of it can be brought back.
-  const order = nodes(await read()).map((node) => node.widget_instance_id);
+  // The order of the page's JSON is the order on the page, and a widget taken out of it leaves the page.
+  await selectPage(1);
+  const widgetsOf = (one: Page) => one.sections.flatMap((section) => section.widgets);
+  const start = await readPage();
+  const order = widgetsOf(start).map((widget) => widget.widget_instance_id);
   expect(order.length).toBeGreaterThan(1);
-  await write((tree) => {
-    const widgets = tree.routes[0].pages[0].sections.flatMap((s) => s.widgets).reverse();
-    tree.routes[0].pages[0].sections = [{ ...tree.routes[0].pages[0].sections[0], widgets }];
-  });
-  await expect.poll(async () => nodes(await read())[0].widget_instance_id).not.toBe(order[0]);
-  const gone = nodes(await read())[0];
-  await write((tree) => {
-    tree.routes[0].pages[0].sections[0].widgets.shift();
+  await write(pageCode, { ...start, sections: [{ ...start.sections[0], widgets: widgetsOf(start).reverse() }] });
+  await expect.poll(async () => widgetsOf(await readPage())[0].widget_instance_id).not.toBe(order[0]);
+  const reversed = await readPage();
+  const gone = widgetsOf(reversed)[0];
+  await write(pageCode, {
+    ...reversed,
+    sections: [{ ...reversed.sections[0], widgets: widgetsOf(reversed).slice(1) }],
   });
   await expect(page.locator(`.react-flow__node[data-id="${gone.content.api.id}"]`)).toHaveCount(0);
   await expect.poll(async () => (await stored()).find((w) => w.id === gone.content.api.id)?.state).toBe("hidden");
 
-  // Off again: the JSON is gone.
-  await page.getByRole("button", { name: "Turn off Dev mode" }).click();
-  await expect(code).toHaveCount(0);
-  await expect(toggle).toHaveAttribute("aria-pressed", "false");
+  // Off again: the properties are back.
+  if ((await toggle.count()) === 0) await selectPage(1);
+  await show("Properties");
+  await expect(toggle).not.toBeChecked();
+  await expect(pageCode).toHaveCount(0);
+  await expect(properties.getByRole("button", { name: "Delete this page" })).toBeVisible();
+});
+
+test("L14 the left sidebar lists every type under Elements, and the saved widgets under Widgets", async ({ page }) => {
+  await page.goto("/workspace");
+  await page.getByRole("button", { name: "Close and go to the blank canvas" }).click();
+  const sidebar = page.getByRole("complementary", { name: "Workspace sidebar" });
+  const listed = async (group: string) => {
+    await sidebar.getByRole("button", { name: group, exact: true }).click();
+    await expect(sidebar.getByText(group === "Elements" ? "Drag one onto the canvas" : /^(No saved widgets yet|Select one to add it|Add a widget|Widgets can be added)/)).toBeVisible();
+    const names = await sidebar.getByRole("list", { name: group }).getByRole("button").allInnerTexts();
+    if (process.env.SHOT_DEV) await page.screenshot({ path: `${process.env.SHOT_DEV}-${group}.png` });
+    await sidebar.getByRole("button", { name: "Back to the sidebar menu" }).click();
+    return names;
+  };
+  expect(await listed("Elements")).toEqual(LIVE_MENU);
+  expect(await listed("Widgets")).toEqual([]);
+
+  // A new widget is built from elements and saved. It stays after a reload, and can be deleted.
+  await sidebar.getByRole("button", { name: "Widgets", exact: true }).click();
+  await sidebar.getByRole("button", { name: "New widget" }).click();
+  const dialog = page.getByRole("dialog", { name: "New widget" });
+  const save = dialog.getByRole("button", { name: "Save widget" });
+  await expect(save).toBeDisabled();
+  for (const name of ["Image", "Image"]) await dialog.getByRole("button", { name: `Add ${name}`, exact: true }).click();
+  await expect(dialog.getByText(/^Add an element that shows data or text/)).toBeVisible();
+  await expect(save).toBeDisabled();
+  await dialog.getByRole("button", { name: "Remove Image, number 2" }).click();
+  await dialog.getByRole("button", { name: "Add Table", exact: true }).click();
+  await dialog.getByRole("button", { name: "Move Table, number 2, up" }).click();
+  await dialog.getByRole("textbox", { name: "Title" }).fill("Table and picture");
+  await save.click();
+  await expect(dialog).toHaveCount(0);
+  await page.reload();
+  await page.getByRole("button", { name: "Close and go to the blank canvas" }).click();
+  await sidebar.getByRole("button", { name: "Widgets", exact: true }).click();
+  await expect(sidebar.getByRole("button", { name: "Add Table and picture" })).toContainText("Table, Image");
+  await sidebar.getByRole("button", { name: "Delete the saved widget Table and picture" }).click();
+  await expect(sidebar.getByRole("button", { name: "Add Table and picture" })).toHaveCount(0);
+});
+
+test("L15 a widget of several elements is one widget on the canvas, and a saved one can be added again", async ({ page, request }) => {
+  await guidedReport(page);
+  await expect(page.getByRole("button", { name: /5\.7/ }).first()).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByText("Generating the data and layout")).toHaveCount(0);
+  const card = page.locator(".react-flow__node").filter({ has: page.locator("[data-element]") });
+  await expect(card).toHaveCount(1);
+  expect(await card.locator("[data-element]").evaluateAll((all) => all.map((one) => one.getAttribute("data-element")))).toEqual(["kpi", "chart", "narrative"]);
+
+  // A style picked for the chart in it is saved for that element, and the others stay.
+  const reportId = await page.evaluate(() => sessionStorage.getItem("atlas.report"));
+  type Stored = { pages: { widgets: { type: string; content: { elements: { type: string; content: { chart_type?: string } }[] } }[] }[] };
+  const combined = async () =>
+    ((await (await request.get(`${API}/reports/${reportId}`)).json()) as Stored).pages.flatMap((p) => p.widgets).filter((w) => w.type === "combined");
+  await card.getByRole("group", { name: "Chart type" }).getByRole("button", { name: "Bar" }).click();
+  await expect(card.locator(".recharts-bar-rectangle").first()).toBeAttached();
+  await expect.poll(async () => (await combined())[0].content.elements.map((one) => one.content.chart_type ?? one.type)).toEqual(["kpi", "bar", "narrative"]);
+  if (process.env.SHOT_DEV) await page.screenshot({ path: `${process.env.SHOT_DEV}-combined.png` });
+
+  // A widget saved in the Widgets panel is added to the report as one widget.
+  const sidebar = page.getByRole("complementary", { name: "Workspace sidebar" });
+  if ((await sidebar.count()) === 0) await page.getByRole("button", { name: /sidebar/i }).first().click();
+  await sidebar.getByRole("button", { name: "Widgets", exact: true }).click();
+  await sidebar.getByRole("button", { name: "New widget" }).click();
+  const dialog = page.getByRole("dialog", { name: "New widget" });
+  for (const name of ["Country map", "Stats card"]) await dialog.getByRole("button", { name: `Add ${name}`, exact: true }).click();
+  await dialog.getByRole("button", { name: "Save widget" }).click();
+  await sidebar.getByRole("button", { name: "Add Country map, Stats card" }).click();
+  await expect(card).toHaveCount(2);
+  await expect.poll(async () => (await combined()).at(-1)!.content.elements.map((one) => one.type)).toEqual(["map", "kpi"]);
+});
+
+test("L16 an element has no title or card, its text is typed in place, and its menu holds the rest", async ({ page, request }) => {
+  await guidedReport(page, { widgets: [["Text"], ["Line chart"], ["Key figure", "Line chart"]] });
+  await expect(page.getByRole("button", { name: /5\.7/ }).first()).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByText("Generating the data and layout")).toHaveCount(0);
+
+  // Two elements with neither, and one widget of two elements with both.
+  const nodes = page.locator("#canvas-main .react-flow__node-widget");
+  const elements = nodes.filter({ has: page.locator("[data-element-frame]") });
+  await expect(elements).toHaveCount(2);
+  await expect(elements.locator("h2, header, .widget-card")).toHaveCount(0);
+  await expect(nodes.locator(".widget-card h2")).toHaveCount(1);
+
+  // The box of the text is as high as its words, and lower than the widget.
+  const text = elements.first();
+  const height = async (one: import("@playwright/test").Locator) => one.evaluate((node) => (node as HTMLElement).offsetHeight);
+  expect(await height(text)).toBeLessThan(100);
+  expect(await height(elements.nth(1))).toBeLessThan(await height(nodes.filter({ has: page.locator(".widget-card") })));
+  if (process.env.SHOT_DEV) await page.screenshot({ path: `${process.env.SHOT_DEV}-elements.png` });
+
+  // One click on the words, and they are typed into. The number in them keeps its claim.
+  await text.getByText(/GDP growth in Kenya was/).click();
+  const field = text.getByRole("textbox", { name: "Text" });
+  await expect(field).toBeFocused();
+  for (let step = 0; step < 40; step += 1) await page.keyboard.press("ArrowRight");
+  await page.keyboard.type(" It slowed in the year after. ".repeat(12).trimEnd());
+  if (process.env.SHOT_DEV) await page.screenshot({ path: `${process.env.SHOT_DEV}-typing.png` });
+  await page.keyboard.press("Escape");
+  await expect(field).toHaveCount(0);
+  await expect(text.getByRole("button", { name: /5\.7/ })).toBeVisible();
+  const reportId = await page.evaluate(() => sessionStorage.getItem("atlas.report"));
+  await expect.poll(async () => JSON.stringify(await (await request.get(`${API}/reports/${reportId}`)).json())).toContain("It slowed in the year after.");
+  // The box grew with the words: nothing is cut off and nothing scrolls.
+  await expect.poll(() => text.locator("[data-widget-content]").evaluate((box) => box.scrollHeight - box.clientHeight)).toBeLessThanOrEqual(1);
+
+  // Its menu has the font, size and colour, and they hold after a reload.
+  await text.getByRole("button", { name: /^Options: / }).click();
+  const menu = page.getByRole("dialog", { name: /^Options: / });
+  await menu.getByRole("button", { name: "Bold" }).click();
+  await menu.getByRole("radio").last().click();
+  if (process.env.SHOT_DEV) await page.screenshot({ path: `${process.env.SHOT_DEV}-menu.png` });
+  await page.keyboard.press("Escape");
+  const weight = () => text.locator("p").first().evaluate((one) => getComputedStyle(one).fontWeight);
+  await expect.poll(weight).toBe("700");
+  await page.reload();
+  await expect(text.locator("p").first()).toBeVisible({ timeout: 15_000 });
+  await expect.poll(weight).toBe("700");
 });
 
 test.describe("when the API cannot be reached", () => {
@@ -457,4 +655,236 @@ test.describe("when the API cannot be reached", () => {
     await page.getByRole("button", { name: "Try again" }).click();
     await expect(page.getByRole("textbox", { name: "Message" })).toBeVisible();
   });
+});
+
+test.describe("when the data check fails on purpose", () => {
+  test.use({ allowErrors: true });
+  test("L17 the widgets suggested fit the data the API finds, and say so when it cannot be checked", async ({ page }) => {
+    const CHECK = "**/requests/data-check";
+    const list = page.getByRole("region", { name: /in the report$|^Selecting/ }).getByRole("listitem");
+    const size = (values: number, economies: string[], years: number) => ({
+      indicators: [{ indicator: { database: "WB_WDI", id: "WB_WDI_NY_GDP_MKTP_KD_ZG" }, values, economies, years, from: years ? 2024 - years : null, to: years ? 2023 : null }],
+    });
+    let asked = 0;
+    let sent: Record<string, unknown> = {};
+    let answer = () => {};
+    const held = new Promise<void>((done) => (answer = done));
+    await page.route(CHECK, async (route) => {
+      asked += 1;
+      sent = route.request().postDataJSON();
+      await held;
+      await route.fulfill({ json: size(60, ["KEN", "UGA", "TZA", "RWA"], 15) });
+    });
+    await guidedAnswers(page);
+    // Asked with the four steps' answers; until it answers there is nothing to continue with.
+    await expect(page.getByText("Checking how much data is available for your request…")).toBeVisible();
+    expect(sent).toMatchObject({ economies: ["KEN"], period: { from: 2021, to: 2023 }, sources: ["data360"], report_type: "country_profile" });
+    expect(sent).not.toHaveProperty("pages");
+    await page.getByRole("button", { name: "Continue" }).click();
+    await expect(page.getByRole("alert").filter({ hasText: "still being checked" })).toBeVisible();
+    // Nobody has to wait for it: the widgets then come from the answers.
+    await page.getByRole("button", { name: "Do not wait" }).click();
+    await expect(page.getByText(/^The available data was not checked\./)).toBeVisible();
+    await expect(list).toHaveCount(2);
+    await page.getByRole("button", { name: "Check again" }).click();
+    answer();
+    // Four economies over fifteen years: a trend, a comparison and a map, each one widget.
+    await expect(page.getByText("GDP growth: 60 values for 4 economies, 2009 to 2023")).toBeVisible();
+    await expect(list).toHaveCount(3);
+    await expect(list.nth(0)).toContainText("Line chart, Text");
+    await expect(list.nth(1)).toContainText("Bar chart, Table");
+    await expect(list.nth(2)).toContainText("Country map, Stats card");
+    expect(asked).toBe(2);
+
+    // A changed list goes back to the suggested one, and a widget with no elements is not kept.
+    await page.getByRole("button", { name: /^Remove .*, number 3$/ }).click();
+    await expect(list).toHaveCount(2);
+    await page.getByRole("button", { name: /^Blank/ }).click();
+    await page.keyboard.press("Escape");
+    await expect(page.getByText("The widget had no elements, so it was not kept.")).toBeVisible();
+    await expect(list).toHaveCount(2);
+    await page.getByRole("button", { name: "Use the suggested widgets" }).click();
+    await expect(list).toHaveCount(3);
+
+    // The API suggests widgets of its own: they are the ones shown.
+    await page.unroute(CHECK);
+    await page.route(CHECK, (route) =>
+      route.fulfill({ json: { ...size(1, ["KEN"], 1), widgets: [{ title: "Growth at a glance", elements: [{ type: "kpi", figures: "one" }] }] } })
+    );
+    await guidedAnswers(page);
+    await expect(list.first()).toContainText("Growth at a glance");
+    await expect(list).toHaveCount(1);
+
+    // No data at all: no widget is suggested.
+    await page.unroute(CHECK);
+    await page.route(CHECK, (route) => route.fulfill({ json: size(0, [], 0) }));
+    await guidedAnswers(page);
+    await expect(page.getByText("GDP growth: no data available, so no widget is suggested")).toBeVisible();
+    await expect(list).toHaveCount(0);
+
+    // An API without the call: the sizes are counted from the data call.
+    await page.unroute(CHECK);
+    await page.route(CHECK, (route) => route.fulfill({ status: 404, json: { status: 404, code: "not_found" } }));
+    await page.route("**/data/query", (route) =>
+      route.fulfill({
+        json: {
+          series: [
+            {
+              indicator: { database_id: "WB_WDI", id: "WB_WDI_NY_GDP_MKTP_KD_ZG", name: "GDP growth (annual %)" },
+              economy: { code: "KEN", name: "Kenya" },
+              unit: "%",
+              points: [{ year: 2021, value: 7.6, claim_id: "clm_1" }, { year: 2022, value: 4.8, claim_id: "clm_2" }],
+            },
+          ],
+          coverage: [], missing: [], citation: null, source_url: null, retrieved_at: "2026-12-20T00:00:00Z", query_id: "qry_1",
+        },
+      })
+    );
+    await guidedAnswers(page);
+    await expect(page.getByText("GDP growth: 2 values for 1 economy, 2021 to 2022")).toBeVisible();
+    // Two years are a figure, not a trend.
+    await expect(list).toHaveCount(1);
+    await expect(list.first()).toContainText("Key figure, Text");
+
+    // The source gives no answer: the widgets come from the answers, with no size shown.
+    await page.unroute(CHECK);
+    await page.route(CHECK, (route) => route.fulfill({ status: 503, json: { status: 503, code: "source_unavailable" } }));
+    await guidedAnswers(page);
+    await expect(page.getByText(/^The available data could not be checked\./)).toBeVisible();
+    await expect(list).toHaveCount(2);
+    await page.unroute(CHECK);
+    await page.getByRole("button", { name: "Check again" }).click();
+    await expect(page.getByText("GDP growth: 3 values for 1 economy, 2021 to 2023")).toBeVisible();
+    await expect(list).toHaveCount(1);
+  });
+});
+
+test("L19 an element dragged onto a widget goes above or below what is there, and Properties lists the elements", async ({ page, request }) => {
+  await guidedReport(page, { widgets: [["Line chart"]] });
+  await expect(page.getByText("Generating the data and layout")).toHaveCount(0);
+  const chart = page.locator(".react-flow__node").filter({ has: page.locator(".recharts-wrapper") });
+  await expect(chart).toHaveCount(1);
+  const reportId = await page.evaluate(() => sessionStorage.getItem("atlas.report"));
+  type Stored = { pages: { widgets: { type: string; content: { elements?: { type: string; beside?: boolean }[] } }[] }[] };
+  const widgets = async () => ((await (await request.get(`${API}/reports/${reportId}`)).json()) as Stored).pages.flatMap((p) => p.widgets);
+  const shape = async () => (await widgets()).map((w) => w.content.elements?.map((one) => `${one.type}${one.beside ? " beside" : ""}`) ?? w.type);
+
+  // A text dropped on the top of the chart goes above it, in the same widget. Even at its right edge: no side by side for now.
+  const sidebar = page.getByRole("complementary", { name: "Workspace sidebar" });
+  if ((await sidebar.count()) === 0) await page.getByRole("button", { name: /sidebar/i }).first().click();
+  await sidebar.getByRole("button", { name: "Elements", exact: true }).click();
+  const box = (await chart.boundingBox())!;
+  await sidebar.getByRole("listitem").filter({ hasText: /^Text$/ })
+    .dragTo(chart, { targetPosition: { x: box.width - 12, y: box.height * 0.3 } });
+  await expect.poll(shape).toEqual([["narrative", "chart"]]);
+  const card = page.locator(".react-flow__node").filter({ has: page.locator("[data-element]") });
+  await expect(card).toHaveCount(1);
+  await expect(card.locator('[data-element="narrative"]')).toContainText("No text yet");
+  const [above, below] = await card.locator("[data-element]").evaluateAll((all) => all.map((one) => one.getBoundingClientRect().top));
+  expect(below).toBeGreaterThan(above);
+
+  // Properties lists the title, each element and the source. There is no description.
+  await card.click({ position: { x: 20, y: 12 } });
+  const list = page.getByRole("list", { name: /^Sections of / });
+  await expect(list.getByRole("listitem")).toHaveText(["1Title", "2Text", "3Line chart", "4Source"].map((one) => new RegExp(`^${one}`)));
+  await expect(page.getByLabel("Description")).toHaveCount(0);
+  if (process.env.SHOT_DEV) await page.screenshot({ path: `${process.env.SHOT_DEV}-elements.png` });
+
+  // Without dragging: Add an element puts it under the others; the arrows and the bin move and remove one.
+  await page.getByLabel("Add an element").selectOption("Key figure");
+  await expect.poll(shape).toEqual([["narrative", "chart", "kpi"]]);
+  await list.getByRole("button", { name: "Move element 3, Key figure up" }).click();
+  await expect.poll(shape).toEqual([["narrative", "kpi", "chart"]]);
+  await list.getByRole("button", { name: "Remove element 1, Text" }).click();
+  await expect.poll(shape).toEqual([["kpi", "chart"]]);
+  await expect(card.locator("[data-element]")).toHaveCount(2);
+});
+
+test("L20 an element picked inside a widget has its own properties, and the widget still resizes", async ({ page, request }) => {
+  await guidedReport(page, { widgets: [["Text", "Line chart"]] });
+  await expect(page.getByText("Generating the data and layout")).toHaveCount(0);
+  const card = page.locator(".react-flow__node").filter({ has: page.locator("[data-element]") });
+  await expect(card).toHaveCount(1);
+  const reportId = await page.evaluate(() => sessionStorage.getItem("atlas.report"));
+  type Stored = { pages: { widgets: { id: string; layout: { height_px?: number } | null; width: string; content: { elements: { type: string; content: { chart_type?: string } }[] } }[] }[] };
+  const widget = async () => ((await (await request.get(`${API}/reports/${reportId}`)).json()) as Stored).pages[0].widgets[0];
+
+  // A click on the chart picks it: an outline on the canvas, and its own properties.
+  await card.locator('[data-element="chart"]').click({ position: { x: 40, y: 120 } });
+  await expect(card.locator("[data-picked]")).toHaveAttribute("data-element", "chart");
+  const element = page.getByRole("complementary", { name: "Properties of Line chart" });
+  await expect(element).toContainText("Element 2 of 2 in");
+  if (process.env.SHOT_DEV) await page.screenshot({ path: `${process.env.SHOT_DEV}-element.png` });
+
+  // Another chart style keeps the data; another kind is a new element in its place.
+  await element.getByLabel("Change visual").selectOption("Bar chart");
+  await expect(card.locator(".recharts-bar-rectangle").first()).toBeAttached();
+  await expect.poll(async () => (await widget()).content.elements[1].content.chart_type).toBe("bar");
+  await page.getByRole("complementary", { name: "Properties of Bar chart" }).getByLabel("Change visual").selectOption("Table");
+  await expect.poll(async () => (await widget()).content.elements.map((one) => one.type)).toEqual(["narrative", "table"]);
+
+  // The text is picked from its row in the widget's Sections, the keyboard way, and written in its own properties.
+  await page.getByRole("complementary", { name: "Properties of Table" }).getByRole("button", { name: "Whole widget" }).click();
+  await page.getByRole("button", { name: "Edit element 1, Text" }).click();
+  const text = page.getByRole("complementary", { name: "Properties of Text" });
+  await text.getByLabel("Text", { exact: true }).fill("Growth slowed after 2021.");
+  await expect(card.locator('[data-element="narrative"]')).toContainText("Growth slowed after 2021.");
+
+  // Back to the whole widget: it resizes as before.
+  await text.getByRole("button", { name: "Whole widget" }).click();
+  await expect(page.getByRole("list", { name: /^Sections of / })).toBeVisible();
+  await page.getByRole("radio", { name: "Large", exact: true }).click();
+  await expect.poll(async () => (await widget()).width).toBe("full");
+});
+
+test("L21 a widget pulled down grows to the bottom of its page, and what no longer fits goes to the next page", async ({ page, request }) => {
+  await guidedReport(page, { widgets: [["Line chart"], ["Table"], ["Key figure"]] });
+  await expect(page.getByText("Generating the data and layout")).toHaveCount(0);
+  const reportId = await page.evaluate(() => sessionStorage.getItem("atlas.report"));
+  type Stored = { pages: { widgets: { type: string; layout: { height_px?: number } | null }[] }[] };
+  const stored = async () => (await (await request.get(`${API}/reports/${reportId}`)).json()) as Stored;
+  const chart = page.locator(".react-flow__node").filter({ has: page.locator(".recharts-wrapper") });
+  await expect(page.getByRole("button", { name: /5\.7/ }).first()).toBeVisible({ timeout: 15_000 });
+  expect((await stored()).pages.map((one) => one.widgets.length)).toEqual([3]);
+
+  // Dragged far past the page: it stops at the bottom of the page, the full height of a vertical page.
+  await chart.click({ position: { x: 30, y: 12 } });
+  await page.waitForTimeout(400);
+  const handle = chart.locator('[data-axis="s"]');
+  const box = (await handle.boundingBox())!;
+  const { mouse } = page;
+  await mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await mouse.down();
+  for (let step = 1; step <= 12; step += 1) await mouse.move(box.x + box.width / 2, box.y + box.height / 2 + step * 120);
+  await mouse.up();
+
+  // The table beside it stays on its row. The key figure under them no longer fits: the API gets a second page for it.
+  await expect.poll(async () => (await stored()).pages.map((one) => one.widgets.map((w) => w.type))).toEqual([["chart", "table"], ["kpi"]]);
+  await expect.poll(async () => (await stored()).pages[0].widgets[0].layout?.height_px).toBe(3 * 380 + 2 * 24);
+  await expect(page.getByText("Page 2", { exact: true })).toBeVisible();
+  if (process.env.SHOT_DEV) await page.screenshot({ path: `${process.env.SHOT_DEV}-tall.png` });
+
+  // Made lower again, the next page's widgets come back up.
+  await page.getByLabel("Height", { exact: true }).fill("380");
+  await page.getByLabel("Height", { exact: true }).press("Enter");
+  await expect.poll(async () => (await stored()).pages.filter((one) => one.widgets.length > 0).map((one) => one.widgets.length)).toEqual([3]);
+});
+
+test("L18 every indicator of the request is checked and gets a widget of its own", async ({ page }) => {
+  await page.route("**/lookup/indicators?*", (route) => {
+    const q = new URL(route.request().url()).searchParams.get("q") ?? "";
+    return route.fulfill({ json: [{ database: { id: "WB_WDI", name: "WDI" }, id: `WB_WDI_${q.replace(/\W/g, "_")}`, name: q, periodicity: "Annual", years: "1961-2024", available: true }] });
+  });
+  await page.goto("/guided");
+  await page.getByRole("textbox", { name: "What topics should the report address?" }).fill("How have GDP growth and inflation changed in Kenya from 2019 to 2023?");
+  const next = page.getByRole("button", { name: "Continue" });
+  for (const step of ["reader", "scope", "sources", "widgets"]) {
+    await next.click();
+    await expect(page).toHaveURL(new RegExp(`step=${step}$`));
+  }
+  await expect(page.getByText("GDP growth: 5 values for 1 economy, 2019 to 2023")).toBeVisible();
+  await expect(page.getByText("Inflation: 5 values for 1 economy, 2019 to 2023")).toBeVisible();
+  const list = page.getByRole("region", { name: "2 widgets in the report" }).getByRole("listitem");
+  await expect(list.nth(0)).toContainText("GDP growth");
+  await expect(list.nth(1)).toContainText("Inflation");
 });

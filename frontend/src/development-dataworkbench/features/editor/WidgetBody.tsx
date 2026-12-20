@@ -71,7 +71,7 @@ function Content(props: WidgetBodyProps & { query: string }) {
   if (!WITH_STATISTICS.has(body.widget.content.kind)) return <Body {...body} />;
   return (
     <div className="flex h-full flex-col gap-3">
-      <StatisticsControls widget={body.widget} />
+      {body.bare ? null : <StatisticsControls widget={body.widget} />}
       <div className="min-h-0 flex-1">
         <StatisticsBody widget={body.widget}>
           <Body {...body} />

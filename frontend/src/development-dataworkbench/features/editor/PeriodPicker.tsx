@@ -40,7 +40,7 @@ export function PeriodPicker({
         id={id}
         aria-label={`${m.period}: ${chosen ? value : m.periodAny}`}
         className={cn(
-          "flex h-11 w-fit items-center gap-2 rounded-md border border-input bg-card px-3 text-base tabular-nums",
+          "flex h-9 w-fit items-center gap-2 rounded-[6px] border border-input bg-card px-3 text-sm pointer-coarse:h-11 tabular-nums",
           chosen ? "text-ink" : "text-ink-muted",
           FOCUS,
         )}

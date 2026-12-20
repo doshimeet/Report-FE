@@ -8,7 +8,7 @@ import type { GuidedStep } from "./use-guided-flow";
 const g = messages.guidedFlow;
 const m = messages.journey;
 
-export const GUIDED_CARD = "rounded-2xl border border-line bg-card shadow-[var(--widget-shadow)]";
+export const GUIDED_CARD = "rounded-md border border-line bg-card shadow-[var(--widget-shadow)]";
 
 /** One step as the progress card and the summary show it. */
 export interface GuidedStepState {
@@ -54,7 +54,7 @@ export function GuidedProgress({
           />
         </span>
       </div>
-      <ol className="flex flex-wrap gap-2">
+      <ol className="flex flex-wrap gap-1.5">
         {steps.map((step, at) => {
           const n = at + 1;
           const opens = step.open && step.state !== "current";
@@ -65,7 +65,7 @@ export function GuidedProgress({
                 {...(opens ? { type: "button" as const, onClick: () => onStep(n) } : {})}
                 aria-current={step.state === "current" ? "step" : undefined}
                 className={cn(
-                  "inline-flex min-h-10 items-center gap-2 rounded-full border px-4 text-sm transition-colors",
+                  "inline-flex min-h-8 items-center gap-1.5 rounded-[6px] border px-3 text-[0.8125rem] pointer-coarse:min-h-11 transition-colors",
                   step.state === "current" && "border-chosen bg-chosen font-semibold text-white",
                   step.state === "done" && "border-success/30 bg-success-bg font-medium text-success",
                   step.state === "todo" && "border-line bg-card text-ink",
@@ -73,7 +73,7 @@ export function GuidedProgress({
                     "cursor-pointer hover:border-current focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring focus-visible:outline-solid"
                 )}
               >
-                {step.state === "done" ? <Check aria-hidden className="size-4" /> : <span aria-hidden className="tabular-nums">{n}</span>}
+                {step.state === "done" ? <Check aria-hidden className="size-3.5" /> : <span aria-hidden className="tabular-nums">{n}</span>}
                 <span aria-hidden>{step.name}</span>
                 <span className="sr-only">{spoken(step, n)}</span>
               </Pill>

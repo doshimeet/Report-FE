@@ -286,12 +286,49 @@ export function buildUiTree({
   };
 }
 
-/** The tree as a pretty-printed JSON string, two-space indented. */
-export function uiTreeJson(tree: UiTree): string {
-  return JSON.stringify(tree, null, 2);
+/** The part of the report Dev mode shows: the page or the widget selected on the canvas. */
+export type UiTreeScope = { kind: "page"; pageId: string } | { kind: "widget"; instanceId: string };
+
+/** Where the scope sits in a tree: the list that holds it and its place there. Null when it is not there.
+ *  Read by entity, so it works on the parsed JSON of a tree too. */
+function placeOf(tree: Pick<UiTree, "routes">, scope: UiTreeScope): { list: (UiTreePage | UiTreeWidget)[]; index: number } | null {
+  for (const { pages } of tree.routes) {
+    if (scope.kind === "page") {
+      const index = pages.findIndex((page) => page.page_id === scope.pageId);
+      if (index >= 0) return { list: pages, index };
+      continue;
+    }
+    for (const page of pages) {
+      for (const { widgets } of page.sections) {
+        const index = widgets.findIndex((widget) => widget.widget_instance_id === scope.instanceId);
+        if (index >= 0) return { list: widgets, index };
+      }
+    }
+  }
+  return null;
 }
 
-/** A file name for the downloaded JSON, from the report title. */
+/** The selected page or widget, or null when it is no longer in the report. */
+export function scopeNode(tree: UiTree, scope: UiTreeScope | null): UiTreePage | UiTreeWidget | null {
+  const place = scope && placeOf(tree, scope);
+  return place ? place.list[place.index] : null;
+}
+
+/** The whole report with the scope's part replaced, so an edit of one part is checked and applied like an
+ *  edit of the report. `part` is what the person typed, so it may be any JSON. */
+export function withScopeNode(tree: UiTree, scope: UiTreeScope, part: unknown): UiTree {
+  const copy = JSON.parse(JSON.stringify(tree)) as UiTree;
+  const place = placeOf(copy, scope);
+  if (place) place.list[place.index] = part as UiTreePage | UiTreeWidget;
+  return copy;
+}
+
+/** A node as a pretty-printed JSON string, two-space indented. */
+export function uiTreeJson(node: UiTree | UiTreePage | UiTreeWidget): string {
+  return JSON.stringify(node, null, 2);
+}
+
+/** A file name for the downloaded JSON, from its title. */
 export function uiTreeFileName(title: string): string {
   const base = title
     .toLowerCase()

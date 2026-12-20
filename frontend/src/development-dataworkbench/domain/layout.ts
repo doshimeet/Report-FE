@@ -34,6 +34,9 @@ import {
   WIDGET_WIDTH,
   dimensionsPatch,
   exactSizePatch,
+  fitsContent,
+  isElement,
+  minWidgetHeight,
   snapDimensions,
   widgetHeight,
   widgetWidth,
@@ -268,8 +271,8 @@ function shareWidth(width: number, count: number): number[] {
  *    of the row when there is no edge, as from the Size control). One that would get narrower than the
  *    smallest width moves to the next row and keeps its size. With none on that side, the next widget
  *    moves up beside the resized one when there is room for it;
- *  - down: the rest of the row takes the same height. When the rows below no longer fit the page, they
- *    get lower, down to the smallest height, and one that still does not fit starts the next page.
+ *  - down: the rest of the row takes the same height. The rows below keep their size: those that no
+ *    longer fit the page go to the next one (owner request 2026-12-20, see `carryOver`).
  *  The first change is always the resized widget itself. Pure. A layout change, never a version (R-14). */
 export function reflowResize(
   widgets: WidgetModel[],
@@ -280,11 +283,14 @@ export function reflowResize(
   edge?: ResizeEdge
 ): ResizeChange[] {
   // The light snap never takes it past the size asked for: that is the edge of the page at most.
-  const snapped = snapDimensions(width, height);
-  const own =
-    snapped.width > width || snapped.height > height ? exactSizePatch(width, height) : dimensionsPatch(width, height);
-  const changes: ResizeChange[] = [{ id, patch: own }];
   const target = widgets.find((widget) => widget.id === id);
+  const lowest = target ? minWidgetHeight(target) : MIN_WIDGET_HEIGHT;
+  const snapped = snapDimensions(width, height, lowest);
+  const own =
+    snapped.width > width || snapped.height > height
+      ? exactSizePatch(width, height, lowest)
+      : dimensionsPatch(width, height, lowest);
+  const changes: ResizeChange[] = [{ id, patch: own }];
   if (!target || layout.mode === "freeform") return changes;
 
   const newWidth = own.width ?? WIDGET_WIDTH[own.size ?? target.size];
@@ -295,9 +301,12 @@ export function reflowResize(
   if (rowIndex < 0) return changes;
   const row = rows[rowIndex].items;
   const place = row.findIndex((item) => item.id === id);
+  // Widgets on one row take one height. An element keeps its own, so a chart never takes that of the text beside it.
+  const rowHeight = (item: WidgetModel) =>
+    isElement(target.content.kind) || isElement(item.content.kind) ? widgetHeight(item) : newHeight;
   const set = (item: WidgetModel, w: number, h: number) => {
     if (Math.abs(w - widgetWidth(item)) < 0.5 && h === widgetHeight(item)) return;
-    changes.push({ id: item.id, patch: exactSizePatch(w, h) });
+    changes.push({ id: item.id, patch: exactSizePatch(w, h, minWidgetHeight(item)) });
   };
 
   // The widgets that make room, the ones that keep their width, and the width they all share.
@@ -312,7 +321,7 @@ export function reflowResize(
   let nextRow = rowIndex + 1;
 
   if (newWidth === widgetWidth(target)) {
-    for (const item of mates) set(item, widgetWidth(item), newHeight);
+    for (const item of mates) set(item, widgetWidth(item), rowHeight(item));
   } else {
     while (sharing.length > 0 && Math.min(...shareWidth(room, sharing.length)) < MIN_WIDGET_WIDTH - FIT_EPSILON) {
       sharing = sharing.slice(0, -1);
@@ -326,17 +335,17 @@ export function reflowResize(
         if (leftBehind.length === 0) nextRow += 1;
       }
     }
-    shareWidth(room, sharing.length).forEach((share, index) => set(sharing[index], share, newHeight));
+    shareWidth(room, sharing.length).forEach((share, index) => set(sharing[index], share, rowHeight(sharing[index])));
     // The widgets left on the row it came from fill that row again.
     shareWidth(PAGE_WIDTH, leftBehind.length).forEach((share, index) =>
       set(leftBehind[index], share, widgetHeight(leftBehind[index]))
     );
   }
-  for (const item of fixed) set(item, widgetWidth(item), newHeight);
+  for (const item of fixed) set(item, widgetWidth(item), rowHeight(item));
 
   // The row's first widget, now narrower, could fit at the end of the row above: it stays on its own
   // row. Only the resized widget itself may go to the page before, which is filled first.
-  const { page, offset } = assignPages(rows, multi ? "multi" : "single", pageContentHeight(layout.orientation));
+  const { page } = assignPages(rows, multi ? "multi" : "single", pageContentHeight(layout.orientation));
   const above = rows[rowIndex - 1];
   const firstChange = changes.find((change) => change.id === row[0].id);
   if (
@@ -348,26 +357,6 @@ export function reflowResize(
     firstChange.patch = { ...firstChange.patch, rowBreakBefore: true };
   }
 
-  // The rows below on this page get lower when the row grew and they no longer fit.
-  if (multi && newHeight > rows[rowIndex].height) {
-    const wrapped = newWidth === widgetWidth(target) || mates.length === 0 ? 0 : mates.length - sharing.length;
-    const below = wrapped > 0 ? [] : rows.slice(nextRow).filter((_, index) => page[nextRow + index] === page[rowIndex]);
-    let left = pageContentHeight(layout.orientation) - offset[rowIndex] - newHeight;
-    let fitting = below;
-    while (fitting.length > 0 && fitting.length * (MIN_WIDGET_HEIGHT + ROW_GAP) > left + FIT_EPSILON) fitting = fitting.slice(0, -1);
-    const total = fitting.reduce((sum, r) => sum + r.height + ROW_GAP, 0);
-    if (total > left) {
-      // Lowest rows first: each takes its own height or an equal share of what is left.
-      [...fitting]
-        .sort((a, b) => a.height - b.height)
-        .forEach((r, index, all) => {
-          const share = Math.floor(left / (all.length - index)) - ROW_GAP;
-          const next = Math.min(r.height, share);
-          left -= next + ROW_GAP;
-          for (const item of r.items) set(item, widgetWidth(item), Math.min(widgetHeight(item), next));
-        });
-    }
-  }
   return changes;
 }
 
@@ -395,18 +384,58 @@ export function fillPages(
     const row = rows[next];
     const free = capacity - offset[next - 1] - rows[next - 1].height - ROW_GAP;
     const broken = row.items[0].pageBreakBefore === true;
-    if (free < MIN_WIDGET_HEIGHT) return current;
+    if (free < Math.min(MIN_WIDGET_HEIGHT, row.height)) return current;
     const height = Math.min(row.height, free);
+    // A text is as high as its words, so it cannot be lowered into the room.
+    if (row.items.some((item) => fitsContent(item) && widgetHeight(item) > height)) return current;
     const ids = new Set(row.items.map((item) => item.id));
     const after = rows[next + 1]?.items[0];
     const onSamePage = after !== undefined && page[next + 1] === page[next];
     current = current.map((widget) => {
       if (ids.has(widget.id)) {
-        const lower = widgetHeight(widget) > height ? exactSizePatch(widgetWidth(widget), height) : {};
+        const lower = widgetHeight(widget) > height ? exactSizePatch(widgetWidth(widget), height, minWidgetHeight(widget)) : {};
         return { ...widget, ...lower, pageBreakBefore: undefined, rowBreakBefore: broken ? true : widget.rowBreakBefore };
       }
       return broken && onSamePage && widget.id === after.id ? { ...widget, pageBreakBefore: true } : widget;
     });
+  }
+  return current;
+}
+
+/**
+ * After a widget grew in the multi-page report, the rows that no longer fit its page go to the next page
+ * (owner request 2026-12-20): to the top of the page that is there, or to a new page when there is none.
+ * Each move is a page break, so the pages are the same in every view and in the API. When the next page
+ * then overflows in turn, its last rows go on the same way. Returns the widgets unchanged when nothing
+ * moves. Pure.
+ */
+export function carryOver(
+  widgets: WidgetModel[],
+  layout: Pick<LayoutResult, "mode" | "orientation">,
+  fromId: string
+): WidgetModel[] {
+  if (layout.mode !== "multi") return widgets;
+  const capacity = pageContentHeight(layout.orientation);
+  let current = widgets;
+  // Each turn makes one more page start explicit, so this ends; the cap is a guard only.
+  for (let guard = 0; guard <= widgets.length; guard += 1) {
+    const rows = packRows(current, true);
+    const { page } = assignPages(rows, "multi", capacity);
+    const from = rows.findIndex((row) => row.items.some((item) => item.id === fromId));
+    if (from < 0) return current;
+    const over = rows.findIndex((row, index) => index > from && page[index] > page[index - 1] && row.items[0].pageBreakBefore !== true);
+    if (over < 0) return current;
+    // The page that starts after them takes them at its top: its break goes to the first row carried.
+    const next = rows.findIndex((row, index) => index > over && row.items[0].pageBreakBefore === true);
+    const first = rows[over].items[0].id;
+    const joined = next >= 0 ? rows[next].items[0].id : null;
+    current = current.map((widget) =>
+      widget.id === first
+        ? { ...widget, pageBreakBefore: true, rowBreakBefore: undefined }
+        : widget.id === joined
+          ? { ...widget, pageBreakBefore: undefined }
+          : widget
+    );
   }
   return current;
 }
@@ -532,11 +561,12 @@ export function resizeReport(
     resizeChanges(widgets, layout, id, size.width, size.height, size.edge)
   );
   const first = hold && layout.mode === "multi" && layout.pages.some((page) => page.index > 0 && page.widgetIds[0] === id);
-  return fillPages(
+  const filled = fillPages(
     first ? resized.map((widget) => (widget.id === id ? { ...widget, pageBreakBefore: true } : widget)) : resized,
     layout,
     id
   );
+  return carryOver(filled, layout, id);
 }
 
 /** The widgets an output (the PDF) is made from: the visible ones. A hidden widget's page break is

@@ -62,7 +62,7 @@ function ChoiceCard({
       />
       <span
         className={cn(
-          "flex w-full min-w-0 flex-col gap-2 rounded-2xl border p-3 transition-colors",
+          "flex w-full min-w-0 flex-col gap-2 rounded-sm border p-3 transition-colors",
           "peer-focus-visible:outline-2 peer-focus-visible:outline-solid peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ring",
           checked ? "border-chosen bg-chosen text-white" : "border-line bg-card hover:border-line-strong hover:bg-tint-hover"
         )}
@@ -81,7 +81,7 @@ function ChoiceCard({
           <span className={cn("text-xs", checked ? "text-white/90" : "text-ink-muted")}>{meta}</span>
         </span>
         {checked && mark ? (
-          <span className="absolute end-2 top-2 inline-flex h-6 items-center rounded-full bg-white px-2 text-xs font-bold text-navy">
+          <span className="absolute end-2 top-2 inline-flex h-6 items-center rounded-[4px] bg-white px-2 text-xs font-bold text-navy">
             {mark}
           </span>
         ) : null}
@@ -162,7 +162,7 @@ export function TemplateChoices({
         type="button"
         aria-expanded={showAll}
         onClick={() => setShowAll(!showAll)}
-        className="inline-flex min-h-11 w-fit items-center gap-2 rounded-full border border-line-strong/60 bg-card px-4 text-sm font-semibold text-ink-heading transition-colors hover:bg-tint-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring focus-visible:outline-solid"
+        className="inline-flex min-h-8 w-fit items-center gap-1.5 rounded-[6px] border border-line-strong/60 bg-card px-3 text-[0.8125rem] pointer-coarse:min-h-11 font-semibold text-ink-heading transition-colors hover:bg-tint-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring focus-visible:outline-solid"
       >
         {showAll ? g.templatesFewer : g.templatesMore(others.length)}
         <ChevronDown aria-hidden className={cn("size-4 transition-transform", showAll && "rotate-180")} />
@@ -222,11 +222,17 @@ export function LayoutChoices({
   value,
   onChange,
   summary,
+  freeform = false,
+  onFreeform,
 }: {
   value: PageArrangementId;
   onChange: (id: PageArrangementId) => void;
   /** "3 pages, 11 widgets. Estimated cost ..." */
   summary: string;
+  /** Freeform is chosen, so no size or arrangement is. */
+  freeform?: boolean;
+  /** Offers Freeform as a layout, when the widgets are chosen already. */
+  onFreeform?: () => void;
 }) {
   const { size } = getArrangement(value);
   const forSize = (wanted: WidgetSize) => PAGE_ARRANGEMENTS.filter((arrangement) => arrangement.size === wanted);
@@ -244,7 +250,7 @@ export function LayoutChoices({
               type="radio"
               name="guided-size"
               id={`guided-size-${option}`}
-              checked={size === option}
+              checked={!freeform && size === option}
               onChange={() => onChange(forSize(option)[0].id)}
               title={g.widgetSizes[option].title}
               meta={g.widgetSizes[option].meta}
@@ -262,7 +268,7 @@ export function LayoutChoices({
               type="radio"
               name="guided-layout"
               id={`guided-layout-${arrangement.id}`}
-              checked={value === arrangement.id}
+              checked={!freeform && value === arrangement.id}
               onChange={() => onChange(arrangement.id)}
               title={g.perPageTitle(arrangementCount(arrangement))}
               meta={g.arrangement(arrangement.rows, arrangement.across)}
@@ -271,6 +277,23 @@ export function LayoutChoices({
           ))}
         </div>
       </fieldset>
+      {onFreeform ? (
+        <fieldset className="min-w-0">
+          <legend className={GROUP}>{g.freeformLayoutGroup}</legend>
+          <div className={GRID}>
+            <ChoiceCard
+              type="checkbox"
+              name="guided-freeform"
+              id="guided-freeform"
+              checked={freeform}
+              onChange={onFreeform}
+              title={g.freeformTitle}
+              meta={g.freeformLayoutMeta}
+              diagram={<FreeformDiagram />}
+            />
+          </div>
+        </fieldset>
+      ) : null}
     </>
   );
 }

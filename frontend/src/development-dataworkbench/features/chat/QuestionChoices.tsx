@@ -29,7 +29,7 @@ export function QuestionChoices({
               key={period}
               type="button"
               variant="outline"
-              className={`h-11 rounded-full bg-card px-4 ${FOCUS}`}
+              className={`h-8 rounded-[6px] bg-card px-3 text-[0.8125rem] pointer-coarse:h-11 ${FOCUS}`}
               onClick={() => onAnswer(period)}
             >
               {period}
@@ -43,7 +43,7 @@ export function QuestionChoices({
         {question.topic === "period" ? null : (
           <Button
             type="button"
-            className={`h-10 rounded-full px-5 font-bold ${FOCUS}`}
+            className={`h-8 rounded-[6px] px-3 text-[0.8125rem] pointer-coarse:h-11 font-bold ${FOCUS}`}
             disabled={chosen.length === 0}
             onClick={() => onAnswer(chosen.join(", "))}
           >
@@ -53,7 +53,7 @@ export function QuestionChoices({
         <Button
           type="button"
           variant="outline"
-          className={`h-10 rounded-full bg-card px-5 ${FOCUS}`}
+          className={`h-8 rounded-[6px] bg-card px-3 text-[0.8125rem] pointer-coarse:h-11 ${FOCUS}`}
           onClick={() => onAnswer(p.chooseForMe)}
         >
           {p.chooseForMe}

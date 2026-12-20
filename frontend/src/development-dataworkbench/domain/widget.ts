@@ -28,6 +28,7 @@ export const WIDGET_KINDS = [
   "table",
   "live-map",
   "live-image",
+  "live-combined",
 ] as const;
 export type WidgetKind = (typeof WIDGET_KINDS)[number];
 
@@ -40,6 +41,7 @@ export const LIVE_KIND_OF = {
   table: "table",
   map: "live-map",
   image: "live-image",
+  combined: "live-combined",
 } as const satisfies Record<ApiType, WidgetKind>;
 export type LiveKind = (typeof LIVE_KIND_OF)[ApiType];
 export const LIVE_KINDS: readonly LiveKind[] = Object.values(LIVE_KIND_OF);
@@ -102,7 +104,8 @@ export type WidgetContent =
   | { kind: "line"; data: CategoryDatum[]; series?: NamedSeries[] }
   | { kind: "area"; data: CategoryDatum[]; series?: NamedSeries[] }
   /** A key figure: the first row is the figure, its label the period. */
-  | { kind: "stat"; data: CategoryDatum[] }
+  /** caption: what the figure is of, when the period alone does not say it ("Kenya, 2025"). */
+  | { kind: "stat"; data: CategoryDatum[]; caption?: string }
   // A stats card: up to four key figures side by side, one per row (owner request 2026-12-09).
   | { kind: "stats"; data: CategoryDatum[] }
   | { kind: "datatable"; data: CategoryDatum[] }
@@ -179,13 +182,14 @@ export const WIDGET_WIDTH: Record<WidgetSize, number> = {
 };
 export const WIDGET_HEIGHT = 380;
 
-// PROPOSED limits for a custom size (R-35). The widest is a full page row. The tallest is two
-// default rows and the gap between them, which is the content height of a page, so a widget always
-// fits on one page. The smallest is the third width and 240 high.
+// PROPOSED limits for a custom size (R-35). The widest is a full page row. The tallest is the content
+// height of the tallest page, a portrait one: three default rows and the gaps between them (owner request
+// 2026-12-20: a widget can be pulled to the full height of its page). On a page the bottom of the page
+// limits it (layout.resizeLimits). The smallest is the third width and 240 high.
 export const MIN_WIDGET_WIDTH = WIDGET_WIDTH.third;
 export const MAX_WIDGET_WIDTH = PAGE_WIDTH;
 export const MIN_WIDGET_HEIGHT = 240;
-export const MAX_WIDGET_HEIGHT = 2 * WIDGET_HEIGHT + WIDGET_GAP;
+export const MAX_WIDGET_HEIGHT = 3 * WIDGET_HEIGHT + 2 * WIDGET_GAP;
 /** A dragged edge within this many units of a preset width (or the default height) snaps to it. */
 const SNAP_DISTANCE = 8;
 
@@ -197,6 +201,42 @@ export function widgetWidth(widget: Pick<WidgetModel, "size" | "width">): number
 /** The height a widget is drawn at: its custom height, else the default. */
 export function widgetHeight(widget: Pick<WidgetModel, "height">): number {
   return widget.height ?? WIDGET_HEIGHT;
+}
+
+/** A single element: the text, figure, chart or picture alone, with no card and no title (owner request
+ *  2026-12-20). Only a widget of several elements has those. */
+export function isElement(kind: WidgetKind): boolean {
+  return kind !== "live-combined";
+}
+
+/** The height an element starts at, so it takes less room than a widget. PROPOSED (R-35). */
+const ELEMENT_HEIGHT: Partial<Record<WidgetKind, number>> = {
+  text: 96,
+  narrative: 120,
+  richtext: 160,
+  stat: 96,
+  stats: 130,
+  kpi: 110,
+  datatable: 240,
+  table: 240,
+  map: 320,
+  "live-map": 320,
+  image: 220,
+  "live-image": 220,
+};
+export function startHeight(kind: WidgetKind): number {
+  return isElement(kind) ? (ELEMENT_HEIGHT[kind] ?? 260) : WIDGET_HEIGHT;
+}
+
+/** A text or a figure, whose box is always as high as what is in it. Its width is the person's choice. */
+export function fitsContent({ content }: Pick<WidgetModel, "content">): boolean {
+  return ["text", "narrative", "stat", "stats", "kpi"].includes(content.kind);
+}
+
+/** The lowest a widget can be made. PROPOSED (R-35). */
+export function minWidgetHeight(widget: Pick<WidgetModel, "content">): number {
+  if (!isElement(widget.content.kind)) return MIN_WIDGET_HEIGHT;
+  return fitsContent(widget) ? 24 : 120;
 }
 
 // PROPOSED (R-35): a widget added with a button instead of dropped lands in the left column,
@@ -220,9 +260,9 @@ function nearestSize(width: number): WidgetSize {
 }
 
 /** Clamps to the limits and snaps near a preset. Used for the live preview while dragging. */
-export function snapDimensions(width: number, height: number): { width: number; height: number } {
+export function snapDimensions(width: number, height: number, lowest = MIN_WIDGET_HEIGHT): { width: number; height: number } {
   let w = Math.min(MAX_WIDGET_WIDTH, Math.max(MIN_WIDGET_WIDTH, Math.round(width)));
-  let h = Math.min(MAX_WIDGET_HEIGHT, Math.max(MIN_WIDGET_HEIGHT, Math.round(height)));
+  let h = Math.min(MAX_WIDGET_HEIGHT, Math.max(lowest, Math.round(height)));
   for (const size of WIDGET_SIZES) {
     if (Math.abs(WIDGET_WIDTH[size] - w) <= SNAP_DISTANCE) w = WIDGET_WIDTH[size];
   }
@@ -233,8 +273,8 @@ export function snapDimensions(width: number, height: number): { width: number; 
 /** The patch that gives a widget these dimensions. `size` follows the nearest preset (so page
  *  layouts and slots keep working), and `width` and `height` are stored only when they differ from
  *  that preset and the default height. */
-export function dimensionsPatch(width: number, height: number): WidgetPatch {
-  const snapped = snapDimensions(width, height);
+export function dimensionsPatch(width: number, height: number, lowest = MIN_WIDGET_HEIGHT): WidgetPatch {
+  const snapped = snapDimensions(width, height, lowest);
   const size = nearestSize(snapped.width);
   return {
     size,
@@ -289,9 +329,9 @@ export function isCategoryKind(kind: WidgetKind): kind is CategoryKind {
 
 /** The patch for an exact size, with no snapping (used when a row is re-fitted, where a snap of a
  *  few units would push the row over the page width). `size` follows the nearest preset. */
-export function exactSizePatch(width: number, height: number): WidgetPatch {
+export function exactSizePatch(width: number, height: number, lowest = MIN_WIDGET_HEIGHT): WidgetPatch {
   const w = Math.min(MAX_WIDGET_WIDTH, Math.max(MIN_WIDGET_WIDTH, width));
-  const h = Math.min(MAX_WIDGET_HEIGHT, Math.max(MIN_WIDGET_HEIGHT, Math.round(height)));
+  const h = Math.min(MAX_WIDGET_HEIGHT, Math.max(lowest, Math.round(height)));
   const size = nearestSize(w);
   return {
     size,
@@ -332,6 +372,7 @@ export const WIDGET_TYPE_IDS: Record<WidgetKind, string> = {
   table: "table",
   "live-map": "map",
   "live-image": "picture",
+  "live-combined": "combined",
 };
 
 /** Gives each widget without one its readable id: its catalogue id and the next number of that

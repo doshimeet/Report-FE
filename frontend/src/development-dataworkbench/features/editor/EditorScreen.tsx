@@ -49,6 +49,8 @@ import { JsonPanel } from "./JsonPanel";
 import { useUiTree } from "./use-ui-tree";
 import { useEnteringOnce } from "@/development-dataworkbench/features/shell/use-reveal";
 import { WidgetPalette } from "./WidgetPalette";
+import { SavedWidgets } from "@/development-dataworkbench/features/widget-builder/SavedWidgets";
+import { useSavedWidgets } from "@/development-dataworkbench/state/saved-widgets-store";
 
 // The editor, laid out as: a 56px header (back, home, the request as the document title, the layout
 // mode pill, PDF, account), a 38px sub-bar (chat toggle, live page and widget count, panel toggle),
@@ -58,7 +60,8 @@ import { WidgetPalette } from "./WidgetPalette";
 // Properties). PROPOSED sizes (R-35): header 56px, sub-bar 38px, chat 20% (at least 17rem), panel 20rem.
 export function EditorScreen() {
   const screen = useEditorScreen();
-  // Dev mode: the report as live JSON that can be edited. Route, page, section (a row of widgets), widget (owner request 2026-12-11).
+  const savedWidgets = useSavedWidgets((state) => state.saved);
+  // Dev mode: the selected widget, or else the selected page, as live JSON that can be edited.
   const reportId = useRequestStore((state) => state.reportId);
   const { versions, version: currentVersion, exportReady } = screen.flow.finalise;
   const uiTree = useUiTree(
@@ -67,6 +70,11 @@ export function EditorScreen() {
     exportReady
       ? { number: currentVersion?.revision ?? 1, status: "final" }
       : { number: lastRevision(versions, reportId) + 1, status: "draft" },
+    screen.selectedWidget
+      ? { kind: "widget", instanceId: screen.selectedWidget.instanceId ?? screen.selectedWidget.id }
+      : screen.selectedPage !== null
+        ? { kind: "page", pageId: `page-${screen.selectedPage + 1}` }
+        : null,
     {
       // With the API on, a finalised report takes no more edits.
       locked: screen.addLocked ? "busy" : LIVE && exportReady ? "final" : null,
@@ -93,7 +101,7 @@ export function EditorScreen() {
   const selectedPage = screen.selectedPage;
   const panelOpen = selectedId !== null || selectedPage !== null;
   const openWidgets = () => {
-    setSidebarView("widgets");
+    setSidebarView("elements");
     if (sidebarCollapsed) toggleSidebar();
   };
   const hasWidgets = screen.widgets.length > 0;
@@ -201,6 +209,11 @@ export function EditorScreen() {
           : messages.uiTree.page((selectedPage ?? 0) + 1),
         key: `${selectedId ?? ""}|${selectedPage ?? ""}`,
         onClose: screen.clearPageSelection,
+        devMode: {
+          on: uiTree.open,
+          onToggle: () => uiTree.setOpen(!uiTree.open),
+          content: <JsonPanel state={uiTree} />,
+        },
         content:
           screen.pageContext && !screen.selectedWidget ? (
             <PagePanel
@@ -242,6 +255,24 @@ export function EditorScreen() {
             />
           ),
       };
+  // Elements and Widgets in the left sidebar, each with where an added one goes.
+  const addPanel = (group: "elements" | "widgets") => group === "widgets" ? (
+    <SavedWidgets onAdd={screen.addSaved} locked={screen.addLocked} />
+  ) : (
+    <>
+      <AddTarget
+        page={screen.pageContext}
+        reportMode={screen.layoutMode !== "freeform"}
+        onClear={screen.clearPageSelection}
+      />
+      <WidgetPalette
+        title={messages.chat[group]}
+        items={screen.addElements}
+        onAdd={screen.addWidget}
+        locked={screen.addLocked}
+      />
+    </>
+  );
   const generateLabel =
     run.total > 0 && !flow.generate.running
       ? messages.flow.generateAgain
@@ -283,10 +314,7 @@ export function EditorScreen() {
           canExport={flow.finalise.exportReady}
           onDownload={screen.reportExport.download}
           exportBusy={screen.reportExport.busy}
-          onToggleDevMode={() => uiTree.setOpen(!uiTree.open)}
-          devMode={uiTree.open}
         />
-        <JsonPanel state={uiTree} besideProperties={selectionContext !== null} />
         {/* The workspace is the left sidebar and the canvas only (owner request 2026-12-10). */}
         <WorkspaceLayout
           sidebarView={sidebarView}
@@ -294,20 +322,8 @@ export function EditorScreen() {
           onGuided={fromGuided ? undefined : openGuided}
           context={selectionContext}
           tools={{
-            widgets: (
-              <>
-                <AddTarget
-                  page={screen.pageContext}
-                  reportMode={screen.layoutMode !== "freeform"}
-                  onClear={screen.clearPageSelection}
-                />
-                <WidgetPalette
-                  items={screen.paletteItems}
-                  onAdd={screen.addWidget}
-                  locked={screen.addLocked}
-                />
-              </>
-            ),
+            elements: addPanel("elements"),
+            widgets: addPanel("widgets"),
             templates: (
               <TemplateGallery
                 templates={screen.pageTemplates}
@@ -507,8 +523,10 @@ export function EditorScreen() {
                     ) : null}
 
                     <CanvasDock
-                      items={screen.paletteItems}
+                      elements={screen.addElements}
                       onAdd={screen.addWidget}
+                      saved={LIVE ? savedWidgets : []}
+                      onAddSaved={screen.addSaved}
                       addLocked={screen.addLocked}
                       freeform={screen.layoutMode === "freeform"}
                       onFreeform={() =>

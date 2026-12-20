@@ -9,6 +9,7 @@ import {
   PanelLeft,
   PanelsTopLeft,
   Search,
+  Shapes,
   Sparkles,
   SquarePen,
   type LucideIcon,
@@ -32,6 +33,7 @@ const untitled = messages.chatPage.untitled;
 
 /** The report tools the sidebar opens, drawn by the editor (they need its actions). */
 export interface SidebarTools {
+  elements: ReactNode;
   widgets: ReactNode;
   templates: ReactNode;
   layouts: ReactNode;
@@ -42,6 +44,7 @@ export type SidebarView = "menu" | "chat" | keyof SidebarTools;
 type View = SidebarView;
 
 const TOOL_ICONS: Record<keyof SidebarTools, LucideIcon> = {
+  elements: Shapes,
   widgets: LayoutGrid,
   templates: LayoutTemplate,
   layouts: PanelsTopLeft,
@@ -60,7 +63,7 @@ const ICON_BUTTON = cn(
 );
 
 // The workspace's left sidebar (owner request 2026-12-10): a header with search and collapse; New
-// chat; Guided report (the request, as questions); the report tools (Widgets, Templates, Layouts) and the chat page; then Recents, the chat
+// chat; Guided report (the request, as questions); the report tools (Elements, Widgets, Templates, Layouts) and the chat page; then Recents, the chat
 // threads. A thread or New chat opens the conversation in the sidebar; a tool opens its panel there;
 // Back returns to the menu. Collapsed, it is a rail of the same items as icons. The threads live in
 // the chat store, so the chat page (Expand) shows the same ones.

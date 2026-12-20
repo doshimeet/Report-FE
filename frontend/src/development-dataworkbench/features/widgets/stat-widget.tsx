@@ -16,7 +16,7 @@ export function StatWidgetBody({ widget }: { widget: WidgetModel }) {
         <ClaimValue value={figure.value} {...claimProps(figure.mark, widget.id)} />
         {figure.unit ? <span className="ms-1 text-[0.5em] font-bold text-ink-muted">{figure.unit}</span> : null}
       </p>
-      <p className="text-xs break-words text-ink-muted">{messages.charts.statPeriod(figure.label)}</p>
+      <p className="text-xs break-words text-ink-muted">{widget.content.caption ?? messages.charts.statPeriod(figure.label)}</p>
     </div>
   );
 }

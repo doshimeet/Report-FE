@@ -40,6 +40,8 @@ import {
   createWidgetId,
   ADD_ORIGIN,
   lowestFreeY,
+  isElement,
+  startHeight,
   widgetHeight,
   widgetWidth,
   type Point,
@@ -59,6 +61,7 @@ import { useRequestStore } from "@/development-dataworkbench/state/request-store
 import { WidgetShell, type WidgetActions } from "@/development-dataworkbench/features/widget-shell/WidgetShell";
 import {
   LIVE,
+  addStructure,
   addWidget as addLiveWidget,
   allVerified,
   claimsSummary,
@@ -85,12 +88,17 @@ import {
   type SectionStyle,
 } from "@/development-dataworkbench/domain/widget-sections";
 import { withStyle } from "@/development-dataworkbench/domain/rich-text";
+import { ElementShell } from "@/development-dataworkbench/features/widget-shell/ElementShell";
+import { elementCaption, isPlainText } from "@/development-dataworkbench/features/widget-shell/element-caption";
+import { saveFormat } from "@/development-dataworkbench/state/element-format-store";
+import { ElementMenu } from "./ElementMenu";
 import type { FormatTarget } from "./SectionFormatBar";
 import { messages } from "@/development-dataworkbench/platform/messages";
 import { pendingFor, useProposalStore } from "@/development-dataworkbench/state/proposal-store";
 import { useDraftStore } from "@/development-dataworkbench/state/draft-store";
 import { useEvidenceStore } from "@/development-dataworkbench/state/evidence-store";
 import { useViewStore } from "@/development-dataworkbench/state/view-store";
+import type { SavedWidget } from "@/development-dataworkbench/state/saved-widgets-store";
 
 /** A kind added through the API: one of its types, or with the API on one of the designs it fills. */
 function isLiveEntry(kind: WidgetKind): kind is LiveKind | LiveDesign {
@@ -111,7 +119,13 @@ function switchVisual(widget: WidgetModel, kind: WidgetKind): WidgetContent | nu
 }
 
 // Widgets whose content is the person's own text, typed on the card in edit mode.
-const TYPEABLE_KINDS: ReadonlySet<WidgetKind> = new Set<WidgetKind>(["text", "richtext"]);
+const TYPEABLE_KINDS: ReadonlySet<WidgetKind> = new Set<WidgetKind>(["text", "richtext", "narrative"]);
+
+// What can be added. With the API on, the designs the API's data can fill (designs.ts), in their order.
+// Each is an element: a widget is one or more of them, which the person builds (owner request 2026-12-20).
+const ADD_ELEMENTS = LIVE
+  ? LIVE_DESIGNS.map((kind) => getWidgetDefinition(kind))
+  : widgetRegistry.filter((entry) => !isApiType(entry.kind));
 
 export function useEditorScreen() {
   const openEvidence = useEvidenceStore((state) => state.open);
@@ -282,6 +296,7 @@ export function useEditorScreen() {
         position,
         // With a preset, a new widget takes the next slot (widgets before it, mod slot count).
         size: onPage?.size ?? (preset ? sizeForSlot(preset, widgets.length) : (definition.defaultSize ?? "half")),
+        height: startHeight(kind),
         ...definition.create(),
         proposed: definition.ownContent ? undefined : true,
         ...(onPage?.startsPage ? { pageBreakBefore: true } : {}),
@@ -312,7 +327,7 @@ export function useEditorScreen() {
       const label = definition.label;
       // Some kinds start taller than the default (the map), so the room is looked for at their height.
       const draft: Partial<WidgetModel> = definition.create();
-      const height = draft.height ?? WIDGET_HEIGHT;
+      const height = draft.height ?? startHeight(kind);
       // The size it would have, then smaller ones, so a narrower gap still takes it.
       const sizes = WIDGET_SIZES.filter((size) => WIDGET_WIDTH[size] <= WIDGET_WIDTH[wanted]).reverse();
       for (const size of sizes) {
@@ -341,6 +356,14 @@ export function useEditorScreen() {
       addToPage(kind, selectedPage);
     },
     [addAt, addToPage, widgets, selectedPage, layoutMode, addLocked]
+  );
+
+  // A widget the person built and saved: the API makes it at the end of the report.
+  const addSaved = useCallback(
+    (widget: SavedWidget) => {
+      if (!addLocked) void addStructure(widget);
+    },
+    [addLocked]
   );
 
   // Dropped from the palette. Freeform: where it was dropped. A report mode: onto the page under the
@@ -611,7 +634,9 @@ export function useEditorScreen() {
       if (widget && (patch.size !== undefined || "width" in patch || "height" in patch)) {
         // A size patch carries the new width and height (absent means the preset width / default height).
         const width = patch.width ?? WIDGET_WIDTH[patch.size ?? widget.size];
-        const height = patch.height ?? WIDGET_HEIGHT;
+        // A single element has no default height: a new width alone leaves it as high as it was.
+        const keeps = !("height" in patch) && isElement(widget.content.kind);
+        const height = patch.height ?? (keeps ? widgetHeight(widget) : WIDGET_HEIGHT);
         // The other fields of the patch go with the widget's own change.
         const rest: WidgetPatch = { ...patch };
         delete rest.size;
@@ -807,7 +832,8 @@ export function useEditorScreen() {
   const focusToggle = useCallback((id: string) => {
     // After the commit that closes the form has put the pencil back in place.
     window.setTimeout(() => {
-      document.querySelector<HTMLElement>(`[data-edit-toggle="${CSS.escape(id)}"]`)?.focus();
+      const at = CSS.escape(id);
+      document.querySelector<HTMLElement>(`[data-edit-toggle="${at}"], [data-widget-actions="${at}"]`)?.focus();
     }, 0);
   }, []);
 
@@ -820,11 +846,23 @@ export function useEditorScreen() {
       select(id);
       setEditingId(id);
       const view = useViewStore.getState();
-      if (view.selectedSection === null) selectSection("title");
       const widget = useDraftStore.getState().widgets.find((w) => w.id === id);
+      // A single element has no title to type into.
+      if (widget && isElement(widget.content.kind)) selectSection("content");
+      else if (view.selectedSection === null) selectSection("title");
       announceOutline(messages.widget.announceEditing(widget?.title || messages.widget.untitled));
     },
     [select, setEditingId, selectSection, announceOutline]
+  );
+
+  // A click on a text starts typing at the point of the click (owner request 2026-12-20).
+  const clickedAt = useRef<{ x: number; y: number } | null>(null);
+  const startText = useCallback(
+    (id: string, point?: { x: number; y: number }) => {
+      clickedAt.current = point ?? null;
+      startEdit(id);
+    },
+    [startEdit]
   );
 
   const doneEdit = useCallback(
@@ -882,10 +920,15 @@ export function useEditorScreen() {
       const field = frame.querySelector<HTMLElement>("[data-inline-text]");
       if (!field) return;
       field.focus();
-      // Caret at the end, as a click after the text would put it.
-      const range = document.createRange();
-      range.selectNodeContents(field);
-      range.collapse(false);
+      // Caret where the text was clicked, or else at the end.
+      const point = clickedAt.current;
+      clickedAt.current = null;
+      const clicked = point ? document.caretRangeFromPoint?.(point.x, point.y) : null;
+      const range = clicked && field.contains(clicked.startContainer) ? clicked : document.createRange();
+      if (range !== clicked) {
+        range.selectNodeContents(field);
+        range.collapse(false);
+      }
       const selection = window.getSelection();
       selection?.removeAllRanges();
       selection?.addRange(range);
@@ -975,7 +1018,9 @@ export function useEditorScreen() {
     (widgetId: string, id: SectionId, patch: SectionStyle) => {
       const widget = widgets.find((w) => w.id === widgetId);
       if (!widget) return;
-      updateWidget(widgetId, { sections: setSectionStyle(widget.sections, id, patch) });
+      const sections = setSectionStyle(widget.sections, id, patch);
+      updateWidget(widgetId, { sections });
+      if (widget.content.kind === "narrative" && sections.styles?.content) saveFormat(widgetId, sections.styles.content);
     },
     [widgets, updateWidget],
   );
@@ -989,12 +1034,11 @@ export function useEditorScreen() {
     const widget = widgets.find((w) => w.id === selectedId);
     if (!widget || selectedSection === null) return null;
     if (!visibleSections(widget.sections).includes(selectedSection)) return null;
-    if (selectedSection !== "content" || widget.content.kind === "text") {
+    // A single element is formatted from its own menu. Only rich text has parts to pick for the bar.
+    if (isElement(widget.content.kind) && (widget.content.kind !== "richtext" || selectedSection !== "content")) return null;
+    if (selectedSection !== "content") {
       return {
-        label:
-          selectedSection === "content"
-            ? messages.sections.bodyLabel
-            : messages.sections.names[selectedSection],
+        label: messages.sections.names[selectedSection],
         style: resolvedSectionStyle(widget.sections, selectedSection),
         apply: (patch) => styleSectionOf(widget.id, selectedSection, patch),
       };
@@ -1035,7 +1079,10 @@ export function useEditorScreen() {
       return {
         onExpand: () => setExpandedId(widget.id),
         onResize: (size) => {
-          updateWidgetById(widget.id, { size, width: undefined, height: undefined });
+          updateWidgetById(
+            widget.id,
+            isElement(widget.content.kind) ? { size, width: undefined } : { size, width: undefined, height: undefined }
+          );
           announceOutline(messages.widget.actions.announceResized(title, messages.properties.sizes[size]));
         },
         visuals: visualsFor(widget),
@@ -1065,12 +1112,84 @@ export function useEditorScreen() {
   // Said by a widget that has no data. Before a report is requested, the form only holds a sample.
   const query = useRequestStore((state) => (state.created ? state.fields.request : ""));
 
+  // A text or a figure tells how high it is, and its box takes that height.
+  const fitHeight = useCallback(
+    (id: string, height: number) => updateWidget(id, { height: height === WIDGET_HEIGHT ? undefined : height }),
+    [updateWidget]
+  );
+  // A report that is generating or finalised takes no typing.
+  const takesText = useLive((state) => !LIVE || state.report?.status === "draft");
+
   // Stable identity: the canvas memoises its nodes on this.
   const renderWidget = useCallback(
     (widget: WidgetModel, selected: boolean): ReactNode => {
       const definition = getWidgetDefinition(widget.content.kind);
       const editing = editingId === widget.id;
       const index = widgets.findIndex((w) => w.id === widget.id);
+      const stage = flow.stages[widget.id];
+      const onOpenEvidence = allVerified(widget) && !definition.ownContent ? openEvidence : undefined;
+      const move = {
+        earlier: () => outlineMove(widget.id, "up"),
+        later: () => outlineMove(widget.id, "down"),
+        atStart: index <= 0,
+        atEnd: index === widgets.length - 1,
+      };
+      const actions = widgetActions(widget);
+      if (isElement(widget.content.kind)) {
+        const typeable =
+          TYPEABLE_KINDS.has(widget.content.kind) &&
+          takesText &&
+          (stage === undefined || stage === "done") &&
+          // A text the API writes has no words to change before it is generated.
+          !(widget.proposed && widget.content.kind === "narrative");
+        const ready = !widget.proposed && (stage === undefined || stage === "done");
+        return (
+          <ElementShell
+            widget={widget}
+            selected={selected}
+            editing={editing}
+            onStartText={typeable ? startText : undefined}
+            caption={elementCaption(widget)}
+            runStage={stage}
+            claimCount={flow.claimCount}
+            onRetry={retryable(widget) ? flow.retry : undefined}
+            failedReason={retryable(widget) ? undefined : messages.live.failedFinal}
+            onReviewProposal={actions.hasPendingProposal ? actions.onRefine : undefined}
+            onFit={fitHeight}
+            menu={
+              <ElementMenu
+                widget={widget}
+                format={
+                  isPlainText(widget)
+                    ? {
+                        label: messages.sections.bodyLabel,
+                        style: resolvedSectionStyle(widget.sections, "content"),
+                        apply: (patch) => styleSectionOf(widget.id, "content", patch),
+                      }
+                    : undefined
+                }
+                actions={actions}
+                ready={ready}
+                move={move}
+                onEditText={typeable ? () => startText(widget.id) : undefined}
+                onOpenEvidence={ready && onOpenEvidence ? () => onOpenEvidence(widget.id) : undefined}
+                onRemove={() => deleteWidget(widget.id)}
+              />
+            }
+          >
+            <WidgetBody
+              widget={widget}
+              query={query}
+              bare
+              editing={editing}
+              onChange={(patch) => editText(widget.id, patch)}
+              onDone={() => doneEdit(widget.id)}
+              selectedBlockId={selected ? selectedBlockId : null}
+              onSelectBlock={selectBlock}
+            />
+          </ElementShell>
+        );
+      }
       return (
         <WidgetShell
           tone={cardToneFor(widget.content.kind)}
@@ -1086,22 +1205,17 @@ export function useEditorScreen() {
           onDoneEdit={doneEdit}
           onEditText={editText}
           onRemove={deleteWidget}
-          runStage={flow.stages[widget.id]}
+          runStage={stage}
           claimCount={flow.claimCount}
           onRetry={retryable(widget) ? flow.retry : undefined}
           failedReason={retryable(widget) ? undefined : messages.live.failedFinal}
           // An uploaded image has nothing to verify, so it has no evidence badge.
-          onOpenEvidence={allVerified(widget) && !definition.ownContent ? openEvidence : undefined}
-          actions={widgetActions(widget)}
-          verifiedCount={claimsSummary(widget, flow.stages[widget.id] === "done")}
+          onOpenEvidence={onOpenEvidence}
+          actions={actions}
+          verifiedCount={claimsSummary(widget, stage === "done")}
           selectedSection={selected ? selectedSection : null}
           onSelectSection={selectSection}
-          move={{
-            earlier: () => outlineMove(widget.id, "up"),
-            later: () => outlineMove(widget.id, "down"),
-            atStart: index <= 0,
-            atEnd: index === widgets.length - 1,
-          }}
+          move={move}
         >
           <WidgetBody
             widget={widget}
@@ -1118,8 +1232,12 @@ export function useEditorScreen() {
     [
       editingId,
       startEdit,
+      startText,
       doneEdit,
       editText,
+      fitHeight,
+      takesText,
+      styleSectionOf,
       deleteWidget,
       flow.stages,
       flow.claimCount,
@@ -1138,9 +1256,15 @@ export function useEditorScreen() {
 
   // The print copy has no controls.
   const renderPrintWidget = useCallback((widget: WidgetModel, selected: boolean): ReactNode => {
-    return (
+    const bare = isElement(widget.content.kind);
+    const body = <WidgetBody widget={widget} query={query} bare={bare} />;
+    return bare ? (
+      <ElementShell widget={widget} selected={selected} caption={elementCaption(widget)}>
+        {body}
+      </ElementShell>
+    ) : (
       <WidgetShell widget={widget} selected={selected}>
-        <WidgetBody widget={widget} query={query} />
+        {body}
       </WidgetShell>
     );
   }, [query]);
@@ -1182,10 +1306,8 @@ export function useEditorScreen() {
     widgets,
     selectedId,
     selectedWidget,
-    // With the API on, the designs the API's data can fill (designs.ts), in their order.
-    paletteItems: LIVE
-      ? LIVE_DESIGNS.map((kind) => getWidgetDefinition(kind))
-      : widgetRegistry.filter((entry) => !isApiType(entry.kind)),
+    addElements: ADD_ELEMENTS,
+    addSaved,
     renderWidget,
     renderPrintWidget,
     resizeWidget,

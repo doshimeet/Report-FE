@@ -157,13 +157,10 @@ const NO_CHOICE: Calculation = { view: "values" };
 
 const perNames = (groups: ValueGroup[]) => ({ label: hasYears(groups) ? m.eachYear : m.eachCategory, series: m.eachEconomy });
 
-/** The Calculate button of a chart or table, with its settings. Not in the print copy. */
-export function StatisticsControls({ widget }: { widget: WidgetModel }) {
+/** The settings of a widget's calculation: in the Calculate menu on the widget and in its properties. */
+function StatisticsSettings({ widget, all }: { widget: WidgetModel; all: ValueGroup[] }) {
   const chosen = useCalculation(widget.id);
   const set = useCalculations((state) => state.set);
-  const onScreen = useChartAnimation();
-  const all = useMemo(() => valueGroups(widget.content), [widget.content]);
-  if (!onScreen || all.length === 0) return null;
   const { groups, years, from, to } = selected(all, chosen);
   const names = all.map((group) => group.name);
   const { view } = chosen;
@@ -177,6 +174,67 @@ export function StatisticsControls({ widget }: { widget: WidgetModel }) {
   // One value has nothing to be added to or taken from.
   const views = CALCULATION_VIEWS.filter((one) => !isOperation(one) || resolve(all, NO_CHOICE).pers.length > 0);
   const several = now.per === "label" ? labelsOf(groups).length > 1 : groups.length > 1;
+  return (
+    <>
+      <Pick label={m.calculation} options={views} names={m.views} value={view} onPick={(one) => change({ view: one })} />
+      {view !== "values" && names.length > 1 ? (
+        <Economies names={names} out={chosen.without ?? []} onChange={(without) => change({ without })} />
+      ) : null}
+      {view !== "values" && years.length > 1 ? (
+        <div className="grid grid-cols-2 gap-2">
+          <Pick label={m.firstYear} options={years.filter((year) => year <= to)} value={from} onPick={(year) => change({ from: year })} />
+          <Pick label={m.lastYear} options={years.filter((year) => year >= from)} value={to} onPick={(year) => change({ to: year })} />
+        </div>
+      ) : null}
+      {isOperation(view) ? (
+        <>
+          {now.pers.length > 1 ? (
+            // The two sides of a subtraction are economies in one case and years in the other.
+            <Choices
+              label={m.resultFor}
+              options={now.pers}
+              names={perNames(groups)}
+              value={now.per}
+              onChoose={(per) => change({ per, first: undefined, second: undefined })}
+            />
+          ) : null}
+          {view === "subtract" && now.operands.length > 1 ? (
+            <div className="grid grid-cols-2 gap-2">
+              <Pick label={m.from} options={now.operands} value={now.first} onPick={(one) => pick("first", one)} />
+              <Pick label={m.take} options={now.operands} value={now.second} onPick={(one) => pick("second", one)} />
+            </div>
+          ) : null}
+          {several ? (
+            <Choices label={m.showAs} options={now.charts} names={m.charts} value={now.chart} onChoose={(chart) => change({ chart })} />
+          ) : null}
+        </>
+      ) : null}
+    </>
+  );
+}
+
+/** Calculate in the properties of a chart or table (owner request 2026-12-20). It is the same choice as in
+ *  the menu on the widget, so each follows the other. Nothing for a widget with no values. */
+export function StatisticsProperties({ widget }: { widget: WidgetModel }) {
+  const all = useMemo(() => valueGroups(widget.content), [widget.content]);
+  if (all.length === 0) return null;
+  return (
+    <section aria-label={m.calculate} className="grid gap-3 rounded-md border border-border bg-card p-3">
+      <h3 className="flex items-center gap-1.5 text-sm font-semibold text-ink-heading">
+        <Calculator aria-hidden className="size-4 shrink-0" />
+        {m.calculate}
+      </h3>
+      <StatisticsSettings widget={widget} all={all} />
+    </section>
+  );
+}
+
+/** The Calculate button of a chart or table, with its settings. Not in the print copy. */
+export function StatisticsControls({ widget }: { widget: WidgetModel }) {
+  const { view } = useCalculation(widget.id);
+  const onScreen = useChartAnimation();
+  const all = useMemo(() => valueGroups(widget.content), [widget.content]);
+  if (!onScreen || all.length === 0) return null;
   return (
     <Popover>
       <PopoverTrigger
@@ -204,39 +262,7 @@ export function StatisticsControls({ widget }: { widget: WidgetModel }) {
         onKeyDown={(event) => event.stopPropagation()}
         className="nodrag nopan nowheel grid gap-3"
       >
-        <Pick label={m.calculation} options={views} names={m.views} value={view} onPick={(one) => change({ view: one })} />
-        {view !== "values" && names.length > 1 ? (
-          <Economies names={names} out={chosen.without ?? []} onChange={(without) => change({ without })} />
-        ) : null}
-        {view !== "values" && years.length > 1 ? (
-          <div className="grid grid-cols-2 gap-2">
-            <Pick label={m.firstYear} options={years.filter((year) => year <= to)} value={from} onPick={(year) => change({ from: year })} />
-            <Pick label={m.lastYear} options={years.filter((year) => year >= from)} value={to} onPick={(year) => change({ to: year })} />
-          </div>
-        ) : null}
-        {isOperation(view) ? (
-          <>
-            {now.pers.length > 1 ? (
-              // The two sides of a subtraction are economies in one case and years in the other.
-              <Choices
-                label={m.resultFor}
-                options={now.pers}
-                names={perNames(groups)}
-                value={now.per}
-                onChoose={(per) => change({ per, first: undefined, second: undefined })}
-              />
-            ) : null}
-            {view === "subtract" && now.operands.length > 1 ? (
-              <div className="grid grid-cols-2 gap-2">
-                <Pick label={m.from} options={now.operands} value={now.first} onPick={(one) => pick("first", one)} />
-                <Pick label={m.take} options={now.operands} value={now.second} onPick={(one) => pick("second", one)} />
-              </div>
-            ) : null}
-            {several ? (
-              <Choices label={m.showAs} options={now.charts} names={m.charts} value={now.chart} onChoose={(chart) => change({ chart })} />
-            ) : null}
-          </>
-        ) : null}
+        <StatisticsSettings widget={widget} all={all} />
       </PopoverContent>
     </Popover>
   );

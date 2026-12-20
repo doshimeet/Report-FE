@@ -137,13 +137,17 @@ export function parseEconomies(value: string): string[] {
     .filter(Boolean);
 }
 
-/** "GDP growth, Inflation" as a list of names. */
+/** "GDP growth; Inflation" as a list of names. A comma is often part of a name, as in "Inflation, consumer
+ *  prices (annual %)", so it parts two names only where the next one starts with a capital. */
 export function parseIndicators(value: string): string[] {
-  return parseEconomies(value);
+  return value
+    .split(value.includes(";") ? ";" : /,\s*(?=[A-Z])/)
+    .map((part) => part.trim())
+    .filter(Boolean);
 }
 
 export function formatIndicators(names: readonly string[]): string {
-  return names.join(", ");
+  return names.join("; ");
 }
 
 export function formatEconomies(names: readonly string[]): string {

@@ -18,18 +18,18 @@ import {
   type BlockType,
   type TextBlock,
 } from "./rich-text";
-import type { UiTree } from "./ui-tree";
+import { withScopeNode, type UiTree, type UiTreeScope } from "./ui-tree";
 import { VISUAL_KINDS, isVisualKind } from "./visual";
 import { anatomyAfterEdit } from "./widget-anatomy";
 import { SECTION_IDS, canRemoveSection, isSectionId, type WidgetSections } from "./widget-sections";
 import {
   MAX_WIDGET_HEIGHT,
   MAX_WIDGET_WIDTH,
-  MIN_WIDGET_HEIGHT,
   MIN_WIDGET_WIDTH,
   WIDGET_SIZES,
   WIDGET_WIDTH,
   exactSizePatch,
+  minWidgetHeight,
   isCategoryKind,
   isWidgetKind,
   isWidgetSize,
@@ -415,9 +415,9 @@ function editWidget(now: WidgetModel, node: Json, old: Json, freeform: boolean, 
           ? WIDGET_WIDTH[size]
           : widgetWidth(now);
       const height = moved("height")
-        ? within(frame.height, `${path}.height`, MIN_WIDGET_HEIGHT, MAX_WIDGET_HEIGHT)
+        ? within(frame.height, `${path}.height`, minWidgetHeight(now), MAX_WIDGET_HEIGHT)
         : widgetHeight(now);
-      if (size || moved("width") || moved("height")) Object.assign(patch, exactSizePatch(width, height));
+      if (size || moved("width") || moved("height")) Object.assign(patch, exactSizePatch(width, height, minWidgetHeight(now)));
       if (moved("x") || moved("y")) {
         // On a page the order says where a widget sits.
         if (!freeform) refuse("position", `${path}.${moved("x") ? "x" : "y"}`);
@@ -503,6 +503,24 @@ function titlesOf(tree: UiTree): Map<unknown, unknown> {
 
 const ROOT_FIXED = ["schema", "root_id", "entity_type", "version", "status", "query", "title"];
 const ROOT_FIELDS = [...ROOT_FIXED, "layout_mode", "orientation", "counts", "routes"];
+
+/** Applies an edit of one page's or one widget's JSON. The rest of the report is taken as `base` has it. */
+export function applyScopedTree(
+  text: string,
+  base: UiTree,
+  scope: UiTreeScope,
+  current: Omit<TreeChange, "removed">
+): TreeEditResult {
+  let part: unknown;
+  try {
+    part = JSON.parse(text);
+  } catch (error) {
+    // Read here, so the line is the one in the text the person sees.
+    return { ok: false, issues: [{ code: "syntax", path: "", detail: errorLine(error, text) }] };
+  }
+  if (!isRecord(part)) return { ok: false, issues: [{ code: "expected", path: "JSON", detail: "{ … }" }] };
+  return applyUiTree(JSON.stringify(withScopeNode(base, scope, part)), base, current);
+}
 
 export function applyUiTree(text: string, base: UiTree, current: Omit<TreeChange, "removed">): TreeEditResult {
   let edited: unknown;

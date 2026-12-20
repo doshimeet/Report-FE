@@ -1,6 +1,6 @@
 import { expect, test as base, type Locator, type Page } from "@playwright/test";
 
-/** One widget of the report JSON, as the JSON panel shows it. */
+/** One widget of the report JSON, as Dev mode shows it. */
 export interface JsonWidget {
   widget_id: string;
   widget_instance_id: string;
@@ -163,15 +163,9 @@ export class Workbench {
 
   // ---- The report ----
 
+  /** The whole report as JSON. Dev mode shows one page or widget of it; development builds keep the rest here. */
   async json(): Promise<ReportJson> {
-    const open = this.page.getByRole("button", { name: "Dev mode: view and edit the report as JSON" });
-    const panel = this.page.getByRole("dialog", { name: "Dev mode" });
-    await open.click();
-    await expect(panel).toBeVisible();
-    await panel.getByRole("button", { name: "Edit", exact: true }).click();
-    const text = await panel.getByRole("textbox", { name: "Report JSON" }).inputValue();
-    await panel.getByRole("button", { name: "Turn off Dev mode" }).click();
-    await expect(panel).toBeHidden();
+    const text = await this.page.evaluate(() => JSON.stringify((window as unknown as { __reportJson: unknown }).__reportJson));
     return JSON.parse(text) as ReportJson;
   }
 

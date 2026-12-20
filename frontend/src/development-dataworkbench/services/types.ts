@@ -54,7 +54,38 @@ export interface Intake {
   /** The report is meant to leave the organisation, so an internal source cannot be chosen. */
   external_publishing?: boolean;
   /** The pages picked in the guided flow. Null or left out: the plan follows the report type. */
-  pages?: { template: string; layout: string }[] | null;
+  pages?: (TemplatePage | WidgetsPage)[] | null;
+}
+export interface TemplatePage {
+  template: string;
+  layout: string;
+}
+/** A page of widgets the author built. */
+export interface WidgetsPage {
+  title?: string | null;
+  layout: string;
+  widgets: WidgetChoiceInput[];
+}
+/** A widget the author built: its elements share its title, indicator and source. */
+export interface WidgetChoiceInput {
+  title?: string | null;
+  width: ApiWidget["width"];
+  elements: ApiElement[];
+  /** One of the request's indicators. Left out, the next one in turn. */
+  indicator?: IndicatorRef | null;
+  layout?: ApiWidgetLayout | null;
+}
+export interface ApiElement {
+  type: ElementType;
+  chart_type?: ChartType | null;
+  figures?: "one" | "all" | null;
+  /** In the same row as the element before it, side by side. */
+  beside?: boolean | null;
+}
+/** Layout only, in canvas units. */
+export interface ApiWidgetLayout {
+  width_px?: number | null;
+  height_px?: number | null;
 }
 /** A page template as GET /config/page-templates gives it: the layouts it offers and its widgets. */
 export interface ApiPageTemplate {
@@ -140,6 +171,9 @@ export interface AddWidgetInput {
   type: ApiType;
   title?: string;
   width?: ApiWidget["width"];
+  /** With type combined, and only then: what the widget is made of. */
+  elements?: ApiElement[];
+  layout?: ApiWidgetLayout;
   /** An empty text to write in. Otherwise a job fills the widget from the source. */
   by_hand?: boolean;
   /** Left out, the first indicator of the request. */
@@ -162,7 +196,9 @@ export interface WidgetFlagsPatch {
 }
 
 // The report as GET /reports/{id} returns it, with the fields the editor reads.
-export type ApiType = "narrative" | "kpi" | "chart" | "table" | "map" | "image";
+export type ElementType = "narrative" | "kpi" | "chart" | "table" | "map" | "image";
+/** combined: several elements in one widget. */
+export type ApiType = ElementType | "combined";
 /** A number that names its claim. */
 export interface Mark {
   claim: Id;
@@ -175,6 +211,8 @@ export interface TextContent {
 }
 export interface KpiContent {
   items: { label: string; value: Mark; unit: string; period: string }[];
+  /** How many figures are shown, for a widget built from elements. */
+  figures?: "one" | "all";
 }
 export type ChartType = "line" | "bar" | "area" | "pie" | "scatter";
 export interface ChartContent {
@@ -200,6 +238,20 @@ export interface TableContent {
   columns: { key: string; label: string; unit?: string }[];
   rows: Record<string, string | Mark>[];
 }
+export type ElementContent = TextContent | KpiContent | ChartContent | TableContent | MapContent | ImageContent;
+export interface CombinedContent {
+  /** beside: in the same row as the element before it. */
+  elements: { type: ElementType; content: ElementContent; beside?: boolean }[];
+}
+/** PUT /widgets/{id}/elements: the elements as they should be. index names one the widget has now; without it, a new one. */
+export interface ElementSlot extends ApiElement {
+  index?: number;
+}
+export interface ElementsChanged {
+  widget: ApiWidget;
+  /** The job that fills a new element with data, or null. */
+  job_id: string | null;
+}
 export interface ApiWidget {
   id: Id;
   type: ApiType;
@@ -211,9 +263,10 @@ export interface ApiWidget {
   verified: { n: number; m: number } | null;
   /** retryable is false when another try fails the same way, as when the source has no values. */
   failure: { reason: string; retryable: boolean } | null;
-  plan: { indicator: { name?: string; id: Id }; economies: string[]; period: { from: number; to: number } } | null;
-  content: TextContent | KpiContent | ChartContent | TableContent | MapContent | ImageContent | null;
+  plan: { indicator: { name?: string; id: Id }; economies: string[]; period: { from: number; to: number }; elements?: ApiElement[] } | null;
+  content: ElementContent | CombinedContent | null;
   insight: { children: Piece[] } | null;
+  layout?: ApiWidgetLayout | null;
 }
 /** POST /images */
 export interface ApiImage {
@@ -251,12 +304,13 @@ export interface PageLayoutInput {
   columns?: number;
   widgets?: { id: Id; width?: ApiWidget["width"] }[];
 }
+export type ElementEdit = TextContent | Pick<ChartContent, "chart_type"> | Required<Pick<KpiContent, "figures">> | ImageContent;
 /** PATCH /widgets/{id}/draft: only what changed. */
 export interface WidgetDraftInput {
   title?: string;
   state?: "draft" | "hidden";
   /** A text takes its blocks, a chart its chart type, an image its picture. */
-  content?: TextContent | Pick<ChartContent, "chart_type"> | ImageContent;
+  content?: ElementEdit | { elements: { index: number; content: ElementEdit }[] };
   /** Null removes it. */
   insight?: { children: Piece[] } | null;
 }
@@ -448,6 +502,25 @@ export interface DataResult {
   source_url: string | null;
   retrieved_at: string;
   query_id: Id;
+}
+
+/** R6 POST /requests/data-check: how much data one indicator of the request has, in its economies and years. */
+export interface IndicatorSize {
+  indicator: IndicatorRef;
+  /** Values in all. 0 when there are none: not an error. */
+  values: number;
+  /** The codes of the economies with at least one value. */
+  economies: string[];
+  /** Different years with at least one value, and the first and the last of them. */
+  years: number;
+  from: number | null;
+  to: number | null;
+}
+export interface DataCheckResult {
+  /** One for each indicator of the request, in its order. */
+  indicators: IndicatorSize[];
+  /** The widgets that suit the request and its data. Left out, the browser works them out from the sizes. */
+  widgets?: Pick<WidgetChoiceInput, "title" | "elements" | "indicator">[] | null;
 }
 
 /** R1 POST /requests/parse */

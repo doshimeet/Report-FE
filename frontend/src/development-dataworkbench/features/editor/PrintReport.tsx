@@ -70,6 +70,7 @@ const PrintWidget = memo(
     a.widget.isSample === b.widget.isSample &&
     // Generate clears `proposed` and may keep the same content object, so it is compared too.
     a.widget.proposed === b.widget.proposed &&
+    a.widget.sections === b.widget.sections &&
     a.widget.content === b.widget.content
 );
 

@@ -12,7 +12,7 @@ import { messages } from "@/development-dataworkbench/platform/messages";
 const LINE = "var(--line)";
 const SHADE = "var(--tint-hover)";
 
-type Outline = "bars" | "line" | "pie" | "scatter" | "figure" | "table" | "text" | "picture" | "map";
+type Outline = "bars" | "line" | "pie" | "scatter" | "figure" | "table" | "text" | "picture" | "map" | "combined";
 
 const OUTLINE_OF: Record<WidgetKind, Outline> = {
   bar: "bars",
@@ -33,6 +33,7 @@ const OUTLINE_OF: Record<WidgetKind, Outline> = {
   "live-image": "picture",
   map: "map",
   "live-map": "map",
+  "live-combined": "combined",
 };
 
 // Each outline is drawn in a 160 by 90 box.
@@ -101,6 +102,17 @@ const DRAWINGS: Record<Outline, ReactNode> = {
       <path d="M26 76L64 44L88 64L106 52L134 76Z" fill={LINE} />
     </>
   ),
+  combined: (
+    <>
+      <rect x={8} y={8} width={64} height={18} rx={4} fill={SHADE} stroke={LINE} />
+      <rect x={82} y={10} width={70} height={5} rx={2.5} fill={LINE} />
+      <rect x={82} y={20} width={50} height={5} rx={2.5} fill={LINE} />
+      <path d="M8 34V82H152" fill="none" stroke={LINE} strokeWidth={1.5} />
+      {[18, 30, 24, 38, 32, 42].map((h, i) => (
+        <rect key={i} x={18 + i * 22} y={82 - h} width={14} height={h} rx={2} fill={SHADE} stroke={LINE} />
+      ))}
+    </>
+  ),
   map: (
     <path
       d="M44 18L72 12L96 20L118 16L134 30L130 50L140 66L120 78L94 74L74 80L52 72L34 76L24 58L32 40Z"
@@ -112,12 +124,19 @@ const DRAWINGS: Record<Outline, ReactNode> = {
   ),
 };
 
+/** The still outline of a kind on its own, decorative: the words beside it say what it is. */
+export function KindOutline({ kind, className }: { kind: WidgetKind; className?: string }) {
+  return (
+    <svg aria-hidden viewBox="0 0 160 90" className={className}>
+      {DRAWINGS[OUTLINE_OF[kind]]}
+    </svg>
+  );
+}
+
 export function WidgetProposedBody({ kind }: { kind: WidgetKind }) {
   return (
     <div className="flex h-full min-h-0 flex-col items-center justify-center gap-2 p-2 text-center">
-      <svg aria-hidden viewBox="0 0 160 90" className="max-h-40 min-h-0 w-full max-w-72 flex-1">
-        {DRAWINGS[OUTLINE_OF[kind]]}
-      </svg>
+      <KindOutline kind={kind} className="max-h-40 min-h-0 w-full max-w-72 flex-1" />
       {/* One short line (owner request 2026-12-10). The kind stays for screen readers, and the
           footer's Proposed pill still marks the widget (R-37). */}
       <p className="shrink-0 text-xs font-medium text-ink-muted">

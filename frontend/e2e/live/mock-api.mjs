@@ -137,6 +137,23 @@ function contentOf(type) {
   return { image_id: null, alt: "", fit: "contain" };
 }
 
+/** What one element of a widget built from elements holds. */
+function partOf({ type, chart_type, figures }) {
+  const content = contentOf(type);
+  if (chart_type) content.chart_type = chart_type;
+  if (type === "kpi") content.figures = figures ?? "all";
+  return content;
+}
+
+/** A widget built from elements: as the real API, one element makes a plain widget and several a combined one. */
+function builtWidget({ elements, title, width, layout }, intake) {
+  const w = newWidget(elements.length > 1 ? "combined" : elements[0].type, width ?? "half", intake);
+  if (title) w.title = title;
+  if (w.plan) w.plan.elements = elements;
+  w.layout = layout ?? null;
+  return w;
+}
+
 function newWidget(type, width, intake) {
   const picture = type === "image";
   return {
@@ -158,8 +175,11 @@ function newWidget(type, width, intake) {
 
 function plan(report) {
   report.pages = (report.intake.pages ?? [{ template: "header-charts", layout: "one-column" }]).map((choice, at) => {
+    const columns = { "one-column": 1, "two-columns": 2, "three-columns": 3 }[choice.layout];
+    if (choice.widgets)
+      return { id: id("pg"), title: choice.title ?? `Page ${at + 1}`, columns, position: at, widgets: choice.widgets.map((w) => builtWidget(w, report.intake)) };
     const template = TEMPLATES.find((t) => t.id === choice.template);
-    return { id: id("pg"), title: template.label, columns: { "one-column": 1, "two-columns": 2, "three-columns": 3 }[choice.layout], position: at, widgets: template.widgets.map((w) => newWidget(w.type, w.width, report.intake)) };
+    return { id: id("pg"), title: template.label, columns, position: at, widgets: template.widgets.map((w) => newWidget(w.type, w.width, report.intake)) };
   });
   report.status = "outline";
 }
@@ -168,7 +188,14 @@ function generate(report) {
   for (const page of report.pages)
     for (const w of page.widgets) {
       if (w.type === "image") continue;
-      w.content = contentOf(w.type);
+      const elements = w.plan?.elements;
+      // Generating again keeps what is there, so a chart style picked on the canvas stays.
+      w.content ??=
+        w.type === "combined"
+          ? { elements: elements.map((one) => ({ type: one.type, content: partOf(one) })) }
+          : elements
+            ? partOf(elements[0])
+            : contentOf(w.type);
       w.state = "draft";
       w.verified = { n: 1, m: 1 };
     }
@@ -299,6 +326,13 @@ const server = http.createServer(async (req, res) => {
   if (req.method === "GET" && path === "/config/personas")
     return send(res, 200, [{ id: "economist", version: 1, name: "Economist", audience: "Economists", tone: "Analytical", length: "Medium", outline: [] }]);
   if (req.method === "GET" && path === "/config/page-templates") return send(res, 200, TEMPLATES);
+  // R6: how much data the request gets. Every year of the period has a value in every economy.
+  if (req.method === "POST" && path === "/requests/data-check") {
+    const { economies, period } = body;
+    const years = period.to - period.from + 1;
+    const indicators = body.indicators.map((indicator) => ({ indicator, values: years * economies.length, economies, years, from: period.from, to: period.to }));
+    return send(res, 200, { indicators, widgets: null });
+  }
   if (req.method === "POST" && path === "/reports") {
     sent.push(body.intake);
     const report = { id: id("rep"), title: body.intake.request.slice(0, 80), status: "intake", row_version: 1, intake: body.intake, verified: null, current_version: null, claims: {}, pages: [] };
@@ -341,7 +375,7 @@ const server = http.createServer(async (req, res) => {
   if (req.method === "POST" && path === "/widgets") {
     const report = [...made.values()].find((r) => r.pages.some((p) => p.id === body.page_id));
     const page = report.pages.find((p) => p.id === body.page_id);
-    const w = newWidget(body.type, body.width ?? "half", report.intake);
+    const w = body.type === "combined" ? builtWidget(body, report.intake) : newWidget(body.type, body.width ?? "half", report.intake);
     page.widgets.push(w);
     if (body.type === "image") return send(res, 201, { widget: w, job_id: null });
     generate(report);
@@ -353,9 +387,43 @@ const server = http.createServer(async (req, res) => {
     const { w } = found;
     if (body.title) w.title = body.title;
     if (body.state) w.state = body.state;
-    if (body.content) w.content = w.type === "chart" ? { ...w.content, chart_type: body.content.chart_type } : body.content;
+    if (body.content && w.type === "combined") {
+      const elements = [...w.content.elements];
+      for (const { index, content } of body.content.elements) elements[index] = { ...elements[index], content: { ...elements[index].content, ...content } };
+      w.content = { elements };
+    } else if (body.content) w.content = w.type === "chart" ? { ...w.content, chart_type: body.content.chart_type } : body.content;
     w.row_version += 1;
     return send(res, 200, w);
+  }
+  // As the real API: the elements as they should be. A kept one keeps its content; a new one is filled.
+  if ((m = path.match(/^\/widgets\/([^/]+)\/elements$/)) && req.method === "PUT") {
+    const found = findWidget(m[1]);
+    if (!found) return send(res, 404, { status: 404, code: "not_found" });
+    const { w } = found;
+    if (body.row_version !== w.row_version) return send(res, 409, { status: 409, code: "stale" });
+    const now = w.type === "combined" ? w.content.elements : [{ type: w.type, content: w.content }];
+    const elements = body.elements.map((one, at) => {
+      const content = one.index === undefined ? partOf(one) : now[one.index].content;
+      return { type: one.type, content: one.type === "narrative" && one.index === undefined ? { blocks: [] } : content, ...(one.beside && at > 0 ? { beside: true } : {}) };
+    });
+    if (elements.length === 1) Object.assign(w, { type: elements[0].type, content: elements[0].content });
+    else Object.assign(w, { type: "combined", content: { elements } });
+    if (w.plan) w.plan.elements = body.elements.map(({ type, chart_type, figures, beside }) => ({ type, chart_type, figures, beside }));
+    w.row_version += 1;
+    return send(res, 200, { widget: w, job_id: null });
+  }
+  if ((m = path.match(/^\/widgets\/([^/]+)$/)) && req.method === "PATCH") {
+    const found = findWidget(m[1]);
+    if (!found) return send(res, 404, { status: 404, code: "not_found" });
+    if (body.layout) found.w.layout = { ...found.w.layout, ...body.layout };
+    return send(res, 200, found.w);
+  }
+  if ((m = path.match(/^\/reports\/([^/]+)\/pages$/)) && req.method === "POST") {
+    const report = made.get(m[1]);
+    if (!report) return send(res, 404, { status: 404, code: "not_found" });
+    const page = { id: id("pg"), title: body.title ?? "New page", columns: body.columns ?? 2, position: report.pages.length, widgets: [] };
+    report.pages.push(page);
+    return send(res, 201, page);
   }
   if ((m = path.match(/^\/pages\/([^/]+)\/layout$/)) && req.method === "PATCH") {
     const report = [...made.values()].find((r) => r.pages.some((p) => p.id === m[1]));

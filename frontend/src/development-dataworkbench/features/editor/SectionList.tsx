@@ -11,7 +11,18 @@ import {
 } from "@/development-dataworkbench/domain/widget-sections";
 import { messages } from "@/development-dataworkbench/platform/messages";
 
+/** The elements a widget is made of, listed in place of Content. */
+export interface ElementRowsView {
+  names: string[];
+  editable: boolean;
+  onMove: (at: number, direction: "up" | "down") => void;
+  onRemove: (at: number) => void;
+  /** Opens the element's own properties. */
+  onPick: (at: number) => void;
+}
+
 const t = messages.sections;
+const e = messages.element;
 
 const FOCUS =
   "focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-ring";
@@ -38,9 +49,12 @@ export interface SectionHandlers {
 export function SectionList({
   widget,
   handlers,
+  elements,
 }: {
   widget: WidgetModel;
   handlers: SectionHandlers;
+  /** Its elements, one row each in place of Content (owner request 2026-12-20): Title, Text, Bar chart, Source. */
+  elements?: ElementRowsView | null;
 }) {
   const title = widget.title || messages.widget.untitled;
   const visible = visibleSections(widget.sections);
@@ -57,7 +71,66 @@ export function SectionList({
         <p className="mt-0.5 text-xs text-muted-foreground">{t.hint}</p>
       </div>
       <ol aria-label={t.listLabel(title)} className="grid gap-1">
-        {visible.map((id, index) => {
+        {visible.flatMap((id, index) => {
+          if (id === "content" && elements && elements.names.length > 0)
+            return elements.names.map((name, at) => {
+              const first = at === 0;
+              const last = at === elements.names.length - 1;
+              const label = e.rowName(name, at + 1);
+              return (
+                <li key={`element-${at}`} className="flex items-center gap-1 rounded-xl border border-line bg-card py-1 ps-1 pe-1">
+                  <span aria-hidden className="w-5 text-center text-xs font-semibold text-ink-muted tabular-nums">
+                    {index + 1 + at}
+                  </span>
+                  <button
+                    type="button"
+                    aria-label={e.pick(label)}
+                    onClick={() => elements.onPick(at)}
+                    className={cn("min-w-0 flex-1 truncate rounded-lg px-2 py-1 text-start text-sm text-ink hover:bg-accent", FOCUS)}
+                  >
+                    {name}
+                  </button>
+                  {elements.editable ? (
+                    <>
+                      <button
+                        type="button"
+                        aria-label={t.moveUp(label)}
+                        title={t.moveUp(label)}
+                        aria-disabled={first}
+                        onClick={() => !first && elements.onMove(at, "up")}
+                        className={cn(ICON_BUTTON, FOCUS)}
+                      >
+                        <ArrowUp aria-hidden className="size-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        aria-label={t.moveDown(label)}
+                        title={t.moveDown(label)}
+                        aria-disabled={last}
+                        onClick={() => !last && elements.onMove(at, "down")}
+                        className={cn(ICON_BUTTON, FOCUS)}
+                      >
+                        <ArrowDown aria-hidden className="size-3.5" />
+                      </button>
+                      {elements.names.length > 1 ? (
+                        <button
+                          type="button"
+                          aria-label={t.remove(label)}
+                          title={t.remove(label)}
+                          onClick={() => elements.onRemove(at)}
+                          className={cn(ICON_BUTTON, "hover:text-destructive", FOCUS)}
+                        >
+                          <Trash2 aria-hidden className="size-3.5" />
+                        </button>
+                      ) : (
+                        <span aria-hidden className="size-7 shrink-0" />
+                      )}
+                    </>
+                  ) : null}
+                </li>
+              );
+            });
+          const before = elements && visible.indexOf("content") < index ? elements.names.length - 1 : 0;
           const name = t.names[id];
           const active = handlers.selected === id;
           const atStart = index === 0;
@@ -74,7 +147,7 @@ export function SectionList({
                 aria-hidden
                 className="w-5 text-center text-xs font-semibold text-ink-muted tabular-nums"
               >
-                {index + 1}
+                {index + 1 + Math.max(0, before)}
               </span>
               <button
                 type="button"

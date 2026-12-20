@@ -9,6 +9,10 @@ const m = messages.journey;
 const FOCUS =
   "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring focus-visible:outline-solid";
 
+// As compact as the canvas dock's buttons, with squarer corners (owner request 2026-12-20). PROPOSED (R-35):
+// 32px high, 44px on a touch screen.
+const ACTION = "h-8 rounded-[6px] px-3 text-[0.8125rem] pointer-coarse:h-11";
+
 // The step's one h1. It takes focus when the step opens, so a screen reader hears the new question
 // and keyboard users start from the top of the step (R-21).
 // Embedded in a page that has its own h1 (the home page), the heading is an h2 and takes focus only
@@ -108,7 +112,7 @@ export function JourneyFooter({
             size="lg"
             onClick={onBack}
             disabled={Boolean(pending)}
-            className={`h-11 rounded-full px-5 ${FOCUS}`}
+            className={`${ACTION} ${FOCUS}`}
           >
             <ArrowLeft aria-hidden className="rtl:rotate-180" />
             {m.back}
@@ -120,7 +124,7 @@ export function JourneyFooter({
             variant="outline"
             size="lg"
             onClick={secondary.onClick}
-            className={`h-11 rounded-full border-chosen px-5 font-semibold text-ink-heading ${FOCUS}`}
+            className={`${ACTION} border-chosen font-semibold text-ink-heading ${FOCUS}`}
           >
             {secondary.icon}
             {secondary.label}
@@ -134,7 +138,7 @@ export function JourneyFooter({
         onClick={(event) => {
           if (pending) event.preventDefault();
         }}
-        className={`h-11 rounded-full px-6 text-base font-semibold aria-disabled:opacity-80 ${FOCUS}`}
+        className={`${ACTION} font-semibold aria-disabled:opacity-80 ${FOCUS}`}
       >
         {pending ? (
           <>

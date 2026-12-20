@@ -405,24 +405,20 @@ test("R29 each source is only as wide as its name", async ({ page }) => {
   expect(second.y).toBe(first.y);
 });
 
-test("R25 the JSON opens on the right and never covers the properties", async ({ page }) => {
+test("R25 Dev mode shows the JSON of the selected page or widget in the properties", async ({ page }) => {
   await workbench.buildGuided();
-  const toggle = page.getByRole("button", { name: "Dev mode: view and edit the report as JSON" });
-  const panel = page.getByRole("dialog", { name: "Dev mode" });
-  const box = async () => (await panel.boundingBox())!;
-  const width = page.viewportSize()!.width;
+  const show = (name: "Properties" | "Dev mode") => page.locator("[data-properties] label", { hasText: name }).first().click();
+  const panel = workbench.properties.getByRole("region", { name: "Dev mode" });
   await page.keyboard.press("Escape");
-  if (await workbench.properties.isVisible()) await workbench.properties.getByRole("button", { name: "Close the properties and clear the selection" }).click();
-  await toggle.click();
-  await expect.poll(async () => Math.round((await box()).x + (await box()).width)).toBe(width);
+  await workbench.selectPage(1);
+  await expect(panel).toHaveCount(0);
+  await show("Dev mode");
+  await expect(panel).toContainText("This page as JSON");
+  // It stays on while the selection changes.
   await workbench.select(workbench.cards.first());
-  await expect(panel).toBeVisible();
-  await expect
-    .poll(async () => Math.round((await box()).x + (await box()).width))
-    .toBe(Math.round((await workbench.properties.boundingBox())!.x));
-  // The button that opened it stays in reach and closes it.
-  await toggle.click();
-  await expect(panel).toBeHidden();
+  await expect(panel).toContainText("This widget as JSON");
+  await show("Properties");
+  await expect(panel).toHaveCount(0);
 });
 
 test("R16 the JSON matches the approved copy", async () => {

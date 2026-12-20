@@ -7,14 +7,22 @@ import { create } from "zustand";
 import type { EvidenceRecord } from "@/development-dataworkbench/domain/evidence";
 import type { RunStage } from "@/development-dataworkbench/domain/generation";
 import { SOURCES, type RequestFields } from "@/development-dataworkbench/domain/request";
-import { getArrangement } from "@/development-dataworkbench/domain/page-layout";
+import { arrangementCount, arrangementHeight, getArrangement } from "@/development-dataworkbench/domain/page-layout";
 import type { PagePlan } from "@/development-dataworkbench/state/request-store";
 import type { PageTemplateId } from "@/development-dataworkbench/domain/page-template";
-import { LIVE_KIND_OF, LIVE_KINDS, apiTypeOf, isLiveKind, withInstanceIds, type LiveKind, type WidgetModel } from "@/development-dataworkbench/domain/widget";
+import { parseEconomies, parseIndicators } from "@/development-dataworkbench/domain/request";
+import { tileForName } from "@/development-dataworkbench/domain/tile-map";
+import { MAX_ELEMENTS, structureHeight, structureProblem, type ElementKind, type WidgetStructure } from "@/development-dataworkbench/domain/widget-structure";
+import { isFull, moveElement as moved, placeAt, rowsHeight, withoutElement, type Side } from "@/development-dataworkbench/domain/element-rows";
+import { LIVE_KIND_OF, LIVE_KINDS, apiTypeOf, isLiveKind, widgetHeight, withInstanceIds, type LiveKind, type WidgetModel } from "@/development-dataworkbench/domain/widget";
+import { setSectionStyle } from "@/development-dataworkbench/domain/widget-sections";
 import { messages } from "@/development-dataworkbench/platform/messages";
+import { useElementFormats } from "@/development-dataworkbench/state/element-format-store";
 import {
   ApiError,
   addWidget as addToPage,
+  addReportPage,
+  changeWidgetElements,
   createReport as storeReport,
   deleteWidget,
   downloadExport,
@@ -31,6 +39,7 @@ import {
   resolveIndicatorNames,
   saveOutline,
   saveWidgetDraft,
+  setWidgetLayout,
   startExport,
   subscribeJobEvents,
 } from "@/development-dataworkbench/services";
@@ -40,10 +49,19 @@ import type {
   ApiReport,
   ApiWidget,
   ChartContent,
+  CombinedContent,
+  ElementContent,
+  ElementEdit,
   ImageContent,
+  IndicatorRef,
+  Intake,
+  KpiContent,
   Mark,
+  TemplatePage,
   TextContent,
   WidgetDraftInput,
+  WidgetsPage,
+  ElementSlot,
 } from "@/development-dataworkbench/services";
 import { useDraftStore } from "@/development-dataworkbench/state/draft-store";
 import { useEvidenceStore } from "@/development-dataworkbench/state/evidence-store";
@@ -52,10 +70,10 @@ import { useRequestStore } from "@/development-dataworkbench/state/request-store
 import { useSessionStore } from "@/development-dataworkbench/state/session-store";
 import { useViewStore } from "@/development-dataworkbench/state/view-store";
 
-import { DESIGN_SOURCE, isLiveDesign, useFigureViews, type LiveDesign } from "./designs";
+import { DESIGN_SOURCE, apiElement, elementKindOf, isLiveDesign, useFigureViews, type LiveDesign } from "./designs";
 import { LIVE } from "./mode";
 import { textOf } from "./text";
-import { toModel } from "./widget-model";
+import { heightOf, toModel } from "./widget-model";
 
 export { LIVE };
 const m = messages.live;
@@ -149,7 +167,7 @@ class Refusal extends Error {}
 const problems: Partial<Record<string, string>> = m.problems;
 
 /** What went wrong, as the catalogue says it (R-33), with the reference that finds it in the logs. */
-function reasonOf(error: unknown): string {
+export function reasonOf(error: unknown): string {
   if (error instanceof Refusal) return error.message;
   if (!(error instanceof ApiError)) return m.errors.unexpected;
   const type = error.problem?.type?.split("/").pop();
@@ -210,18 +228,23 @@ function show(report: ApiReport, job?: ApiJob) {
   const off = (widget: ApiWidget) =>
     removed.has(widget.id) && (widget.state === "hidden" || (open && pending.has(widget.id)));
   // The API makes one page for each template of the request, in its order.
-  const templates = report.intake.pages ?? [];
+  const templates = (report.intake.pages ?? []).map((page) => ("template" in page ? page.template : undefined));
   let models = report.pages
     .flatMap((page, at) =>
       page.widgets
         .filter((widget) => !off(widget))
-        .map((widget, index) => ({ widget, first: index === 0, template: templates[at]?.template }))
+        .map((widget, index) => ({ widget, first: index === 0, template: templates[at] }))
     )
     .map(({ widget, first, template }, index) => {
       // The first widget on show of each page starts it.
       const model = toModel(widget, index, first && index > 0, template);
       const local = onCanvas.get(widget.id);
+      const format = useElementFormats.getState().byWidget[widget.id];
+      if (format) model.sections = setSectionStyle(model.sections, "content", format);
       if (!local || !again) return model;
+      // Still at the height it started at: it follows its new data, which can bring a comment.
+      const start = before.get(widget.id);
+      const unsized = start !== undefined && widgetHeight(local) === heightOf(start);
       // What the API does not store stays as it is on the canvas: where a widget sits, and its own size.
       // So do its readable id, the formatting of its sections and a row of its own.
       const kept: WidgetModel = {
@@ -229,7 +252,7 @@ function show(report: ApiReport, job?: ApiJob) {
         instanceId: local.instanceId,
         position: local.position,
         width: local.width,
-        height: local.height,
+        height: unsized ? model.height : local.height,
         sections: local.sections,
         rowBreakBefore: local.rowBreakBefore,
       };
@@ -390,12 +413,11 @@ async function watch(id: string, read = true) {
   }
 }
 
-/** The names typed in a field. Indicator names often hold a comma, so they are split on semicolons only. */
-const list = (text: string, between = /[,;]/) =>
-  text
-    .split(between)
-    .map((part) => part.trim())
-    .filter(Boolean);
+/** Starts a call whose answer may turn out not to be needed, so its failure counts only where it is awaited. */
+function started<T>(call: Promise<T>): Promise<T> {
+  call.catch(() => {});
+  return call;
+}
 
 const CODE = /^[A-Z]{3}$/;
 
@@ -405,7 +427,8 @@ const COLUMNS_OF = { full: "one-column", half: "two-columns", third: "three-colu
 
 /** The pages picked in the guided flow, as the API takes them: each template with the layout of the
  *  chosen width, or the first layout it offers when it has no layout of that width. */
-async function guidedPages(plan: PagePlan): Promise<{ template: string; layout: string }[]> {
+async function guidedPages(plan: PagePlan, indicators: Map<string, IndicatorRef>): Promise<(TemplatePage | WidgetsPage)[]> {
+  if (plan.widgets) return widgetPages(plan.widgets, plan, indicators);
   const offered = new Map((await getPageTemplates()).map((template) => [template.id, template.layouts]));
   const wanted = COLUMNS_OF[getArrangement(plan.layout).size];
   return plan.templates.flatMap((id) => {
@@ -413,6 +436,45 @@ async function guidedPages(plan: PagePlan): Promise<{ template: string; layout: 
     if (!layouts || layouts.length === 0) return [];
     return [{ template: id, layout: layouts.includes(wanted) ? wanted : layouts[0] }];
   });
+}
+
+/** The most widgets the API takes on one page. */
+const PAGE_LIMIT = 20;
+
+/** The widgets the person built, laid out in pages of the chosen arrangement. Freeform has no pages, so they
+ *  go to the API together, each at the height its elements need. */
+function widgetPages(widgets: WidgetStructure[], plan: PagePlan, indicators: Map<string, IndicatorRef>): WidgetsPage[] {
+  const arrangement = getArrangement(plan.layout);
+  const perPage = plan.freeform ? PAGE_LIMIT : arrangementCount(arrangement);
+  const width = plan.freeform ? "half" : arrangement.size;
+  const pages: WidgetsPage[] = [];
+  for (let at = 0; at < widgets.length; at += perPage) {
+    pages.push({
+      layout: COLUMNS_OF[width],
+      widgets: widgets.slice(at, at + perPage).map((widget) => ({
+        title: widget.title.trim() || null,
+        width,
+        elements: widget.elements.map(apiElement),
+        indicator: (widget.indicator && indicators.get(widget.indicator)) || null,
+        layout: { height_px: plan.freeform || widget.elements.length === 1 ? structureHeight(widget) : arrangementHeight(arrangement) },
+      })),
+    });
+  }
+  return pages;
+}
+
+/** The widgets of a stored request, as the guided flow edits them. `names` are its indicators by ID. */
+function structuresOf(report: ApiReport, names: Map<string, string>): WidgetStructure[] {
+  return (report.intake.pages ?? []).flatMap((page) =>
+    "widgets" in page
+      ? page.widgets.map((widget) => ({
+          id: crypto.randomUUID(),
+          title: widget.title ?? "",
+          indicator: (widget.indicator && names.get(widget.indicator.id)) || null,
+          elements: widget.elements.map(elementKindOf),
+        }))
+      : []
+  );
 }
 
 // The reports made as Freeform in the guided flow, so they open on a freeform canvas again. The API keeps
@@ -443,12 +505,99 @@ const freeformReports = {
 export function editRequestAnswers() {
   const { fields } = useRequestStore.getState();
   const report = useLive.getState().report;
-  const templates = (report?.intake.pages ?? []).map((page) => page.template as PageTemplateId);
+  const templates = (report?.intake.pages ?? []).flatMap((page) => ("template" in page ? [page.template as PageTemplateId] : []));
+  const named = parseIndicators(fields.indicators);
+  const names = new Map((report?.intake.indicators ?? []).map((indicator, at) => [indicator.id, named[at] ?? ""] as const));
+  const structures = report ? structuresOf(report, names) : [];
   useRequestStore.setState({
     answers: fields,
     templates: templates.length > 0 ? templates : null,
+    structures: structures.length > 0 ? structures : null,
     freeform: report ? freeformReports.has(report.id) : false,
   });
+}
+
+/** The request as the API takes it, without pages, and its indicators by the name the person gave. Names
+ *  are looked up, since the API takes codes. Throws a Refusal for a name that is not found. */
+export async function intakeOf(fields: RequestFields): Promise<{ intake: Intake; byName: Map<string, IndicatorRef> }> {
+  const years = (fields.period.match(/\d{4}/g) ?? []).map(Number).sort();
+  if (years.length === 0) throw new Refusal(m.periodYears);
+  const parts = parseEconomies(fields.economies);
+  if (parts.length === 0) throw new Refusal(m.noEconomies);
+  // A code such as KEN is taken as it is, and an economy of the picker's list has its World Bank code there.
+  // Each lookup can take a second, so only other names are looked up, all at once.
+  const codeOf = (name: string) => (CODE.test(name) ? name : tileForName(name)?.iso3);
+  const lookups = parts.map((name, at) => {
+    const next = parts[at + 1];
+    // A World Bank name can hold a comma, as "Korea, Rep." does. A part is first tried with the next one,
+    // and only an economy of exactly that name is taken. That try is a guess, so its failure stops nothing.
+    const known = codeOf(name);
+    const joined = next && !CODE.test(name) && !CODE.test(next) && !(known && codeOf(next)) ? `${name}, ${next}` : null;
+    return {
+      name,
+      exact: joined
+        ? resolveEconomyNames(joined).then(
+            (matches) => matches.find((match) => match.name.toLowerCase() === joined.toLowerCase()),
+            () => undefined
+          )
+        : undefined,
+      own: known ?? started(resolveEconomyNames(name).then((matches) => matches[0]?.code)),
+    };
+  });
+  const economies: string[] = [];
+  for (let at = 0; at < lookups.length; at += 1) {
+    const { name, exact, own } = lookups[at];
+    const joined = await exact;
+    if (joined) at += 1;
+    const code = joined?.code ?? (await own);
+    if (!code) throw new Refusal(m.noEconomy(name));
+    // The API takes each economy once.
+    if (!economies.includes(code)) economies.push(code);
+  }
+  // The API takes a comparative analysis with two economies or more.
+  if (fields.reportTypeId === "comparative-analysis" && economies.length < 2) throw new Refusal(m.twoEconomies);
+  const indicators: { database: string; id: string }[] = [];
+  const byName = new Map<string, IndicatorRef>();
+  const searches = parseIndicators(fields.indicators).map((name) => {
+    // The words before a bracket are searched, without commas: Data360 finds nothing for a search with a
+    // comma in it. A match with exactly the typed name wins.
+    const q = name.split("(")[0].replace(/,/g, " ").replace(/\s+/g, " ").trim();
+    return { name, found: started(resolveIndicatorNames(q, economies[0])) };
+  });
+  for (const { name, found } of searches) {
+    const matches = await found;
+    const match =
+      matches.find((entry) => entry.name.toLowerCase() === name.toLowerCase()) ??
+      matches.find((entry) => entry.available) ??
+      matches[0];
+    if (!match) throw new Refusal(m.noIndicator(name));
+    byName.set(name, { database: match.database.id, id: match.id });
+    if (!indicators.some((one) => one.id === match.id && one.database === match.database.id)) {
+      indicators.push({ database: match.database.id, id: match.id });
+    }
+  }
+  const personas = await getPersonas();
+  const persona =
+    personas.find((entry) => entry.id === fields.personaId.replace(/-/g, "_")) ?? personas[0];
+  // A tone can hold a comma, so the length is what follows the last one.
+  const cut = fields.toneLength.lastIndexOf(",");
+  const tone = (cut < 0 ? fields.toneLength : fields.toneLength.slice(0, cut)).trim();
+  const length = cut < 0 ? "" : fields.toneLength.slice(cut + 1).trim();
+  const intake: Intake = {
+    request: fields.request,
+    report_type: fields.reportTypeId === "from-scratch" ? "scratch" : fields.reportTypeId.replace(/-/g, "_"),
+    persona: { id: persona.id, version: persona.version },
+    audience: fields.audience || persona.audience,
+    tone: tone || persona.tone,
+    length: length || persona.length,
+    economies,
+    indicators,
+    period: { from: years[0], to: years[years.length - 1] },
+    // Only the sources offered now: answers saved before may name ones since taken out.
+    sources: (fields.sources ?? []).filter((id) => SOURCES.some((source) => source.id === id)),
+    external_publishing: fields.externalPublishing ?? false,
+  };
+  return { intake, byName };
 }
 
 /**
@@ -457,75 +606,10 @@ export function editRequestAnswers() {
  */
 export function createReport(fields: RequestFields, plan?: PagePlan): Promise<boolean> {
   return attempt(async () => {
-    const years = (fields.period.match(/\d{4}/g) ?? []).map(Number).sort();
-    if (years.length === 0) throw new Refusal(m.periodYears);
-    const parts = list(fields.economies);
-    if (parts.length === 0) throw new Refusal(m.noEconomies);
-    const economies: string[] = [];
-    for (let at = 0; at < parts.length; at += 1) {
-      const name = parts[at];
-      const next = parts[at + 1];
-      // A World Bank name can hold a comma, as "Korea, Rep." does. A part is first tried with the next one,
-      // and only an economy of exactly that name is taken. That try is a guess, so its failure stops nothing.
-      const joined = next && !CODE.test(name) && !CODE.test(next) ? `${name}, ${next}` : null;
-      const exact = joined
-        ? (await resolveEconomyNames(joined).catch(() => null))?.find(
-            (match) => match.name.toLowerCase() === joined.toLowerCase()
-          )
-        : undefined;
-      if (exact) at += 1;
-      // A code such as KEN is taken as it is.
-      const code = exact?.code ?? (CODE.test(name) ? name : (await resolveEconomyNames(name))[0]?.code);
-      if (!code) throw new Refusal(m.noEconomy(name));
-      // The API takes each economy once.
-      if (!economies.includes(code)) economies.push(code);
-    }
-    // The API takes a comparative analysis with two economies or more.
-    if (fields.reportTypeId === "comparative-analysis" && economies.length < 2) throw new Refusal(m.twoEconomies);
-    const indicators: { database: string; id: string }[] = [];
-    for (const name of list(fields.indicators, /;/)) {
-      // The words before a bracket are searched, without commas: Data360 finds nothing for a search with a
-      // comma in it. A match with exactly the typed name wins.
-      const q = name.split("(")[0].replace(/,/g, " ").replace(/\s+/g, " ").trim();
-      const matches = await resolveIndicatorNames(q, economies[0]);
-      const match =
-        matches.find((entry) => entry.name.toLowerCase() === name.toLowerCase()) ??
-        matches.find((entry) => entry.available) ??
-        matches[0];
-      if (!match) throw new Refusal(m.noIndicator(name));
-      if (!indicators.some((one) => one.id === match.id && one.database === match.database.id)) {
-        indicators.push({ database: match.database.id, id: match.id });
-      }
-    }
-    const personas = await getPersonas();
-    const persona =
-      personas.find((entry) => entry.id === fields.personaId.replace(/-/g, "_")) ?? personas[0];
-    // A tone can hold a comma, so the length is what follows the last one.
-    const cut = fields.toneLength.lastIndexOf(",");
-    const tone = (cut < 0 ? fields.toneLength : fields.toneLength.slice(0, cut)).trim();
-    const length = cut < 0 ? "" : fields.toneLength.slice(cut + 1).trim();
-    // Freeform has no pages to ask for: the API plans them from the report type.
-    const pages = plan && !plan.freeform ? await guidedPages(plan) : null;
-    const report = await inTurn(() =>
-      storeReport({
-        intake: {
-          request: fields.request,
-          report_type:
-            fields.reportTypeId === "from-scratch" ? "scratch" : fields.reportTypeId.replace(/-/g, "_"),
-          persona: { id: persona.id, version: persona.version },
-          audience: fields.audience || persona.audience,
-          tone: tone || persona.tone,
-          length: length || persona.length,
-          economies,
-          indicators,
-          period: { from: years[0], to: years[years.length - 1] },
-          // Only the sources offered now: answers saved before may name ones since taken out.
-          sources: (fields.sources ?? []).filter((id) => SOURCES.some((source) => source.id === id)),
-          external_publishing: fields.externalPublishing ?? false,
-          pages,
-        },
-      })
-    );
+    const { intake, byName } = await intakeOf(fields);
+    // Freeform with no widgets has nothing to ask for: the API plans them from the report type.
+    const pages = plan && (plan.widgets || !plan.freeform) ? await guidedPages(plan, byName) : null;
+    const report = await inTurn(() => storeReport({ intake: { ...intake, pages } }));
     keep(report.id);
     removed.clear();
     pending.clear();
@@ -706,6 +790,122 @@ export function addWidget(choice: LiveKind | LiveDesign): Promise<boolean> {
   });
 }
 
+/** The elements a widget has now, as PUT /widgets/{id}/elements names them: each by its place. A plain widget is one. */
+export function elementsNow(api: ApiWidget): (ElementSlot & { index: number })[] {
+  if (api.type !== "combined") return [{ index: 0, type: api.type, beside: false }];
+  return ((api.content as CombinedContent | null)?.elements ?? []).map((element, index) => ({
+    index,
+    type: element.type,
+    beside: element.beside ?? false,
+  }));
+}
+
+/**
+ * Puts a new element into a widget (owner request 2026-12-20): above, below, left or right of the element
+ * at `at`. A text starts empty and a picture unchosen; an element with data is filled from the widget's
+ * indicator. The widget grows for a new row.
+ */
+export function addElement(widgetId: string, kind: ElementKind, at: number, side: Side): Promise<boolean> {
+  return attempt(async () => {
+    const { reportId, server, now } = await elementsToChange(widgetId);
+    if (isFull(now)) throw new Refusal(messages.element.full(MAX_ELEMENTS));
+    const next: ElementSlot[] = placeAt<ElementSlot>(now, apiElement(kind), Math.min(at, now.length - 1), side);
+    const local = drawn(widgetId);
+    // A widget of several elements keeps a height the author gave it, and grows when it needs more.
+    const height = Math.max(server.type === "combined" && local ? widgetHeight(local) : 0, rowsHeight(next.map((slot) => ({ kind: elementKindOf(slot), beside: slot.beside ?? false }))));
+    await reshape(reportId, server, next, height);
+  });
+}
+
+/** Saves a widget's elements as they should now be, and its height when given; then follows the job that fills new ones. */
+async function reshape(reportId: string, server: ApiWidget, next: ElementSlot[], height?: number) {
+  const made = await inTurn(async () => {
+    const changed = await changeWidgetElements(server.id, next, server.row_version);
+    if (height !== undefined && changed.widget.layout?.height_px !== height) await setWidgetLayout(server.id, { height_px: height });
+    await redraw(reportId);
+    return changed;
+  });
+  if (height !== undefined) useDraftStore.getState().updateWidget(server.id, { height });
+  if (made.job_id) await follow(made.job_id);
+}
+
+/** The elements of a widget ready to change, or a refusal that says why not. */
+async function elementsToChange(widgetId: string) {
+  const report = useLive.getState().report;
+  if (report?.status !== "draft") throw new Refusal(m.addAfterGenerate);
+  await settled();
+  const server = known.get(widgetId);
+  if (!server?.content || server.state === "generating" || server.state === "planned") throw new Refusal(m.elementNotReady);
+  return { reportId: report.id, server, now: elementsNow(server) };
+}
+
+/** Moves an element of a widget one place up or down (Properties, owner request 2026-12-20). */
+export function moveElement(widgetId: string, at: number, direction: "up" | "down"): Promise<boolean> {
+  return attempt(async () => {
+    const { reportId, server, now } = await elementsToChange(widgetId);
+    await reshape(reportId, server, moved(now, at, direction));
+  });
+}
+
+/**
+ * Gives an element of a widget another look (owner request 2026-12-20). Another chart style or figures
+ * view keeps its data and is an edit; another kind of element is a new one in its place, filled by a job.
+ */
+export function replaceElement(widgetId: string, at: number, kind: ElementKind): Promise<boolean> {
+  return attempt(async () => {
+    const { reportId, server, now } = await elementsToChange(widgetId);
+    const wanted = apiElement(kind);
+    if (!now[at]) return;
+    if (now[at].type === wanted.type && (wanted.type === "chart" || wanted.type === "kpi")) {
+      const local = drawn(widgetId);
+      const api = local && "api" in local.content ? local.content.api : server;
+      const content = api.content as CombinedContent | ElementContent;
+      const patch = wanted.type === "chart" ? { chart_type: wanted.chart_type } : { figures: wanted.figures };
+      change(widgetId, {
+        content:
+          api.type === "combined"
+            ? { elements: (content as CombinedContent).elements.map((one, index) => (index === at ? { ...one, content: { ...one.content, ...patch } as ElementContent } : one)) }
+            : ({ ...(content as object), ...patch } as ElementContent),
+      });
+      return;
+    }
+    const next = now.map((slot, index) => (index === at ? { ...wanted, beside: slot.beside ?? false } : slot));
+    await reshape(reportId, server, next);
+  });
+}
+
+/** Takes an element out of a widget. The last one stays: the widget itself is removed instead. */
+export function removeElement(widgetId: string, at: number): Promise<boolean> {
+  return attempt(async () => {
+    const { reportId, server, now } = await elementsToChange(widgetId);
+    if (now.length < 2) throw new Refusal(messages.element.lastOne);
+    await reshape(reportId, server, withoutElement(now, at));
+  });
+}
+
+/** Adds a widget built from elements at the end of the last page. It shows the report's first indicator. */
+export function addStructure(widget: Pick<WidgetStructure, "title" | "elements">): Promise<boolean> {
+  return attempt(async () => {
+    const report = useLive.getState().report;
+    const page = report?.status === "draft" ? report.pages[report.pages.length - 1] : undefined;
+    if (!report || !page) throw new Refusal(m.addAfterGenerate);
+    if (structureProblem(widget)) throw new Refusal(messages.widgetBuilder.problems[structureProblem(widget) ?? "empty"]);
+    if (report.intake.indicators.length === 0) throw new Refusal(m.textOnly);
+    await settled();
+    const made = await inTurn(async () => {
+      const added = await addToPage(page.id, {
+        type: "combined",
+        elements: widget.elements.map(apiElement),
+        ...(widget.title.trim() ? { title: widget.title.trim() } : {}),
+        layout: { height_px: structureHeight(widget) },
+      });
+      await redraw(report.id);
+      return added;
+    });
+    if (made.job_id) await follow(made.job_id);
+  });
+}
+
 export function finalise(): Promise<boolean> {
   return attempt(async () => {
     const id = useLive.getState().report?.id;
@@ -858,6 +1058,21 @@ export function change(id: string, next: Partial<ApiWidget>) {
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
+/** What the author changed in the content of a widget, or of one element, or null. A text takes its blocks, a
+ *  chart its style, a key figure how many it shows, a picture its file. Other numbers come from data. */
+function contentEdit(type: ApiWidget["type"], local: ElementContent | null, server: ElementContent | null): ElementEdit | null {
+  if (!local || same(local, server)) return null;
+  if (type === "chart") {
+    const chosen = (local as ChartContent).chart_type;
+    return chosen !== (server as ChartContent | null)?.chart_type ? { chart_type: chosen } : null;
+  }
+  if (type === "kpi") {
+    const figures = (local as KpiContent).figures;
+    return figures && figures !== (server as KpiContent | null)?.figures ? { figures } : null;
+  }
+  return type === "narrative" || type === "image" ? (local as TextContent | ImageContent) : null;
+}
+
 /** What the author changed in a widget, set against what the API holds. Undefined: off the canvas. */
 function editOf(widget: WidgetModel | undefined, server: ApiWidget): WidgetDraftInput {
   const edit: WidgetDraftInput = {};
@@ -872,14 +1087,16 @@ function editOf(widget: WidgetModel | undefined, server: ApiWidget): WidgetDraft
   const title = widget.title.trim();
   if (title && title.length <= 200 && title !== server.title) edit.title = title;
   if (widget.hidden !== (server.state === "hidden")) edit.state = widget.hidden ? "hidden" : "draft";
-  // A text takes its blocks, a chart its chart type. The numbers of the others come from data.
-  if (server.type === "chart") {
-    const chosen = (local.content as ChartContent | null)?.chart_type;
-    if (chosen && chosen !== (server.content as ChartContent | null)?.chart_type) edit.content = { chart_type: chosen };
-  } else if (server.type === "narrative" && local.content && !same(local.content, server.content)) {
-    edit.content = local.content as TextContent;
-  } else if (server.type === "image" && local.content && !same(local.content, server.content)) {
-    edit.content = local.content as ImageContent;
+  if (server.type === "combined") {
+    const held = (server.content as CombinedContent | null)?.elements ?? [];
+    const elements = ((local.content as CombinedContent | null)?.elements ?? []).flatMap((element, index) => {
+      const content = held[index] ? contentEdit(element.type, element.content, held[index].content) : null;
+      return content ? [{ index, content }] : [];
+    });
+    if (elements.length > 0) edit.content = { elements };
+  } else {
+    const content = contentEdit(server.type, local.content as ElementContent | null, server.content as ElementContent | null);
+    if (content) edit.content = content;
   }
   // The API holds an emptied insight as null.
   const insight = local.insight?.children ?? [];
@@ -1023,10 +1240,8 @@ function pagesOf(parts: WidgetModel[][], home: Map<string, number>, count: numbe
  * The canvas set against the API: cut at its page breaks, each part on an API page (see pagesOf). The
  * next page to save, null when none differs.
  */
-function layoutOf(report: ApiReport): { page: string; widgets: PageOrder } | null {
-  const { pages } = report;
-  if (pages.length === 0) return null;
-  const canvas = useDraftStore.getState().widgets;
+/** The canvas cut at its page breaks: the widgets of each page, in order. */
+function partsOf(canvas: WidgetModel[]): WidgetModel[][] {
   const parts: WidgetModel[][] = [];
   let cut = false;
   for (const widget of canvas) {
@@ -1036,6 +1251,38 @@ function layoutOf(report: ApiReport): { page: string; widgets: PageOrder } | nul
     parts[parts.length - 1].push(widget);
     cut = false;
   }
+  return parts;
+}
+
+/** A widget whose height on the canvas is not the one the API holds, as after it was pulled taller. */
+function heightToSave(): { id: string; height: number } | null {
+  for (const widget of useDraftStore.getState().widgets) {
+    const server = known.get(widget.id);
+    if (!server || server.state === "planned" || server.state === "generating") continue;
+    const height = widgetHeight(widget);
+    if (height !== (server.layout?.height_px ?? heightOf(server))) return { id: widget.id, height };
+  }
+  return null;
+}
+
+/** What the canvas needs saved next (owner request 2026-12-20): a page the API does not have yet, then
+ *  the order and widths of a page, then a height. Null when the API holds the canvas as it is. */
+type Arrangement = { page: "new" } | { page: string; widgets: PageOrder } | { height: { id: string; height: number } };
+
+function nextArrangement(report: ApiReport): Arrangement | null {
+  if (report.pages.length === 0) return null;
+  if (partsOf(useDraftStore.getState().widgets).length > report.pages.length) return { page: "new" };
+  const layout = layoutOf(report);
+  if (layout) return layout;
+  const height = heightToSave();
+  return height ? { height } : null;
+}
+
+function layoutOf(report: ApiReport): { page: string; widgets: PageOrder } | null {
+  const { pages } = report;
+  if (pages.length === 0) return null;
+  const canvas = useDraftStore.getState().widgets;
+  const parts = partsOf(canvas);
   const home = new Map(pages.flatMap((page, at) => page.widgets.map((widget) => [widget.id, at] as const)));
   const taken = pagesOf(parts, home, pages.length);
   const flow = new Set(parts.flat().map((widget) => widget.id));
@@ -1078,11 +1325,11 @@ function pageSaved(saved: ApiPage) {
   }
 }
 
-/** Saves the order and the widths of the pages where the canvas differs from the API, one page at a time. */
+/** Saves the pages, the order and the widths, and the heights, where the canvas differs from the API, one at a time. */
 function arrange() {
   const report = useLive.getState().report;
   if (!report || arranging) return;
-  if (!layoutOf(report)) {
+  if (!nextArrangement(report)) {
     keepLayout = false;
     return;
   }
@@ -1098,9 +1345,22 @@ function arrange() {
   const step = (): Promise<void> =>
     inTurn(async () => {
       const now = useLive.getState().report;
-      const next = now && (now.status === "outline" || now.status === "draft") ? layoutOf(now) : null;
-      if (!next) return false;
-      pageSaved(await patchPageLayout(next.page, { widgets: next.widgets }));
+      const next = now && (now.status === "outline" || now.status === "draft") ? nextArrangement(now) : null;
+      if (!now || !next) return false;
+      if ("height" in next) {
+        // A height is layout: it makes no new version of the widget.
+        const { id, height } = next.height;
+        await setWidgetLayout(id, { height_px: height });
+        const server = known.get(id);
+        if (server) known.set(id, { ...server, layout: { ...server.layout, height_px: height } });
+      } else if (next.page === "new") {
+        // Widgets carried past the last page: the API gets a page for them, after the last one.
+        const last = now.pages[now.pages.length - 1];
+        const page = await addReportPage(now.id, { title: m.pageTitle(now.pages.length + 1), columns: last?.columns ?? 2 });
+        useLive.setState({ report: { ...now, pages: [...now.pages, { ...page, widgets: [] }] } });
+      } else if ("widgets" in next) {
+        pageSaved(await patchPageLayout(next.page, { widgets: next.widgets }));
+      }
       return true;
     }).then((sent) => {
       if (!sent) return;

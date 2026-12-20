@@ -2,6 +2,9 @@ import { apiFetch } from "./http";
 import { seg, serve } from "./serve";
 import type {
   ApiWidget,
+  ApiWidgetLayout,
+  ElementSlot,
+  ElementsChanged,
   Id,
   JobAccepted,
   Proposal,
@@ -60,4 +63,16 @@ export function acceptProposal(proposalId: Id): Promise<WidgetDraftResponse> {
 /** C18: stays in history. */
 export function rejectProposal(proposalId: Id): Promise<void> {
   return serve("widgets", "rejectProposal", () => apiFetch(`/proposals/${seg(proposalId)}/reject`, { method: "POST" }));
+}
+
+/** Adds, moves and takes out the elements of a widget. A new element with data is filled by a job. */
+export function changeWidgetElements(widgetId: Id, elements: ElementSlot[], rowVersion: number): Promise<ElementsChanged> {
+  return serve("widgets", "changeWidgetElements", () =>
+    apiFetch(`/widgets/${seg(widgetId)}/elements`, { method: "PUT", body: { row_version: rowVersion, elements } })
+  );
+}
+
+/** The layout of one widget, such as its height. It makes no new version of the widget. */
+export function setWidgetLayout(widgetId: Id, layout: ApiWidgetLayout): Promise<ApiWidget> {
+  return serve("widgets", "setWidgetLayout", () => apiFetch(`/widgets/${seg(widgetId)}`, { method: "PATCH", body: { layout } }));
 }

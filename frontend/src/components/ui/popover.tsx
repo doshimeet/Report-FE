@@ -6,6 +6,7 @@ import { Popover as PopoverPrimitive } from "radix-ui"
 // dialog role, Escape, closing on a press outside and focus return (R-21).
 const Popover = PopoverPrimitive.Root
 const PopoverTrigger = PopoverPrimitive.Trigger
+const PopoverClose = PopoverPrimitive.Close
 
 function PopoverContent({ className, sideOffset = 6, ...props }: React.ComponentProps<typeof PopoverPrimitive.Content>) {
   return (
@@ -23,4 +24,4 @@ function PopoverContent({ className, sideOffset = 6, ...props }: React.Component
   )
 }
 
-export { Popover, PopoverContent, PopoverTrigger }
+export { Popover, PopoverClose, PopoverContent, PopoverTrigger }

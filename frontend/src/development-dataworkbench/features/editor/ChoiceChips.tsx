@@ -9,8 +9,10 @@ export interface ChipOption {
 // Single-select chips built on native radio inputs, so arrow keys, grouping and the checked state
 // come from the browser (R-21). The legend names the group (R-22). A selected chip is
 // filled navy with white bold text and no tick (owner requests 2026-12-10 and 2026-12-12): the fill
-// and the weight change, not only the hue (R-20). PROPOSED values (R-35): pill radius from
-// design.md, 44px minimum height for touch.
+// and the weight change, not only the hue (R-20). PROPOSED values (R-35), as
+// compact as the canvas dock's buttons (owner request 2026-12-20): 32px high with a 6px
+// radius, and 44px high on a touch screen. Every choice is as wide as its words (owner request
+// 2026-12-20).
 export function ChoiceChips({
   legend,
   options,
@@ -26,7 +28,7 @@ export function ChoiceChips({
   onChange: (id: string) => void;
   describedBy?: string;
   legendClassName?: string;
-  /** Wide rows with a radio circle, for the main questions of a step, in place of pills. */
+  /** Chips with a radio circle, for the main questions of a step. */
   rows?: boolean;
 }) {
   const name = useId();
@@ -35,11 +37,11 @@ export function ChoiceChips({
       <legend className={cn("mb-2 text-[0.8125rem] leading-4 font-semibold text-ink-muted", legendClassName)}>
         {legend}
       </legend>
-      <div className={rows ? "grid gap-2.5 sm:grid-cols-2" : "flex flex-wrap gap-2"}>
+      <div className="flex flex-wrap gap-1.5">
         {options.map((option) => {
           const checked = option.id === value;
           return (
-            <label key={option.id} className={cn("relative", rows ? "flex" : "inline-flex")}>
+            <label key={option.id} className="relative inline-flex">
               <input
                 type="radio"
                 name={name}
@@ -50,8 +52,8 @@ export function ChoiceChips({
               />
               <span
                 className={cn(
-                  "cursor-pointer items-center border bg-card text-ink transition-colors",
-                  rows ? "flex min-h-13 w-full gap-3 rounded-xl px-4 text-base" : "inline-flex min-h-11 gap-1.5 rounded-full px-4 text-sm",
+                  "inline-flex min-h-8 cursor-pointer items-center rounded-[6px] border bg-card text-[0.8125rem] text-ink transition-colors pointer-coarse:min-h-11",
+                  rows ? "gap-2 ps-2.5 pe-3" : "gap-1.5 px-3",
                   "peer-focus-visible:outline-2 peer-focus-visible:outline-solid peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ring",
                   checked
                     ? "border-chosen bg-chosen font-semibold text-white"
@@ -62,14 +64,17 @@ export function ChoiceChips({
                   <span
                     aria-hidden
                     className={cn(
-                      "grid size-5 shrink-0 place-items-center rounded-full border-2",
+                      "grid size-3.5 shrink-0 place-items-center rounded-full border-[1.5px]",
                       checked ? "border-white" : "border-line-strong/60"
                     )}
                   >
-                    {checked ? <span className="size-2 rounded-full bg-white" /> : null}
+                    {checked ? <span className="size-1.5 rounded-full bg-white" /> : null}
                   </span>
                 ) : null}
-                {option.label}
+                {/* The bold copy takes up room unseen, so a choice keeps its width when it is selected. */}
+                <span data-label={option.label} className="after:invisible after:block after:h-0 after:overflow-hidden after:font-semibold after:content-[attr(data-label)]">
+                  {option.label}
+                </span>
               </span>
             </label>
           );

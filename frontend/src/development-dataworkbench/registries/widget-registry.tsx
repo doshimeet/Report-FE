@@ -62,6 +62,8 @@ export interface WidgetBodyProps {
   widget: WidgetModel;
   /** Edit mode: the body may make its own text editable in place. */
   editing?: boolean;
+  /** Drawn alone on the page, with no card: its controls are in its menu, and a text has no box to fill. */
+  bare?: boolean;
   /** Applies a typed change (when a field loses focus). */
   onChange?: (patch: WidgetPatch) => void;
   /** Escape in a field: leave edit mode. */
@@ -101,6 +103,7 @@ const API_ICONS: Record<LiveKind, LucideIcon> = {
   table: Table,
   "live-map": MapIcon,
   "live-image": ImageIcon,
+  "live-combined": LayoutDashboard,
 };
 
 // A sample-data kind whose content is label and value rows (R-37: the data is labelled sample).

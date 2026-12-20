@@ -99,8 +99,6 @@ export function SectionFormatBar({
   widgetTitle: string;
   target: FormatTarget;
 }) {
-  const fontId = useId();
-  const { style, apply } = target;
   return (
     <div
       role="toolbar"
@@ -112,6 +110,17 @@ export function SectionFormatBar({
       </span>
 
       <Divider />
+      <FormatTools target={target} />
+    </div>
+  );
+}
+
+/** Font, size, weight, slant, alignment and colour: in the bar, and in the menu of a text. */
+export function FormatTools({ target }: { target: FormatTarget }) {
+  const fontId = useId();
+  const { style, apply } = target;
+  return (
+    <>
       <label htmlFor={fontId} className="sr-only">
         {t.font}
       </label>
@@ -218,6 +227,6 @@ export function SectionFormatBar({
           );
         })}
       </div>
-    </div>
+    </>
   );
 }

@@ -15,10 +15,13 @@ async function only(): Promise<JsonWidget> {
   return widgets[0];
 }
 
+/** The left sidebar lists every type under Elements. Widgets is for combinations of them. */
+const PANEL = "Elements";
+
 for (const widget of WIDGETS) {
   test.describe(widget.label, () => {
-    test("W01 can be added from the Widgets panel", async ({ page }) => {
-      await page.getByRole("button", { name: "Widgets", exact: true }).click();
+    test("W01 can be added from its panel", async ({ page }) => {
+      await page.getByRole("button", { name: PANEL, exact: true }).click();
       await page.getByRole("button", { name: `Add ${widget.label}`, exact: true }).click();
       const card = workbench.card(widget.title);
       await expect(card).toBeVisible();
@@ -32,7 +35,7 @@ for (const widget of WIDGETS) {
     });
 
     test("W02 can be dragged onto the canvas", async ({ page }) => {
-      await page.getByRole("button", { name: "Widgets", exact: true }).click();
+      await page.getByRole("button", { name: PANEL, exact: true }).click();
       await page
         .getByRole("listitem")
         .filter({ has: page.getByRole("button", { name: `Add ${widget.label}`, exact: true }) })
@@ -50,7 +53,6 @@ for (const widget of WIDGETS) {
       const editing = page.locator("[data-editing-widget] article");
       for (const [field, text] of [
         ["Title", "Edited title"],
-        ["Description", "Edited description"],
         ["Source", "Edited source"],
       ]) {
         const box = page.locator("[data-editing-widget]").getByRole("textbox", { name: field, exact: true });
@@ -59,9 +61,9 @@ for (const widget of WIDGETS) {
         await box.blur();
       }
       await editing.getByRole("button", { name: /^Done editing/ }).click();
-      await expect(workbench.card("Edited title")).toContainText("Edited description");
+      await expect(workbench.card("Edited title")).toContainText("Edited source");
       const json = await only();
-      expect(json).toMatchObject({ title: "Edited title", description: "Edited description", citation: "Edited source" });
+      expect(json).toMatchObject({ title: "Edited title", citation: "Edited source" });
     });
 
     test("W04 can be edited in the properties on the right", async ({ page }) => {
@@ -70,8 +72,9 @@ for (const widget of WIDGETS) {
       const panel = await workbench.properties.boundingBox();
       expect(panel!.x + panel!.width).toBeCloseTo(page.viewportSize()!.width, 0);
       await workbench.properties.getByLabel("Title", { exact: true }).fill("From the panel");
-      await workbench.properties.getByLabel("Description", { exact: true }).fill("Described in the panel");
-      await expect(workbench.card("From the panel")).toContainText("Described in the panel");
+      await expect(workbench.card("From the panel")).toBeVisible();
+      // A widget has no description (owner request 2026-12-20).
+      await expect(workbench.properties.getByLabel("Description", { exact: true })).toHaveCount(0);
     });
 
     test("W05 keeps its content inside at every size", async () => {

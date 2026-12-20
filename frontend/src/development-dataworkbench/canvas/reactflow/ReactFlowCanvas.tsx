@@ -26,6 +26,8 @@ import {
   WIDGET_WIDTH,
   isWidgetKind,
   type Point,
+  fitsContent,
+  minWidgetHeight,
   widgetHeight,
   widgetWidth,
   type WidgetSize,
@@ -43,6 +45,8 @@ interface WidgetNodeData extends Record<string, unknown> {
     widgetId: string;
     width: number;
     height: number;
+    lowest: number;
+    widthOnly: boolean;
     active: boolean;
     labels: Record<WidgetSize, string>;
     onPreview: (preview: ResizePreview | null) => void;
@@ -306,6 +310,8 @@ function Canvas({
                 widgetId: widget.id,
                 width: widgetWidth(widget),
                 height: widgetHeight(widget),
+                lowest: minWidgetHeight(widget),
+                widthOnly: fitsContent(widget),
                 active: widget.id === selectedId,
                 labels: sizeLabels,
                 onPreview: setPreview,

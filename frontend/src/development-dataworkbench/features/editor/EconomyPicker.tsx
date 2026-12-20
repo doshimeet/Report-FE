@@ -77,7 +77,7 @@ export function EconomyPicker({
         <Popover.Trigger
           id={id}
           className={cn(
-            "flex h-11 w-full max-w-64 items-center justify-between gap-2 rounded-md border border-input bg-card px-3 text-left text-base",
+            "flex h-9 w-full max-w-64 items-center justify-between gap-2 rounded-[6px] border border-input bg-card px-3 text-left text-sm pointer-coarse:h-11",
             value.length ? "text-ink" : "text-ink-muted",
             FOCUS,
           )}
@@ -158,14 +158,14 @@ export function EconomyPicker({
         <ul className="flex flex-wrap gap-1.5">
           {listed.map((name) => (
             <li key={name}>
-              <span className="inline-flex items-center gap-1 rounded-full bg-tint py-1 ps-3 pe-1 text-sm font-medium text-ink-heading">
+              <span className="inline-flex items-center gap-1 rounded-[6px] bg-tint py-0.5 ps-2.5 pe-0.5 text-[0.8125rem] font-medium text-ink-heading">
                 {name}
                 <button
                   type="button"
                   aria-label={m.economyRemove(name)}
                   onClick={() => onChange(value.filter((n) => n !== name))}
                   className={cn(
-                    "flex size-6 items-center justify-center rounded-full hover:bg-tint-hover",
+                    "flex size-6 items-center justify-center rounded-[4px] hover:bg-tint-hover",
                     FOCUS,
                   )}
                 >

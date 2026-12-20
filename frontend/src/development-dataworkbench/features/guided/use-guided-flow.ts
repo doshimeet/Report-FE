@@ -3,7 +3,10 @@ import { useRouter } from "next/router";
 
 import { formatUsd, widgetCostUsd } from "@/development-dataworkbench/domain/cost";
 import { computeLayout } from "@/development-dataworkbench/domain/layout";
-import { arrangementCount, getArrangement } from "@/development-dataworkbench/domain/page-layout";
+import { arrangementCount, getArrangement, type PageArrangementId } from "@/development-dataworkbench/domain/page-layout";
+import { suggestFromData } from "@/development-dataworkbench/domain/data-shape";
+import { structureProblem, suggestStructures, type WidgetStructure } from "@/development-dataworkbench/domain/widget-structure";
+import { structureName } from "@/development-dataworkbench/features/widget-builder/names";
 import type { PageTemplateId } from "@/development-dataworkbench/domain/page-template";
 import { suggestTemplates } from "@/development-dataworkbench/domain/report-plan";
 import {
@@ -27,16 +30,20 @@ import { ROUTES } from "@/development-dataworkbench/platform/routes";
 import { createPlannedPages } from "@/development-dataworkbench/registries/proposal-registry";
 import { parkOpenReport } from "@/development-dataworkbench/state/reports-store";
 import { useRequestStore } from "@/development-dataworkbench/state/request-store";
+import { useSavedWidgets } from "@/development-dataworkbench/state/saved-widgets-store";
 import { useViewStore } from "@/development-dataworkbench/state/view-store";
 
+import { useDataCheck } from "./use-data-check";
 import type { GuidedStepState } from "./GuidedProgress";
 
-export const GUIDED_STEPS = ["report", "reader", "scope", "sources", "template", "layout"] as const;
-export type GuidedStep = (typeof GUIDED_STEPS)[number];
+export type GuidedStep = "report" | "reader" | "scope" | "sources" | "template" | "widgets" | "layout";
+// With the API on, the person builds the report's widgets where the page templates were (owner request
+// 2026-12-20). Only the API makes a widget of several elements, so the sample mode keeps the templates.
+export const GUIDED_STEPS: readonly GuidedStep[] = ["report", "reader", "scope", "sources", LIVE ? "widgets" : "template", "layout"];
 
 // The guided report's state (R-27: the flow's steps stay presentational). The answers go into
 // the request store apart from the open report, which they never change.
-// The last two steps ask for the page templates and then the page layout (owner request 2026-12-12),
+// The last two steps ask for the widgets (or the page templates) and then the page layout (2026-12-12),
 // so the flow has everything the report needs: finishing makes the request, and the canvas adds the
 // chosen pages and generates them as it opens (request-store startReport).
 // On its own page each step is an entry of the browser's history (?step=), so the browser's Back goes
@@ -51,12 +58,18 @@ export function useGuidedFlow(variant: "page" | "embedded") {
   const setLayout = useRequestStore((state) => state.setLayout);
   const freeform = useRequestStore((state) => state.freeform);
   const setFreeform = useRequestStore((state) => state.setFreeform);
-  // With Freeform there are no pages, so no page layout to choose: the template step is the last.
-  const steps: readonly GuidedStep[] = freeform ? GUIDED_STEPS.filter((id) => id !== "layout") : GUIDED_STEPS;
+  const customStructures = useRequestStore((state) => state.structures);
+  const setStructures = useRequestStore((state) => state.setStructures);
+  const saved = useSavedWidgets((state) => state.saved);
+  const saveWidget = useSavedWidgets((state) => state.save);
+  // Freeform in place of templates has no pages, so no page layout to choose: the template step is the
+  // last. With widgets, Freeform is one of the layouts.
+  const steps: readonly GuidedStep[] = freeform && !LIVE ? GUIDED_STEPS.filter((id) => id !== "layout") : GUIDED_STEPS;
   const total = steps.length;
   // The suggestions follow the answers until the person changes the pages.
   const suggestedTemplates = useMemo(() => suggestTemplates(values), [values]);
   const templates = customTemplates ?? suggestedTemplates;
+  const indicators = useMemo(() => parseIndicators(values.indicators), [values.indicators]);
   const router = useRouter();
   const [localIndex, setLocalIndex] = useState(0);
   const asked = GUIDED_STEPS.findIndex((id) => id === router.query.step);
@@ -65,6 +78,31 @@ export function useGuidedFlow(variant: "page" | "embedded") {
     total - 1,
     variant === "embedded" ? localIndex : values.request.trim() === "" ? 0 : Math.max(0, asked)
   );
+  // The API is asked how much data the request gets while the person is still at the sources, the last
+  // answer it needs, so the widgets that fit the data are there when their step opens (owner request
+  // 2026-12-20). Where it cannot say, the widgets are suggested from the answers alone.
+  const askData =
+    LIVE &&
+    index >= GUIDED_STEPS.indexOf("sources") &&
+    indicators.length > 0 &&
+    values.economies.trim() !== "" &&
+    values.period.trim() !== "" &&
+    (values.sources ?? []).length > 0;
+  const { state: dataCheck, again: checkAgain, skip: skipCheck } = useDataCheck(values, askData);
+  const suggestedStructures = useMemo(() => {
+    if (dataCheck.status === "checking") return [];
+    if (dataCheck.status !== "ready") return suggestStructures(values);
+    return dataCheck.check.widgets ?? suggestFromData(dataCheck.check.shapes, values.toneLength);
+  }, [dataCheck, values]);
+  // An indicator since taken out of the request gives way to the first one.
+  const structures = useMemo(
+    () =>
+      (customStructures ?? suggestedStructures).map((widget) =>
+        widget.indicator !== null && !indicators.includes(widget.indicator) ? { ...widget, indicator: null } : widget
+      ),
+    [customStructures, suggestedStructures, indicators]
+  );
+  const structuresReady = structures.length > 0 && structures.every((widget) => structureProblem(widget) === null);
   const goToIndex = useCallback(
     (to: number) => {
       if (variant === "embedded") setLocalIndex(to);
@@ -74,7 +112,7 @@ export function useGuidedFlow(variant: "page" | "embedded") {
   );
   // True once Back or Continue was used, so an embedded flow moves focus only after that.
   const [moved, setMoved] = useState(false);
-  const [error, setError] = useState<"request" | "sources" | "template" | "indicators" | null>(null);
+  const [error, setError] = useState<"request" | "sources" | "template" | "widgets" | "indicators" | null>(null);
   // True from Build the report until the workspace opens, so the button shows that it is working.
   const [building, setBuilding] = useState(false);
 
@@ -90,7 +128,8 @@ export function useGuidedFlow(variant: "page" | "embedded") {
     // With the API on, the API plans the widgets from the indicators, so one is needed.
     ...(LIVE && parseIndicators(values.indicators).length === 0 && { scope: messages.guidedFlow.needed.indicators }),
     ...((values.sources ?? []).length === 0 && { sources: messages.guidedFlow.needed.sources }),
-    ...(templates.length === 0 && !freeform && { template: messages.guidedFlow.needed.template }),
+    ...(LIVE && !structuresReady && { widgets: messages.guidedFlow.needed.widgets }),
+    ...(!LIVE && templates.length === 0 && !freeform && { template: messages.guidedFlow.needed.template }),
   };
   const suggestedIndicators = useMemo(() => suggestIndicators(values.request, ""), [values.request]);
   const answers: Record<GuidedStep, string> = {
@@ -101,11 +140,15 @@ export function useGuidedFlow(variant: "page" | "embedded") {
     template: freeform
       ? messages.guidedFlow.freeformTitle
       : templates.map((id) => messages.pageTemplate.names[id]).join(", "),
-    layout: messages.guidedFlow.perPageTitle(arrangementCount(getArrangement(layout))),
+    widgets: structures.map((widget) => structureName(widget)).filter(Boolean).join("; "),
+    layout:
+      LIVE && freeform
+        ? messages.guidedFlow.freeformTitle
+        : messages.guidedFlow.perPageTitle(arrangementCount(getArrangement(layout))),
   };
   const stepStates: GuidedStepState[] = steps.map((id, at) => ({
     id,
-    name: messages.guidedFlow.stepNames[GUIDED_STEPS.indexOf(id)],
+    name: messages.guidedFlow.stepNames[id],
     state: at === index ? "current" : at < furthest && !missing[id] ? "done" : "todo",
     open: at <= furthest && steps.slice(0, at).every((before) => !missing[before]),
     answer: at <= furthest ? answers[id] : "",
@@ -166,6 +209,10 @@ export function useGuidedFlow(variant: "page" | "embedded") {
       setError("template");
       return false;
     }
+    if (step === "widgets" && !structuresReady) {
+      setError("widgets");
+      return false;
+    }
     setError(null);
     setMoved(true);
     if (step === "report") chooseFoundEconomies();
@@ -177,7 +224,8 @@ export function useGuidedFlow(variant: "page" | "embedded") {
     parkOpenReport();
     // The canvas opens in the mode chosen: freeform, or the report's pages.
     useViewStore.getState().setLayoutMode(freeform ? "freeform" : "multi");
-    startReport(values, freeform ? { templates: [], layout, freeform: true } : { templates, layout });
+    if (LIVE) startReport(values, { templates: [], widgets: structures, layout, freeform });
+    else startReport(values, freeform ? { templates: [], layout, freeform: true } : { templates, layout });
     setBuilding(true);
     // Back to the button if the page change fails or is cancelled.
     router.push(ROUTES.workspace).then(
@@ -187,7 +235,7 @@ export function useGuidedFlow(variant: "page" | "embedded") {
       () => setBuilding(false)
     );
     return true;
-  }, [index, step, total, values, templates, layout, freeform, startReport, router, building, goToIndex, chooseFoundEconomies]);
+  }, [index, step, total, values, templates, structures, structuresReady, layout, freeform, startReport, router, building, goToIndex, chooseFoundEconomies]);
 
   const back = useCallback(() => {
     setError(null);
@@ -228,7 +276,12 @@ export function useGuidedFlow(variant: "page" | "embedded") {
   // report whose pages are filled in turn, so the pages are counted, not assumed.
   const summary = useMemo(() => {
     if (step !== "layout") return "";
-    if (LIVE) return messages.guidedFlow.summaryLive(messages.layout.pages(templates.length));
+    if (LIVE) {
+      const count = messages.layout.widgets(structures.length);
+      if (freeform) return messages.guidedFlow.summaryFreeform(count);
+      const perPage = arrangementCount(getArrangement(layout));
+      return messages.guidedFlow.summaryLive(messages.layout.pages(Math.ceil(structures.length / perPage)), count);
+    }
     const widgets = createPlannedPages(templates, layout, values);
     const { pageCount } = computeLayout(widgets, "multi", { orientation: "portrait" });
     return messages.guidedFlow.summary(
@@ -236,10 +289,27 @@ export function useGuidedFlow(variant: "page" | "embedded") {
       messages.layout.widgets(widgets.length),
       formatUsd(widgets.reduce((sum, w) => sum + widgetCostUsd(w.content.kind), 0))
     );
-  }, [step, templates, layout, values]);
+  }, [step, templates, structures, freeform, layout, values]);
+
+  const changeStructures = useCallback(
+    (next: WidgetStructure[] | null) => {
+      setStructures(next);
+      setError(null);
+    },
+    [setStructures]
+  );
+  // A size or an arrangement is a choice of pages, so it ends Freeform.
+  const chooseLayout = useCallback(
+    (next: PageArrangementId) => {
+      setLayout(next);
+      if (LIVE) setFreeform(false);
+    },
+    [setLayout, setFreeform]
+  );
 
   return {
-    pages: { templates, suggestedTemplates, toggleTemplate, layout, setLayout, summary, freeform, toggleFreeform },
+    widgets: { structures, changeStructures, changed: customStructures !== null, dataCheck, checkAgain, skipCheck, indicators, saved, saveWidget },
+    pages: { templates, suggestedTemplates, toggleTemplate, layout, setLayout: chooseLayout, summary, freeform, toggleFreeform },
     stepStates, missing: steps.flatMap((id) => missing[id] ?? []), suggestedIndicators,
     step, index, total, values, onChange, next, back, goTo, error, moved, building, foundEconomies, foundIndicators };
 }

@@ -24,6 +24,7 @@ export function InlineText({
   className,
   style,
   fitBox = false,
+  plain = false,
   onFull,
 }: {
   as?: ElementType;
@@ -40,6 +41,8 @@ export function InlineText({
   className?: string;
   style?: CSSProperties;
   fitBox?: boolean;
+  /** No outline of its own: the frame round it already shows that it is being edited. */
+  plain?: boolean;
   /** Typing or a paste reached the edge of the box. */
   onFull?: () => void;
 }) {
@@ -136,7 +139,9 @@ export function InlineText({
       className={cn(
         className,
         "nodrag nopan nowheel min-w-8 cursor-text rounded-sm whitespace-pre-wrap",
-        "outline-1 outline-offset-2 outline-dashed outline-primary/40 focus:outline-2 focus:outline-primary",
+        plain
+          ? "outline-none"
+          : "outline-1 outline-offset-2 outline-dashed outline-primary/40 focus:outline-2 focus:outline-primary",
         "empty:before:text-ink-muted empty:before:content-[attr(data-placeholder)]",
       )}
       style={style}

@@ -2,8 +2,10 @@ import { ArrowLeft, Pencil, X } from "lucide-react";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 
 import { computeLayout, outputWidgets } from "@/development-dataworkbench/domain/layout";
-import { cardToneFor, widgetHeight, widgetWidth } from "@/development-dataworkbench/domain/widget";
+import { cardToneFor, isElement, widgetHeight, widgetWidth } from "@/development-dataworkbench/domain/widget";
 import { WidgetBody } from "@/development-dataworkbench/features/editor/WidgetBody";
+import { ElementShell } from "@/development-dataworkbench/features/widget-shell/ElementShell";
+import { elementCaption } from "@/development-dataworkbench/features/widget-shell/element-caption";
 import { WidgetShell } from "@/development-dataworkbench/features/widget-shell/WidgetShell";
 import { messages } from "@/development-dataworkbench/platform/messages";
 import { useDraftStore } from "@/development-dataworkbench/state/draft-store";
@@ -141,14 +143,25 @@ export function ReportPane({ onClose }: { onClose: () => void }) {
                               height: widgetHeight(widget),
                             }}
                           >
-                            <WidgetShell
-                              widget={widget}
-                              selected={reveal?.id === id}
-                              runStage={stages[id]}
-                              tone={cardToneFor(widget.content.kind)}
-                            >
-                              <WidgetBody widget={widget} query={query} />
-                            </WidgetShell>
+                            {isElement(widget.content.kind) ? (
+                              <ElementShell
+                                widget={widget}
+                                selected={reveal?.id === id}
+                                caption={elementCaption(widget)}
+                                runStage={stages[id]}
+                              >
+                                <WidgetBody widget={widget} query={query} bare />
+                              </ElementShell>
+                            ) : (
+                              <WidgetShell
+                                widget={widget}
+                                selected={reveal?.id === id}
+                                runStage={stages[id]}
+                                tone={cardToneFor(widget.content.kind)}
+                              >
+                                <WidgetBody widget={widget} query={query} />
+                              </WidgetShell>
+                            )}
                           </div>
                         );
                       })}

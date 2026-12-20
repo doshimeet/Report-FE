@@ -1,10 +1,9 @@
 import { useState } from "react";
-import { Check, ChevronsDownUp, ChevronsUpDown, Copy, Download, Undo2, X } from "lucide-react";
+import { Check, ChevronsDownUp, ChevronsUpDown, Copy, Download, Undo2 } from "lucide-react";
 import { cn } from "cn";
 
 import { messages } from "@/development-dataworkbench/platform/messages";
 import { Button } from "@/components/ui/button";
-import { Sheet, SheetClose, SheetContent, SheetTitle } from "@/components/ui/sheet";
 
 import { JsonTree } from "./JsonTree";
 import type { UiTreeState } from "./use-ui-tree";
@@ -17,14 +16,16 @@ const FOCUS =
 /** At most this many corrections at a time. */
 const SHOWN_ISSUES = 4;
 
-// The Dev mode panel (owner requests 2026-12-11 and 2026-12-16): the report JSON, there only while Dev mode
-// is on. Closing it turns Dev mode off. It opens from the right, under the header so its button stays in
-// reach. It is not modal: the canvas stays usable, and from 1024px it sits beside the properties while
-// something is selected, so the JSON can be watched while widgets change. An edit is applied with a button,
-// not while typing: half-typed JSON would delete or change widgets on its way. PROPOSED (R-35): narrower
-// beside the properties, to leave the canvas room. Presentational (R-27): everything comes from `useUiTree`.
-export function JsonPanel({ state, besideProperties }: { state: UiTreeState; besideProperties: boolean }) {
-  const { counts } = state.tree;
+/** How deep the tree is open on arrival: a page down to its list of widgets, a widget down to its content. */
+const OPEN_DEPTH = { page: 4, widget: 2 } as const;
+
+// Dev mode (owner requests 2026-12-11, 2026-12-16 and 2026-12-20): the JSON of the page or the widget
+// selected on the canvas, in the properties sidebar in place of its properties, as a browser's inspector
+// shows the element picked. The canvas stays usable beside it. An edit is applied with a button, not while
+// typing: half-typed JSON would delete or change widgets on its way. Presentational (R-27): everything
+// comes from `useUiTree`.
+export function JsonPanel({ state }: { state: UiTreeState }) {
+  const { counts, kind } = state;
   // Tree to read and fold, like the browser's inspector, or Edit to change the text (owner request
   // 2026-12-17). An edit not yet applied keeps the text view, so it is never out of sight.
   const [chosen, setView] = useState<"tree" | "edit">("tree");
@@ -41,32 +42,10 @@ export function JsonPanel({ state, besideProperties }: { state: UiTreeState; bes
         : m.unsaved
       : state.note;
   return (
-    <Sheet open={state.open} onOpenChange={state.setOpen} modal={false}>
-      <SheetContent
-        side="end"
-        aria-modal={false}
-        aria-describedby="ui-tree-description"
-        onInteractOutside={(event) => event.preventDefault()}
-        className={cn(
-          "top-12 w-[min(36rem,calc(100vw-1rem))] gap-3 overflow-hidden border-s border-line p-0 shadow-xl",
-          besideProperties && "lg:end-80 lg:w-96"
-        )}
-      >
-        <div className="flex items-start gap-2 border-b border-line px-4 pt-4 pb-3">
-          <div className="flex min-w-0 flex-1 flex-col gap-1">
-            <SheetTitle className="text-base">{m.title}</SheetTitle>
-            <p id="ui-tree-description" className="text-xs leading-snug text-ink-muted">
-              {m.description}
-            </p>
-            <p className="text-xs font-medium text-ink">
-              {m.counts(counts.pages, counts.sections, counts.widgets)}
-            </p>
-          </div>
-          <SheetClose asChild>
-            <Button type="button" variant="ghost" size="icon" aria-label={m.close} title={m.close} className={FOCUS}>
-              <X aria-hidden />
-            </Button>
-          </SheetClose>
+    <section aria-label={m.title} className="flex min-h-0 flex-1 flex-col gap-3 pt-2">
+        <div className="flex flex-col gap-1 px-4">
+          <p className="text-xs leading-snug text-ink-muted">{kind === "widget" ? m.widgetDescription : m.pageDescription}</p>
+          {counts ? <p className="text-xs font-medium text-ink">{m.counts(counts.sections, counts.widgets)}</p> : null}
         </div>
 
         <div className="flex flex-wrap gap-2 px-4">
@@ -141,7 +120,7 @@ export function JsonPanel({ state, besideProperties }: { state: UiTreeState; bes
           ) : null}
         </div>
 
-        {counts.widgets === 0 ? <p className="px-4 text-sm text-ink-muted">{m.empty}</p> : null}
+        {counts?.widgets === 0 ? <p className="px-4 text-sm text-ink-muted">{m.empty}</p> : null}
 
         <p id="ui-tree-status" className="px-4 text-xs leading-snug text-ink-muted empty:hidden">
           {status}
@@ -165,11 +144,16 @@ export function JsonPanel({ state, besideProperties }: { state: UiTreeState; bes
 
         {view === "tree" ? (
           <div className="mx-4 mb-4 min-h-0 flex-1 overflow-auto rounded-lg border border-line bg-surface-2 p-2" dir="ltr">
-            <JsonTree key={fold.round} text={state.text} open={fold.open} />
+            <JsonTree
+              key={`${state.scopeKey}|${fold.round}`}
+              text={state.text}
+              open={fold.open}
+              openDepth={OPEN_DEPTH[kind ?? "page"]}
+            />
           </div>
         ) : (
         <textarea
-          aria-label={m.codeLabel}
+          aria-label={kind === "widget" ? m.widgetCodeLabel : m.pageCodeLabel}
           aria-describedby="ui-tree-status ui-tree-issues"
           aria-invalid={state.issues.length > 0}
           value={state.text}
@@ -192,7 +176,6 @@ export function JsonPanel({ state, besideProperties }: { state: UiTreeState; bes
         <div role="status" aria-live="polite" className="sr-only">
           {state.announcement}
         </div>
-      </SheetContent>
-    </Sheet>
+    </section>
   );
 }

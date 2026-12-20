@@ -21,7 +21,7 @@ export function MultiChips({
       <legend className={cn("mb-2 text-[0.8125rem] leading-4 font-semibold text-ink-muted", legendClassName)}>
         {legend}
       </legend>
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-wrap gap-1.5">
         {options.map((option) => {
           const checked = value.includes(option);
           return (
@@ -34,7 +34,7 @@ export function MultiChips({
               />
               <span
                 className={cn(
-                  "inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-full border bg-card px-4 text-sm text-ink transition-colors",
+                  "inline-flex min-h-8 cursor-pointer items-center gap-1.5 rounded-[6px] border bg-card px-3 text-[0.8125rem] pointer-coarse:min-h-11 text-ink transition-colors",
                   "peer-focus-visible:outline-2 peer-focus-visible:outline-solid peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ring",
                   checked
                     ? "border-chosen bg-chosen font-semibold text-white"
