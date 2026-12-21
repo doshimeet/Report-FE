@@ -2,6 +2,7 @@
 // (owner request 2026-12-14). Names are matched whole, longest first, so "Niger" is not found in
 // "Nigeria" nor "Sudan" in "South Sudan". A few common other names and abbreviations are known too.
 
+import { monthsIn, type MonthPeriod } from "./request";
 import { economyName } from "./tile-map";
 
 // Other names, by ISO2 code. Matched without regard to case.
@@ -87,10 +88,18 @@ export function indicatorsIn(text: string, names: readonly string[]): string[] {
 
 /**
  * The period a request names, as the Scope step's years: "2015 to 2023" and "2015-2023" give both ends,
- * "since 2015" runs to the latest year offered, and one year alone is that year. Null when none is named.
+ * "since 2015" runs to the latest year offered, and one year alone is that year. Months are kept: "March 2022
+ * to June 2023". Null when none is named.
  */
-export function periodIn(text: string, years: readonly number[]): { from: number; to: number } | null {
+export function periodIn(text: string, years: readonly number[]): { from: number; to: number } | MonthPeriod | null {
   const offered = new Set(years);
+  const months = monthsIn(text);
+  if (months && offered.has(months.from) && offered.has(months.to)) {
+    const alone = months.from === months.to && months.fromMonth === months.toMonth;
+    return alone && new RegExp(`\\b(since|from|after)\\s+[a-z.]+\\s+${months.from}\\b`, "i").test(text)
+      ? { ...months, to: Math.max(...years), toMonth: 12 }
+      : months;
+  }
   const named = (text.match(/\b(19\d\d|20\d\d)\b/g) ?? []).map(Number).filter((year) => offered.has(year));
   if (named.length === 0) return null;
   if (named.length > 1) return { from: Math.min(...named), to: Math.max(...named) };

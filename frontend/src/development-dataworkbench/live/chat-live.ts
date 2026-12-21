@@ -3,7 +3,7 @@
 // simulation while it is off, so the screens work the same either way.
 
 import type { Chat, ChatDocument, ChatMessage } from "@/development-dataworkbench/domain/chat";
-import { EMPTY_REQUEST, formatPeriod, type RequestFields } from "@/development-dataworkbench/domain/request";
+import { EMPTY_REQUEST, formatMonths, formatPeriod, type RequestFields } from "@/development-dataworkbench/domain/request";
 import { messages } from "@/development-dataworkbench/platform/messages";
 import {
   isLive,
@@ -31,6 +31,7 @@ export function chatOf(api: ApiChat): Chat {
   return {
     id: api.id,
     remoteId: api.id,
+    reportId: api.report_id,
     loaded: false,
     title: api.title,
     documentId: api.document_id,
@@ -47,7 +48,11 @@ export function fieldsOf(parsed: ParsedFields): RequestFields {
   const facts = {
     economies: LIST.format(parsed.economies.map((economy) => economy.name)),
     indicators: LIST.format(parsed.indicators.map((indicator) => indicator.name)),
-    period: parsed.period ? formatPeriod(parsed.period.from, parsed.period.to) : "",
+    period: !parsed.period
+      ? ""
+      : parsed.period.from_month && parsed.period.to_month
+        ? formatMonths({ from: parsed.period.from, to: parsed.period.to, fromMonth: parsed.period.from_month, toMonth: parsed.period.to_month })
+        : formatPeriod(parsed.period.from, parsed.period.to),
   };
   return {
     ...EMPTY_REQUEST,
@@ -84,6 +89,9 @@ export function messageOf(api: ApiChatMessage): ChatMessage {
       : {}),
     added,
     question: api.question ?? undefined,
+    steps: api.steps ?? [],
+    changes: api.changes ?? [],
+    suggestions: api.suggestions ?? [],
     status: api.status === "failed" ? "stopped" : api.status,
   };
 }

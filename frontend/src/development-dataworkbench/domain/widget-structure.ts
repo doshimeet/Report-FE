@@ -23,31 +23,47 @@ export const ELEMENT_KINDS = [
 ] as const;
 export type ElementKind = (typeof ELEMENT_KINDS)[number];
 
+/** One element of a widget, and what it shows. A widget can mix indicators (owner request 2026-12-20). */
+export interface WidgetPart {
+  kind: ElementKind;
+  /** The name of one of the request's indicators. Null: the first one, and always for a picture. */
+  indicator: string | null;
+}
+
 export interface WidgetStructure {
   id: string;
-  /** Empty: the API names it after its indicator. */
+  /** Empty: the API names it after its indicators. */
   title: string;
-  /** The name of one of the request's indicators. Null: the first one. */
-  indicator: string | null;
-  elements: ElementKind[];
+  elements: WidgetPart[];
 }
+
+export const kindsOf = ({ elements }: Pick<WidgetStructure, "elements">): ElementKind[] => elements.map(({ kind }) => kind);
+
+/** The indicators a widget shows, each once, in the order of its elements. */
+export const indicatorsOf = ({ elements }: Pick<WidgetStructure, "elements">): string[] => [
+  ...new Set(elements.flatMap(({ indicator }) => indicator ?? [])),
+];
 
 /** The API's own limits. */
 export const MAX_ELEMENTS = 6;
 export const MAX_STRUCTURES = 20;
 
 /** Structures to start a widget from. PROPOSED (R-35). */
-export const STARTERS = {
+const STARTERS = {
   headline: ["stat", "line", "text"],
   comparison: ["bar", "text", "datatable"],
   place: ["map", "stats"],
-  blank: [],
 } as const satisfies Record<string, readonly ElementKind[]>;
-export type StarterId = keyof typeof STARTERS;
-export const STARTER_IDS = Object.keys(STARTERS) as StarterId[];
 
 /** The most widgets suggested for a request. PROPOSED (R-35). */
 const SUGGESTED = 4;
+
+/** A suggested widget. Its id is what it shows, so one that was added is known again when the list is made anew. */
+export const suggestedWidget = (indicator: string | null, elements: readonly ElementKind[]): WidgetStructure => ({
+  id: `suggested:${indicator ?? ""}:${elements.join("+")}`,
+  title: "",
+  elements: elements.map((kind) => ({ kind, indicator })),
+});
 
 /** The widgets suggested for a request: a headline for each indicator, then for the first indicator a
  *  comparison and a place when there are economies to compare, or else its table. */
@@ -60,11 +76,11 @@ export function suggestStructures(fields: Pick<RequestFields, "economies" | "ind
   return [
     ...headlines.map((indicator) => ({ indicator, elements: STARTERS.headline as readonly ElementKind[] })),
     ...more.map((elements) => ({ indicator: first, elements })),
-  ].map(({ indicator, elements }, at) => ({ id: `suggested-${at + 1}`, title: "", indicator, elements: [...elements] }));
+  ].map(({ indicator, elements }) => suggestedWidget(indicator, elements));
 }
 
 /** What is wrong with a structure, or null. Pictures alone have no data to share, so they stay one to a widget. */
-export function structureProblem({ elements }: Pick<WidgetStructure, "elements">): "empty" | "onlyImages" | null {
+export function structureProblem(elements: readonly ElementKind[]): "empty" | "onlyImages" | null {
   if (elements.length === 0) return "empty";
   return elements.length > 1 && elements.every((kind) => kind === "image") ? "onlyImages" : null;
 }
@@ -89,7 +105,7 @@ export const elementRoom = (kind: ElementKind) => ROOM[kind];
 
 /** The height a widget needs for its elements, within the limits of a widget. One element is drawn alone,
  *  with no card, at its own height. */
-export function structureHeight({ elements }: Pick<WidgetStructure, "elements">): number {
+export function structureHeight(elements: readonly ElementKind[]): number {
   // The API takes no layout under 100.
   if (elements.length === 1) return Math.max(100, startHeight(elements[0]));
   const wanted = 130 + elements.reduce((sum, kind) => sum + ROOM[kind], 0);

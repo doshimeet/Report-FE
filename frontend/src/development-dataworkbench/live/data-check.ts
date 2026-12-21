@@ -1,68 +1,57 @@
-// The data check of the guided report (owner request 2026-12-20): once the request, the audience, the
-// scope and the sources are known, the API says how much data there is, so the widgets suggested next
-// fit it. The call is POST /requests/data-check (R6 in docs/api/data360-integration.md).
+// The data of the guided report (owner request 2026-12-20): once the request, the audience, the scope and
+// the sources are known, the values of each indicator are fetched on their own (POST /data/query), all at
+// once, so what the first one holds is on the screen while the others are still on their way.
 
-import type { DataCheck, IndicatorShape } from "@/development-dataworkbench/domain/data-shape";
-import type { RequestFields } from "@/development-dataworkbench/domain/request";
-import { ApiError, checkRequestData, queryData } from "@/development-dataworkbench/services";
-import type { DataCheckResult, IndicatorRef, Intake } from "@/development-dataworkbench/services";
+import { shapeOf, type IndicatorData } from "@/development-dataworkbench/domain/data-shape";
+import { parseIndicators, type RequestFields } from "@/development-dataworkbench/domain/request";
+import { queryData } from "@/development-dataworkbench/services";
 
-import { intakeOf } from "./backend";
-import { elementKindOf } from "./designs";
+import { intakeOf, reasonOf } from "./backend";
 
-const same = (a: IndicatorRef, b: IndicatorRef) => a.database === b.database && a.id === b.id;
-
-/** The same answer from the values themselves. An API without R6 has the data call, so the sizes shown
- *  are real there too. It can go once R6 is served: it reads, and stores, every value to count them. */
-async function countValues(intake: Intake, signal: AbortSignal): Promise<DataCheckResult> {
-  const { series } = await queryData(
-    {
-      indicators: intake.indicators.map(({ database, id }) => ({ database_id: database, indicator_id: id })),
-      economies: intake.economies,
-      period: intake.period,
-    },
-    signal
-  );
-  return {
-    indicators: intake.indicators.map((indicator) => {
-      const held = series.filter((one) => one.points.length > 0 && same({ database: one.indicator.database_id, id: one.indicator.id }, indicator));
-      const years = held.flatMap((one) => one.points.map((point) => point.year));
-      return {
-        indicator,
-        values: years.length,
-        economies: held.map((one) => one.economy.code),
-        years: new Set(years).size,
-        from: years.length > 0 ? Math.min(...years) : null,
-        to: years.length > 0 ? Math.max(...years) : null,
-      };
-    }),
-  };
-}
-
-/** How much data the source holds for a request. Throws when the API cannot say. */
-export async function checkData(fields: RequestFields, signal: AbortSignal): Promise<DataCheck> {
+/**
+ * Fetches the values of every indicator of the request. `onChange` gets all of them, in the order of the
+ * request, each time one arrives. An indicator that cannot be fetched stops no other. Throws when the
+ * request itself cannot be read, as with an economy that is not found.
+ */
+export async function loadData(fields: RequestFields, onChange: (data: IndicatorData[]) => void, signal: AbortSignal): Promise<void> {
+  let data: IndicatorData[] = parseIndicators(fields.indicators).map((indicator) => ({ indicator, status: "loading", phase: "finding" }));
+  onChange(data);
   const { intake, byName } = await intakeOf(fields);
   signal.throwIfAborted();
-  const found = await checkRequestData(intake, signal).catch((error: unknown) => {
-    // Only a missing route is answered another way. Any other failure is the answer.
-    if (error instanceof ApiError && (error.status === 404 || error.status === 405)) return countValues(intake, signal);
-    throw error;
-  });
   // Two names can mean one indicator: it is listed once, by the first of them.
-  const names = [...byName];
-  const nameOf = (ref: IndicatorRef) => names.find(([, one]) => same(one, ref))?.[0] ?? null;
-  const shapes = found.indicators.flatMap(({ indicator, values, economies, years, from, to }): IndicatorShape[] => {
-    const name = nameOf(indicator);
-    return name === null ? [] : [{ indicator: name, values, economies: economies.length, years, from, to }];
+  const seen = new Set<string>();
+  const wanted = [...byName].filter(([, ref]) => {
+    const key = `${ref.database}/${ref.id}`;
+    return !seen.has(key) && seen.add(key);
   });
-  return {
-    shapes,
-    widgets:
-      found.widgets?.map((widget, at) => ({
-        id: `api-${at + 1}`,
-        title: widget.title ?? "",
-        indicator: widget.indicator ? nameOf(widget.indicator) : null,
-        elements: widget.elements.map(elementKindOf),
-      })) ?? null,
-  };
+  data = data.flatMap((one): IndicatorData[] =>
+    wanted.some(([name]) => name === one.indicator) ? [{ indicator: one.indicator, status: "loading", phase: "fetching" }] : []
+  );
+  onChange(data);
+  await Promise.all(
+    wanted.map(async ([indicator, ref]) => {
+      const settled = await queryData(
+        { indicators: [{ database_id: ref.database, indicator_id: ref.id }], economies: intake.economies, period: intake.period },
+        signal
+      ).then(
+        ({ series }): IndicatorData => {
+          const held = series.filter((one) => one.points.length > 0);
+          const values = {
+            unit: held[0]?.unit ?? "",
+            series: held.map(({ economy, points }) => ({
+              ...economy,
+              points: points
+                .map(({ year, period, value }) => ({ year, value, ...(period?.includes("-") ? { period } : {}) }))
+                .sort((a, b) => a.year - b.year || (a.period ?? "").localeCompare(b.period ?? "")),
+            })),
+          };
+          return { indicator, status: "ready", shape: shapeOf(indicator, values), values };
+        },
+        (error: unknown): IndicatorData => ({ indicator, status: "failed", reason: reasonOf(error) })
+      );
+      if (signal.aborted) return;
+      data = data.map((one) => (one.indicator === indicator ? settled : one));
+      onChange(data);
+    })
+  );
 }

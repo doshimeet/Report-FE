@@ -13,8 +13,10 @@ import { ReactFlowCanvas } from "@/development-dataworkbench/canvas/reactflow/Re
 import { EvidencePanel } from "@/development-dataworkbench/features/evidence/EvidencePanel";
 import { LiveNotice } from "@/development-dataworkbench/live/LiveWidget";
 import { GenerationOverlay } from "@/development-dataworkbench/live/GenerationOverlay";
-import { editRequestAnswers } from "@/development-dataworkbench/live/backend";
+import { editRequestAnswers, useLive } from "@/development-dataworkbench/live/backend";
+import { LiveProposal } from "@/development-dataworkbench/live/LiveProposal";
 import { LIVE } from "@/development-dataworkbench/live/mode";
+import { SuggestedWidgets } from "@/development-dataworkbench/live/SuggestedWidgets";
 import { formatUsd, widgetCostUsd } from "@/development-dataworkbench/domain/cost";
 import { messages } from "@/development-dataworkbench/platform/messages";
 import { ROUTES } from "@/development-dataworkbench/platform/routes";
@@ -87,6 +89,7 @@ export function EditorScreen() {
   // The guided report is a flow of its own (/guided, owner request 2026-12-10); the request sheet
   // is the form.
   const router = useRouter();
+  const building = useLive((state) => state.building !== null);
   // From the chat page the workspace opens with the same conversation beside the canvas (?chat=open).
   const [chosenView, setSidebarView] = useState<SidebarView | null>(null);
   const sidebarView = chosenView ?? (router.query.chat === "open" ? "chat" : "menu");
@@ -243,6 +246,14 @@ export function EditorScreen() {
             <PropertiesPanel
               widget={screen.selectedWidget}
               onChange={screen.updateSelected}
+              visuals={
+                screen.selectedWidget
+                  ? (() => {
+                      const actions = screen.widgetActions(screen.selectedWidget);
+                      return { options: actions.visuals, onChange: actions.onChangeVisual };
+                    })()
+                  : undefined
+              }
               sections={{
                 selected: screen.selectedSection,
                 onSelect: screen.selectSection,
@@ -257,7 +268,10 @@ export function EditorScreen() {
       };
   // Elements and Widgets in the left sidebar, each with where an added one goes.
   const addPanel = (group: "elements" | "widgets") => group === "widgets" ? (
-    <SavedWidgets onAdd={screen.addSaved} locked={screen.addLocked} />
+    <>
+      <SavedWidgets onAdd={screen.addSaved} locked={screen.addLocked} />
+      {LIVE ? <SuggestedWidgets locked={screen.addLocked} /> : null}
+    </>
   ) : (
     <>
       <AddTarget
@@ -522,7 +536,8 @@ export function EditorScreen() {
                       />
                     ) : null}
 
-                    <CanvasDock
+                    {/* Nothing can be edited while the report is made. */}
+                    {building ? null : <CanvasDock
                       elements={screen.addElements}
                       onAdd={screen.addWidget}
                       saved={LIVE ? savedWidgets : []}
@@ -595,7 +610,7 @@ export function EditorScreen() {
                           </GenerateDrawer>
                         ),
                       }}
-                    />
+                    />}
 
                     {/* The run is announced politely at its start and its end, even with the drawer closed
                   (R-19). */}
@@ -636,7 +651,7 @@ export function EditorScreen() {
         onConfirm={confirmReview}
       />
       <EvidencePanel />
-      <ProposalDialogs />
+      {LIVE ? <LiveProposal /> : <ProposalDialogs />}
       <WidgetExpandDialog
         widget={screen.expandedWidget}
         onClose={screen.closeExpanded}

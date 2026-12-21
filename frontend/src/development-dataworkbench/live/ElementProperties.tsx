@@ -3,10 +3,11 @@ import { useEffect, useId } from "react";
 import { cn } from "cn";
 
 import type { WidgetModel } from "@/development-dataworkbench/domain/widget";
-import { ELEMENT_KINDS, type ElementKind } from "@/development-dataworkbench/domain/widget-structure";
+import { ELEMENT_KINDS } from "@/development-dataworkbench/domain/widget-structure";
 import { messages } from "@/development-dataworkbench/platform/messages";
 import type { ApiElement, ChartContent, CombinedContent, ElementContent, ImageContent, TextContent } from "@/development-dataworkbench/services";
-import { Button } from "@/components/ui/button";
+import { PropSection, TypeCard } from "@/development-dataworkbench/features/editor/property-ui";
+import { getWidgetDefinition } from "@/development-dataworkbench/registries/widget-registry";
 
 import { change, moveElement, removeElement, replaceElement, useLive } from "./backend";
 import { elementKindOf, figureViewOf, useFigureViews } from "./designs";
@@ -58,80 +59,91 @@ export function ElementProperties({ widget, at }: { widget: WidgetModel; at: num
     pick(api.id, direction === "up" ? at - 1 : at + 1);
   };
 
+  // The same look as the widget's Properties (owner's reference, 2026-12-20).
   return (
-    <aside aria-label={e.propertiesOf(name)} className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto p-4">
-      <div className="grid gap-2">
+    <aside aria-label={e.propertiesOf(name)} className="flex min-h-0 flex-1 flex-col overflow-y-auto">
+      <PropSection>
         <button
           type="button"
           onClick={clear}
-          className={cn("inline-flex w-fit items-center gap-1 rounded-md text-sm font-semibold text-primary hover:underline", FOCUS)}
+          className={cn("inline-flex w-fit items-center gap-1.5 rounded-md text-sm text-ink-muted hover:text-ink", FOCUS)}
         >
           <ArrowLeft aria-hidden className="size-4" />
-          {e.backToWidget}
+          <span>{e.backToWidget}</span>
         </button>
-        <div>
-          <h2 className="text-xl font-semibold">{name}</h2>
-          <p className="mt-1 text-xs text-muted-foreground">{e.placeIn(at + 1, count, widget.title || messages.widget.untitled)}</p>
+        <div className="grid gap-1.5">
+          <label htmlFor={`${id}-kind`} className="text-sm text-ink-muted">
+            {e.changeVisual}
+          </label>
+          <TypeCard
+            id={`${id}-kind`}
+            icon={getWidgetDefinition(kind).icon}
+            value={kind}
+            label={name}
+            options={ELEMENT_KINDS.map((one) => ({ value: one, label: messages.kinds[one].label }))}
+            disabled={!editable}
+            describedBy={`${id}-kind-hint`}
+            onChange={(next) => {
+              if (ELEMENT_KINDS.includes(next) && next !== kind) void replaceElement(api.id, at, next);
+            }}
+          />
+          <p id={`${id}-kind-hint`} className="text-xs text-ink-muted">
+            {e.placeIn(at + 1, count, widget.title || messages.widget.untitled)}. {e.changeVisualHint}
+          </p>
         </div>
-      </div>
+      </PropSection>
 
-      <div className="grid gap-1.5">
-        <label htmlFor={`${id}-kind`} className="text-sm font-medium">
-          {e.changeVisual}
-        </label>
-        <select
-          id={`${id}-kind`}
-          value={kind}
-          disabled={!editable}
-          aria-describedby={`${id}-kind-hint`}
-          onChange={(event) => {
-            const next = event.target.value as ElementKind;
-            if (ELEMENT_KINDS.includes(next) && next !== kind) void replaceElement(api.id, at, next);
-          }}
-          className={cn("h-9 w-full rounded-md border border-input bg-background px-2 text-sm text-ink disabled:opacity-50 pointer-coarse:h-11", FOCUS)}
-        >
-          {ELEMENT_KINDS.map((one) => (
-            <option key={one} value={one}>
-              {messages.kinds[one].label}
-            </option>
-          ))}
-        </select>
-        <p id={`${id}-kind-hint`} className="text-xs text-ink-muted">
-          {e.changeVisualHint}
-        </p>
-      </div>
-
-      {element.type === "chart" ? <ChartStyles content={element.content as ChartContent} onSave={save} /> : null}
-      {element.type === "kpi" ? <FigureViews api={part} view={figureViewOf(part, views)} onSave={save} /> : null}
-      {element.type === "narrative" ? (
-        <TextEditor widgetId={api.id} content={element.content as TextContent} onSave={(next) => save(next)} />
+      {element.type === "chart" ? (
+        <PropSection title={messages.properties.sectionChart}>
+          <ChartStyles content={element.content as ChartContent} onSave={save} />
+        </PropSection>
       ) : null}
-      {element.type === "image" ? <AltEditor content={element.content as ImageContent} onSave={(next) => save(next)} /> : null}
+      {element.type === "kpi" || element.type === "narrative" || element.type === "image" ? (
+        <PropSection title={messages.properties.sectionContent}>
+          {element.type === "kpi" ? <FigureViews api={part} view={figureViewOf(part, views)} onSave={save} /> : null}
+          {element.type === "narrative" ? (
+            <TextEditor widgetId={api.id} content={element.content as TextContent} onSave={(next) => save(next)} />
+          ) : null}
+          {element.type === "image" ? <AltEditor content={element.content as ImageContent} onSave={(next) => save(next)} /> : null}
+        </PropSection>
+      ) : null}
 
-      <div role="group" aria-label={e.place} className="flex flex-wrap gap-2 border-t border-line pt-4">
-        <Button type="button" variant="outline" size="sm" disabled={!editable || at === 0} onClick={() => move("up")}>
-          <ArrowUp aria-hidden />
-          {e.up}
-        </Button>
-        <Button type="button" variant="outline" size="sm" disabled={!editable || at === count - 1} onClick={() => move("down")}>
-          <ArrowDown aria-hidden />
-          {e.down}
-        </Button>
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          disabled={!editable || count < 2}
-          onClick={() => {
-            clear();
-            void removeElement(api.id, at);
-          }}
-          className="text-error"
-        >
-          <Trash2 aria-hidden />
-          {e.removeThis}
-        </Button>
-      </div>
+      <PropSection title={e.place}>
+        <div role="group" aria-label={e.place} className="flex gap-0.5 rounded-[10px] bg-surface-2 p-0.5">
+          {[
+            { label: e.up, full: undefined, Icon: ArrowUp, disabled: !editable || at === 0, onClick: () => move("up"), danger: false },
+            { label: e.down, full: undefined, Icon: ArrowDown, disabled: !editable || at === count - 1, onClick: () => move("down"), danger: false },
+            {
+              label: e.removeShort,
+              full: e.removeThis,
+              Icon: Trash2,
+              disabled: !editable || count < 2,
+              onClick: () => {
+                clear();
+                void removeElement(api.id, at);
+              },
+              danger: true,
+            },
+          ].map(({ label, full, Icon, disabled, onClick, danger }) => (
+            <button
+              key={label}
+              type="button"
+              aria-label={full}
+              title={full}
+              disabled={disabled}
+              onClick={onClick}
+              className={cn(
+                "flex min-h-8 min-w-0 flex-auto items-center justify-center gap-1 rounded-[8px] px-1.5 text-sm hover:bg-card disabled:opacity-40 pointer-coarse:min-h-11 [&_svg]:size-4 [&_svg]:shrink-0",
+                danger ? "text-error" : "text-ink",
+                FOCUS
+              )}
+            >
+              <Icon aria-hidden />
+              <span className="truncate">{label}</span>
+            </button>
+          ))}
+        </div>
+      </PropSection>
     </aside>
   );
 }

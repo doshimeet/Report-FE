@@ -23,8 +23,8 @@ export async function listChats(archived: boolean, cursor?: string): Promise<Pag
   return { items: page.items, nextCursor: page.next_cursor };
 }
 
-/** H2 */
-export function createChat(input: { report_id: Id | null; document_id: Id | null }): Promise<ApiChat> {
+/** H2. introduce: the chat starts with the request of its report and what was made from it. */
+export function createChat(input: { report_id: Id | null; document_id: Id | null; introduce?: boolean }): Promise<ApiChat> {
   return serve("chats", "createChat", () => apiFetch("/chats", { method: "POST", body: input }));
 }
 

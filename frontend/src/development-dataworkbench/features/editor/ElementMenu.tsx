@@ -69,28 +69,10 @@ export function ElementMenu({
           <FormatTools target={format} />
         </div>
       ) : null}
-      {ready ? <ElementTools widget={widget} /> : null}
+      {ready ? <ElementTools widget={widget} charts={false} /> : null}
       {ready ? <StatisticsProperties widget={widget} /> : null}
       {ready ? <AddElement widget={widget} /> : null}
-      {actions.visuals.length > 1 ? (
-        <label className="grid gap-1.5 text-xs font-semibold text-ink-muted">
-          {messages.element.changeVisual}
-          <select
-            value={widget.content.kind}
-            onChange={(event) => {
-              const next = actions.visuals.find(({ kind }) => kind === event.target.value);
-              if (next) actions.onChangeVisual(next.kind);
-            }}
-            className={cn("h-8 w-full rounded-md border border-input bg-background px-2 text-sm font-normal text-ink", FOCUS)}
-          >
-            {actions.visuals.map(({ kind, label }) => (
-              <option key={kind} value={kind}>
-                {label}
-              </option>
-            ))}
-          </select>
-        </label>
-      ) : null}
+      {/* The visual is changed in Properties only (owner request 2026-12-20). */}
       <div role="group" aria-label={messages.properties.fieldSize} className="grid grid-cols-3 gap-1">
         {WIDGET_SIZES.map((size) => {
           const on = widget.width === undefined && widget.size === size;
@@ -114,7 +96,7 @@ export function ElementMenu({
       <ul className="-mx-1 grid border-t border-line pt-2">
         {onEditText ? <Action icon={PenLine} label={messages.element.editText} onSelect={onEditText} /> : null}
         <Action icon={Maximize2} label={a.expand} onSelect={actions.onExpand} />
-        <Action icon={Sparkles} label={actions.hasPendingProposal ? a.reviewProposal : a.refine} disabled={!ready} onSelect={actions.onRefine} />
+        <Action icon={Sparkles} label={actions.hasPendingProposal ? a.reviewProposal : actions.refineNot ? a.refineNot(actions.refineNot) : a.refine} disabled={!ready || actions.refineNot !== undefined} onSelect={actions.onRefine} />
         {onOpenEvidence ? <Action icon={FileSearch} label={a.evidence} onSelect={onOpenEvidence} /> : null}
         <Action icon={ArrowUp} label={messages.element.earlier} disabled={move.atStart} onSelect={move.earlier} />
         <Action icon={ArrowDown} label={messages.element.later} disabled={move.atEnd} onSelect={move.later} />

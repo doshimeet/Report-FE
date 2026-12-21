@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { Check } from "lucide-react";
 import { cn } from "cn";
 
@@ -27,7 +28,7 @@ const spoken = (step: GuidedStepState, n: number) => {
   return `${state}: ${step.name}`;
 };
 
-// Presentational (R-27). Where the person is (owner's reference, 2026-12-15): the step in words, a bar,
+// Presentational (R-27). Where the person is (owner's reference, 2026-12-15; a slim line replaced it for a day and said too little): the step in words, a bar,
 // and every step as a pill. A done step is green with a tick in place of its number, so it is not told
 // by colour alone (R-20), and goes back to that step.
 export function GuidedProgress({
@@ -41,8 +42,8 @@ export function GuidedProgress({
   onStep: (step: number) => void;
 }) {
   return (
-    <nav aria-label={g.trackerLabel} className={`${GUIDED_CARD} flex flex-col gap-4 p-5 sm:p-6`}>
-      <div className="flex flex-col gap-3">
+    <nav aria-label={g.trackerLabel} className={`${GUIDED_CARD} flex flex-col gap-3 p-4 sm:px-5`}>
+      <div className="flex flex-col gap-2.5">
         <p aria-hidden className="flex items-baseline justify-between gap-3">
           <span className="text-base font-semibold text-ink-heading">{g.stepTitle(index + 1, steps[index].name)}</span>
           <span className="text-sm text-ink-muted tabular-nums">{g.stepCount(index + 1, steps.length)}</span>
@@ -113,10 +114,20 @@ function Ring({ percent }: { percent: number }) {
 }
 
 // Presentational (R-27). The report so far, beside the questions on a wide screen: how much is done,
-// the required answers still missing, and what was answered in each step. It only reads: the pills
-// above the questions move between steps.
-export function GuidedSummary({ steps, missing }: { steps: readonly GuidedStepState[]; missing: readonly string[] }) {
+// the required answers still missing, and what was answered in each step. It only reads, and does not show
+// the state of the steps again: the pills above the questions do, and move between them.
+export function GuidedSummary({
+  steps,
+  missing,
+  children,
+}: {
+  steps: readonly GuidedStepState[];
+  missing: readonly string[];
+  /** What else there is to say about the report, under what is missing. */
+  children?: ReactNode;
+}) {
   const done = steps.filter((step) => step.state === "done").length;
+  const answered = steps.filter((step) => step.answer);
   return (
     <aside aria-label={g.summaryLabel} className={`${GUIDED_CARD} flex flex-col gap-5 p-5 sm:p-6`}>
       <div className="flex items-center gap-4">
@@ -127,52 +138,26 @@ export function GuidedSummary({ steps, missing }: { steps: readonly GuidedStepSt
         </div>
       </div>
       {missing.length > 0 ? (
-        <div className="rounded-xl bg-warning-bg px-4 py-3 text-sm text-warning">
-          <p className="font-semibold">{g.stillNeeded}</p>
-          <ul className="mt-1 list-disc ps-5">
+        <div className="border-s-2 border-warning ps-3 text-[0.8125rem] leading-5">
+          <p className="font-semibold text-ink-heading">{g.stillNeeded}</p>
+          <ul className="text-ink-muted">
             {missing.map((item) => (
               <li key={item}>{item}</li>
             ))}
           </ul>
         </div>
       ) : null}
-      {g.summaryGroups.map((group) => {
-        const rows = steps.map((step, at) => ({ step, n: at + 1 })).filter(({ step }) => group.steps.includes(step.id));
-        return (
-          <section key={group.title} className="flex flex-col gap-1 border-t border-line pt-4">
-            <h3 className="mb-1 text-sm font-semibold text-ink-heading">{group.title}</h3>
-            <ol className="flex flex-col gap-0.5">
-              {rows.map(({ step, n }) => (
-                <li
-                  key={step.id}
-                  className={cn("flex items-start gap-3 rounded-lg px-2 py-2", step.state === "current" && "bg-tint")}
-                >
-                  <span
-                    aria-hidden
-                    className={cn(
-                      "grid size-6 shrink-0 place-items-center rounded-full text-xs font-semibold tabular-nums",
-                      step.state === "done" && "bg-success text-card",
-                      step.state === "current" && "bg-chosen text-white",
-                      step.state === "todo" && "bg-surface-2 text-ink-muted"
-                    )}
-                  >
-                    {step.state === "done" ? <Check className="size-3.5" /> : n}
-                  </span>
-                  <span className="min-w-0 flex-1">
-                    <span aria-hidden className={cn("block text-sm leading-6 text-ink", step.state === "current" && "font-semibold")}>
-                      {step.name}
-                    </span>
-                    <span className="sr-only">{spoken({ ...step, open: false }, n)}</span>
-                    {step.answer ? (
-                      <span className="line-clamp-2 text-xs leading-5 break-words text-ink-muted">{step.answer}</span>
-                    ) : null}
-                  </span>
-                </li>
-              ))}
-            </ol>
-          </section>
-        );
-      })}
+      {children}
+      {answered.length > 0 ? (
+        <dl className="flex flex-col gap-3.5 border-t border-line pt-5">
+          {answered.map((step) => (
+            <div key={step.id} className="min-w-0">
+              <dt className="text-xs leading-5 text-ink-muted">{step.name}</dt>
+              <dd className="line-clamp-2 text-[0.8125rem] leading-5 break-words text-ink">{step.answer}</dd>
+            </div>
+          ))}
+        </dl>
+      ) : null}
     </aside>
   );
 }

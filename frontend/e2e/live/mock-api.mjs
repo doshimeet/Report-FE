@@ -13,6 +13,13 @@ const documents = [];
 let reports = [];
 let n = 0;
 const id = (p) => `${p}_${++n}`;
+// What the API records of its work: the pages planned, the values fetched, the check.
+const step = (id, kind, more) => ({ id, kind, status: "done", at: "2026-12-21T00:00:00Z", tool: null, subject: null, by: null, source: null, count: null, ms: null, ...more });
+const STEPS = [
+  step(1, "plan", { by: "rules", count: 1 }),
+  step(2, "source", { tool: "data360_get_data", subject: "GDP growth (annual %)", source: "live", count: 3, ms: 900 }),
+  step(3, "check", { count: 3 }),
+];
 const now = () => new Date().toISOString();
 
 const widget = (wid, title, chartType) => ({
@@ -273,9 +280,15 @@ const server = http.createServer(async (req, res) => {
     return send(res, 200, { items: [...chats.values()].filter((c) => c.archived === archived && !c.deleted), next_cursor: null });
   }
   if (req.method === "POST" && path === "/chats") {
-    const chat = { id: id("cht"), title: "", updated_at: now(), archived: false, report_id: body.report_id, document_id: body.document_id };
+    const about = body.introduce ? made.get(body.report_id) : null;
+    const chat = { id: id("cht"), title: about ? about.title : "", updated_at: now(), archived: false, report_id: body.report_id, document_id: body.document_id };
     chats.set(chat.id, chat);
-    messages.set(chat.id, []);
+    // The chat of a report just made starts with its request and what was made of it.
+    messages.set(chat.id, about ? [
+      { id: id("msg"), role: "user", at: now(), text: about.intake.request },
+      { id: id("msg"), role: "assistant", at: now(), agent: "report-assistant", model: "rules", quotes: [], widgets: [], status: "done",
+        text: "Your report is ready: 1 widget on 1 page.", steps: STEPS, suggestions: ["Rename the report to Growth in Kenya"], changes: [] },
+    ] : []);
     return send(res, 201, chat);
   }
   if ((m = path.match(/^\/chats\/([^/]+)$/))) {
@@ -297,7 +310,12 @@ const server = http.createServer(async (req, res) => {
       const chat = chats.get(m[1]);
       if (!chat.title) chat.title = body.text.slice(0, 60);
       list.push({ id: id("msg"), role: "user", at: now(), text: body.text });
-      const full = { id: id("msg"), ...reply(list.filter((x) => x.role === "user").map((x) => x.text).join(" ")) };
+      const rename = /^rename the report to (.+)$/i.exec(body.text);
+      const full = rename
+        ? { id: id("msg"), role: "assistant", at: now(), agent: "report-assistant", model: "rules", quotes: [], widgets: [], status: "done",
+            text: "I can rename the report. Nothing changes until you apply it.", steps: [STEPS[0]], suggestions: [],
+            changes: [{ action: "rename_report", title: chat.title, value: rename[1] }] }
+        : { id: id("msg"), ...reply(list.filter((x) => x.role === "user").map((x) => x.text).join(" ")) };
       pending.set(full.id, { chatId: m[1], full });
       return send(res, 202, { message_id: full.id });
     }
@@ -319,6 +337,10 @@ const server = http.createServer(async (req, res) => {
     res.writeHead(200, { "Content-Type": "text/markdown" });
     return res.end((messages.get(m[1]) ?? []).map((x) => `**${x.role}:** ${x.text}`).join("\n\n"));
   }
+  // The correction of what was typed: only the one spelling the tests use, as an API with a model would.
+  if (req.method === "POST" && path === "/requests/correct")
+    return send(res, 200, { available: true, texts: Object.fromEntries(Object.entries(body.texts).map(([name, text]) => [name, text.replace("Kenia", "Kenya")])) });
+  if ((m = path.match(/^\/reports\/([^/]+)$/)) && req.method === "PATCH") return send(res, 200, Object.assign(made.get(m[1]), { title: body.title }));
   if (req.method === "GET" && path === "/__sent") return send(res, 200, sent);
   if (req.method === "GET" && path === "/lookup/economies") return send(res, 200, [{ code: "KEN", name: "Kenya", is_group: false, score: 100 }]);
   if (req.method === "GET" && path === "/lookup/indicators")
@@ -327,11 +349,13 @@ const server = http.createServer(async (req, res) => {
     return send(res, 200, [{ id: "economist", version: 1, name: "Economist", audience: "Economists", tone: "Analytical", length: "Medium", outline: [] }]);
   if (req.method === "GET" && path === "/config/page-templates") return send(res, 200, TEMPLATES);
   // R6: how much data the request gets. Every year of the period has a value in every economy.
-  if (req.method === "POST" && path === "/requests/data-check") {
-    const { economies, period } = body;
-    const years = period.to - period.from + 1;
-    const indicators = body.indicators.map((indicator) => ({ indicator, values: years * economies.length, economies, years, from: period.from, to: period.to }));
-    return send(res, 200, { indicators, widgets: null });
+  if (req.method === "POST" && path === "/data/query") {
+    const { economies, indicators, period } = body;
+    const points = Array.from({ length: period.to - period.from + 1 }, (_, at) => ({ year: period.from + at, value: 5.7 + at / 10, claim_id: `clm_q${at}` }));
+    const series = indicators.flatMap((indicator) =>
+      economies.map((code) => ({ indicator: { database_id: indicator.database_id, id: indicator.indicator_id, name: "GDP growth (annual %)" }, economy: { code, name: code }, unit: "%", points }))
+    );
+    return send(res, 200, { series, coverage: [], missing: [], citation: null, source_url: null, retrieved_at: "2026-12-20T00:00:00Z", query_id: "qry_mock" });
   }
   if (req.method === "POST" && path === "/reports") {
     sent.push(body.intake);
@@ -367,9 +391,12 @@ const server = http.createServer(async (req, res) => {
     else generate(report);
     res.writeHead(200, { "Content-Type": "text/event-stream", "Cache-Control": "no-cache" });
     // Generating takes a moment, as with the real API, so the canvas's progress can be seen.
-    if (kind !== "outline") await new Promise((r) => setTimeout(r, 600));
+    if (kind !== "outline") {
+      res.write(`event: job\ndata: ${JSON.stringify({ id: m[1], status: "running", widgets: [], error: null, steps: [{ ...STEPS[1], status: "running", count: null, ms: null }] })}\n\n`);
+      await new Promise((r) => setTimeout(r, 600));
+    }
     const widgets = report.pages.flatMap((p) => p.widgets.map((w) => ({ widget_id: w.id, state: w.state, stage: null })));
-    res.write(`event: job\ndata: ${JSON.stringify({ id: m[1], status: "succeeded", widgets, error: null })}\n\n`);
+    res.write(`event: job\ndata: ${JSON.stringify({ id: m[1], status: "succeeded", widgets, error: null, steps: kind === "outline" ? [STEPS[0]] : STEPS.slice(1) })}\n\n`);
     return res.end();
   }
   if (req.method === "POST" && path === "/widgets") {

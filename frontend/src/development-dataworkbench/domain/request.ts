@@ -12,7 +12,8 @@ export const REPORT_TYPES: readonly RequestOption[] = [
   { id: "country-profile", label: "Country profile" },
   { id: "comparative-analysis", label: "Comparative analysis" },
   { id: "thematic-brief", label: "Thematic brief" },
-  { id: "from-scratch", label: "Start from scratch" },
+  // "Start from scratch" is no longer offered (owner request 2026-12-20). A report saved with it still
+  // opens: the API keeps the type, and its plan below stays.
 ];
 
 /** FIXTURE for /config personas (R-26). */
@@ -50,6 +51,8 @@ export interface RequestFields {
   request: string;
   reportTypeId: string;
   personaId: string;
+  /** The author's role in their own words, when the persona is "custom". */
+  role?: string;
   audience: string;
   toneLength: string;
   economies: string;
@@ -114,11 +117,52 @@ export const PERIOD_YEARS: readonly number[] = Array.from(
   (_, i) => LAST_YEAR - i,
 );
 
+export const MONTHS: readonly string[] = [
+  "January", "February", "March", "April", "May", "June",
+  "July", "August", "September", "October", "November", "December",
+];
+const MONTH = "(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\\.?";
+const YEAR = "(19\\d\\d|20\\d\\d)";
+const IN_MONTHS = new RegExp(`\\b${MONTH}(?:\\s+${YEAR})?\\s*(?:to|-|–|—|and|until|through|thru)\\s*${MONTH}\\s+${YEAR}\\b|\\b${MONTH}\\s+${YEAR}\\b`, "i");
+const monthNumber = (name: string) => MONTHS.findIndex((month) => month.slice(0, 3).toLowerCase() === name.slice(0, 3).toLowerCase()) + 1;
+
+/** A period of months, from 1 to 12, both ends included. */
+export interface MonthPeriod {
+  from: number;
+  to: number;
+  fromMonth: number;
+  toMonth: number;
+}
+
+/** The first months a text names: "March 2022 to June 2023", "March to June 2022" or "March 2022". Null for years alone. */
+export function monthsIn(text: string): MonthPeriod | null {
+  const match = IN_MONTHS.exec(text);
+  if (!match) return null;
+  if (match[5]) {
+    const month = monthNumber(match[5]);
+    return { from: Number(match[6]), to: Number(match[6]), fromMonth: month, toMonth: month };
+  }
+  const ends = [
+    { year: Number(match[2] ?? match[4]), month: monthNumber(match[1]) },
+    { year: Number(match[4]), month: monthNumber(match[3]) },
+  ].sort((a, b) => a.year - b.year || a.month - b.month);
+  return { from: ends[0].year, to: ends[1].year, fromMonth: ends[0].month, toMonth: ends[1].month };
+}
+
+/** "March 2022 to June 2023", or one month. */
+export function formatMonths({ from, to, fromMonth, toMonth }: MonthPeriod): string {
+  const first = `${MONTHS[fromMonth - 1]} ${from}`;
+  const last = `${MONTHS[toMonth - 1]} ${to}`;
+  return first === last ? first : `${first} to ${last}`;
+}
+
 /** "2019 to 2023" (or "2019-2023", or one year) as from and to; null where a year is missing. */
 export function parsePeriod(value: string): {
   from: number | null;
   to: number | null;
 } {
+  const months = monthsIn(value);
+  if (months) return { from: months.from, to: months.to };
   const years = (value.match(/\b(19\d\d|20\d\d)\b/g) ?? []).map(Number);
   return { from: years[0] ?? null, to: years[1] ?? years[0] ?? null };
 }

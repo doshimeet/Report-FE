@@ -1,6 +1,7 @@
 import { Fragment, useEffect, useId, useMemo, useRef, useState } from "react";
 import { Check, CircleAlert, Clock, ImagePlus, X } from "lucide-react";
 import { cn } from "cn";
+import { Segmented } from "@/development-dataworkbench/features/editor/property-ui";
 
 import type { EvidenceRecord } from "@/development-dataworkbench/domain/evidence";
 import type { WidgetKind, WidgetModel, WidgetPatch } from "@/development-dataworkbench/domain/widget";
@@ -32,7 +33,6 @@ import {
   type TextContent,
 } from "@/development-dataworkbench/services";
 import { useEvidenceStore } from "@/development-dataworkbench/state/evidence-store";
-import { useCalculation } from "@/development-dataworkbench/state/statistics-store";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -105,23 +105,16 @@ function Pieces({ pieces, widgetId, named }: { pieces: Piece[]; widgetId: string
 export function ChartStyles({ content, onSave }: { content: ChartContent; onSave: (next: ElementContent) => void }) {
   const editable = useLive((state) => state.report?.status === "draft");
   if (!editable || content.allowed_chart_types.length < 2) return null;
+  // Shown in Properties only, as a segmented choice (owner request 2026-12-20).
   return (
-    <div role="group" aria-label={m.chartType} data-print-hide className="flex flex-wrap justify-end gap-1 self-end">
-      {content.allowed_chart_types.map((type) => (
-        <button
-          key={type}
-          type="button"
-          aria-pressed={type === content.chart_type}
-          onClick={() => onSave({ ...content, chart_type: type })}
-          className={cn(
-            "nodrag rounded-sm border border-border px-2 py-0.5 text-xs font-semibold",
-            type === content.chart_type ? "bg-primary text-primary-foreground" : "bg-card hover:bg-accent",
-            FOCUS
-          )}
-        >
-          {m.chartTypes[type]}
-        </button>
-      ))}
+    <div className="grid gap-1.5">
+      <span className="text-sm text-ink-muted">{m.chartType}</span>
+      <Segmented
+        label={m.chartType}
+        options={content.allowed_chart_types.map((type) => ({ value: type, label: m.chartTypes[type] }))}
+        value={content.chart_type}
+        onChange={(type) => onSave({ ...content, chart_type: type })}
+      />
     </div>
   );
 }
@@ -381,7 +374,6 @@ function LiveElement({
   onDone?: () => void;
 }) {
   const views = useFigureViews((state) => state.views);
-  const statistics = useCalculation(widget.id).view;
   const figures = figureViewOf(api, views);
   const designed = designedWidget(widget, api, figures);
   const Designed = designed ? DESIGNED[designed.content.kind] : undefined;
@@ -400,10 +392,8 @@ function LiveElement({
       ) : null}
       {!bare && (api.type === "chart" || api.type === "table") ? (
         <div className="flex flex-wrap items-start justify-between gap-1">
+          {/* A chart's style is changed in Properties only (owner request 2026-12-20). */}
           {part ? null : <StatisticsControls widget={widget} />}
-          {api.type === "chart" && (part || statistics === "values") ? (
-            <ChartStyles content={api.content as ChartContent} onSave={onSave} />
-          ) : null}
         </div>
       ) : null}
       {api.type === "kpi" && !bare ? <FigureViews api={api} view={figures} onSave={onSave} /> : null}
@@ -454,6 +444,9 @@ export function LiveWidgetBody({
   if (!api.content) return null;
   const count = api.verified;
   const combined = api.type === "combined" ? (api.content as CombinedContent) : null;
+  // A widget that mixes indicators says what each element shows.
+  const planned = api.plan?.elements ?? [];
+  const mixes = planned.some((element) => element.indicator);
   const grows = (type: string) => ["chart", "map"].includes(type);
   return (
     <ElementDrop api={api} items={combined ? combined.elements : [{}]}>
@@ -482,6 +475,11 @@ export function LiveWidgetBody({
                   focus?.widgetId === widget.id && focus.at === index && "outline-2 outline-offset-4 outline-chosen outline-dashed"
                 )}
               >
+                {mixes && element.type !== "image" ? (
+                  <p className="-mb-1.5 text-xs font-semibold break-words text-ink-muted">
+                    {planned[index]?.indicator?.name ?? api.plan?.indicator.name}
+                  </p>
+                ) : null}
                 <LiveElement
                   widget={widget}
                   api={{ ...api, type: element.type, content: element.content }}
@@ -521,13 +519,14 @@ export function LiveWidgetBody({
   );
 }
 
-/** What a single element offers in its menu: the styles of a chart, or how many figures show. */
-export function ElementTools({ widget }: { widget: WidgetModel }) {
+/** What a single element offers: the styles of a chart, or how many figures show. `charts` false leaves
+ *  the chart styles out, as in the element's menu: they are in Properties only (owner request 2026-12-20). */
+export function ElementTools({ widget, charts = true }: { widget: WidgetModel; charts?: boolean }) {
   const views = useFigureViews((state) => state.views);
   if (!("api" in widget.content)) return null;
   const { api } = widget.content;
   const save = (next: ElementContent) => change(api.id, { content: next });
-  if (api.type === "chart" && api.content) return <ChartStyles content={api.content as ChartContent} onSave={save} />;
+  if (api.type === "chart" && api.content && charts) return <ChartStyles content={api.content as ChartContent} onSave={save} />;
   if (api.type === "kpi" && api.content) return <FigureViews api={api} view={figureViewOf(api, views)} onSave={save} />;
   return null;
 }

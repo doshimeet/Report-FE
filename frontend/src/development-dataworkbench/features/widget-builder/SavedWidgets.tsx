@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
 
-import { structureProblem, type WidgetStructure } from "@/development-dataworkbench/domain/widget-structure";
+import { structureProblem } from "@/development-dataworkbench/domain/widget-structure";
 import { LIVE } from "@/development-dataworkbench/live/mode";
 import { messages } from "@/development-dataworkbench/platform/messages";
 import { useSavedWidgets, type SavedWidget } from "@/development-dataworkbench/state/saved-widgets-store";
@@ -13,15 +13,13 @@ import { WidgetBuilder } from "./WidgetBuilder";
 import { elementNames, structureName } from "./names";
 
 const b = messages.widgetBuilder;
-const FOCUS =
-  "focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-ring";
-const blank = (): WidgetStructure => ({ id: "new", title: "", indicator: null, elements: [] });
+const blank = (): SavedWidget => ({ id: "new", title: "", elements: [] });
 
 // The Widgets panel of the left sidebar: the widgets the person built and saved, and a way to build one.
 // Only the API makes a widget of several elements, so without it there is nothing to build.
 export function SavedWidgets({ onAdd, locked }: { onAdd: (widget: SavedWidget) => void; locked: boolean }) {
   const { saved, save, remove } = useSavedWidgets();
-  const [draft, setDraft] = useState<WidgetStructure | null>(null);
+  const [draft, setDraft] = useState<SavedWidget | null>(null);
   return (
     <div className="p-3">
       <p className="mb-2 px-1 text-[11px] font-bold tracking-[0.12em] text-primary uppercase">{messages.chat.widgets}</p>
@@ -31,16 +29,10 @@ export function SavedWidgets({ onAdd, locked }: { onAdd: (widget: SavedWidget) =
       <ul aria-label={messages.chat.widgets} className="flex flex-col gap-2">
         {LIVE
           ? saved.map((widget) => (
-              <li key={widget.id} className="relative min-w-0">
-                <button
-                  type="button"
-                  aria-label={messages.palette.addLabel(structureName(widget))}
-                  aria-disabled={locked}
-                  onClick={locked ? undefined : () => onAdd(widget)}
-                  className={`flex w-full items-center gap-3 rounded-xl border border-border bg-card p-2 pe-10 text-start ${
-                    locked ? "cursor-not-allowed opacity-50" : "hover:border-primary hover:bg-tint-hover"
-                  } ${FOCUS}`}
-                >
+              // Each saved widget says plainly what can be done with it (owner request 2026-12-20): add it
+              // to the page, or delete it.
+              <li key={widget.id} className="flex min-w-0 flex-col gap-2 rounded-xl border border-border bg-card p-2">
+                <div className="flex min-w-0 items-center gap-3">
                   <span className="w-16 shrink-0">
                     <StructurePreview elements={widget.elements} className="gap-1 p-1.5" />
                   </span>
@@ -48,17 +40,30 @@ export function SavedWidgets({ onAdd, locked }: { onAdd: (widget: SavedWidget) =
                     <span className="block text-xs font-semibold break-words text-ink">{structureName(widget)}</span>
                     {widget.title.trim() ? <span className="block text-xs text-ink-muted">{elementNames(widget.elements)}</span> : null}
                   </span>
-                </button>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon-sm"
-                  aria-label={b.deleteSaved(structureName(widget))}
-                  onClick={() => remove(widget.id)}
-                  className="absolute end-1 top-1"
-                >
-                  <Trash2 aria-hidden />
-                </Button>
+                </div>
+                <div className="flex items-center gap-1">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    aria-label={b.addSavedLabel(structureName(widget))}
+                    aria-disabled={locked}
+                    onClick={locked ? undefined : () => onAdd(widget)}
+                    className={`flex-1 ${locked ? "cursor-not-allowed opacity-50" : ""}`}
+                  >
+                    <Plus aria-hidden />
+                    {b.addSaved}
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon-sm"
+                    aria-label={b.deleteSaved(structureName(widget))}
+                    onClick={() => remove(widget.id)}
+                  >
+                    <Trash2 aria-hidden />
+                  </Button>
+                </div>
               </li>
             ))
           : null}
@@ -79,7 +84,7 @@ export function SavedWidgets({ onAdd, locked }: { onAdd: (widget: SavedWidget) =
           <DialogFooter>
             <Button
               type="button"
-              disabled={draft === null || structureProblem(draft) !== null}
+              disabled={draft === null || structureProblem(draft.elements) !== null}
               onClick={() => {
                 if (!draft) return;
                 save(draft);

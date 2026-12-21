@@ -216,37 +216,57 @@ async function guidedAnswers(page: import("@playwright/test").Page) {
   await next.click();
 }
 
+/** How far the data has come: beside the step on a wide screen. */
+const dataStatus = (page: import("@playwright/test").Page) => page.getByRole("region", { name: "Your data" });
+/** The report's widgets in the Widgets step, one list item each. */
+const reportWidgets = (page: import("@playwright/test").Page) => page.getByRole("region", { name: /in the report$/ }).locator(":scope > ol > li");
+
+/** Chooses one of the things that can be done with a widget of the report. */
+async function widgetOption(page: import("@playwright/test").Page, name: string, option: string) {
+  await page.getByRole("button", { name: `Options of ${name}`, exact: true }).click();
+  await page.getByRole("menuitem", { name: option, exact: true }).click();
+}
+
+/** Creates one widget in the Widgets step: the blank one is pressed, then each element is added from its menu. */
+async function composeWidget(page: import("@playwright/test").Page, elements: { kind: string; indicator?: string }[]) {
+  const form = page.getByRole("region", { name: "Create a widget" });
+  await form.getByRole("button", { name: "Create a widget", exact: true }).click();
+  for (const [at, { kind, indicator }] of elements.entries()) {
+    await form.getByRole("button", { name: "Add an element" }).click();
+    await page.getByRole("menuitem", { name: kind, exact: true }).click();
+    const picks = form.getByRole("combobox", { name: `Indicator of element ${at + 1}` });
+    await expect(picks).toHaveCount(1);
+    if (indicator) await picks.selectOption({ label: indicator });
+  }
+}
+
 /**
- * Walks the guided flow for that request: with the widgets it suggests or the ones given by their
+ * Walks the guided flow for that request: with the first widget it suggests or the ones given by their
  * elements, on pages or Freeform.
  */
 async function guidedReport(page: import("@playwright/test").Page, { freeform = false, widgets }: { freeform?: boolean; widgets?: string[][] } = {}) {
   await guidedAnswers(page);
   const next = page.getByRole("button", { name: "Continue" });
-  // Three values of one economy are enough for one widget, and it is there already.
-  await expect(page.getByText("GDP growth: 3 values for 1 economy, 2021 to 2023")).toBeVisible();
-  await expect(page.getByRole("heading", { name: "1 widget in the report" })).toBeVisible();
-  if (widgets) {
-    while ((await page.getByRole("button", { name: /^Remove .*, number 1$/ }).count()) > 0)
-      await page.getByRole("button", { name: /^Remove .*, number 1$/ }).first().click();
-    await next.click();
-    await expect(page.getByRole("alert").filter({ hasText: "Add at least one widget." })).toBeVisible();
-    for (const elements of widgets) {
-      await page.getByRole("button", { name: /^Blank/ }).click();
-      for (const name of elements) await page.getByRole("button", { name: `Add ${name}`, exact: true }).click();
-      await page.getByRole("button", { name: "Done", exact: true }).click();
-    }
-  }
+  await expect(dataStatus(page).getByText(/^3 values for 1 economy, 2021 to 2023/)).toBeVisible();
+  // Nothing is in the report until it is added.
+  await next.click();
+  await expect(page.getByRole("alert").filter({ hasText: "Add at least one widget." })).toBeVisible();
+  if (widgets) for (const elements of widgets) await composeWidget(page, elements.map((kind) => ({ kind })));
+  else await page.getByRole("button", { name: "Add Suggested widget 1 to the report" }).click();
+  const count = widgets?.length ?? 1;
+  await expect(reportWidgets(page)).toHaveCount(count);
   await next.click();
   if (freeform) {
     await page.getByText("Freeform", { exact: true }).click();
-    await expect(page.getByText(/The report will contain \d+ widgets? on a freeform canvas/)).toBeVisible();
+    await expect(page.getByText(/^\d+ widgets? on a freeform canvas/)).toBeVisible();
   } else {
-    await expect(page.getByText(/The report will contain \d+ widgets? on \d+ pages?/)).toBeVisible();
+    await expect(page.getByText(/^\d+ widgets? on \d+ pages?/)).toBeVisible();
   }
+  // The layout is shown with the widgets themselves.
+  await expect(page.getByRole("region", { name: "Preview" })).toBeVisible();
   await page.getByRole("button", { name: "Build the report" }).click();
   // The canvas says what is happening while the API plans the report and fetches its data.
-  await expect(page.getByText("Generating the data and layout")).toBeVisible();
+  await expect(page.getByText("Preparing your report")).toBeVisible();
 }
 
 test("L6 the guided flow sends its widgets to the API, which plans and generates the report", async ({ page, request }) => {
@@ -270,7 +290,7 @@ test("L6 the guided flow sends its widgets to the API, which plans and generates
 test("L8 Freeform sends the widgets, opens a freeform canvas, and the request can be edited in steps", async ({ page, request }) => {
   await guidedReport(page, { freeform: true });
   await expect(page.getByRole("button", { name: /5\.7/ }).first()).toBeVisible({ timeout: 15_000 });
-  await expect(page.getByText("Generating the data and layout")).toHaveCount(0);
+  await expect(page.getByText("Preparing your report")).toHaveCount(0);
   const intake = (await (await request.get(`${API}/__sent`)).json()).at(-1);
   expect(intake.pages).toHaveLength(1);
   expect(intake.pages[0].widgets).toHaveLength(1);
@@ -369,7 +389,7 @@ test("L7 the eleven designs are offered and drawn from the API's data", async ({
 test("L13 Dev mode shows the selected page or widget as JSON, and the JSON and the canvas change each other", async ({ page, request }) => {
   await guidedReport(page, { widgets: [["Line chart"], ["Table"]] });
   await expect(page.getByRole("button", { name: /5\.7/ }).first()).toBeVisible({ timeout: 15_000 });
-  await expect(page.getByText("Generating the data and layout")).toHaveCount(0);
+  await expect(page.getByText("Preparing your report")).toHaveCount(0);
   const toggle = page.locator("[data-properties]").getByRole("radio", { name: "Dev mode" });
   // The inputs lie under their labels, as every chip of the app does, so the label takes the press.
   const show = (name: "Properties" | "Dev mode") => page.locator("[data-properties] label", { hasText: name }).first().click();
@@ -564,7 +584,7 @@ test("L14 the left sidebar lists every type under Elements, and the saved widget
 test("L15 a widget of several elements is one widget on the canvas, and a saved one can be added again", async ({ page, request }) => {
   await guidedReport(page);
   await expect(page.getByRole("button", { name: /5\.7/ }).first()).toBeVisible({ timeout: 15_000 });
-  await expect(page.getByText("Generating the data and layout")).toHaveCount(0);
+  await expect(page.getByText("Preparing your report")).toHaveCount(0);
   const card = page.locator(".react-flow__node").filter({ has: page.locator("[data-element]") });
   await expect(card).toHaveCount(1);
   expect(await card.locator("[data-element]").evaluateAll((all) => all.map((one) => one.getAttribute("data-element")))).toEqual(["kpi", "chart", "narrative"]);
@@ -595,7 +615,7 @@ test("L15 a widget of several elements is one widget on the canvas, and a saved 
 test("L16 an element has no title or card, its text is typed in place, and its menu holds the rest", async ({ page, request }) => {
   await guidedReport(page, { widgets: [["Text"], ["Line chart"], ["Key figure", "Line chart"]] });
   await expect(page.getByRole("button", { name: /5\.7/ }).first()).toBeVisible({ timeout: 15_000 });
-  await expect(page.getByText("Generating the data and layout")).toHaveCount(0);
+  await expect(page.getByText("Preparing your report")).toHaveCount(0);
 
   // Two elements with neither, and one widget of two elements with both.
   const nodes = page.locator("#canvas-main .react-flow__node-widget");
@@ -657,111 +677,101 @@ test.describe("when the API cannot be reached", () => {
   });
 });
 
-test.describe("when the data check fails on purpose", () => {
+test.describe("when the data call fails on purpose", () => {
   test.use({ allowErrors: true });
-  test("L17 the widgets suggested fit the data the API finds, and say so when it cannot be checked", async ({ page }) => {
-    const CHECK = "**/requests/data-check";
-    const list = page.getByRole("region", { name: /in the report$|^Selecting/ }).getByRole("listitem");
-    const size = (values: number, economies: string[], years: number) => ({
-      indicators: [{ indicator: { database: "WB_WDI", id: "WB_WDI_NY_GDP_MKTP_KD_ZG" }, values, economies, years, from: years ? 2024 - years : null, to: years ? 2023 : null }],
+  test("L17 the data arrives one indicator at a time, is shown with its values, and is added the way it is chosen", async ({ page }) => {
+    const QUERY = "**/data/query";
+    const suggested = page.getByRole("region", { name: "Suggested widgets" }).getByRole("listitem");
+    const report = reportWidgets(page);
+    const status = dataStatus(page);
+    const answer = (economies: string[], from: number, to: number) => ({
+      series: economies.map((code, at) => ({
+        indicator: { database_id: "WB_WDI", id: "WB_WDI_NY_GDP_MKTP_KD_ZG", name: "GDP growth (annual %)" },
+        economy: { code, name: code },
+        unit: "%",
+        points: Array.from({ length: to - from + 1 }, (_, n) => ({ year: from + n, value: at + n + 0.25, claim_id: `clm_${at}_${n}` })),
+      })),
+      coverage: [], missing: [], citation: null, source_url: null, retrieved_at: "2026-12-20T00:00:00Z", query_id: "qry_1",
     });
-    let asked = 0;
-    let sent: Record<string, unknown> = {};
-    let answer = () => {};
-    const held = new Promise<void>((done) => (answer = done));
-    await page.route(CHECK, async (route) => {
-      asked += 1;
-      sent = route.request().postDataJSON();
+    let release = () => {};
+    const held = new Promise<void>((done) => (release = done));
+    await page.route(QUERY, async (route) => {
       await held;
-      await route.fulfill({ json: size(60, ["KEN", "UGA", "TZA", "RWA"], 15) });
+      await route.fulfill({ json: answer(["KEN", "UGA", "TZA", "RWA"], 2009, 2023) });
     });
     await guidedAnswers(page);
-    // Asked with the four steps' answers; until it answers there is nothing to continue with.
-    await expect(page.getByText("Checking how much data is available for your request…")).toBeVisible();
-    expect(sent).toMatchObject({ economies: ["KEN"], period: { from: 2021, to: 2023 }, sources: ["data360"], report_type: "country_profile" });
-    expect(sent).not.toHaveProperty("pages");
-    await page.getByRole("button", { name: "Continue" }).click();
-    await expect(page.getByRole("alert").filter({ hasText: "still being checked" })).toBeVisible();
+    await expect(status.getByText("0 of 1 indicator received")).toBeVisible();
     // Nobody has to wait for it: the widgets then come from the answers.
     await page.getByRole("button", { name: "Do not wait" }).click();
-    await expect(page.getByText(/^The available data was not checked\./)).toBeVisible();
-    await expect(list).toHaveCount(2);
-    await page.getByRole("button", { name: "Check again" }).click();
-    answer();
+    await expect(status.getByText("Not fetched")).toBeVisible();
+    await expect(suggested).toHaveCount(1);
+    await page.getByRole("button", { name: "Try again" }).click();
+    release();
     // Four economies over fifteen years: a trend, a comparison and a map, each one widget.
-    await expect(page.getByText("GDP growth: 60 values for 4 economies, 2009 to 2023")).toBeVisible();
-    await expect(list).toHaveCount(3);
-    await expect(list.nth(0)).toContainText("Line chart, Text");
-    await expect(list.nth(1)).toContainText("Bar chart, Table");
-    await expect(list.nth(2)).toContainText("Country map, Stats card");
-    expect(asked).toBe(2);
+    await expect(status.getByText("60 values for 4 economies, 2009 to 2023")).toBeVisible();
+    await expect(suggested).toHaveCount(3);
+    await expect(suggested.nth(0)).toContainText("Line chart, Text");
+    await expect(suggested.nth(1)).toContainText("Bar chart, Table");
+    await expect(suggested.nth(2)).toContainText("Country map, Stats card");
 
-    // A changed list goes back to the suggested one, and a widget with no elements is not kept.
-    await page.getByRole("button", { name: /^Remove .*, number 3$/ }).click();
-    await expect(list).toHaveCount(2);
-    await page.getByRole("button", { name: /^Blank/ }).click();
-    await page.keyboard.press("Escape");
-    await expect(page.getByText("The widget had no elements, so it was not kept.")).toBeVisible();
-    await expect(list).toHaveCount(2);
-    await page.getByRole("button", { name: "Use the suggested widgets" }).click();
-    await expect(list).toHaveCount(3);
+    // A suggested widget is closed until it is opened, and is in the report only when it is added.
+    await expect(report).toHaveCount(0);
+    await expect(suggested.locator(".recharts-wrapper")).toHaveCount(0);
+    await suggested.nth(0).getByRole("button", { name: /^Suggested widget 1/ }).click();
+    await expect(suggested.locator(".recharts-wrapper")).toHaveCount(1);
+    await page.getByRole("button", { name: "Add Suggested widget 1 to the report" }).click();
+    await expect(report).toHaveCount(1);
+    await page.getByRole("button", { name: "Remove Suggested widget 1 from the report" }).click();
+    await expect(report).toHaveCount(0);
 
-    // The API suggests widgets of its own: they are the ones shown.
-    await page.unroute(CHECK);
-    await page.route(CHECK, (route) =>
-      route.fulfill({ json: { ...size(1, ["KEN"], 1), widgets: [{ title: "Growth at a glance", elements: [{ type: "kpi", figures: "one" }] }] } })
-    );
-    await guidedAnswers(page);
-    await expect(list.first()).toContainText("Growth at a glance");
-    await expect(list).toHaveCount(1);
+    // The blank widget starts one with nothing in it, which cannot be continued with.
+    const form = page.getByRole("region", { name: "Create a widget" });
+    await form.getByRole("button", { name: "Create a widget", exact: true }).click();
+    await expect(form.getByText("This widget is empty. Add a text, a chart or a map.")).toBeVisible();
+    await page.getByRole("button", { name: "Continue" }).click();
+    await expect(page.getByRole("alert").filter({ hasText: "not finished" })).toBeVisible();
+    await widgetOption(page, "Widget 1", "Remove");
+
+    // Two widgets made one after the other. The open one is drawn with its values, the other is a line.
+    await composeWidget(page, [{ kind: "Stats card" }, { kind: "Text" }]);
+    await expect(report.nth(0).getByText("14.25").first()).toBeVisible();
+    await expect(form.getByText(/filled in when the report is generated/)).toHaveCount(1);
+    await composeWidget(page, [{ kind: "Table" }]);
+    await expect(report).toHaveCount(2);
+    await expect(report.nth(0)).toContainText("Stats card, Text");
+    await expect(report.nth(0).getByRole("combobox")).toHaveCount(0);
+    // A change counts at once.
+    await report.nth(1).getByRole("combobox", { name: "Show element 1 as" }).selectOption({ label: "Bar chart" });
+    await expect(report.nth(1).locator(".recharts-wrapper")).toHaveCount(1);
+    await report.nth(1).getByRole("button", { name: "Add an element" }).click();
+    await page.getByRole("menuitem", { name: "Text", exact: true }).click();
+    await report.nth(1).getByRole("button", { name: "Close Widget 2" }).click();
+    await expect(report.nth(1)).toContainText("Bar chart, Text");
+    await widgetOption(page, "Widget 1", "Move down");
+    await expect(report.nth(0)).toContainText("Bar chart, Text");
+    await widgetOption(page, "Widget 2", "Remove");
+    await widgetOption(page, "Widget 1", "Remove");
+    await expect(report).toHaveCount(0);
 
     // No data at all: no widget is suggested.
-    await page.unroute(CHECK);
-    await page.route(CHECK, (route) => route.fulfill({ json: size(0, [], 0) }));
+    await page.unroute(QUERY);
+    await page.route(QUERY, (route) => route.fulfill({ json: answer([], 2021, 2023) }));
     await guidedAnswers(page);
-    await expect(page.getByText("GDP growth: no data available, so no widget is suggested")).toBeVisible();
-    await expect(list).toHaveCount(0);
+    await expect(status.getByText(/^Data360 has no values for this indicator/)).toBeVisible();
+    await expect(suggested).toHaveCount(0);
 
-    // An API without the call: the sizes are counted from the data call.
-    await page.unroute(CHECK);
-    await page.route(CHECK, (route) => route.fulfill({ status: 404, json: { status: 404, code: "not_found" } }));
-    await page.route("**/data/query", (route) =>
-      route.fulfill({
-        json: {
-          series: [
-            {
-              indicator: { database_id: "WB_WDI", id: "WB_WDI_NY_GDP_MKTP_KD_ZG", name: "GDP growth (annual %)" },
-              economy: { code: "KEN", name: "Kenya" },
-              unit: "%",
-              points: [{ year: 2021, value: 7.6, claim_id: "clm_1" }, { year: 2022, value: 4.8, claim_id: "clm_2" }],
-            },
-          ],
-          coverage: [], missing: [], citation: null, source_url: null, retrieved_at: "2026-12-20T00:00:00Z", query_id: "qry_1",
-        },
-      })
-    );
+    // The source gives no answer: the widgets come from the answers, with no value shown.
+    await page.unroute(QUERY);
+    await page.route(QUERY, (route) => route.fulfill({ status: 503, json: { status: 503, code: "source_unavailable" } }));
     await guidedAnswers(page);
-    await expect(page.getByText("GDP growth: 2 values for 1 economy, 2021 to 2022")).toBeVisible();
-    // Two years are a figure, not a trend.
-    await expect(list).toHaveCount(1);
-    await expect(list.first()).toContainText("Key figure, Text");
-
-    // The source gives no answer: the widgets come from the answers, with no size shown.
-    await page.unroute(CHECK);
-    await page.route(CHECK, (route) => route.fulfill({ status: 503, json: { status: 503, code: "source_unavailable" } }));
-    await guidedAnswers(page);
-    await expect(page.getByText(/^The available data could not be checked\./)).toBeVisible();
-    await expect(list).toHaveCount(2);
-    await page.unroute(CHECK);
-    await page.getByRole("button", { name: "Check again" }).click();
-    await expect(page.getByText("GDP growth: 3 values for 1 economy, 2021 to 2023")).toBeVisible();
-    await expect(list).toHaveCount(1);
+    await expect(status.getByText(/^The values could not be fetched\./)).toBeVisible();
+    await expect(suggested).toHaveCount(1);
   });
 });
 
 test("L19 an element dragged onto a widget goes above or below what is there, and Properties lists the elements", async ({ page, request }) => {
   await guidedReport(page, { widgets: [["Line chart"]] });
-  await expect(page.getByText("Generating the data and layout")).toHaveCount(0);
+  await expect(page.getByText("Preparing your report")).toHaveCount(0);
   const chart = page.locator(".react-flow__node").filter({ has: page.locator(".recharts-wrapper") });
   await expect(chart).toHaveCount(1);
   const reportId = await page.evaluate(() => sessionStorage.getItem("atlas.report"));
@@ -802,7 +812,7 @@ test("L19 an element dragged onto a widget goes above or below what is there, an
 
 test("L20 an element picked inside a widget has its own properties, and the widget still resizes", async ({ page, request }) => {
   await guidedReport(page, { widgets: [["Text", "Line chart"]] });
-  await expect(page.getByText("Generating the data and layout")).toHaveCount(0);
+  await expect(page.getByText("Preparing your report")).toHaveCount(0);
   const card = page.locator(".react-flow__node").filter({ has: page.locator("[data-element]") });
   await expect(card).toHaveCount(1);
   const reportId = await page.evaluate(() => sessionStorage.getItem("atlas.report"));
@@ -839,7 +849,7 @@ test("L20 an element picked inside a widget has its own properties, and the widg
 
 test("L21 a widget pulled down grows to the bottom of its page, and what no longer fits goes to the next page", async ({ page, request }) => {
   await guidedReport(page, { widgets: [["Line chart"], ["Table"], ["Key figure"]] });
-  await expect(page.getByText("Generating the data and layout")).toHaveCount(0);
+  await expect(page.getByText("Preparing your report")).toHaveCount(0);
   const reportId = await page.evaluate(() => sessionStorage.getItem("atlas.report"));
   type Stored = { pages: { widgets: { type: string; layout: { height_px?: number } | null }[] }[] };
   const stored = async () => (await (await request.get(`${API}/reports/${reportId}`)).json()) as Stored;
@@ -870,7 +880,7 @@ test("L21 a widget pulled down grows to the bottom of its page, and what no long
   await expect.poll(async () => (await stored()).pages.filter((one) => one.widgets.length > 0).map((one) => one.widgets.length)).toEqual([3]);
 });
 
-test("L18 every indicator of the request is checked and gets a widget of its own", async ({ page }) => {
+test("L18 every indicator of the request has its own data, and one widget can mix them", async ({ page, request }) => {
   await page.route("**/lookup/indicators?*", (route) => {
     const q = new URL(route.request().url()).searchParams.get("q") ?? "";
     return route.fulfill({ json: [{ database: { id: "WB_WDI", name: "WDI" }, id: `WB_WDI_${q.replace(/\W/g, "_")}`, name: q, periodicity: "Annual", years: "1961-2024", available: true }] });
@@ -882,9 +892,74 @@ test("L18 every indicator of the request is checked and gets a widget of its own
     await next.click();
     await expect(page).toHaveURL(new RegExp(`step=${step}$`));
   }
-  await expect(page.getByText("GDP growth: 5 values for 1 economy, 2019 to 2023")).toBeVisible();
-  await expect(page.getByText("Inflation: 5 values for 1 economy, 2019 to 2023")).toBeVisible();
-  const list = page.getByRole("region", { name: "2 widgets in the report" }).getByRole("listitem");
-  await expect(list.nth(0)).toContainText("GDP growth");
-  await expect(list.nth(1)).toContainText("Inflation");
+  await expect(dataStatus(page).getByRole("listitem")).toHaveText([/^GDP growth5 values for 1 economy, 2019 to 2023/, /^Inflation5 values for 1 economy, 2019 to 2023/]);
+  const suggested = page.getByRole("region", { name: "Suggested widgets" }).getByRole("listitem");
+  await expect(suggested.nth(0)).toContainText("GDP growth");
+  await expect(suggested.nth(1)).toContainText("Inflation");
+
+  await composeWidget(page, [{ kind: "Line chart", indicator: "GDP growth" }, { kind: "Table", indicator: "Inflation" }]);
+  await page.getByRole("button", { name: "Close Widget 1" }).click();
+  await expect(reportWidgets(page)).toContainText("GDP growth, InflationLine chart, Table");
+  await next.click();
+  const preview = page.getByRole("region", { name: "Preview" });
+  await expect(preview.locator(".recharts-wrapper")).toHaveCount(1);
+  await expect(preview.getByText("Inflation", { exact: true }).first()).toBeVisible();
+  await page.getByRole("button", { name: "Build the report" }).click();
+  await expect(page.getByText("Preparing your report")).toBeVisible();
+  const intake = (await (await request.get(`${API}/__sent`)).json()).at(-1);
+  const [{ widgets: [sent] }] = intake.pages;
+  expect(sent.indicator.id).toBe("WB_WDI_GDP_growth");
+  // Only the element that shows another indicator than the widget names it.
+  expect(sent.elements.map((one: { type: string; indicator?: { id: string } }) => [one.type, one.indicator?.id])).toEqual([["chart", undefined], ["table", "WB_WDI_Inflation"]]);
+});
+
+test("L22 what is typed is corrected, a role of one's own is asked for, and a period can have months", async ({ page, request }) => {
+  await page.goto("/guided");
+  const box = page.getByRole("textbox", { name: "What topics should the report address?" });
+  await box.fill("GDP growth in Kenia from March 2021 to June 2023");
+  const next = page.getByRole("button", { name: "Continue" });
+  await next.click();
+  await expect(page).toHaveURL(/step=reader$/);
+  // Shown, and undone with one press.
+  await page.getByRole("button", { name: "Back", exact: true }).click();
+  await expect(box).toHaveValue("GDP growth in Kenya from March 2021 to June 2023");
+  await next.click();
+  await page.getByText("Custom", { exact: true }).click();
+  await next.click();
+  await expect(page.getByRole("alert").filter({ hasText: "Describe your role" })).toBeVisible();
+  await page.getByRole("textbox", { name: "Describe your role" }).fill("Budget officer");
+  await next.click();
+  await expect(page).toHaveURL(/step=scope$/);
+  await expect(page.getByRole("button", { name: /March 2021 to June 2023/ })).toBeVisible();
+  for (const step of ["sources", "widgets"]) {
+    await next.click();
+    await expect(page).toHaveURL(new RegExp(`step=${step}$`));
+  }
+  await page.getByRole("button", { name: "Add Suggested widget 1 to the report" }).click();
+  await next.click();
+  await page.getByRole("button", { name: "Build the report" }).click();
+  await expect(page.getByText("Your report is ready: 1 widget on 1 page.")).toBeVisible({ timeout: 15_000 });
+  const intake = (await (await request.get(`${API}/__sent`)).json()).at(-1);
+  expect(intake.role).toBe("Budget officer");
+  expect(intake.period).toEqual({ from: 2021, to: 2023, from_month: 3, to_month: 6 });
+});
+
+test("L23 a guided report opens its chat, which lists the steps and changes the report once applied", async ({ page, request }) => {
+  await guidedReport(page);
+  // The phases on the canvas and the calls in the chat are those the API recorded.
+  await expect(page.getByRole("list", { name: "Steps of the report" })).toContainText("Fetch the data from Data360");
+  await expect(page.getByRole("list", { name: "Steps so far" })).toContainText("Get the values");
+  await expect(page.getByText("Your report is ready: 1 widget on 1 page.")).toBeVisible({ timeout: 15_000 });
+  await page.getByText("3 steps, 1 call to Data360").click();
+  await expect(page.getByRole("list", { name: "Steps so far" })).toContainText("3 values");
+
+  await page.getByRole("button", { name: "Rename the report to Growth in Kenya" }).click();
+  const proposed = page.getByRole("region", { name: "Proposed changes" });
+  await expect(proposed).toContainText("Rename the report to Growth in Kenya");
+  const id = await page.evaluate(() => sessionStorage.getItem("atlas.report"));
+  const title = async () => (await (await request.get(`${API}/reports/${id}`)).json()).title;
+  expect(await title()).not.toBe("Growth in Kenya");
+  await proposed.getByRole("button", { name: "Apply" }).click();
+  await expect(proposed.getByRole("button", { name: "Applied" })).toBeDisabled();
+  expect(await title()).toBe("Growth in Kenya");
 });

@@ -29,6 +29,7 @@ import {
   parseIndicators,
   type RequestFields,
 } from "@/development-dataworkbench/domain/request";
+import { namesOfCodes } from "@/development-dataworkbench/domain/tile-map";
 import type { WidgetModel } from "@/development-dataworkbench/domain/widget";
 import { anatomyAfterGeneration, anatomyOf } from "@/development-dataworkbench/domain/widget-anatomy";
 import { LIVE } from "@/development-dataworkbench/live/mode";
@@ -136,9 +137,11 @@ export function useFlow(widgets: WidgetModel[]) {
 
   // The request summary: one line, and the full details for the disclosure.
   const summary = useMemo(() => {
-    const persona = fieldLabelFor(PERSONAS, fields.personaId);
+    // A role in the author's own words is named by them.
+    const persona = (fields.personaId === "custom" && fields.role?.trim()) || fieldLabelFor(PERSONAS, fields.personaId);
     return {
-      line: [persona, fields.economies, fields.period]
+      // A report read back from the API holds codes.
+      line: [persona, namesOfCodes(fields.economies.split(", ")).join(", "), fields.period]
         .filter((item) => item.trim() !== "")
         .join(" · "),
       details: [

@@ -1,266 +1,290 @@
-import { useState } from "react";
-import { Pencil, Plus, Trash2 } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { ArrowDown, ArrowUp, ChevronRight, Plus, Trash2 } from "lucide-react";
+import { cn } from "cn";
 
-import { indicatorWithData } from "@/development-dataworkbench/domain/data-shape";
-import {
-  MAX_STRUCTURES,
-  STARTERS,
-  STARTER_IDS,
-  structureProblem,
-  type ElementKind,
-  type WidgetStructure,
-} from "@/development-dataworkbench/domain/widget-structure";
-import { StructurePreview } from "@/development-dataworkbench/features/widget-builder/StructurePreview";
-import { WidgetBuilder } from "@/development-dataworkbench/features/widget-builder/WidgetBuilder";
+import { kindProblem, type IndicatorData } from "@/development-dataworkbench/domain/data-shape";
+import { MAX_STRUCTURES, indicatorsOf, kindsOf, type ElementKind, type WidgetStructure } from "@/development-dataworkbench/domain/widget-structure";
+import { PartsView } from "@/development-dataworkbench/features/widget-builder/PartsView";
 import { elementNames, structureName } from "@/development-dataworkbench/features/widget-builder/names";
+import styles from "@/development-dataworkbench/live/generation.module.css";
 import { messages } from "@/development-dataworkbench/platform/messages";
 import type { SavedWidget } from "@/development-dataworkbench/state/saved-widgets-store";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 
-import { DataFound } from "./DataFound";
-import type { DataCheckState } from "./use-data-check";
+import { ActionMenu, type MenuAction } from "./ActionMenu";
+import { DisclosureRow, ROWS, ROW_TRIGGER, RowWords } from "./DisclosureRow";
+import { WidgetCanvas } from "./WidgetCanvas";
+import type { DataState } from "./use-data-check";
 
 const b = messages.widgetBuilder;
-const g = messages.guidedFlow;
 const GROUP = "text-base font-semibold text-ink-heading";
-const ICON = "pointer-coarse:size-11";
-const FOCUS =
-  "focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-ring";
+const HINT = "text-sm text-ink-muted";
 
-/** A structure to start a widget from. */
-function StartCard({ title, text, elements, disabled, onAdd }: { title: string; text: string; elements: readonly ElementKind[]; disabled: boolean; onAdd: () => void }) {
-  return (
-    <button
-      type="button"
-      disabled={disabled}
-      onClick={onAdd}
-      className={`flex h-full w-full items-center gap-3 rounded-sm border border-line bg-card p-2.5 text-start transition-colors hover:border-line-strong hover:bg-tint-hover disabled:cursor-not-allowed disabled:opacity-50 ${FOCUS}`}
-    >
-      {elements.length > 0 ? (
-        <StructurePreview elements={elements} className="w-14 shrink-0 gap-1 p-1.5" />
-      ) : (
-        <span aria-hidden className="grid h-14 w-14 shrink-0 place-items-center rounded-sm border border-dashed border-line-strong text-ink-muted">
-          <Plus className="size-4" />
-        </span>
-      )}
-      <span className="min-w-0">
-        <span className="block text-sm leading-snug font-semibold break-words text-ink-heading">{title}</span>
-        <span className="block text-xs leading-5 text-ink-muted">{text}</span>
-      </span>
-    </button>
-  );
+/** What a widget is called, and what it holds: "GDP growth, Inflation" and "Line chart, Text". */
+const wordsOf = (widget: WidgetStructure) => ({
+  title: widget.title.trim() || indicatorsOf(widget).join(", ") || b.untitled,
+  detail: elementNames(kindsOf(widget)) || b.composer.nothing,
+});
+
+const rowId = (id: string) => `guided-widget-${id}`;
+
+/** What each indicator can be shown as, and which one a new element starts with. */
+function fitting(data: readonly IndicatorData[], indicators: readonly string[]) {
+  const valuesOf = (name: string) => {
+    const one = data.find((entry) => entry.indicator === name);
+    return one?.status === "ready" ? one.values : null;
+  };
+  const allowed = (kind: ElementKind, name: string) => {
+    const values = valuesOf(name);
+    return values === null || kindProblem(kind, values) === null;
+  };
+  const indicatorFor = (kind: ElementKind, preferred?: string | null) => {
+    const possible = indicators.filter((name) => allowed(kind, name));
+    if (preferred && possible.includes(preferred)) return preferred;
+    // One that has values comes first.
+    return possible.find((name) => (valuesOf(name)?.series.length ?? 0) > 0) ?? possible[0] ?? null;
+  };
+  return { allowed, indicatorFor };
 }
 
-// The guided flow's Widgets step, in place of the page templates (owner request 2026-12-20). The widgets
-// the data calls for are there already, so Continue works at once. Each card is one widget, drawn small
-// with its elements inside it; it is put together in a dialog, so the cards stay where they are. A new
-// one starts from a structure, a saved widget or nothing. They go on the pages in this order.
+// The guided flow's Widgets step (owner requests 2026-12-20 and 21): a place to build. It has the
+// widgets, the open one drawn as it will be in the report, and a blank one with a plus to start another.
+// Elements are added inside the open widget. Under them, suggested widgets as closed lines. Each list is
+// one frame with a line between its rows, and each row has one menu. How far the data has come is a status
+// beside the step (DataStatus). The widgets go on the pages in their order.
 export function WidgetChoices({
   widgets,
   onChange,
-  changed,
+  suggestions,
   dataCheck,
-  onCheckAgain,
-  onSkipCheck,
   indicators,
   saved,
   onSave,
   error,
 }: {
+  /** The widgets of the report. */
   widgets: readonly WidgetStructure[];
-  /** Null goes back to the suggested widgets. */
-  onChange: (next: WidgetStructure[] | null) => void;
-  /** The person changed the suggested widgets. */
-  changed: boolean;
-  dataCheck: DataCheckState;
-  onCheckAgain: () => void;
-  onSkipCheck: () => void;
+  onChange: (next: WidgetStructure[]) => void;
+  suggestions: readonly WidgetStructure[];
+  dataCheck: DataState;
   indicators: readonly string[];
   saved: readonly SavedWidget[];
-  onSave: (widget: WidgetStructure) => void;
-  /** Continue was pressed with no widget, or with one that cannot be made. */
+  onSave: (widget: Omit<SavedWidget, "id">) => void;
+  /** Continue was pressed with no widget, or with one that is not complete. */
   error: boolean;
 }) {
-  // The widget in the dialog. It stays while the dialog closes, so the dialog does not empty as it fades.
+  const { data } = dataCheck;
+  /** The widget that is open. One at a time, so the list stays short. */
   const [openId, setOpenId] = useState<string | null>(null);
-  const [editing, setEditing] = useState(false);
-  const edit = (id: string) => {
-    setOpenId(id);
-    setEditing(true);
-  };
   const [note, setNote] = useState("");
+  /** The widget whose control takes the focus once it is drawn: it was just made, opened or closed. */
+  const focusOn = useRef<string | null>(null);
   const full = widgets.length >= MAX_STRUCTURES;
-  const waiting = dataCheck.status === "checking" && !changed;
-  const openAt = widgets.findIndex((widget) => widget.id === openId);
-  const open = openAt < 0 ? null : widgets[openAt];
-  const nameOf = (widget: WidgetStructure) => structureName(widget) || b.untitled;
+  const loading = data.some((one) => one.status === "loading");
+  const { allowed, indicatorFor } = fitting(data, indicators);
+  // It comes into view, after the widget that was open has closed, which moves this one up.
+  useEffect(() => {
+    if (focusOn.current === null) return;
+    const control = document.getElementById(rowId(focusOn.current));
+    if (!control) return;
+    focusOn.current = null;
+    control.focus({ preventScroll: true });
+    const frame = requestAnimationFrame(() => control.closest("li")?.scrollIntoView({ block: "nearest" }));
+    return () => cancelAnimationFrame(frame);
+  }, [widgets, openId]);
+  const add = (widget: WidgetStructure) => {
+    onChange([...widgets, widget]);
+    setNote(b.added(widgets.length + 1));
+  };
+  const create = (title: string, elements: WidgetStructure["elements"]) => {
+    const id = crypto.randomUUID();
+    focusOn.current = id;
+    add({ id, title, elements });
+    setOpenId(id);
+  };
+  const show = (id: string, open: boolean) => {
+    focusOn.current = id;
+    setOpenId(open ? id : null);
+  };
+  const opened = widgets.findIndex((one) => one.id === openId);
+  /** Puts an element in the open widget, with the indicator of the one above it. */
+  const addElement = (kind: ElementKind) => {
+    if (opened < 0) return;
+    const widget = widgets[opened];
+    const last = widget.elements.findLast((part) => part.indicator !== null)?.indicator;
+    onChange(widgets.map((one) => (one === widget ? { ...one, elements: [...one.elements, { kind, indicator: indicatorFor(kind, last) }] } : one)));
+    setNote(b.composer.placed(messages.kinds[kind].label, opened + 1));
+  };
+  const remove = (id: string) => {
+    onChange(widgets.filter((one) => one.id !== id));
+    setNote(b.removed);
+  };
   const move = (at: number, to: number) => {
     const next = [...widgets];
     [next[at], next[to]] = [next[to], next[at]];
     onChange(next);
     setNote(b.moved(to + 1));
   };
-  const add = (title: string, elements: readonly ElementKind[]) => {
-    const indicator = (dataCheck.status === "ready" ? indicatorWithData(dataCheck.check.shapes) : null) ?? indicators[0] ?? null;
-    const widget: WidgetStructure = { id: crypto.randomUUID(), title, indicator, elements: [...elements] };
-    onChange([...widgets, widget]);
-    edit(widget.id);
-    setNote(b.added(widgets.length + 1));
-  };
-  const close = () => {
-    // A widget left without elements is no widget, so it is not kept.
-    if (open && open.elements.length === 0) {
-      onChange(widgets.filter((one) => one.id !== open.id));
-      setNote(b.emptyNotKept);
-    }
-    setEditing(false);
-  };
-  const problem = open ? structureProblem(open) : null;
   return (
     <>
-      <DataFound state={dataCheck} onCheckAgain={onCheckAgain} onSkip={onSkipCheck} />
-      {error ? (
-        <p id="guided-widgets-error" role="alert" className="text-sm font-semibold text-error">
-          {waiting ? b.data.wait : widgets.length === 0 ? b.noneError : b.brokenError}
-        </p>
-      ) : null}
-      <section id="guided-widgets" tabIndex={-1} aria-labelledby="guided-widgets-title" aria-describedby={error ? "guided-widgets-error" : undefined} className="min-w-0 outline-none">
-        <div className="mb-2 flex min-h-8 flex-wrap items-center justify-between gap-x-3">
-          <h2 id="guided-widgets-title" className={GROUP}>
-            {waiting ? b.choosing : b.inReport(widgets.length)}
-          </h2>
-          {changed ? (
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              className="pointer-coarse:min-h-11"
-              onClick={() => {
-                onChange(null);
-                setNote(b.suggestedBack);
-              }}
-            >
-              {b.useSuggested}
-            </Button>
-          ) : null}
-        </div>
-        {waiting ? (
-          <div aria-hidden className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-            {[0, 1, 2].map((at) => (
-              <div key={at} className="h-56 rounded-md border border-line bg-surface-2 motion-safe:animate-pulse" />
-            ))}
-          </div>
-        ) : (
-          <ol className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+      <section
+        id="guided-widgets"
+        tabIndex={-1}
+        aria-labelledby="guided-create"
+        aria-describedby={error ? "guided-widgets-error" : undefined}
+        className="min-w-0 outline-none"
+      >
+        <h2 id="guided-create" className="sr-only">
+          {b.composer.heading}
+        </h2>
+        {error ? (
+          <p id="guided-widgets-error" role="alert" className="mb-3 text-sm font-semibold text-error">
+            {widgets.length === 0 ? b.noneError : b.brokenError}
+          </p>
+        ) : null}
+        <section aria-label={b.inReport(widgets.length)} className="min-w-0">
+          <ol className={cn(ROWS, widgets.length === 0 && "hidden")}>
             {widgets.map((widget, at) => {
-              const name = nameOf(widget);
-              const broken = structureProblem(widget);
+              const name = b.numbered(at + 1);
+              const actions: MenuAction[] = [
+                ...(widgets.length > 1
+                  ? [
+                      { label: b.composer.moveUp, icon: ArrowUp, onSelect: () => move(at, at - 1), disabled: at === 0 },
+                      { label: b.composer.moveDown, icon: ArrowDown, onSelect: () => move(at, at + 1), disabled: at === widgets.length - 1 },
+                    ]
+                  : []),
+                { label: b.composer.remove, icon: Trash2, onSelect: () => remove(widget.id), destructive: true },
+              ];
+              if (widget.id === openId)
+                return (
+                  <li key={widget.id} className="min-w-0 scroll-my-4">
+                    <WidgetCanvas
+                      widget={widget}
+                      name={name}
+                      triggerId={rowId(widget.id)}
+                      onChange={(next) => onChange(widgets.map((one) => (one.id === widget.id ? next : one)))}
+                      onClose={() => show(widget.id, false)}
+                      actions={actions}
+                      data={data}
+                      indicators={indicators}
+                      allowed={allowed}
+                      onAdd={addElement}
+                      canAdd={(kind) => indicatorFor(kind) !== null}
+                      onSave={() => {
+                        const elements = kindsOf(widget);
+                        onSave({ title: widget.title, elements });
+                        setNote(b.savedNote(structureName({ title: widget.title, elements })));
+                      }}
+                    />
+                  </li>
+                );
               return (
-                <li key={widget.id} className="flex min-w-0 flex-col rounded-md border border-line bg-card">
-                  <div className="flex items-center justify-between gap-2 py-1 ps-3 pe-1">
-                    <span className="text-xs font-semibold text-ink-muted">{b.numbered(at + 1)}</span>
-                    <span className="flex">
-                      <Button type="button" variant="ghost" size="icon-sm" className={ICON} aria-haspopup="dialog" aria-label={b.edit(name, at + 1)} onClick={() => edit(widget.id)}>
-                        <Pencil aria-hidden />
-                      </Button>
-                      <Button type="button" variant="ghost" size="icon-sm" className={ICON} aria-label={b.remove(name, at + 1)} onClick={() => onChange(widgets.filter((one) => one.id !== widget.id))}>
-                        <Trash2 aria-hidden />
-                      </Button>
-                    </span>
-                  </div>
-                  <div className="grid flex-1 place-items-center bg-tint px-3 py-4">
-                    <StructurePreview elements={widget.elements} className="max-w-36" />
-                  </div>
-                  <div className="flex flex-col gap-0.5 p-3">
-                    <p className="text-sm leading-snug font-semibold break-words text-ink-heading">
-                      {widget.title.trim() || widget.indicator || indicators[0] || b.untitled}
-                    </p>
-                    <p className="text-xs leading-5 text-ink-muted">{elementNames(widget.elements)}</p>
-                    {widget.title.trim() && widget.indicator ? <p className="text-xs leading-5 break-words text-ink-muted">{widget.indicator}</p> : null}
-                    {broken ? <p className="text-xs leading-5 font-semibold text-error">{b.problems[broken]}</p> : null}
-                  </div>
+                <li key={widget.id} className="flex min-w-0 scroll-my-4 items-center pe-3">
+                  <button id={rowId(widget.id)} type="button" aria-expanded={false} onClick={() => show(widget.id, true)} className={ROW_TRIGGER}>
+                    <ChevronRight aria-hidden className="size-4 shrink-0 text-ink-muted" />
+                    <RowWords name={name} {...wordsOf(widget)} />
+                  </button>
+                  <ActionMenu label={b.composer.optionsOf(name)} actions={actions} />
                 </li>
               );
             })}
           </ol>
-        )}
+          {/* The blank widget: always there, so another can be started. */}
+          <button
+            type="button"
+            disabled={full || indicators.length === 0}
+            onClick={() => create("", [])}
+            className={cn(
+              "flex w-full cursor-pointer items-center justify-center gap-2 rounded-[var(--widget-radius)] border border-dashed border-line-strong/70 text-sm font-semibold text-ink-heading transition-colors",
+              "enabled:hover:border-chosen enabled:hover:bg-tint enabled:hover:text-chosen disabled:cursor-not-allowed disabled:opacity-60",
+              "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring focus-visible:outline-solid",
+              widgets.length === 0 ? "min-h-56 flex-col gap-3" : "mt-3 min-h-12"
+            )}
+          >
+            {widgets.length === 0 ? (
+              <span aria-hidden className="grid size-11 place-items-center rounded-full bg-tint text-chosen">
+                <Plus className="size-5" />
+              </span>
+            ) : (
+              <Plus aria-hidden className="size-4" />
+            )}
+            {b.composer.heading}
+          </button>
+          {saved.length > 0 ? (
+            <div role="group" aria-label={b.composer.saved} className="mt-2.5 flex min-w-0 flex-wrap items-center gap-1.5">
+              <p className="me-1 text-xs font-medium text-ink-muted">{b.composer.saved}</p>
+              {saved.map((one) => (
+                <Button
+                  key={one.id}
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="max-w-full pointer-coarse:min-h-11"
+                  disabled={full || indicators.length === 0}
+                  onClick={() => create(one.title, one.elements.map((kind) => ({ kind, indicator: kind === "image" ? null : (indicatorFor(kind) ?? indicators[0]) })))}
+                >
+                  <span className="truncate">{structureName(one)}</span>
+                </Button>
+              ))}
+            </div>
+          ) : null}
+          {indicators.length === 0 || full || widgets.length > 0 ? (
+            <p className="mt-3 text-xs leading-5 text-ink-muted">
+              {indicators.length === 0 ? b.composer.noIndicator : full ? b.fullReport(MAX_STRUCTURES) : b.composer.filledLater}
+            </p>
+          ) : null}
+          <p role="status" className="sr-only">
+            {note}
+          </p>
+        </section>
       </section>
-      <section aria-labelledby="guided-add-widget" className="min-w-0">
-        <h2 id="guided-add-widget" className={`mb-2 ${GROUP}`}>
-          {full ? b.fullReport(MAX_STRUCTURES) : b.addWidget}
+
+      <section aria-labelledby="guided-suggested" className="min-w-0">
+        <h2 id="guided-suggested" className={GROUP}>
+          {b.suggested.heading}
         </h2>
-        <ul className="grid gap-3 sm:grid-cols-2">
-          {STARTER_IDS.map((id) => (
-            <li key={id}>
-              <StartCard
-                title={b.starters[id]}
-                text={STARTERS[id].length > 0 ? elementNames(STARTERS[id]) : b.blankText}
-                elements={STARTERS[id]}
-                disabled={full || waiting}
-                onAdd={() => add("", STARTERS[id])}
-              />
-            </li>
-          ))}
-          {saved.map((widget) => (
-            <li key={widget.id}>
-              <StartCard
-                title={structureName(widget)}
-                text={g.savedWidget}
-                elements={widget.elements}
-                disabled={full || waiting}
-                onAdd={() => add(widget.title, widget.elements)}
-              />
-            </li>
-          ))}
-        </ul>
-      </section>
-      <p role="status" className={note ? "text-sm text-ink-muted" : "sr-only"}>
-        {note}
-      </p>
-      <Dialog open={editing} onOpenChange={(next) => (next ? undefined : close())}>
-        <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-3xl">
-          <DialogHeader>
-            <DialogTitle>{open ? b.numbered(openAt + 1) : b.untitled}</DialogTitle>
-            <DialogDescription>{b.createHint}</DialogDescription>
-          </DialogHeader>
-          {open ? (
-            <>
-              <WidgetBuilder
-                value={open}
-                indicators={indicators}
-                onChange={(next) => onChange(widgets.map((one) => (one.id === next.id ? next : one)))}
-              />
-              <DialogFooter className="sm:justify-between">
-                <span className="flex flex-wrap gap-2">
-                  <Button type="button" variant="outline" disabled={openAt === 0} onClick={() => move(openAt, openAt - 1)}>
-                    {b.earlier}
-                  </Button>
-                  <Button type="button" variant="outline" disabled={openAt === widgets.length - 1} onClick={() => move(openAt, openAt + 1)}>
-                    {b.later}
-                  </Button>
-                </span>
-                <span className="flex flex-wrap gap-2">
+        {suggestions.length === 0 ? <p className={`mt-1 ${HINT}`}>{loading ? b.suggested.waiting : b.suggested.none}</p> : null}
+        {/* The rows to come, so the step keeps its place while the data is on its way. */}
+        {loading && suggestions.length === 0 ? (
+          <ul aria-hidden className={cn("mt-3", ROWS)}>
+            {[52, 38, 46].map((width) => (
+              <li key={width} className="flex min-h-12 items-center gap-3 px-4">
+                <span className="size-4 shrink-0 rounded-[4px] bg-surface-2" />
+                <span className={cn("h-3 rounded-full bg-surface-2", styles.making)} style={{ width: `${width}%` }} />
+              </li>
+            ))}
+          </ul>
+        ) : null}
+        <ul className={cn("mt-3", ROWS, suggestions.length === 0 && "hidden")}>
+          {suggestions.map((widget, at) => {
+            const name = b.suggested.numbered(at + 1);
+            const added = widgets.some((one) => one.id === widget.id);
+            return (
+              <DisclosureRow
+                key={widget.id}
+                name={name}
+                {...wordsOf(widget)}
+                actions={
                   <Button
                     type="button"
-                    variant="outline"
-                    disabled={problem !== null}
-                    onClick={() => {
-                      onSave(open);
-                      setNote(b.savedNote(nameOf(open)));
-                    }}
+                    variant="ghost"
+                    size="sm"
+                    className={cn("shrink-0 pointer-coarse:min-h-11", added ? "text-ink-muted" : "text-chosen")}
+                    disabled={!added && full}
+                    aria-label={added ? b.suggested.removeLabel(name) : b.suggested.addLabel(name)}
+                    onClick={() => (added ? remove(widget.id) : add(widget))}
                   >
-                    {b.saveForReuse}
+                    {added ? null : <Plus aria-hidden />}
+                    {added ? b.suggested.remove : b.suggested.add}
                   </Button>
-                  <Button type="button" onClick={close}>
-                    {b.done}
-                  </Button>
-                </span>
-              </DialogFooter>
-            </>
-          ) : null}
-        </DialogContent>
-      </Dialog>
+                }
+              >
+                <PartsView widget={widget} data={data} />
+              </DisclosureRow>
+            );
+          })}
+        </ul>
+      </section>
     </>
   );
 }

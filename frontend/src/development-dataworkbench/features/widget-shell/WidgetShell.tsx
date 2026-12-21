@@ -3,7 +3,6 @@ import type { LucideIcon } from "lucide-react";
 import {
   ArrowDown,
   ArrowUp,
-  ChartColumn,
   Columns2,
   Eye,
   EyeOff,
@@ -90,6 +89,8 @@ export interface WidgetActions {
   onRefine: () => void;
   /** A proposal for this widget is waiting for a decision. */
   hasPendingProposal?: boolean;
+  /** Why the assistant cannot change this widget. Absent when it can. */
+  refineNot?: string;
   onToggleHidden: () => void;
 }
 
@@ -492,39 +493,17 @@ export function WidgetShell({
                       </DropdownMenuRadioGroup>
                     </DropdownMenuSubContent>
                   </DropdownMenuSub>
-                  <DropdownMenuSub>
-                    <DropdownMenuSubTrigger
-                      disabled={actions.visuals.length < 2 || busy || proposed}
-                    >
-                      <ChartColumn aria-hidden />
-                      {messages.widget.actions.changeVisual}
-                    </DropdownMenuSubTrigger>
-                    <DropdownMenuSubContent>
-                      <DropdownMenuRadioGroup
-                        value={widget.content.kind}
-                        onValueChange={(value) => {
-                          const next = actions.visuals.find(
-                            (v) => v.kind === value,
-                          );
-                          if (next) actions.onChangeVisual(next.kind);
-                        }}
-                      >
-                        {actions.visuals.map((v) => (
-                          <DropdownMenuRadioItem key={v.kind} value={v.kind}>
-                            {v.label}
-                          </DropdownMenuRadioItem>
-                        ))}
-                      </DropdownMenuRadioGroup>
-                    </DropdownMenuSubContent>
-                  </DropdownMenuSub>
+                  {/* Change visual is in Properties only (owner request 2026-12-20). */}
                   <DropdownMenuItem
-                    disabled={busy || proposed}
+                    disabled={busy || proposed || actions.refineNot !== undefined}
                     onSelect={actions.onRefine}
                   >
                     <Sparkles aria-hidden />
                     {pendingProposal
                       ? messages.widget.actions.reviewProposal
-                      : messages.widget.actions.refine}
+                      : actions.refineNot
+                        ? messages.widget.actions.refineNot(actions.refineNot)
+                        : messages.widget.actions.refine}
                   </DropdownMenuItem>
                   <DropdownMenuItem
                     disabled={!onOpenEvidence}

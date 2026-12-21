@@ -6,17 +6,19 @@ import {
   PAGE_ARRANGEMENTS,
   arrangementCount,
   getArrangement,
-  type PageArrangement,
   type PageArrangementId,
 } from "@/development-dataworkbench/domain/page-layout";
 import { PAGE_TEMPLATES, getPageTemplate, templateWidgetCount, type PageTemplateId } from "@/development-dataworkbench/domain/page-template";
 import { WIDGET_SIZES, type WidgetSize } from "@/development-dataworkbench/domain/widget";
 import { TemplateDiagram } from "@/development-dataworkbench/features/editor/PageTemplatePanel";
+import type { IndicatorData } from "@/development-dataworkbench/domain/data-shape";
+import type { WidgetStructure } from "@/development-dataworkbench/domain/widget-structure";
 import { messages } from "@/development-dataworkbench/platform/messages";
+
+import { LayoutPreview } from "./LayoutPreview";
 
 const g = messages.guidedFlow;
 
-const GRID = "grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4";
 const TEMPLATE_GRID = "grid grid-cols-2 gap-3 sm:grid-cols-3";
 const GROUP = "mb-2 text-base font-semibold text-ink-heading";
 
@@ -189,111 +191,139 @@ export function TemplateChoices({
   );
 }
 
-/** A vertical page with its widgets as plain boxes: how many fit, and how. */
-function PageDiagram({ rows, across }: Pick<PageArrangement, "rows" | "across">) {
+/** One choice of a few short ones, side by side in one frame, over native radios (R-21). The chosen one is
+ *  raised and bold, so it is not told by colour alone (R-20). */
+function Segments<T extends string>({
+  legend,
+  name,
+  options,
+  value,
+  onChange,
+}: {
+  legend: string;
+  name: string;
+  options: readonly { id: T; label: string; /** Said after the label, not shown. */ spoken?: string; mark?: ReactNode }[];
+  /** Null when none is chosen. */
+  value: T | null;
+  onChange: (id: T) => void;
+}) {
   return (
-    <span className="mx-auto flex aspect-[4/5] w-full max-w-32 flex-col gap-1.5 rounded-lg border border-line bg-card p-2">
-      {Array.from({ length: rows }, (_, row) => (
-        <span key={row} className="flex min-h-0 flex-1 gap-1.5">
-          {Array.from({ length: across }, (_, column) => (
-            <span key={column} className="flex-1 rounded-[4px] bg-primary/45" />
-          ))}
-        </span>
+    <fieldset className="min-w-0">
+      <legend className="mb-2 text-[0.8125rem] font-medium text-ink-muted">{legend}</legend>
+      <div className="inline-flex max-w-full gap-0.5 rounded-lg border border-line bg-surface-2 p-0.5">
+        {options.map((option) => {
+          const checked = option.id === value;
+          return (
+            <label key={option.id} className="relative min-w-0 cursor-pointer">
+              <input type="radio" name={name} id={`${name}-${option.id}`} checked={checked} onChange={() => onChange(option.id)} className="peer sr-only" />
+              <span
+                className={cn(
+                  "flex h-8 items-center gap-2 rounded-md border px-3 text-[0.8125rem] transition-colors pointer-coarse:h-11",
+                  "peer-focus-visible:outline-2 peer-focus-visible:outline-offset-1 peer-focus-visible:outline-ring peer-focus-visible:outline-solid",
+                  checked ? "border-line-strong/50 bg-card font-semibold text-ink-heading shadow-sm" : "border-transparent text-ink-muted hover:text-ink"
+                )}
+              >
+                {option.mark}
+                <span>{option.label}</span>
+                {option.spoken ? <span className="sr-only">{option.spoken}</span> : null}
+              </span>
+            </label>
+          );
+        })}
+      </div>
+    </fieldset>
+  );
+}
+
+/** A page a few pixels tall with its places drawn in. */
+function PageMark({ rows, across, only = false }: { rows: number; across: number; /** Fills the first place alone. */ only?: boolean }) {
+  return (
+    <span aria-hidden className="grid h-4 w-3.5 shrink-0 gap-px" style={{ gridTemplateColumns: `repeat(${across}, 1fr)`, gridTemplateRows: `repeat(${rows}, 1fr)` }}>
+      {Array.from({ length: rows * across }, (_, at) => (
+        <span key={at} className={cn("rounded-[1px] bg-current", only && at > 0 ? "opacity-20" : "opacity-70")} />
       ))}
     </span>
   );
 }
 
-const WIDTH: Record<WidgetSize, string> = { third: "w-1/3", half: "w-1/2", full: "w-full" };
+const ACROSS: Record<WidgetSize, number> = { third: 3, half: 2, full: 1 };
 
-/** One widget of this size on an empty page. */
-function SizeDiagram({ size }: { size: WidgetSize }) {
-  return (
-    <span className="mx-auto flex aspect-[4/5] w-full max-w-32 flex-col rounded-lg border border-line bg-card p-2">
-      <span className={cn("h-1/3 rounded-[4px] bg-primary/45", WIDTH[size])} />
-    </span>
-  );
-}
-
-// Presentational (R-27). The guided flow's Layout step (owner request 2026-12-12): the size of the
-// widgets, then how many of that size fit on a page and how. What will be built, and its cost, is said
-// first, so it is in view before Build the report is pressed.
+// Presentational (R-27). The guided flow's Layout step: a row of short choices, and under it the report
+// itself, which changes with them (owner request 2026-12-21: the preview is what the step is about).
 export function LayoutChoices({
   value,
   onChange,
   summary,
   freeform = false,
   onFreeform,
+  widgets,
+  data = [],
 }: {
   value: PageArrangementId;
   onChange: (id: PageArrangementId) => void;
-  /** "3 pages, 11 widgets. Estimated cost ..." */
+  /** "11 widgets on 3 pages" */
   summary: string;
   /** Freeform is chosen, so no size or arrangement is. */
   freeform?: boolean;
   /** Offers Freeform as a layout, when the widgets are chosen already. */
   onFreeform?: () => void;
+  /** The report's widgets, where they are chosen already: they are then shown in the layout. */
+  widgets?: readonly WidgetStructure[];
+  data?: readonly IndicatorData[];
 }) {
   const { size } = getArrangement(value);
   const forSize = (wanted: WidgetSize) => PAGE_ARRANGEMENTS.filter((arrangement) => arrangement.size === wanted);
   return (
     <>
-      <p role="status" className="rounded-xl bg-tint px-4 py-3 text-sm text-ink-heading">
-        {summary}
-      </p>
-      <fieldset className="min-w-0">
-        <legend className={GROUP}>{g.widgetSize}</legend>
-        <div className={GRID}>
-          {WIDGET_SIZES.map((option) => (
-            <ChoiceCard
-              key={option}
-              type="radio"
+      <div className="flex flex-wrap gap-x-8 gap-y-5">
+        {onFreeform ? (
+          <Segments
+            legend={g.format}
+            name="guided-format"
+            options={[
+              { id: "pages", label: g.formatPages },
+              { id: "freeform", label: g.freeformTitle, spoken: `. ${g.freeformLayoutMeta}` },
+            ]}
+            value={freeform ? "freeform" : "pages"}
+            onChange={onFreeform}
+          />
+        ) : null}
+        {freeform ? null : (
+          <>
+            <Segments
+              legend={g.widgetSize}
               name="guided-size"
-              id={`guided-size-${option}`}
-              checked={!freeform && size === option}
-              onChange={() => onChange(forSize(option)[0].id)}
-              title={g.widgetSizes[option].title}
-              meta={g.widgetSizes[option].meta}
-              diagram={<SizeDiagram size={option} />}
+              options={WIDGET_SIZES.map((option) => ({
+                id: option,
+                label: g.widgetSizes[option].title,
+                spoken: `. ${g.widgetSizes[option].meta}`,
+                mark: <PageMark rows={2} across={ACROSS[option]} only />,
+              }))}
+              value={size}
+              onChange={(option) => onChange(forSize(option)[0].id)}
             />
-          ))}
-        </div>
-      </fieldset>
-      <fieldset className="min-w-0">
-        <legend className={GROUP}>{g.perPage}</legend>
-        <div className={GRID}>
-          {forSize(size).map((arrangement) => (
-            <ChoiceCard
-              key={arrangement.id}
-              type="radio"
+            <Segments
+              legend={g.perPage}
               name="guided-layout"
-              id={`guided-layout-${arrangement.id}`}
-              checked={!freeform && value === arrangement.id}
-              onChange={() => onChange(arrangement.id)}
-              title={g.perPageTitle(arrangementCount(arrangement))}
-              meta={g.arrangement(arrangement.rows, arrangement.across)}
-              diagram={<PageDiagram rows={arrangement.rows} across={arrangement.across} />}
+              options={forSize(size).map((arrangement) => ({
+                id: arrangement.id,
+                label: String(arrangementCount(arrangement)),
+                spoken: `${g.perPageSpoken}, ${g.arrangement(arrangement.rows, arrangement.across)}`,
+                mark: <PageMark rows={arrangement.rows} across={arrangement.across} />,
+              }))}
+              value={value}
+              onChange={onChange}
             />
-          ))}
-        </div>
-      </fieldset>
-      {onFreeform ? (
-        <fieldset className="min-w-0">
-          <legend className={GROUP}>{g.freeformLayoutGroup}</legend>
-          <div className={GRID}>
-            <ChoiceCard
-              type="checkbox"
-              name="guided-freeform"
-              id="guided-freeform"
-              checked={freeform}
-              onChange={onFreeform}
-              title={g.freeformTitle}
-              meta={g.freeformLayoutMeta}
-              diagram={<FreeformDiagram />}
-            />
-          </div>
-        </fieldset>
-      ) : null}
+          </>
+        )}
+      </div>
+      {widgets && widgets.length > 0 ? (
+        <LayoutPreview widgets={widgets} data={data} layout={value} freeform={freeform} summary={summary} />
+      ) : (
+        <p role="status" className="text-sm text-ink-muted">
+          {summary}
+        </p>
+      )}
     </>
   );
 }

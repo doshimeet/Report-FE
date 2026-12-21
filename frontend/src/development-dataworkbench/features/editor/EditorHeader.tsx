@@ -1,6 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowLeft, ChevronDown } from "lucide-react";
+import { ChevronDown } from "lucide-react";
 
 import { messages } from "@/development-dataworkbench/platform/messages";
 import { Button } from "@/components/ui/button";
@@ -55,14 +55,7 @@ export function EditorHeader({
   return (
     <header className="z-30 flex h-12 shrink-0 items-center justify-between gap-3 border-b border-line bg-card px-3 sm:px-5">
       <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-3">
-        <Link
-          href={ROUTES.reports}
-          aria-label={messages.editorShell.backToReports}
-          title={messages.editorShell.backToReports}
-          className={`rounded-full p-1.5 text-ink-muted hover:bg-accent hover:text-ink ${FOCUS}`}
-        >
-          <ArrowLeft aria-hidden className="size-4 rtl:rotate-180" />
-        </Link>
+        {/* No back arrow beside the logo (owner request 2026-12-20). */}
         <Link
           href={ROUTES.home}
           aria-label={messages.editorShell.homeLabel}

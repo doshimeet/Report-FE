@@ -962,3 +962,15 @@ html.dark[data-theme="plum"] {
 .dark .json-key { color: #e0a3f5; }
 .dark .json-string { color: #9cc4ff; }
 .dark .json-number, .dark .json-boolean { color: #7fd8b0; }
+
+/* The Properties sidebar (owner's reference, 2026-12-20): every field in it is grey filled, with no
+   border until it is hovered, and rounded like the segmented choices. */
+[data-properties] :is(input:not([type="radio"], [type="checkbox"], [type="range"], [type="color"]), textarea, select):not(.opacity-0) {
+  background-color: var(--surface-2);
+  border-color: transparent;
+  border-radius: 10px;
+  box-shadow: none;
+}
+[data-properties] :is(input:not([type="radio"], [type="checkbox"], [type="range"], [type="color"]), textarea, select):not(.opacity-0):hover {
+  border-color: var(--line);
+}

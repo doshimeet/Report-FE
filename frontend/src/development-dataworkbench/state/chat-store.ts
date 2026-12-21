@@ -28,6 +28,7 @@ import {
   stopReply,
   subscribeReply,
   uploadDocument as uploadRemoteDocument,
+  type ApiStep,
   type ChatEvent,
   type ChatPatch,
 } from "@/development-dataworkbench/services";
@@ -136,6 +137,10 @@ interface ChatState {
   setReportOpen: (open: boolean) => void;
   retry: () => void;
   stop: () => void;
+  /** Live only: opens a new chat for a guided report on its way, with its request as the first message. */
+  startReportChat: (request: string) => string;
+  /** The report is made, or not: the chat goes on as the API's own, which says what was made. */
+  finishReportChat: (chatId: string, end: { reportId: string | null; failure: string | null; steps: ApiStep[] }) => Promise<void>;
   clearMessages: (id: string) => void;
   deleteChat: (id: string) => void;
   runUndo: () => void;
@@ -312,7 +317,7 @@ export const useChatStore = create<ChatState>()((set, get) => {
       report_id: CANVAS_LIVE ? (useLive.getState().report?.id ?? null) : null,
       document_id: remoteDocument(chat?.documentId),
     });
-    update(id, (c) => ({ ...c, remoteId: made.id, loaded: true }));
+    update(id, (c) => ({ ...c, remoteId: made.id, reportId: made.report_id, loaded: true }));
     return made.id;
   };
 
@@ -365,6 +370,8 @@ export const useChatStore = create<ChatState>()((set, get) => {
       patchReply(chatId, local, (m) => ({ ...m, id: messageId }));
       const onEvent = (event: ChatEvent) => {
         switch (event.event) {
+          case "steps":
+            return patchReply(chatId, messageId, (m) => ({ ...m, steps: event.data }));
           case "token":
             return patchReply(chatId, messageId, (m) => ({ ...m, text: m.text + event.data.text }));
           case "question":
@@ -510,7 +517,7 @@ export const useChatStore = create<ChatState>()((set, get) => {
       const { chats, activeId, busyChatId } = get();
       const chat = chats.find((c) => c.id === activeId);
       const text = (answer ?? chat?.draft)?.trim();
-      if (!chat || !text || busyChatId) return;
+      if (!chat || !text || busyChatId || chat.preparing) return;
       const open = useRequestStore.getState();
       const beside = besideReport && open.created ? { economies: open.fields.economies, period: open.fields.period } : null;
       update(chat.id, (c) => ({
@@ -534,6 +541,42 @@ export const useChatStore = create<ChatState>()((set, get) => {
       // in the chat on the server (OPEN: a retry endpoint, docs/api/data360-integration.md Q-D11).
       if (CHAT_LIVE) void replyLive(chat.id, question.text);
       else reply(chat.id);
+    },
+    startReportChat: (request) => {
+      const id = newId();
+      const at = Date.now();
+      const chat: Chat = {
+        ...emptyChat(null),
+        id,
+        title: request.slice(0, 60),
+        preparing: true,
+        messages: [
+          { id: newId(), role: "user", at, text: request },
+          { id: newId(), role: "assistant", at, agent: "report-assistant", model: "", text: "", quotes: [], status: "streaming" },
+        ],
+      };
+      // A new, empty chat that was open is not needed any more.
+      set((s) => ({ chats: [chat, ...s.chats.filter((c) => c.remoteId || c.messages.length > 0 || c.draft)], activeId: id }));
+      return id;
+    },
+    finishReportChat: async (id, { reportId, failure, steps }) => {
+      const say = (text: string) =>
+        update(id, (c) => ({
+          ...c,
+          preparing: false,
+          reportId,
+          messages: c.messages.map((m) => (m.role === "assistant" && m.status === "streaming" ? { ...m, text, steps, status: "done" as const } : m)),
+        }));
+      if (failure !== null || !reportId) return say(messages.chatPage.notMade(failure ?? ""));
+      try {
+        const made = await createChat({ report_id: reportId, document_id: null, introduce: true });
+        const said = (await getChatMessages(made.id)).map(messageOf);
+        update(id, (c) => ({ ...c, title: made.title || c.title, remoteId: made.id, loaded: true, reportId, preparing: false, updatedAt: Date.now(), messages: said }));
+      } catch (error) {
+        // The report is there all the same. The next message makes the chat on the server.
+        say(messages.chatPage.madeOnly);
+        report(error);
+      }
     },
     stop: () => {
       const live = streaming;

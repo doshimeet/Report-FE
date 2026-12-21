@@ -1,50 +1,61 @@
 import { useCallback, useEffect, useState } from "react";
 
-import type { DataCheck } from "@/development-dataworkbench/domain/data-shape";
-import type { RequestFields } from "@/development-dataworkbench/domain/request";
+import type { IndicatorData } from "@/development-dataworkbench/domain/data-shape";
+import { EMPTY_REQUEST, parseIndicators, type RequestFields } from "@/development-dataworkbench/domain/request";
 import { reasonOf } from "@/development-dataworkbench/live/backend";
-import { checkData } from "@/development-dataworkbench/live/data-check";
+import { loadData } from "@/development-dataworkbench/live/data-check";
 import { messages } from "@/development-dataworkbench/platform/messages";
 
-/** Where the data check is. "off": the answers it needs are not all there. "skipped": the person did not wait. */
-export type DataCheckState =
-  | { status: "off" | "checking" | "skipped" }
-  | { status: "ready"; check: DataCheck }
-  | { status: "failed"; reason: string };
+/** The data of the request, one entry for each indicator. "off": the answers it needs are not all there. */
+export interface DataState {
+  status: "off" | "on";
+  data: IndicatorData[];
+}
 
 /** The longest wait for an answer, in milliseconds. PROPOSED (R-35). */
 const LONGEST = 60_000;
 
+const NONE: IndicatorData[] = [];
+const waitingFor = (indicators: string) => parseIndicators(indicators).map((indicator): IndicatorData => ({ indicator, status: "loading" }));
+const settle = (data: IndicatorData[], as: { status: "skipped" } | { status: "failed"; reason: string }) =>
+  data.map((one): IndicatorData => (one.status === "loading" ? { indicator: one.indicator, ...as } : one));
+
 /**
- * Asks how much data the request will get, as soon as its answers are all there, so the widgets can be
- * suggested from it. An answer is kept until the request changes; a change stops the call that runs.
+ * Fetches the values of the request as soon as its answers are all there. Each indicator arrives on its
+ * own. What arrived is kept until the economies, the years or the indicators change; a change stops the
+ * calls that run. The reader's answers change no value, so they fetch nothing again.
  */
-export function useDataCheck(fields: RequestFields, ready: boolean): { state: DataCheckState; again: () => void; skip: () => void } {
-  const key = ready ? JSON.stringify(fields) : null;
-  const [answer, setAnswer] = useState<{ key: string; state: DataCheckState } | null>(null);
-  const answered = key !== null && answer?.key === key;
+export function useDataCheck(fields: RequestFields, ready: boolean): { state: DataState; again: () => void; skip: () => void } {
+  const { economies, indicators, period, reportTypeId, sources } = fields;
+  const key = ready ? JSON.stringify({ ...EMPTY_REQUEST, economies, indicators, period, reportTypeId, sources }) : null;
+  const [answer, setAnswer] = useState<{ key: string; data: IndicatorData[]; over: boolean } | null>(null);
+  const held = key !== null && answer?.key === key ? answer : null;
+  const over = held?.over === true;
   useEffect(() => {
-    if (key === null || answered) return;
+    if (key === null || over) return;
     const stop = new AbortController();
-    const settle = (state: DataCheckState) => {
+    const asked = JSON.parse(key) as RequestFields;
+    let last = waitingFor(asked.indicators);
+    const show = (data: IndicatorData[], ends = false) => {
       if (stop.signal.aborted) return;
-      clearTimeout(timer);
-      setAnswer({ key, state });
+      last = data;
+      setAnswer({ key, data, over: ends });
     };
-    const timer = setTimeout(() => {
-      settle({ status: "failed", reason: messages.widgetBuilder.data.slow });
-      stop.abort();
-    }, LONGEST);
-    checkData(JSON.parse(key) as RequestFields, stop.signal).then(
-      (check) => settle({ status: "ready", check }),
-      (error: unknown) => settle({ status: "failed", reason: reasonOf(error) })
+    const timer = setTimeout(() => show(settle(last, { status: "failed", reason: messages.widgetBuilder.data.slow }), true), LONGEST);
+    loadData(asked, show, stop.signal).then(
+      () => show(last, true),
+      (error: unknown) => show(settle(last, { status: "failed", reason: reasonOf(error) }), true)
     );
     return () => {
       clearTimeout(timer);
       stop.abort();
     };
-  }, [key, answered]);
+  }, [key, over]);
   const again = useCallback(() => setAnswer(null), []);
-  const skip = useCallback(() => setAnswer(key === null ? null : { key, state: { status: "skipped" } }), [key]);
-  return { state: key === null ? { status: "off" } : answered ? answer.state : { status: "checking" }, again, skip };
+  const skip = useCallback(() => setAnswer((now) => now && { ...now, data: settle(now.data, { status: "skipped" }), over: true }), []);
+  return {
+    state: { status: key === null ? "off" : "on", data: key === null ? NONE : (held?.data ?? waitingFor(indicators)) },
+    again,
+    skip,
+  };
 }

@@ -12,12 +12,18 @@ import type {
   Page,
   ReportDetail,
   ReportListItem,
+  Suggestion,
   VersionSummary,
 } from "./types";
 
 /** C1: the whole canvas draws from this one call. */
 export function getReport(reportId: Id): Promise<ApiReport> {
   return serve("reports", "getReport", () => apiFetch(`/reports/${seg(reportId)}`));
+}
+
+/** Another title for the report. A finalised one keeps its own (409). */
+export function patchReportTitle(reportId: Id, title: string): Promise<ApiReport> {
+  return serve("reports", "patchReportTitle", () => apiFetch(`/reports/${seg(reportId)}`, { method: "PATCH", body: { title } }));
 }
 
 /**
@@ -86,6 +92,16 @@ export function saveOutline(reportId: Id, pages: OutlinePage[], rowVersion: numb
 /** C19: start the generate job. 409 unless the report is in outline. */
 export function generateReport(reportId: Id): Promise<JobAccepted> {
   return serve("reports", "generateReport", () => apiFetch(`/reports/${seg(reportId)}/generate`, { method: "POST" }));
+}
+
+/** Asks the AI model which widgets are worth adding to a draft. The job ends with a list to read. */
+export function startSuggestions(reportId: Id): Promise<JobAccepted> {
+  return serve("reports", "startSuggestions", () => apiFetch(`/reports/${seg(reportId)}/suggestions`, { method: "POST" }));
+}
+
+/** What the last run suggested, without what the report has since taken. */
+export function listSuggestions(reportId: Id): Promise<Suggestion[]> {
+  return serve("reports", "listSuggestions", () => apiFetch(`/reports/${seg(reportId)}/suggestions`));
 }
 
 /** C21 */

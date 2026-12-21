@@ -11,7 +11,12 @@ import { useRequestStore } from "@/development-dataworkbench/state/request-store
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 
+import { StepLog } from "@/development-dataworkbench/features/generation/StepLog";
+import { StepSummary } from "@/development-dataworkbench/features/generation/StepSummary";
+import { useLive } from "@/development-dataworkbench/live/backend";
+
 import { AnswerWidgets, ReportActions } from "./AnswerWidgets";
+import { ProposedChanges } from "./ProposedChanges";
 import { QuestionChoices } from "./QuestionChoices";
 import { ReplyText } from "./ReplyText";
 import { FOCUS } from "./styles";
@@ -70,6 +75,8 @@ export function ChatThread({
   const busyChatId = useChatStore((s) => s.busyChatId);
   const { send, stop, retry, setDraft } = useChatStore.getState();
   const reportOpen = useChatStore((s) => s.reportOpen);
+  // The steps of the guided report this chat is about, while it is made.
+  const making = useLive((s) => (chat.preparing ? s.building?.steps : undefined));
   const reportCreated = useRequestStore((s) => s.created);
   const post = (text?: string) => send(text, compact || reportOpen);
   const input = useRef<HTMLTextAreaElement>(null);
@@ -217,21 +224,25 @@ export function ChatThread({
                 >
                   {message.agent ? (
                     <p className="text-sm font-semibold text-ink-muted">
-                      {message.agent}
+                      {m.agents[message.agent] ?? message.agent}
                     </p>
                   ) : null}
                   {/* Until the first words arrive, the reply says it is being written (owner
                       request 2026-12-11): three dots that pulse under motion-safe, and the words.
                       The finished reply is announced by the status below (R-19). */}
                   {message.status === "streaming" && !message.text ? (
-                    <p className="flex items-center gap-2 text-sm text-ink-muted">
-                      <span aria-hidden className="flex gap-1">
-                        <span className="size-1.5 rounded-full bg-primary motion-safe:animate-pulse" />
-                        <span className="size-1.5 rounded-full bg-primary motion-safe:animate-pulse [animation-delay:150ms]" />
-                        <span className="size-1.5 rounded-full bg-primary motion-safe:animate-pulse [animation-delay:300ms]" />
-                      </span>
-                      {m.writing}
-                    </p>
+                    <>
+                      <p className="flex items-center gap-2 text-sm text-ink-muted">
+                        <span aria-hidden className="flex gap-1">
+                          <span className="size-1.5 rounded-full bg-primary motion-safe:animate-pulse" />
+                          <span className="size-1.5 rounded-full bg-primary motion-safe:animate-pulse [animation-delay:150ms]" />
+                          <span className="size-1.5 rounded-full bg-primary motion-safe:animate-pulse [animation-delay:300ms]" />
+                        </span>
+                        {chat.preparing ? m.making : m.writing}
+                      </p>
+                      {/* What the API does, as it does it (owner request 2026-12-21). */}
+                      {(making ?? message.steps)?.length ? <StepLog steps={making ?? message.steps ?? []} className="mt-1" /> : null}
+                    </>
                   ) : (
                     <ReplyText text={message.text} />
                   )}
@@ -263,6 +274,26 @@ export function ChatThread({
                       compact={compact}
                     />
                   ) : null}
+                  {message.status === "done" && message.changes?.length ? (
+                    <ProposedChanges changes={message.changes} reportId={chat.reportId ?? null} compact={compact} />
+                  ) : null}
+                  {message.status === "done" && message.suggestions?.length && message.id === last?.id ? (
+                    <div role="group" aria-label={m.suggestionsLabel} className="flex flex-col items-start gap-1.5">
+                      {message.suggestions.map((text) => (
+                        <Button
+                          key={text}
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          className={`h-auto min-h-8 max-w-full justify-start rounded-[6px] bg-card py-1 text-start leading-5 font-normal whitespace-normal pointer-coarse:min-h-11 ${FOCUS}`}
+                          onClick={() => answer(text)}
+                        >
+                          {text}
+                        </Button>
+                      ))}
+                    </div>
+                  ) : null}
+                  {message.status === "done" && message.steps?.length ? <StepSummary steps={message.steps} /> : null}
                   {message.status === "done" && message.report ? (
                     <ReportActions compact={compact} edit={message.report === "edit"} />
                   ) : null}
@@ -295,7 +326,7 @@ export function ChatThread({
                     <div className="flex flex-wrap items-center gap-2 text-xs text-ink-muted">
                       <span>
                         {time.format(message.at)}
-                        {message.model ? ` · ${message.model}` : ""}
+                        {message.model ? ` · ${m.models[message.model] ?? message.model}` : ""}
                         {message.status === "stopped"
                           ? ` · ${m.stoppedNote}`
                           : ""}
@@ -320,7 +351,8 @@ export function ChatThread({
                           {m.sources}
                         </Button>
                       ) : null}
-                      {message.id === last?.id ? (
+                      {/* What the report assistant says of the report would come out the same. */}
+                      {message.id === last?.id && !(message.agent === "report-assistant" && message.status === "done") ? (
                         <Button
                           type="button"
                           variant="ghost"
@@ -403,7 +435,7 @@ export function ChatThread({
                   size={compact ? "icon-lg" : "lg"}
                   aria-label={compact ? m.send : undefined}
                   className={`rounded-full ${compact ? "" : "h-9 px-4 font-medium"} ${FOCUS}`}
-                  disabled={!chat.draft.trim() || busyChatId !== null}
+                  disabled={!chat.draft.trim() || busyChatId !== null || chat.preparing}
                 >
                   <ArrowUp aria-hidden />
                   {compact ? null : m.send}
@@ -414,7 +446,7 @@ export function ChatThread({
           {/* The document picker under the message box is left out for now (owner request 2026-12-14). */}
           <p id="chat-hint" className={centred ? "sr-only" : `mt-1.5 px-2 text-xs text-ink-muted ${compact ? "" : "text-center"}`}>
             <span className="sr-only">{m.inputHint} </span>
-            {note}
+            {chat.preparing ? m.makingHint : note}
           </p>
         </form>
 

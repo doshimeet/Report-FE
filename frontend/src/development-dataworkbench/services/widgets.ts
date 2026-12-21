@@ -43,8 +43,8 @@ export function regenerateWidget(widgetId: Id): Promise<JobAccepted> {
   return serve("widgets", "regenerateWidget", () => apiFetch(`/widgets/${seg(widgetId)}/regenerate`, { method: "POST" }));
 }
 
-/** C15: ask the assistant to change one widget. Returns a proposal and replaces nothing. */
-export function assistWidget(widgetId: Id, instruction: string): Promise<Proposal> {
+/** C15: ask the AI model to change one widget. The job ends with a proposal on the widget and replaces nothing. */
+export function assistWidget(widgetId: Id, instruction: string): Promise<JobAccepted> {
   return serve("widgets", "assistWidget", () =>
     apiFetch(`/widgets/${seg(widgetId)}/assist`, { method: "POST", body: { instruction } })
   );
@@ -55,13 +55,13 @@ export function listProposals(widgetId: Id): Promise<Proposal[]> {
   return serve("widgets", "listProposals", () => apiFetch(`/widgets/${seg(widgetId)}/proposals`));
 }
 
-/** C17: replaces the draft. */
-export function acceptProposal(proposalId: Id): Promise<WidgetDraftResponse> {
+/** C17: puts the proposal in place. 409 when the widget changed since it was made. */
+export function acceptProposal(proposalId: Id): Promise<ApiWidget> {
   return serve("widgets", "acceptProposal", () => apiFetch(`/proposals/${seg(proposalId)}/accept`, { method: "POST" }));
 }
 
 /** C18: stays in history. */
-export function rejectProposal(proposalId: Id): Promise<void> {
+export function rejectProposal(proposalId: Id): Promise<Proposal> {
   return serve("widgets", "rejectProposal", () => apiFetch(`/proposals/${seg(proposalId)}/reject`, { method: "POST" }));
 }
 

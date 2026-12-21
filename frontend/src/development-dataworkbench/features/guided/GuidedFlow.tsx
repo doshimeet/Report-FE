@@ -25,6 +25,8 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { LIVE } from "@/development-dataworkbench/live/mode";
 
+import { CorrectionNote } from "./CorrectionNote";
+import { DataStatus } from "./DataStatus";
 import { GUIDED_CARD, GuidedProgress, GuidedSummary } from "./GuidedProgress";
 import { IndicatorChoices } from "./IndicatorChoices";
 import { LayoutChoices, TemplateChoices } from "./PageChoices";
@@ -69,6 +71,8 @@ export function GuidedFlow({ variant = "page" }: { variant?: "page" | "embedded"
     const id =
       step === "report"
         ? "guided-request"
+        : step === "reader"
+          ? "guided-role"
         : step === "scope"
           ? "guided-indicators"
           : step === "widgets"
@@ -79,6 +83,7 @@ export function GuidedFlow({ variant = "page" }: { variant?: "page" | "embedded"
     document.getElementById(id)?.focus();
   }
 
+  const dataStatus = { state: flow.widgets.dataCheck, onCheckAgain: flow.widgets.checkAgain, onSkip: flow.widgets.skipCheck };
   const questions = (
     <div className="flex min-h-0 min-w-0 flex-col gap-4 sm:gap-5">
       <GuidedProgress steps={flow.stepStates} index={flow.index} onStep={flow.goTo} />
@@ -99,7 +104,7 @@ export function GuidedFlow({ variant = "page" }: { variant?: "page" | "embedded"
               inPage={!embedded}
               onBack={flow.back}
               action={flow.index === flow.total - 1 ? g.finish : messages.journey.continue}
-              pending={flow.building ? g.building : undefined}
+              pending={flow.building ? g.building : flow.checking ? g.correction.checking : undefined}
             />
           }
         >
@@ -111,6 +116,12 @@ export function GuidedFlow({ variant = "page" }: { variant?: "page" | "embedded"
           >
             {copy.title}
           </JourneyHeading>
+
+          {/* What was corrected is said on its own step and on the one that opens after it. */}
+          <CorrectionNote
+            corrections={flow.corrections.filter(({ field }) => (field === "request" ? step === "report" || step === "reader" : step === "reader" || step === "scope"))}
+            onUndo={flow.undoCorrection}
+          />
 
           {step === "report" ? (
             <>
@@ -150,10 +161,12 @@ export function GuidedFlow({ variant = "page" }: { variant?: "page" | "embedded"
                         aria-pressed={values.request === example}
                         onClick={() => onChange("request", example)}
                         className={cn(
-                          "min-h-8 max-w-full rounded-[6px] border px-3 py-1 text-start text-[0.8125rem] leading-5 pointer-coarse:min-h-11 whitespace-normal transition-colors",
+                          "min-h-8 max-w-full cursor-pointer rounded-[6px] border px-3 py-1 text-start text-[0.8125rem] leading-5 pointer-coarse:min-h-11 whitespace-normal transition-[color,background-color,border-color,box-shadow]",
+                          // The one under the pointer is plainly the one a click chooses (owner request
+                          // 2026-12-20): its border and words take the chosen colour, with a ring.
                           values.request === example
-                            ? "border-chosen bg-chosen text-white"
-                            : "border-line-strong/60 bg-card text-ink hover:bg-tint-hover",
+                            ? "border-chosen bg-chosen text-white hover:shadow-md"
+                            : "border-line-strong/60 bg-card text-ink hover:border-chosen hover:bg-tint-hover hover:text-chosen hover:shadow-[0_0_0_1px_var(--color-chosen)]",
                           FOCUS
                         )}
                       >
@@ -171,6 +184,9 @@ export function GuidedFlow({ variant = "page" }: { variant?: "page" | "embedded"
                 value={values.reportTypeId}
                 onChange={(id) => onChange("reportTypeId", id)}
               />
+              {flow.foundType && values.request.trim() !== "" ? (
+                <p className="-mt-2 text-sm text-ink-muted">{q.typeFound}</p>
+              ) : null}
             </>
           ) : null}
 
@@ -184,6 +200,29 @@ export function GuidedFlow({ variant = "page" }: { variant?: "page" | "embedded"
                 value={values.personaId}
                 onChange={(id) => onChange("personaId", id)}
               />
+              {values.personaId === "custom" ? (
+                <div className="-mt-2 flex flex-col gap-2">
+                  <label htmlFor="guided-role" className="text-sm font-semibold text-ink-heading">
+                    {q.role}
+                  </label>
+                  <Input
+                    id="guided-role"
+                    maxLength={120}
+                    value={values.role ?? ""}
+                    placeholder={q.rolePlaceholder}
+                    aria-required="true"
+                    aria-invalid={error === "role"}
+                    aria-describedby={error === "role" ? "guided-role-error" : undefined}
+                    onChange={(event) => onChange("role", event.target.value)}
+                    className={`h-9 rounded-[6px] text-sm pointer-coarse:h-11 pointer-coarse:text-base ${FOCUS}`}
+                  />
+                  {error === "role" ? (
+                    <p id="guided-role-error" role="alert" className="text-sm font-semibold text-error">
+                      {q.roleError}
+                    </p>
+                  ) : null}
+                </div>
+              ) : null}
               <div className="flex flex-col gap-2">
                 <label htmlFor="guided-audience" className={LABEL}>
                   {q.audience}
@@ -227,7 +266,11 @@ export function GuidedFlow({ variant = "page" }: { variant?: "page" | "embedded"
                     onChange={(names) => onChange("economies", formatEconomies(names))}
                   />
                   {flow.foundEconomies.length > 0 ? (
-                    <p className="text-sm text-ink-muted">{q.economiesFound(flow.foundEconomies.join(", "))}</p>
+                    <p className="text-sm text-ink-muted">
+                      {flow.foundRegions.length > 0
+                        ? q.regionsFound(flow.foundRegions.join(", "))
+                        : q.economiesFound(flow.foundEconomies.join(", "))}
+                    </p>
                   ) : null}
                 </div>
                 <div className="flex min-w-0 flex-col gap-2">
@@ -275,16 +318,17 @@ export function GuidedFlow({ variant = "page" }: { variant?: "page" | "embedded"
             <WidgetChoices
               widgets={flow.widgets.structures}
               onChange={flow.widgets.changeStructures}
-              changed={flow.widgets.changed}
+              suggestions={flow.widgets.suggestions}
               dataCheck={flow.widgets.dataCheck}
-              onCheckAgain={flow.widgets.checkAgain}
-              onSkipCheck={flow.widgets.skipCheck}
               indicators={flow.widgets.indicators}
               saved={flow.widgets.saved}
               onSave={flow.widgets.saveWidget}
               error={error === "widgets"}
             />
           ) : null}
+
+          {/* The panel beside the step shows this on a wide screen. */}
+          {step === "widgets" ? <DataStatus {...dataStatus} className={cn("border-t border-line pt-6", !embedded && "lg:hidden")} /> : null}
 
           {step === "layout" ? (
             <LayoutChoices
@@ -293,6 +337,8 @@ export function GuidedFlow({ variant = "page" }: { variant?: "page" | "embedded"
               summary={flow.pages.summary}
               freeform={flow.pages.freeform}
               onFreeform={LIVE ? flow.pages.toggleFreeform : undefined}
+              widgets={LIVE ? flow.widgets.structures : undefined}
+              data={flow.widgets.dataCheck.data}
             />
           ) : null}
 
@@ -314,7 +360,9 @@ export function GuidedFlow({ variant = "page" }: { variant?: "page" | "embedded"
     <div className="grid w-full items-start gap-5 lg:grid-cols-[minmax(0,1fr)_20rem]">
       {questions}
       <div className="hidden lg:sticky lg:top-0 lg:block">
-        <GuidedSummary steps={flow.stepStates} missing={flow.missing} />
+        <GuidedSummary steps={flow.stepStates} missing={flow.missing}>
+          <DataStatus {...dataStatus} className="border-t border-line pt-4" />
+        </GuidedSummary>
       </div>
     </div>
   );

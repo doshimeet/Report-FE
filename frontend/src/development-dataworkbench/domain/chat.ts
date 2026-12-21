@@ -2,6 +2,8 @@
 // There is no chat endpoint yet, so replies are a keyword match over sample documents (R-37).
 // Agents, models and verdicts will come from the server (R-02, R-26).
 
+import type { ApiChange, ApiStep } from "@/development-dataworkbench/services";
+
 import type { RequestQuestion } from "./report-plan";
 import type { RequestFields } from "./request";
 import type { WidgetModel } from "./widget";
@@ -42,6 +44,12 @@ export type ChatMessage =
       report?: "view" | "edit";
       /** What the reply asks for, with suggested answers, while the request is incomplete. */
       question?: RequestQuestion;
+      /** What was done for the reply, as the API recorded it. */
+      steps?: ApiStep[];
+      /** Changes to the report beside the chat, for the person to apply. */
+      changes?: ApiChange[];
+      /** Messages ready to send. */
+      suggestions?: string[];
       status: "streaming" | "done" | "stopped";
     };
 
@@ -56,6 +64,10 @@ export interface Chat {
   /** The report the chat was started beside, whose economies and years hold until others are named. */
   report: Pick<RequestFields, "economies" | "period"> | null;
   messages: ChatMessage[];
+  /** The report on the server the chat is about. */
+  reportId?: string | null;
+  /** Its report is being made: nothing can be asked for yet. */
+  preparing?: boolean;
   /** With the chats service live: the chat's id on the server, null until its first message is
    *  sent. Absent while the chat simulates. */
   remoteId?: string | null;

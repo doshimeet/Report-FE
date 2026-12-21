@@ -39,6 +39,13 @@ export interface NewReportInput {
   title?: string;
   intake: Intake;
 }
+/** A period of whole years, or of months when both are given (1 to 12). */
+export interface ApiPeriod {
+  from: number;
+  to: number;
+  from_month?: number;
+  to_month?: number;
+}
 export interface Intake {
   request: string;
   report_type: string;
@@ -48,7 +55,9 @@ export interface Intake {
   length: string;
   economies: string[];
   indicators: IndicatorRef[];
-  period: { from: number; to: number };
+  period: ApiPeriod;
+  /** The author's role in their own words. Left out unless they gave one. */
+  role?: string;
   /** The source chips chosen (GET /config/sources). Empty: no choice was made. */
   sources?: string[];
   /** The report is meant to leave the organisation, so an internal source cannot be chosen. */
@@ -66,7 +75,7 @@ export interface WidgetsPage {
   layout: string;
   widgets: WidgetChoiceInput[];
 }
-/** A widget the author built: its elements share its title, indicator and source. */
+/** A widget the author built. Its elements show its indicator unless they name their own. */
 export interface WidgetChoiceInput {
   title?: string | null;
   width: ApiWidget["width"];
@@ -81,6 +90,8 @@ export interface ApiElement {
   figures?: "one" | "all" | null;
   /** In the same row as the element before it, side by side. */
   beside?: boolean | null;
+  /** What it shows, when that is not the indicator of the widget. */
+  indicator?: (IndicatorRef & { name?: string }) | null;
 }
 /** Layout only, in canvas units. */
 export interface ApiWidgetLayout {
@@ -267,6 +278,8 @@ export interface ApiWidget {
   content: ElementContent | CombinedContent | null;
   insight: { children: Piece[] } | null;
   layout?: ApiWidgetLayout | null;
+  /** What the AI model proposed and nobody has answered yet. One at a time. */
+  proposal?: Proposal | null;
 }
 /** POST /images */
 export interface ApiImage {
@@ -321,11 +334,24 @@ export interface AddedWidget {
 }
 
 // --- Proposals (C15 to C18)
+/** What the AI model made of a widget on request. title, content and insight are null where nothing would change. */
 export interface Proposal {
   id: Id;
-  widgetId: Id;
+  widget_id: Id;
+  instruction: string;
   status: "pending" | "accepted" | "rejected";
-  payload: unknown; // OPEN (Q2): whole widget or diff
+  title: string | null;
+  /** New blocks of a text, or another style of a chart. */
+  content: Partial<TextContent> | Partial<ChartContent> | null;
+  insight: { children: Piece[] } | null;
+  verified: { n: number; m: number } | null;
+}
+/** GET /reports/{id}/suggestions: a widget worth adding, and why. type and indicator go to POST /widgets. */
+export interface Suggestion {
+  type: "kpi" | "chart" | "table";
+  indicator: IndicatorRef;
+  name: string;
+  reason: string;
 }
 
 // --- Versions, finalise, cost, export (C14, C27, D, E, F, H)
@@ -411,6 +437,25 @@ export interface ApiJob {
   status: "queued" | "running" | "succeeded" | "failed" | "cancelled";
   widgets: { widget_id: Id; state: ApiWidget["state"]; stage: "claims" | "write" | null }[];
   error: { code: string; message: string } | null;
+  /** What the job did so far, in order. Left out by an API from before it. */
+  steps?: ApiStep[];
+}
+/** One thing the API really did: a call to Data360, or what it made of the answers. */
+export interface ApiStep {
+  id: number;
+  kind: "understand" | "source" | "plan" | "build" | "write" | "check";
+  status: "running" | "done" | "failed";
+  /** The tool of the data source that was called. */
+  tool: string | null;
+  /** An indicator, a search, or the title of a widget. */
+  subject: string | null;
+  /** The AI model, or the rules that work without one. */
+  by: "model" | "rules" | null;
+  /** live: answered now. kept: answered a moment ago. saved: from a reply saved earlier. */
+  source: "live" | "kept" | "saved" | null;
+  count: number | null;
+  at: string;
+  ms: number | null;
 }
 
 // --- Evidence and claims (C25, C26)
@@ -476,7 +521,7 @@ export interface Coverage {
 export interface DataQuery {
   indicators: IndicatorKey[];
   economies: string[];
-  period: { from: number; to: number };
+  period: ApiPeriod;
   /** Dimension filters such as { SEX: "_T" }. Left out for totals. */
   filters?: Record<string, string>;
   /** The last year with a value, per economy (stat cards). */
@@ -484,6 +529,8 @@ export interface DataQuery {
 }
 export interface DataPoint {
   year: number;
+  /** As the source has it: 2023, 2023-Q4 or 2023-12. */
+  period?: string;
   value: number;
   claim_id: Id;
 }
@@ -504,36 +551,17 @@ export interface DataResult {
   query_id: Id;
 }
 
-/** R6 POST /requests/data-check: how much data one indicator of the request has, in its economies and years. */
-export interface IndicatorSize {
-  indicator: IndicatorRef;
-  /** Values in all. 0 when there are none: not an error. */
-  values: number;
-  /** The codes of the economies with at least one value. */
-  economies: string[];
-  /** Different years with at least one value, and the first and the last of them. */
-  years: number;
-  from: number | null;
-  to: number | null;
-}
-export interface DataCheckResult {
-  /** One for each indicator of the request, in its order. */
-  indicators: IndicatorSize[];
-  /** The widgets that suit the request and its data. Left out, the browser works them out from the sizes. */
-  widgets?: Pick<WidgetChoiceInput, "title" | "elements" | "indicator">[] | null;
-}
-
 /** R1 POST /requests/parse */
 export type RequestTopic = "economies" | "indicators" | "period";
 export interface ParseInput {
   messages: { role: "user" | "assistant"; text: string }[];
   /** The report the chat sits beside: its economies and years hold until others are named. */
-  context?: { economies?: string[]; period?: { from: number; to: number } | null };
+  context?: { economies?: string[]; period?: ApiPeriod | null };
 }
 export interface ParsedFields {
   economies: { code: string; name: string }[];
   indicators: { database_id: Id; id: Id; name: string }[];
-  period: { from: number; to: number } | null;
+  period: ApiPeriod | null;
 }
 export interface ParsedQuestion {
   topic: RequestTopic;
@@ -592,11 +620,26 @@ export type ApiChatMessage =
       widgets: ApiChatWidget[];
       /** Where each widget went, by its id here. */
       added: Record<Id, { report_id: Id; widget_id: Id }[]>;
+      /** What was done for the reply. */
+      steps?: ApiStep[];
+      /** Changes to the report beside the chat. Nothing changes until one is applied. */
+      changes?: ApiChange[];
+      /** Messages ready to send. */
+      suggestions?: string[];
       /** Set when the reply failed. */
       error?: { code: string } | null;
     };
+/** A change a chat reply proposes. */
+export type ApiChange =
+  | { action: "chart_type"; widget_id: Id; element: number | null; title: string; value: ChartType }
+  | { action: "rename" | "rewrite"; widget_id: Id; title: string; value: string }
+  | { action: "remove"; widget_id: Id; title: string }
+  | { action: "rename_report"; title: string; value: string }
+  /** What the report covers. Every value is fetched again, so it makes a new report. */
+  | { action: "request"; title: string; period?: ApiPeriod; economies?: string[]; added?: string[]; removed?: string[] };
 /** H6: the reply's stream. */
 export type ChatEvent =
+  | { event: "steps"; data: ApiStep[] }
   | { event: "token"; data: { text: string } }
   | { event: "question"; data: ParsedQuestion }
   | { event: "quotes"; data: ApiQuote[] }

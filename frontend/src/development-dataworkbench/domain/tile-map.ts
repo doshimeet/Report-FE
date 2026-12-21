@@ -106,6 +106,14 @@ export function economyName(iso2: string, fallback: string): string {
 }
 
 let ECONOMY_NAMES: string[] | null = null;
+/** The names of economies by their codes. A code that is not on the map, as of a group, stays as it is. */
+export function namesOfCodes(codes: readonly string[]): string[] {
+  return codes.map((code) => {
+    const tile = findTile(code);
+    return tile ? economyName(tile.iso2, code) : code;
+  });
+}
+
 /** Every economy on the grid by name, A to Z: the choices of the request form's Economies field. */
 export function economyNames(): readonly string[] {
   ECONOMY_NAMES ??= MAP_TILES.map((tile) =>

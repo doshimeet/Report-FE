@@ -66,6 +66,7 @@ import {
   allVerified,
   claimsSummary,
   isApiType,
+  refineRefusal,
   retryable,
   useLive,
 } from "@/development-dataworkbench/live/backend";
@@ -131,6 +132,7 @@ export function useEditorScreen() {
   const openEvidence = useEvidenceStore((state) => state.open);
   const widgets = useDraftStore((state) => state.widgets);
   const proposals = useProposalStore((state) => state.proposals);
+  const reportStatus = useLive((state) => state.report?.status);
   const addWidget = useDraftStore((state) => state.addWidget);
   const updateWidget = useDraftStore((state) => state.updateWidget);
   const moveWidget = useDraftStore((state) => state.moveWidget);
@@ -1094,8 +1096,13 @@ export function useEditorScreen() {
         },
         // J1 step 6: a proposal for this widget only, accepted or rejected in a dialog. With one
         // pending, Refine opens it instead of asking again.
-        onRefine: () => useProposalStore.getState().openRequest(widget.id),
-        hasPendingProposal: pendingFor(proposals, widget.id) !== undefined,
+        // With the API the proposal comes with the widget, and one dialog asks and reviews (LiveProposal).
+        onRefine: () =>
+          LIVE ? useLive.setState({ refiningId: widget.id }) : useProposalStore.getState().openRequest(widget.id),
+        hasPendingProposal: LIVE
+          ? "api" in widget.content && Boolean(widget.content.api.proposal)
+          : pendingFor(proposals, widget.id) !== undefined,
+        refineNot: (LIVE && reportStatus !== undefined && refineRefusal(widget)) || undefined,
         onToggleHidden: () => {
           setWidgetHidden(widget.id, !widget.hidden);
           announceOutline(
@@ -1106,7 +1113,7 @@ export function useEditorScreen() {
         },
       };
     },
-    [updateWidgetById, updateWidget, setWidgetHidden, announceOutline, proposals]
+    [updateWidgetById, updateWidget, setWidgetHidden, announceOutline, proposals, reportStatus]
   );
 
   // Said by a widget that has no data. Before a report is requested, the form only holds a sample.
@@ -1306,6 +1313,7 @@ export function useEditorScreen() {
     widgets,
     selectedId,
     selectedWidget,
+    widgetActions,
     addElements: ADD_ELEMENTS,
     addSaved,
     renderWidget,

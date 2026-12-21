@@ -219,8 +219,8 @@ export function StatisticsProperties({ widget }: { widget: WidgetModel }) {
   const all = useMemo(() => valueGroups(widget.content), [widget.content]);
   if (all.length === 0) return null;
   return (
-    <section aria-label={m.calculate} className="grid gap-3 rounded-md border border-border bg-card p-3">
-      <h3 className="flex items-center gap-1.5 text-sm font-semibold text-ink-heading">
+    <section aria-label={m.calculate} className="grid gap-3 border-t border-line px-4 py-4">
+      <h3 className="flex items-center gap-1.5 text-[0.9375rem] font-semibold text-ink-heading">
         <Calculator aria-hidden className="size-4 shrink-0" />
         {m.calculate}
       </h3>

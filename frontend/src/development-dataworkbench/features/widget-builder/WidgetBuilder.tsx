@@ -6,44 +6,39 @@ import {
   MAX_ELEMENTS,
   structureProblem,
   type ElementKind,
-  type WidgetStructure,
 } from "@/development-dataworkbench/domain/widget-structure";
+import type { SavedWidget } from "@/development-dataworkbench/state/saved-widgets-store";
 import { messages } from "@/development-dataworkbench/platform/messages";
 import { getWidgetDefinition } from "@/development-dataworkbench/registries/widget-registry";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 
 import { StructurePreview } from "./StructurePreview";
 
 const b = messages.widgetBuilder;
 const ICON = "pointer-coarse:size-11";
 
-// Presentational (R-27). The structure of one widget: its title, its indicator and its elements, beside a
-// preview (owner request 2026-12-20). The same form serves the guided report and the canvas. Everything
+// Presentational (R-27). The structure of one widget to save on the canvas: its title and its elements,
+// beside a preview (owner request 2026-12-20). The guided report has its own, WidgetComposer. Everything
 // works with buttons, so nothing depends on dragging (R-21).
 export function WidgetBuilder({
   value,
   onChange,
-  indicators = [],
 }: {
-  value: WidgetStructure;
-  onChange: (next: WidgetStructure) => void;
-  /** The request's indicators. With one or none there is nothing to choose. */
-  indicators?: readonly string[];
+  value: SavedWidget;
+  onChange: (next: SavedWidget) => void;
 }) {
   const id = useId();
   const { elements } = value;
   const full = elements.length >= MAX_ELEMENTS;
-  const problem = structureProblem(value);
+  const problem = structureProblem(value.elements);
   const setElements = (next: ElementKind[]) => onChange({ ...value, elements: next });
   const swap = (at: number, to: number) => {
     const next = [...elements];
     [next[at], next[to]] = [next[to], next[at]];
     setElements(next);
   };
-  const indicator = value.indicator ?? indicators[0] ?? "";
   return (
     <div className="grid items-start gap-5 sm:grid-cols-[minmax(0,1fr)_14rem]">
       <div className="flex min-w-0 flex-col gap-4">
@@ -58,23 +53,6 @@ export function WidgetBuilder({
             className="pointer-coarse:h-11"
           />
         </div>
-        {indicators.length > 1 ? (
-          <div className="grid gap-1.5">
-            <Label htmlFor={`${id}-indicator`}>{b.indicator}</Label>
-            <NativeSelect
-              id={`${id}-indicator`}
-              value={indicator}
-              onChange={(event) => onChange({ ...value, indicator: event.target.value })}
-              className="w-full"
-            >
-              {indicators.map((name) => (
-                <NativeSelectOption key={name} value={name}>
-                  {name}
-                </NativeSelectOption>
-              ))}
-            </NativeSelect>
-          </div>
-        ) : null}
         <div className="grid gap-1.5">
           <p id={`${id}-elements`} className="text-sm font-medium">
             {b.elements}
@@ -134,7 +112,7 @@ export function WidgetBuilder({
         <p className="text-sm font-medium">{b.preview}</p>
         <div className="flex flex-col items-center gap-2 rounded-sm bg-tint px-4 py-5">
           <StructurePreview elements={elements} className="max-w-40" />
-          <p className="text-center text-xs leading-5 break-words text-ink-muted">{value.title.trim() || indicator || b.untitled}</p>
+          <p className="text-center text-xs leading-5 break-words text-ink-muted">{value.title.trim() || b.untitled}</p>
         </div>
       </div>
     </div>

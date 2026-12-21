@@ -4,10 +4,14 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 
-import type { WidgetStructure } from "@/development-dataworkbench/domain/widget-structure";
+import type { ElementKind } from "@/development-dataworkbench/domain/widget-structure";
 
 /** A saved structure names no indicator: it takes one of the report it is added to. */
-export type SavedWidget = Omit<WidgetStructure, "indicator">;
+export interface SavedWidget {
+  id: string;
+  title: string;
+  elements: ElementKind[];
+}
 
 interface SavedWidgets {
   saved: SavedWidget[];

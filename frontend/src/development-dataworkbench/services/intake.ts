@@ -6,10 +6,8 @@ import type {
   ClarifyAnswer,
   ClarifyResponse,
   CreateReportInput,
-  DataCheckResult,
   EconomyMatch,
   IndicatorMatch,
-  Intake,
   NewReportInput,
   ParseInput,
   ParseResult,
@@ -43,6 +41,11 @@ export function answerClarifications(reportId: string, answers: ClarifyAnswer[])
   );
 }
 
+/** Has the AI model correct the spelling of typed texts. available is false when none is set up or it did not answer. */
+export function correctTexts(texts: Record<string, string>, signal?: AbortSignal): Promise<{ available: boolean; texts: Record<string, string> }> {
+  return serve("intake", "correctTexts", () => apiFetch("/requests/correct", { method: "POST", body: { texts }, signal }));
+}
+
 /** The ten best matches for one economy name, each with its code. One name per call. */
 export function resolveEconomyNames(name: string): Promise<EconomyMatch[]> {
   return serve("intake", "resolveEconomyNames", () =>
@@ -64,12 +67,4 @@ export function resolveIndicatorNames(name: string, economy?: string): Promise<I
  */
 export function parseRequest(input: ParseInput): Promise<ParseResult> {
   return serve("intake", "parseRequest", () => apiFetch("/requests/parse", { method: "POST", body: input }));
-}
-
-/**
- * R6: how much data the source holds for a request, before a report is made of it. The body is the
- * intake of POST /reports without its pages. PROPOSED: the backend does not serve it yet.
- */
-export function checkRequestData(intake: Intake, signal?: AbortSignal): Promise<DataCheckResult> {
-  return serve("intake", "checkRequestData", () => apiFetch("/requests/data-check", { method: "POST", body: intake, signal }));
 }

@@ -18,14 +18,14 @@ import {
 import { elementCaption } from "@/development-dataworkbench/features/widget-shell/element-caption";
 import { AddElement, useElementRows } from "@/development-dataworkbench/live/ElementDrop";
 import { ElementProperties, usePickedElement } from "@/development-dataworkbench/live/ElementProperties";
+import { ElementTools } from "@/development-dataworkbench/live/LiveWidget";
+import type { WidgetKind } from "@/development-dataworkbench/domain/widget";
 import { StatisticsProperties } from "@/development-dataworkbench/features/widgets/widget-statistics";
 import { messages } from "@/development-dataworkbench/platform/messages";
 import { getWidgetDefinition } from "@/development-dataworkbench/registries/widget-registry";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 
+import { PROP_FIELD, PropRow, PropSection, Segmented, TypeCard } from "./property-ui";
 import { SectionList, type SectionHandlers } from "./SectionList";
 
 // One number field for the width or the height. It keeps its own text while typing and applies the
@@ -63,10 +63,10 @@ function DimensionField({
     onCommit(parsed);
   };
   return (
-    <div className="grid gap-2">
-      <Label htmlFor={id}>{label}</Label>
-      <Input
+    <PropRow label={label} htmlFor={id}>
+      <input
         id={id}
+        className={PROP_FIELD}
         type="number"
         inputMode="numeric"
         min={min}
@@ -83,7 +83,7 @@ function DimensionField({
           }
         }}
       />
-    </div>
+    </PropRow>
   );
 }
 
@@ -93,9 +93,13 @@ export function PropertiesPanel({
   widget,
   onChange,
   sections,
+  visuals,
 }: {
   widget: WidgetModel | null;
   onChange: (patch: WidgetPatch) => void;
+  /** The visuals the widget's data can switch to, its own first, and the change. The only place a
+   *  chart is turned into another type (owner request 2026-12-20). */
+  visuals?: { options: readonly { kind: WidgetKind; label: string }[]; onChange: (kind: WidgetKind) => void };
   /** The section list (order, move, delete). Absent: no list. */
   sections?: SectionHandlers;
 }) {
@@ -127,82 +131,86 @@ export function PropertiesPanel({
   const named = !element || elementCaption({ ...widget, citation: "", isSample: false }) !== "";
   const lowest = minWidgetHeight(widget);
 
+  const chart = !proposed && "api" in widget.content && widget.content.api.type === "chart";
+  const p = messages.properties;
+  // Sections with a heading, labels on the left and grey filled fields (owner's reference, 2026-12-20).
   return (
-    <aside className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto p-4">
-      <div>
-        <h2 className="text-xl font-semibold">{messages.properties.title}</h2>
-        <p className="mt-1 text-xs text-muted-foreground">
-          {messages.properties.typeLabel(definition.label)}
-        </p>
-      </div>
-
-      {sections && !element ? <SectionList widget={widget} handlers={sections} elements={elementRows} /> : null}
-
-      {named ? (
-        <div className="grid gap-2">
-          <Label htmlFor={`${id}-title`}>{element ? messages.element.fieldTitle : messages.properties.fieldTitle}</Label>
-          <Input
-            id={`${id}-title`}
-            value={widget.title}
-            onChange={(event) => onChange({ title: event.target.value })}
+    <aside className="flex min-h-0 flex-1 flex-col overflow-y-auto">
+      <PropSection>
+        <div className="grid gap-1.5">
+          <label htmlFor={`${id}-visual`} className="text-sm text-ink-muted">
+            {p.widgetType}
+          </label>
+          <TypeCard
+            id={`${id}-visual`}
+            icon={definition.icon}
+            value={widget.content.kind}
+            label={definition.label}
+            options={proposed ? undefined : visuals?.options.map(({ kind, label }) => ({ value: kind, label }))}
+            onChange={visuals?.onChange}
           />
         </div>
+      </PropSection>
+
+      <PropSection title={p.sectionContent}>
+        {named ? (
+          <PropRow label={element ? messages.element.fieldTitle : p.fieldTitle} htmlFor={`${id}-title`}>
+            <input
+              id={`${id}-title`}
+              className={PROP_FIELD}
+              value={widget.title}
+              onChange={(event) => onChange({ title: event.target.value })}
+            />
+          </PropRow>
+        ) : null}
+        {sections && !element ? <SectionList widget={widget} handlers={sections} elements={elementRows} /> : null}
+        <AddElement widget={widget} />
+        {proposed ? (
+          <p className="text-xs text-ink-muted">{definition.apiText ? messages.live.proposedHint : p.proposedHint}</p>
+        ) : definition.apiText ? null : (
+          <div className="grid gap-1.5">
+            <label htmlFor={`${id}-citation`} className="text-sm text-ink-muted">
+              {p.fieldCitation}
+            </label>
+            <Textarea
+              id={`${id}-citation`}
+              rows={2}
+              aria-describedby={`${id}-citation-hint`}
+              value={widget.citation}
+              onChange={(event) => onChange({ citation: event.target.value })}
+            />
+            <p id={`${id}-citation-hint`} className="text-xs text-ink-muted">
+              {p.fieldCitationHint}
+            </p>
+          </div>
+        )}
+      </PropSection>
+
+      {chart ? (
+        <PropSection title={p.sectionChart}>
+          {/* A chart's styles (bar, line and the others the API offers). */}
+          <ElementTools widget={widget} />
+        </PropSection>
       ) : null}
 
       {proposed ? null : <StatisticsProperties key={widget.id} widget={widget} />}
 
-      <AddElement widget={widget} />
-
-      {proposed ? (
-        <p className="text-sm text-muted-foreground">
-          {definition.apiText ? messages.live.proposedHint : messages.properties.proposedHint}
-        </p>
-      ) : definition.apiText ? null : (
-        <div className="grid gap-2">
-          <Label htmlFor={`${id}-citation`}>
-            {messages.properties.fieldCitation}
-          </Label>
-          <Textarea
-            id={`${id}-citation`}
-            rows={2}
-            aria-describedby={`${id}-citation-hint`}
-            value={widget.citation}
-            onChange={(event) => onChange({ citation: event.target.value })}
+      <PropSection title={p.sectionLayout}>
+        <div className="grid gap-1.5">
+          <span className="text-sm text-ink-muted">{p.fieldSize}</span>
+          <Segmented
+            label={p.fieldSize}
+            options={WIDGET_SIZES.map((size) => ({ value: size, label: p.sizes[size] }))}
+            value={widget.width === undefined ? widget.size : null}
+            onChange={(size) => {
+              if (isWidgetSize(size)) onChange({ size });
+            }}
           />
-          <p id={`${id}-citation-hint`} className="text-xs text-muted-foreground">
-            {messages.properties.fieldCitationHint}
-          </p>
         </div>
-      )}
-
-      <div className="grid gap-2">
-        <Label id={`${id}-size`}>{messages.properties.fieldSize}</Label>
-        <ToggleGroup
-          type="single"
-          variant="outline"
-          value={widget.size}
-          aria-labelledby={`${id}-size`}
-          onValueChange={(value) => {
-            // Clicking the active option reports an empty value. Keep the current size.
-            if (isWidgetSize(value)) onChange({ size: value });
-          }}
-        >
-          {WIDGET_SIZES.map((size) => (
-            <ToggleGroupItem key={size} value={size}>
-              {messages.properties.sizes[size]}
-            </ToggleGroupItem>
-          ))}
-        </ToggleGroup>
-        <p className="text-xs text-muted-foreground">
-          {messages.properties.fieldSizeHint}
-        </p>
-      </div>
-
-      {/* Free width and height, on top of the three sizes. Dragging the edges does the same. */}
-      <div className="grid grid-cols-2 gap-3">
+        {/* Free width and height, on top of the three sizes. Dragging the edges does the same. */}
         <DimensionField
           id={`${id}-width`}
-          label={messages.properties.fieldWidth}
+          label={p.fieldWidth}
           value={widgetWidth(widget)}
           min={MIN_WIDGET_WIDTH}
           max={MAX_WIDGET_WIDTH}
@@ -213,7 +221,7 @@ export function PropertiesPanel({
         {fitsContent(widget) ? null : (
           <DimensionField
             id={`${id}-height`}
-            label={messages.properties.fieldHeight}
+            label={p.fieldHeight}
             value={widgetHeight(widget)}
             min={lowest}
             max={MAX_WIDGET_HEIGHT}
@@ -221,18 +229,20 @@ export function PropertiesPanel({
             onCommit={(value) => onChange(dimensionsPatch(widgetWidth(widget), value, lowest))}
           />
         )}
-        <p id={`${id}-dimensions-hint`} className="col-span-2 -mt-1 text-xs text-muted-foreground">
+        <p id={`${id}-dimensions-hint`} className="text-xs text-ink-muted">
           {fitsContent(widget)
             ? messages.element.fieldWidthHint(MIN_WIDGET_WIDTH, MAX_WIDGET_WIDTH)
-            : messages.properties.fieldDimensionsHint(MIN_WIDGET_WIDTH, MAX_WIDGET_WIDTH, lowest, MAX_WIDGET_HEIGHT)}
+            : p.fieldDimensionsHint(MIN_WIDGET_WIDTH, MAX_WIDGET_WIDTH, lowest, MAX_WIDGET_HEIGHT)}
         </p>
-      </div>
+      </PropSection>
 
       {Editor && !proposed ? (
         // "Edit content" in the format bar brings focus here for a chart's or a table's data.
-        <div id="widget-content-editor" className="grid gap-5">
-          <Editor widget={widget} onChange={onChange} />
-        </div>
+        <PropSection title={p.sectionData}>
+          <div id="widget-content-editor" className="grid gap-5">
+            <Editor widget={widget} onChange={onChange} />
+          </div>
+        </PropSection>
       ) : null}
     </aside>
   );

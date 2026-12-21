@@ -16,9 +16,9 @@ import {
   generateOffered,
   rebuild,
   resume,
-  startGuided,
   useLive,
 } from "./backend";
+import { buildReport } from "./report-chat";
 
 // Made once, so they keep one identity: the canvas memoises its nodes on the widget renderer, which takes retry.
 const startLive = () => void generate();
@@ -58,7 +58,7 @@ export function useLiveFlow(widgets: WidgetModel[]) {
     if (!plan) return;
     setOpen(false);
     useViewStore.setState({ editingId: null, selectedId: null, selectedPage: null, pageLayoutIds: {} });
-    void startGuided(useRequestStore.getState().fields, plan);
+    void buildReport(useRequestStore.getState().fields, plan);
   }, [pendingPages, setOpen]);
 
   if (!LIVE) {

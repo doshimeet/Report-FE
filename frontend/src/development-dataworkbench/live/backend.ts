@@ -6,13 +6,13 @@ import { create } from "zustand";
 
 import type { EvidenceRecord } from "@/development-dataworkbench/domain/evidence";
 import type { RunStage } from "@/development-dataworkbench/domain/generation";
-import { SOURCES, type RequestFields } from "@/development-dataworkbench/domain/request";
+import { SOURCES, formatMonths, monthsIn, type RequestFields } from "@/development-dataworkbench/domain/request";
 import { arrangementCount, arrangementHeight, getArrangement } from "@/development-dataworkbench/domain/page-layout";
 import type { PagePlan } from "@/development-dataworkbench/state/request-store";
 import type { PageTemplateId } from "@/development-dataworkbench/domain/page-template";
 import { parseEconomies, parseIndicators } from "@/development-dataworkbench/domain/request";
 import { tileForName } from "@/development-dataworkbench/domain/tile-map";
-import { MAX_ELEMENTS, structureHeight, structureProblem, type ElementKind, type WidgetStructure } from "@/development-dataworkbench/domain/widget-structure";
+import { MAX_ELEMENTS, kindsOf, structureHeight, structureProblem, type ElementKind, type WidgetStructure } from "@/development-dataworkbench/domain/widget-structure";
 import { isFull, moveElement as moved, placeAt, rowsHeight, withoutElement, type Side } from "@/development-dataworkbench/domain/element-rows";
 import { LIVE_KIND_OF, LIVE_KINDS, apiTypeOf, isLiveKind, widgetHeight, withInstanceIds, type LiveKind, type WidgetModel } from "@/development-dataworkbench/domain/widget";
 import { setSectionStyle } from "@/development-dataworkbench/domain/widget-sections";
@@ -21,7 +21,9 @@ import { useElementFormats } from "@/development-dataworkbench/state/element-for
 import {
   ApiError,
   addWidget as addToPage,
+  acceptProposal,
   addReportPage,
+  assistWidget,
   changeWidgetElements,
   createReport as storeReport,
   deleteWidget,
@@ -32,21 +34,27 @@ import {
   getPageTemplates,
   getPersonas,
   getReport,
+  listSuggestions,
   patchPageLayout,
+  patchReportTitle,
   planReport,
   regenerateWidget,
+  rejectProposal,
   resolveEconomyNames,
   resolveIndicatorNames,
   saveOutline,
   saveWidgetDraft,
   setWidgetLayout,
   startExport,
+  startSuggestions,
   subscribeJobEvents,
 } from "@/development-dataworkbench/services";
 import type {
   ApiJob,
   ApiPage,
+  ApiPeriod,
   ApiReport,
+  ApiStep,
   ApiWidget,
   ChartContent,
   CombinedContent,
@@ -56,7 +64,9 @@ import type {
   IndicatorRef,
   Intake,
   KpiContent,
+  AddWidgetInput,
   Mark,
+  Suggestion,
   TemplatePage,
   TextContent,
   WidgetDraftInput,
@@ -112,7 +122,12 @@ interface LiveState {
   claimId: string | null;
   busy: boolean;
   /** A guided report on its way: its plan, and whether the API is planning it or fetching its data. */
-  building: { plan: PagePlan; phase: "planning" | "generating" } | null;
+  building: { plan: PagePlan; phase: "planning" | "generating"; steps: ApiStep[] } | null;
+  /** The widget whose Refine dialog is open. */
+  refiningId: string | null;
+  /** The widgets the AI model suggests adding. Null until they were read. */
+  suggested: Suggestion[] | null;
+  suggesting: "no" | "running" | "done";
 }
 
 export const useLive = create<LiveState>()(() => ({
@@ -122,6 +137,9 @@ export const useLive = create<LiveState>()(() => ({
   claimId: null,
   busy: false,
   building: null,
+  refiningId: null,
+  suggested: null,
+  suggesting: "no",
 }));
 
 // Each widget as the API last returned it, and the ones the author took off the canvas.
@@ -171,7 +189,8 @@ export function reasonOf(error: unknown): string {
   if (error instanceof Refusal) return error.message;
   if (!(error instanceof ApiError)) return m.errors.unexpected;
   const type = error.problem?.type?.split("/").pop();
-  const text = (type && problems[type]) || m.errors[error.kind];
+  // Refused before any work started: this installation has no AI model at all. A model that did not answer fails a job.
+  const text = type === "model-unavailable" ? m.noModel : (type && problems[type]) || m.errors[error.kind];
   return error.correlationId ? `${text} ${messages.auth.reference(error.correlationId)}` : text;
 }
 
@@ -300,6 +319,7 @@ function show(report: ApiReport, job?: ApiJob) {
   if (!again) {
     useDraftStore.getState().loadWidgets(models);
     useViewStore.setState({ editingId: null, selectedId: null, selectedPage: null });
+    useLive.setState({ refiningId: null, suggested: null, suggesting: "no" });
   } else {
     // A widget new to the canvas gets the next number of its kind. A deleted one keeps its own for Undo.
     const undo = (useDraftStore.getState().removed ?? []).map((entry) => entry.widget);
@@ -331,6 +351,8 @@ function follow(jobId: string, quiet = false): Promise<void> {
   const reportId = useLive.getState().report?.id;
   return new Promise((resolve, reject) => {
     let seen = "";
+    // The steps of the jobs before this one stay above its own.
+    const before = useLive.getState().building?.steps ?? [];
     let last: ApiJob | null = null;
     let over = false;
     let tries = 0;
@@ -365,6 +387,8 @@ function follow(jobId: string, quiet = false): Promise<void> {
           last = job;
           tries = 0;
           if (job.status !== "queued") clearWaiting();
+          const { building } = useLive.getState();
+          if (building && job.steps) useLive.setState({ building: { ...building, steps: [...before, ...job.steps] } });
           const now = job.status + JSON.stringify(job.widgets);
           const moved = now !== seen;
           seen = now;
@@ -441,6 +465,19 @@ async function guidedPages(plan: PagePlan, indicators: Map<string, IndicatorRef>
 /** The most widgets the API takes on one page. */
 const PAGE_LIMIT = 20;
 
+/** The elements of a widget as the API takes them. The widget has the first indicator; an element names another. */
+function withIndicators(widget: WidgetStructure, indicators: Map<string, IndicatorRef>) {
+  const refOf = (name: string | null) => (name && indicators.get(name)) || null;
+  const own = refOf(widget.elements.find((part) => part.indicator !== null)?.indicator ?? null);
+  return {
+    indicator: own,
+    elements: widget.elements.map((part) => {
+      const ref = refOf(part.indicator);
+      return { ...apiElement(part.kind), ...(ref && own && (ref.id !== own.id || ref.database !== own.database) ? { indicator: ref } : {}) };
+    }),
+  };
+}
+
 /** The widgets the person built, laid out in pages of the chosen arrangement. Freeform has no pages, so they
  *  go to the API together, each at the height its elements need. */
 function widgetPages(widgets: WidgetStructure[], plan: PagePlan, indicators: Map<string, IndicatorRef>): WidgetsPage[] {
@@ -454,9 +491,8 @@ function widgetPages(widgets: WidgetStructure[], plan: PagePlan, indicators: Map
       widgets: widgets.slice(at, at + perPage).map((widget) => ({
         title: widget.title.trim() || null,
         width,
-        elements: widget.elements.map(apiElement),
-        indicator: (widget.indicator && indicators.get(widget.indicator)) || null,
-        layout: { height_px: plan.freeform || widget.elements.length === 1 ? structureHeight(widget) : arrangementHeight(arrangement) },
+        ...withIndicators(widget, indicators),
+        layout: { height_px: plan.freeform || widget.elements.length === 1 ? structureHeight(kindsOf(widget)) : arrangementHeight(arrangement) },
       })),
     });
   }
@@ -470,8 +506,10 @@ function structuresOf(report: ApiReport, names: Map<string, string>): WidgetStru
       ? page.widgets.map((widget) => ({
           id: crypto.randomUUID(),
           title: widget.title ?? "",
-          indicator: (widget.indicator && names.get(widget.indicator.id)) || null,
-          elements: widget.elements.map(elementKindOf),
+          elements: widget.elements.map((element) => {
+            const ref = element.indicator ?? widget.indicator;
+            return { kind: elementKindOf(element), indicator: (ref && names.get(ref.id)) || null };
+          }),
         }))
       : []
   );
@@ -517,10 +555,15 @@ export function editRequestAnswers() {
   });
 }
 
+/** The indicators of the open report by their ID. One that no widget shows has only its ID for a name, and
+ *  Data360 finds nothing by an ID, so a new report made from this one takes it from here. */
+let reportIndicators = new Map<string, IndicatorRef>();
+
 /** The request as the API takes it, without pages, and its indicators by the name the person gave. Names
  *  are looked up, since the API takes codes. Throws a Refusal for a name that is not found. */
 export async function intakeOf(fields: RequestFields): Promise<{ intake: Intake; byName: Map<string, IndicatorRef> }> {
   const years = (fields.period.match(/\d{4}/g) ?? []).map(Number).sort();
+  const months = monthsIn(fields.period);
   if (years.length === 0) throw new Refusal(m.periodYears);
   const parts = parseEconomies(fields.economies);
   if (parts.length === 0) throw new Refusal(m.noEconomies);
@@ -562,9 +605,15 @@ export async function intakeOf(fields: RequestFields): Promise<{ intake: Intake;
     // The words before a bracket are searched, without commas: Data360 finds nothing for a search with a
     // comma in it. A match with exactly the typed name wins.
     const q = name.split("(")[0].replace(/,/g, " ").replace(/\s+/g, " ").trim();
-    return { name, found: started(resolveIndicatorNames(q, economies[0])) };
+    const known = reportIndicators.get(name);
+    return { name, known, found: known ? Promise.resolve([]) : started(resolveIndicatorNames(q, economies[0])) };
   });
-  for (const { name, found } of searches) {
+  for (const { name, known, found } of searches) {
+    if (known) {
+      byName.set(name, known);
+      indicators.push(known);
+      continue;
+    }
     const matches = await found;
     const match =
       matches.find((entry) => entry.name.toLowerCase() === name.toLowerCase()) ??
@@ -592,12 +641,35 @@ export async function intakeOf(fields: RequestFields): Promise<{ intake: Intake;
     length: length || persona.length,
     economies,
     indicators,
-    period: { from: years[0], to: years[years.length - 1] },
+    period: months
+      ? { from: months.from, to: months.to, from_month: months.fromMonth, to_month: months.toMonth }
+      : { from: years[0], to: years[years.length - 1] },
+    ...(fields.personaId === "custom" && fields.role?.trim() ? { role: fields.role.trim() } : {}),
     // Only the sources offered now: answers saved before may name ones since taken out.
     sources: (fields.sources ?? []).filter((id) => SOURCES.some((source) => source.id === id)),
     external_publishing: fields.externalPublishing ?? false,
   };
   return { intake, byName };
+}
+
+/** Lists the reading of the request as the first step of a guided report: its names are looked up here. */
+async function reading<T>(read: () => Promise<T>): Promise<T> {
+  const list = (status: ApiStep["status"], ms: number | null) => {
+    const { building } = useLive.getState();
+    if (!building) return;
+    const step: ApiStep = { id: 0, kind: "understand", status, tool: null, subject: null, by: null, source: null, count: null, at: new Date().toISOString(), ms };
+    useLive.setState({ building: { ...building, steps: [step] } });
+  };
+  const from = performance.now();
+  list("running", null);
+  try {
+    const made = await read();
+    list("done", Math.round(performance.now() - from));
+    return made;
+  } catch (error) {
+    list("failed", Math.round(performance.now() - from));
+    throw error;
+  }
 }
 
 /**
@@ -606,7 +678,7 @@ export async function intakeOf(fields: RequestFields): Promise<{ intake: Intake;
  */
 export function createReport(fields: RequestFields, plan?: PagePlan): Promise<boolean> {
   return attempt(async () => {
-    const { intake, byName } = await intakeOf(fields);
+    const { intake, byName } = await reading(() => intakeOf(fields));
     // Freeform with no widgets has nothing to ask for: the API plans them from the report type.
     const pages = plan && (plan.widgets || !plan.freeform) ? await guidedPages(plan, byName) : null;
     const report = await inTurn(() => storeReport({ intake: { ...intake, pages } }));
@@ -627,11 +699,11 @@ export function createReport(fields: RequestFields, plan?: PagePlan): Promise<bo
  */
 export async function startGuided(fields: RequestFields, plan: PagePlan): Promise<boolean> {
   // The canvas says what is happening from the first moment, with the chosen pages drawn ahead.
-  useLive.setState({ building: { plan, phase: "planning" } });
+  useLive.setState({ building: { plan, phase: "planning", steps: [] } });
   try {
     if (!(await createReport(fields, plan))) return false;
     if (useLive.getState().report?.status !== "outline") return true;
-    useLive.setState({ building: { plan, phase: "generating" } });
+    useLive.setState((state) => ({ building: { plan, phase: "generating", steps: state.building?.steps ?? [] } }));
     return await generate();
   } finally {
     useLive.setState({ building: null });
@@ -661,6 +733,24 @@ export async function openReport(id: string): Promise<boolean> {
   return open(id);
 }
 
+/** A period of the API as the request form writes it. */
+export function periodText({ from, to, from_month, to_month }: ApiPeriod): string {
+  return from_month && to_month ? formatMonths({ from, to, fromMonth: from_month, toMonth: to_month }) : `${from} to ${to}`;
+}
+
+/** Gives the report another title. */
+export function renameReport(title: string): Promise<boolean> {
+  return attempt(async () => {
+    const id = useLive.getState().report?.id;
+    if (!id) return;
+    await settled();
+    await inTurn(async () => {
+      await patchReportTitle(id, title);
+      await redraw(id);
+    });
+  });
+}
+
 async function open(id: string): Promise<boolean> {
   // Busy meanwhile, so the form that opens by itself on a reload says that work is going on.
   useLive.setState({ busy: true });
@@ -668,6 +758,7 @@ async function open(id: string): Promise<boolean> {
     const report = await getReport(id);
     const { intake } = report;
     // The form takes indicators by name. The plan of a widget gives the name of its indicator.
+    reportIndicators = new Map(intake.indicators.map(({ database, id }) => [id, { database, id }]));
     const names = new Map(
       report.pages
         .flatMap((page) => page.widgets)
@@ -684,7 +775,8 @@ async function open(id: string): Promise<boolean> {
         toneLength: `${intake.tone}, ${intake.length}`,
         economies: intake.economies.join(", "),
         indicators: intake.indicators.map((indicator) => names.get(indicator.id) ?? indicator.id).join("; "),
-        period: `${intake.period.from} to ${intake.period.to}`,
+        role: intake.role ?? "",
+        period: periodText(intake.period),
         // The intake has no sources or external flag yet (not in the contract), so the choices
         // made in this browser are kept.
         sources: useRequestStore.getState().fields.sources ?? [],
@@ -869,7 +961,10 @@ export function replaceElement(widgetId: string, at: number, kind: ElementKind):
       });
       return;
     }
-    const next = now.map((slot, index) => (index === at ? { ...wanted, beside: slot.beside ?? false } : slot));
+    // It goes on showing the same indicator.
+    const own = server.plan?.elements?.[at]?.indicator;
+    const about = own ? { indicator: { database: own.database, id: own.id } } : {};
+    const next = now.map((slot, index) => (index === at ? { ...wanted, ...about, beside: slot.beside ?? false } : slot));
     await reshape(reportId, server, next);
   });
 }
@@ -884,26 +979,106 @@ export function removeElement(widgetId: string, at: number): Promise<boolean> {
 }
 
 /** Adds a widget built from elements at the end of the last page. It shows the report's first indicator. */
-export function addStructure(widget: Pick<WidgetStructure, "title" | "elements">): Promise<boolean> {
+export function addStructure(widget: { title: string; elements: ElementKind[] }): Promise<boolean> {
   return attempt(async () => {
-    const report = useLive.getState().report;
-    const page = report?.status === "draft" ? report.pages[report.pages.length - 1] : undefined;
-    if (!report || !page) throw new Refusal(m.addAfterGenerate);
-    if (structureProblem(widget)) throw new Refusal(messages.widgetBuilder.problems[structureProblem(widget) ?? "empty"]);
-    if (report.intake.indicators.length === 0) throw new Refusal(m.textOnly);
-    await settled();
-    const made = await inTurn(async () => {
-      const added = await addToPage(page.id, {
-        type: "combined",
-        elements: widget.elements.map(apiElement),
-        ...(widget.title.trim() ? { title: widget.title.trim() } : {}),
-        layout: { height_px: structureHeight(widget) },
-      });
-      await redraw(report.id);
-      return added;
+    const problem = structureProblem(widget.elements);
+    if (problem) throw new Refusal(messages.widgetBuilder.problems[problem]);
+    if (useLive.getState().report?.intake.indicators.length === 0) throw new Refusal(m.textOnly);
+    await addAtEnd({
+      type: "combined",
+      elements: widget.elements.map(apiElement),
+      ...(widget.title.trim() ? { title: widget.title.trim() } : {}),
+      layout: { height_px: structureHeight(widget.elements) },
     });
-    if (made.job_id) await follow(made.job_id);
   });
+}
+
+/** Adds a widget at the end of the last page and follows the job that fills it. */
+async function addAtEnd(input: AddWidgetInput) {
+  const report = useLive.getState().report;
+  const page = report?.status === "draft" ? report.pages[report.pages.length - 1] : undefined;
+  if (!report || !page) throw new Refusal(m.addAfterGenerate);
+  await settled();
+  const made = await inTurn(async () => {
+    const added = await addToPage(page.id, input);
+    await redraw(report.id);
+    return added;
+  });
+  if (made.job_id) await follow(made.job_id);
+}
+
+/** Why the AI model cannot rewrite a widget, or null when it can. It writes text about figures, so a map and a
+ *  picture alone have nothing for it to write. */
+export function refineRefusal(widget: WidgetModel): string | null {
+  if (useLive.getState().report?.status !== "draft") return m.refineDraftOnly;
+  if (!("api" in widget.content) || !widget.content.api.content) return m.refineNoData;
+  const { type } = widget.content.api;
+  return type === "map" || type === "image" ? m.refineNoText : null;
+}
+
+/**
+ * Asks the AI model to change one widget. It ends with a proposal on the widget: nothing in the widget
+ * changes until the author accepts it (R-12).
+ */
+export function refine(widgetId: string, instruction: string): Promise<boolean> {
+  return attempt(async () => {
+    // The model reads the widget as the API holds it, so what was typed is saved first.
+    await settled();
+    const { job_id } = await inTurn(() => assistWidget(widgetId, instruction.trim()));
+    await follow(job_id);
+  });
+}
+
+/** Puts a proposal in place of the widget's own content, or leaves the widget as it is. */
+export function answerProposal(proposalId: string, accept: boolean): Promise<boolean> {
+  return attempt(async () => {
+    const id = useLive.getState().report?.id;
+    if (!id) return;
+    await settled();
+    await inTurn(async () => {
+      try {
+        await (accept ? acceptProposal(proposalId) : rejectProposal(proposalId));
+      } catch (error) {
+        if (error instanceof ApiError && error.problem?.type?.endsWith("/stale-write")) throw new Refusal(messages.widget.proposal.stale);
+        throw error;
+      }
+      await redraw(id);
+    });
+  });
+}
+
+/** Reads what the AI model suggested last for the report on the canvas. A failed read shows no list. */
+export async function readSuggestions() {
+  const report = useLive.getState().report;
+  if (report?.status !== "draft") return;
+  const suggested = await listSuggestions(report.id).catch(() => null);
+  if (suggested && useLive.getState().report?.id === report.id) useLive.setState({ suggested });
+}
+
+/** Asks the AI model which widgets are worth adding. It changes nothing in the report, so other work goes on meanwhile. */
+export async function suggest() {
+  const id = useLive.getState().report?.id;
+  if (!id || useLive.getState().suggesting === "running") return;
+  // Another report may be open by the time the model answers.
+  const set = (next: Partial<LiveState>) => {
+    if (useLive.getState().report?.id === id) useLive.setState(next);
+  };
+  set({ suggesting: "running", notice: null });
+  try {
+    await settled();
+    const { job_id } = await inTurn(() => startSuggestions(id));
+    await follow(job_id, true);
+    set({ suggested: await listSuggestions(id), suggesting: "done" });
+  } catch (error) {
+    set({ suggesting: "no", notice: reasonOf(error) });
+  }
+}
+
+/** Adds a suggested widget at the end of the last page. The list is read again, without it. */
+export async function addSuggested({ type, indicator }: Suggestion): Promise<boolean> {
+  const added = await attempt(() => addAtEnd({ type, indicator }));
+  await readSuggestions();
+  return added;
 }
 
 export function finalise(): Promise<boolean> {
@@ -1254,12 +1429,18 @@ function partsOf(canvas: WidgetModel[]): WidgetModel[][] {
   return parts;
 }
 
+/** The least height the API takes for a widget. */
+const LEAST_HEIGHT = 100;
+
 /** A widget whose height on the canvas is not the one the API holds, as after it was pulled taller. */
 function heightToSave(): { id: string; height: number } | null {
   for (const widget of useDraftStore.getState().widgets) {
     const server = known.get(widget.id);
     if (!server || server.state === "planned" || server.state === "generating") continue;
     const height = widgetHeight(widget);
+    // A short text takes the height of its words, which is measured again each time it is drawn. Under what
+    // the API takes it is not sent: the refusal showed as an error on every load of the report.
+    if (height < LEAST_HEIGHT) continue;
     if (height !== (server.layout?.height_px ?? heightOf(server))) return { id: widget.id, height };
   }
   return null;
