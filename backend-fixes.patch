@@ -1,0 +1,144 @@
+diff --git a/app/api/widgets.py b/app/api/widgets.py
+index f018245..a3cac6a 100644
+--- a/app/api/widgets.py
++++ b/app/api/widgets.py
+@@ -7,8 +7,9 @@ from app import db, plan, verifier
+ from app.api.reports import needs_model, own_report, start_job
+ from app.auth import Caller
+ from app.errors import Failure, Problem, invalid
+-from app.schemas import (Assist, ChartEdit, Created, DraftEdit, JobAccepted, NewWidget, Proposal, TextContent,
+-                         Widget)
++from app.api.images import own_image
++from app.schemas import (Assist, ChartEdit, Created, DraftEdit, ImageEdit, JobAccepted, NewWidget, Proposal,
++                         TextContent, Widget)
+ 
+ router = APIRouter()
+ 
+@@ -29,8 +30,9 @@ def parsed(model, value, field: str):
+         raise invalid([{"field": ".".join([field, *map(str, e["loc"])]), "message": e["msg"]} for e in error.errors()])
+ 
+ 
+-def change(widget: db.Widget, title: str | None, content: dict | None) -> None:
+-    """Puts a new title or new content on a widget. What the author may change depends on the type."""
++def change(widget: db.Widget, title: str | None, content: dict | None, session=None, user=None) -> None:
++    """Puts a new title or new content on a widget. What the author may change depends on the type. A picture
++    is checked to be one of the author's own, so session and user are needed to change one."""
+     if title:
+         widget.title = title
+     if content is None:
+@@ -42,6 +44,11 @@ def change(widget: db.Widget, title: str | None, content: dict | None) -> None:
+         if chosen not in offered:
+             raise invalid([{"field": "content.chart_type", "message": f"Pick one of: {', '.join(offered)}."}])
+         widget.content = widget.content | {"chart_type": chosen}
++    elif widget.type == "image" and session is not None and user is not None:
++        picture = parsed(ImageEdit, content, "content")
++        if picture.image_id:
++            own_image(session, user, picture.image_id)
++        widget.content = picture.model_dump()
+     else:
+         raise invalid([{"field": "content", "message": "The numbers of this widget come from data. "
+                                                        "Its title and its insight can be edited."}])
+@@ -63,7 +70,7 @@ def save_edit(id: str, body: DraftEdit, user: Caller, session: db.Db) -> Widget:
+         raise Problem(409, "stale-write", "The widget changed since it was loaded",
+                       f"Row version {body.row_version} was sent and the stored version is {widget.row_version}. "
+                       "Load the widget again and reapply the edit.", current_row_version=widget.row_version)
+-    change(widget, body.title, body.content)
++    change(widget, body.title, body.content, session, user)
+     if body.state:
+         widget.state = body.state
+     if "insight" in body.model_fields_set:
+diff --git a/app/chat.py b/app/chat.py
+index d319a8f..42c524e 100644
+--- a/app/chat.py
++++ b/app/chat.py
+@@ -5,7 +5,7 @@ import threading
+ 
+ from sqlalchemy import select
+ 
+-from app import builders, data360, data_query, db, documents, parse
++from app import builders, data360, data_query, db, documents, parse, verifier
+ from app.errors import Failure
+ 
+ log = logging.getLogger(__name__)
+@@ -38,7 +38,10 @@ def widgets_for(answer: dict, fields: dict) -> list[dict]:
+                  "economies": [economy["code"] for economy in fields["economies"]], "period": fields["period"]}
+         short = builders.short(about)
+         chart = builders.chart(about, made) | {"chart_type": "bar"}
++        known = {claim["id"]: claim for claim in made}
+         for kind, content in (("chart", chart), ("kpi", builders.kpi(about, made)), ("table", builders.table(about, made))):
++            # The same check the canvas gets, so a number in a reply is marked verified when it matches its claim.
++            content, _ = verifier.check(content, known)
+             out.append(new_widget(kind, TITLES[kind].format(short=short), content, answer["query_id"], shown))
+     return out
+ 
+diff --git a/app/schemas.py b/app/schemas.py
+index ba786e3..d08c04c 100644
+--- a/app/schemas.py
++++ b/app/schemas.py
+@@ -456,6 +456,13 @@ class ChartEdit(Model):
+     chart_type: str
+ 
+ 
++class ImageEdit(Model):
++    """The picture of an image widget: one of the author's uploads (POST /images), or none."""
++    image_id: Annotated[str, StringConstraints(max_length=40)] | None = None
++    alt: Annotated[str, StringConstraints(max_length=500)] = ""
++    fit: Literal["contain", "cover"] = "contain"
++
++
+ class Insight(Model):
+     children: list[Number | Text] = Field(max_length=100)
+ 
+diff --git a/tests/test_canvas.py b/tests/test_canvas.py
+index b2c0d4f..678609a 100644
+--- a/tests/test_canvas.py
++++ b/tests/test_canvas.py
+@@ -61,6 +61,21 @@ def test_an_image_widget_is_ready_at_once_and_no_job_fills_it(client, draft, run
+     assert (shown["state"], shown["content"]["alt"], shown["content"]["fit"]) == ("draft", "Mombasa", "cover")
+ 
+ 
++def test_an_image_widget_takes_a_picture_of_its_author(client, draft):
++    from tests.test_chats import png
++    page = page_of(draft)
++    image = client.post("/widgets", json={"page_id": page["id"], "type": "image"}).json()["widget"]
++    picture = client.post("/images", files={"file": ("a.png", png((40, 20)))}).json()
++    saved = client.patch(f"/widgets/{image['id']}/draft", json={
++        "row_version": image["row_version"], "content": {"image_id": picture["id"], "alt": "Port of Mombasa", "fit": "cover"}})
++    assert saved.status_code == 200
++    assert saved.json()["content"] == {"image_id": picture["id"], "alt": "Port of Mombasa", "fit": "cover"}
++    # A field that is not a picture's, and a picture that does not exist, are refused.
++    again = saved.json()["row_version"]
++    assert client.patch(f"/widgets/{image['id']}/draft", json={"row_version": again, "content": {"blocks": []}}).status_code == 422
++    assert client.patch(f"/widgets/{image['id']}/draft", json={"row_version": again, "content": {"image_id": "img_none"}}).status_code == 404
++
++
+ def test_a_report_is_deleted_and_restored(client, draft):
+     assert client.delete(f"/reports/{draft['id']}").status_code == 204
+     assert client.get(f"/reports/{draft['id']}").status_code == 404 and client.get("/reports").json() == []
+diff --git a/tests/test_chats.py b/tests/test_chats.py
+index 3eb3b86..1eae9b9 100644
+--- a/tests/test_chats.py
++++ b/tests/test_chats.py
+@@ -177,3 +177,22 @@ def test_an_image_is_shrunk_stored_and_served(client):
+ def test_an_image_that_cannot_be_used_answers_422_with_a_code(client, data, code):
+     reply = client.post("/images", files={"file": ("a.png", data)})
+     assert (reply.status_code, reply.json()["code"]) == (422, code)
++
++
++def test_numbers_of_a_reply_are_checked_against_their_claims(client, a_chat):
++    send(client, a_chat["id"], INFLATION + " from 2015 to 2020")
++    reply = last(client, a_chat["id"])
++
++    def marks(node):
++        if isinstance(node, dict):
++            if "claim" in node:
++                yield node["verified"]
++            else:
++                for value in node.values():
++                    yield from marks(value)
++        elif isinstance(node, list):
++            for item in node:
++                yield from marks(item)
++
++    found = [mark for widget in reply["widgets"] for mark in marks(widget["content"])]
++    assert found and all(found)
