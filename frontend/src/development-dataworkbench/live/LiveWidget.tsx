@@ -1,22 +1,14 @@
-import { Fragment, useEffect, useId, useMemo, useRef, useState } from "react";
-import { Check, CircleAlert, Clock, ImagePlus, X } from "lucide-react";
+import { useEffect, useId, useRef, useState } from "react";
+import { CircleAlert, Clock, ImagePlus, X } from "lucide-react";
 import { cn } from "cn";
 import { Segmented } from "@/development-dataworkbench/features/editor/property-ui";
 
 import type { EvidenceRecord } from "@/development-dataworkbench/domain/evidence";
-import type { WidgetKind, WidgetModel, WidgetPatch } from "@/development-dataworkbench/domain/widget";
+import type { WidgetModel, WidgetPatch } from "@/development-dataworkbench/domain/widget";
 import { resolvedSectionStyle } from "@/development-dataworkbench/domain/widget-sections";
 import { messages } from "@/development-dataworkbench/platform/messages";
 import { InlineText } from "@/development-dataworkbench/features/widget-shell/InlineText";
 import { sectionTextClass, sectionTextStyle } from "@/development-dataworkbench/features/widget-shell/section-style";
-import { BarWidgetBody } from "@/development-dataworkbench/features/widgets/bar-widget";
-import { LineWidgetBody } from "@/development-dataworkbench/features/widgets/line-widget";
-import { MapWidgetBody } from "@/development-dataworkbench/features/widgets/map-widget";
-import { PieWidgetBody } from "@/development-dataworkbench/features/widgets/pie-widget";
-import { ScatterWidgetBody } from "@/development-dataworkbench/features/widgets/scatter-widget";
-import { StatWidgetBody } from "@/development-dataworkbench/features/widgets/stat-widget";
-import { StatsWidgetBody } from "@/development-dataworkbench/features/widgets/stats-widget";
-import { TableWidgetBody } from "@/development-dataworkbench/features/widgets/table-widget";
 import { StatisticsBody, StatisticsControls } from "@/development-dataworkbench/features/widgets/widget-statistics";
 import {
   getImage,
@@ -27,12 +19,12 @@ import {
   type ElementContent,
   type ImageContent,
   type KpiContent,
-  type MapContent,
-  type Mark,
-  type Piece,
   type TextContent,
 } from "@/development-dataworkbench/services";
 import { useEvidenceStore } from "@/development-dataworkbench/state/evidence-store";
+import { ElementView, type ElementPart } from "@/product-viewer/ElementView";
+import { ViewerHostProvider, type ViewerHost } from "@/product-viewer/host";
+import { WidgetContent } from "@/product-viewer/WidgetContent";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -40,66 +32,12 @@ import { Textarea } from "@/components/ui/textarea";
 import { LIVE, change, evidenceOf, marksOf, openClaim, savedMarks, useLive } from "./backend";
 import { ElementDrop } from "./ElementDrop";
 import { useElementFocus } from "./element-focus";
-import { rowsOf } from "@/development-dataworkbench/domain/element-rows";
-import { designedWidget, figureViewOf, useFigureViews, type FigureView } from "./designs";
-import { inNames, isMark, piecesOf, textOf, typedNumbers } from "./text";
+import { figureViewOf, useFigureViews, type FigureView } from "./designs";
+import { piecesOf, textOf } from "./text";
 
 const m = messages.live;
 const FOCUS =
   "focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-ring";
-
-function Unchecked({ children }: { children: string }) {
-  return (
-    <span className="inline-flex items-center gap-1 font-semibold whitespace-nowrap text-error tabular-nums">
-      {children}
-      <CircleAlert aria-hidden className="size-3.5 shrink-0" />
-      <span className="sr-only">{m.notVerified}</span>
-    </span>
-  );
-}
-
-// A number as the API gives it. A verified one opens its claim.
-function Figure({ mark, widgetId }: { mark: Mark; widgetId: string }) {
-  if (!mark.verified) return <Unchecked>{mark.display}</Unchecked>;
-  return (
-    <span className="inline-flex items-center gap-1 whitespace-nowrap tabular-nums">
-      {mark.display}
-      <button
-        type="button"
-        aria-label={m.openClaim(mark.display)}
-        onClick={(event) => {
-          event.stopPropagation();
-          openClaim(mark.claim, widgetId);
-        }}
-        className={cn(
-          "nodrag inline-grid size-[1.0625rem] shrink-0 cursor-pointer place-items-center rounded-full bg-success text-card outline-none",
-          FOCUS
-        )}
-      >
-        <Check aria-hidden className="size-2.5" strokeWidth={3} />
-      </button>
-    </span>
-  );
-}
-
-function Pieces({ pieces, widgetId, named }: { pieces: Piece[]; widgetId: string; named: ReadonlySet<string> }) {
-  return (
-    <>
-      {pieces.flatMap((piece, index) =>
-        isMark(piece)
-          ? [<Figure key={index} mark={piece} widgetId={widgetId} />]
-          : typedNumbers(piece.text, named).map((part, at) =>
-              // Every second part is a number typed by hand, which has no claim.
-              at % 2 === 1 ? (
-                <Unchecked key={`${index}.${at}`}>{part}</Unchecked>
-              ) : (
-                <Fragment key={`${index}.${at}`}>{part}</Fragment>
-              )
-            )
-      )}
-    </>
-  );
-}
 
 // The chart styles the API offers for a chart, while the report takes edits. The choice is saved there.
 export function ChartStyles({ content, onSave }: { content: ChartContent; onSave: (next: ElementContent) => void }) {
@@ -147,72 +85,11 @@ export function FigureViews({ api, view, onSave }: { api: ApiWidget; view: Figur
   );
 }
 
-// The designed widget of each kind the API's data is drawn in.
-const DESIGNED: Partial<Record<WidgetKind, (props: { widget: WidgetModel }) => React.ReactNode>> = {
-  bar: BarWidgetBody,
-  line: LineWidgetBody,
-  area: LineWidgetBody,
-  scatter: ScatterWidgetBody,
-  pie: PieWidgetBody,
-  stat: StatWidgetBody,
-  stats: StatsWidgetBody,
-  datatable: TableWidgetBody,
-};
-
-// The latest value of each economy, shaded on the map. Each value is listed under it with its mark, so
-// it opens its claim as every other number does.
-function LiveMap({ widget, content }: { widget: WidgetModel; content: MapContent }) {
-  const drawn: WidgetModel = {
-    ...widget,
-    content: { kind: "map", data: content.values.map((row) => ({ label: row.economy, value: row.value })) },
-  };
-  return (
-    <div className="flex flex-1 flex-col gap-2">
-      {/* The map's own minimum height is this box's, so the map never runs over the values below
-          (owner request 2026-12-14). A widget too small for all of it scrolls instead. */}
-      <div className="flex flex-1 flex-col">
-        <MapWidgetBody widget={drawn} stack />
-      </div>
-      <ul className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
-        {content.values.map((row) => (
-          <li key={row.economy} className="min-w-0 break-words">
-            {row.name}: <Figure mark={row} widgetId={widget.id} />
-          </li>
-        ))}
-      </ul>
-      <p className="text-xs text-muted-foreground">{m.mapNote(content.unit, content.year)}</p>
-    </div>
-  );
-}
-
-// A picture the author chose. It is fetched with the same sign-in as every call, so it is drawn from a
-// local copy. With none yet, a draft offers to upload one.
-function LiveImage({ content, onSave }: { content: ImageContent; onSave: (next: ElementContent) => void }) {
-  const editable = useLive((state) => state.report?.status === "draft");
-  const [url, setUrl] = useState<string | null>(null);
+// The upload button of a picture, under it while the report is a draft.
+function ImageUpload({ content, onSave }: { content: ImageContent; onSave: (next: ElementContent) => void }) {
   const [failed, setFailed] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
   const input = useRef<HTMLInputElement>(null);
-  useEffect(() => {
-    if (!content.image_id) return;
-    let made: string | null = null;
-    let gone = false;
-    getImage(content.image_id).then(
-      (blob) => {
-        if (gone) return;
-        made = URL.createObjectURL(blob);
-        setUrl(made);
-      },
-      () => {
-        if (!gone) setFailed(m.imageMissing);
-      }
-    );
-    return () => {
-      gone = true;
-      if (made) URL.revokeObjectURL(made);
-      setUrl(null);
-    };
-  }, [content.image_id]);
   const choose = (file: File | undefined) => {
     if (!file) return;
     setFailed(null);
@@ -229,53 +106,39 @@ function LiveImage({ content, onSave }: { content: ImageContent; onSave: (next: 
     );
   };
   return (
-    <div className="flex h-full min-h-32 flex-col items-center justify-center gap-2">
-      {url ? (
-        // eslint-disable-next-line @next/next/no-img-element -- a local copy of the API's picture, which next/image cannot load
-        <img
-          src={url}
-          alt={content.alt}
-          className={cn("size-full min-h-0 flex-1", content.fit === "cover" ? "object-cover" : "object-contain")}
-        />
-      ) : null}
-      {editable ? (
-        <>
-          <input
-            ref={input}
-            type="file"
-            accept="image/png,image/jpeg,image/webp,image/gif"
-            className="sr-only"
-            tabIndex={-1}
-            aria-hidden
-            onChange={(event) => {
-              choose(event.target.files?.[0]);
-              event.target.value = "";
-            }}
-          />
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            className="nodrag"
-            disabled={uploading}
-            onClick={(event) => {
-              event.stopPropagation();
-              input.current?.click();
-            }}
-          >
-            <ImagePlus aria-hidden />
-            {uploading ? m.imageUploading : content.image_id ? m.imageReplace : m.imageChoose}
-          </Button>
-        </>
-      ) : !content.image_id ? (
-        <p className="text-sm text-ink-muted">{m.imageNone}</p>
-      ) : null}
+    <>
+      <input
+        ref={input}
+        type="file"
+        accept="image/png,image/jpeg,image/webp,image/gif"
+        className="sr-only"
+        tabIndex={-1}
+        aria-hidden
+        onChange={(event) => {
+          choose(event.target.files?.[0]);
+          event.target.value = "";
+        }}
+      />
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        className="nodrag"
+        disabled={uploading}
+        onClick={(event) => {
+          event.stopPropagation();
+          input.current?.click();
+        }}
+      >
+        <ImagePlus aria-hidden />
+        {uploading ? m.imageUploading : content.image_id ? m.imageReplace : m.imageChoose}
+      </Button>
       {failed ? (
         <p role="alert" className="text-sm text-error">
           {failed}
         </p>
       ) : null}
-    </div>
+    </>
   );
 }
 
@@ -289,129 +152,72 @@ const blocksOf = (words: string, widgetId: string, before: TextContent): TextCon
   })),
 });
 
-/** The words of a text, in the formatting chosen for it. They are typed in place while it is edited. */
+/** The words of a text, typed in place. */
 function LiveText({
   widget,
   content,
-  named,
-  editing,
   bare,
   onSave,
   onDone,
 }: {
   widget: WidgetModel;
   content: TextContent;
-  named: ReadonlySet<string>;
-  editing: boolean;
   bare: boolean;
   onSave: (next: ElementContent) => void;
   onDone?: () => void;
 }) {
   const look = resolvedSectionStyle(widget.sections, "content");
-  const style = sectionTextStyle("content", look);
-  if (editing) {
-    return (
-      <InlineText
-        value={wordsOf(content)}
-        editing
-        multiline
-        plain={bare}
-        label={messages.sections.bodyLabel}
-        placeholder={messages.sections.bodyLabel}
-        onCommit={(words) => onSave(blocksOf(words, widget.id, content))}
-        onDone={onDone}
-        className={cn("break-words", sectionTextClass(look))}
-        style={style}
-      />
-    );
-  }
-  // A text just added has no words yet: its place shows, so it can be found and written in.
-  if (content.blocks.length === 0)
-    return (
-      <p className="grid min-h-16 flex-1 place-items-center rounded-md border border-dashed border-line px-3 py-2 text-center text-sm text-ink-muted">
-        {messages.element.emptyText}
-      </p>
-    );
-  return content.blocks.map((block, index) => {
-    // A heading is one step larger than the body (owner request 2026-12-14).
-    const heading = block.type === "heading";
-    return (
-      <p
-        key={index}
-        className={cn("break-words whitespace-pre-line", sectionTextClass(look))}
-        style={heading ? { ...style, fontSize: `${look.size + 2}px`, fontWeight: look.bold ? 700 : 600 } : style}
-      >
-        <Pieces pieces={block.children} widgetId={widget.id} named={named} />
-      </p>
-    );
-  });
+  return (
+    <InlineText
+      value={wordsOf(content)}
+      editing
+      multiline
+      plain={bare}
+      label={messages.sections.bodyLabel}
+      placeholder={messages.sections.bodyLabel}
+      onCommit={(words) => onSave(blocksOf(words, widget.id, content))}
+      onDone={onDone}
+      className={cn("break-words", sectionTextClass(look))}
+      style={sectionTextStyle("content", look)}
+    />
+  );
 }
 
-/**
- * One element: the whole of a plain widget, or a part of a combined one. `api` is the widget with this
- * element's type and content, and `onSave` puts the element's new content in its place.
- */
+/** An element as the viewer draws it, with the editor's controls. `onSave` puts its new content in its place. */
 function LiveElement({
-  widget,
-  api,
-  named,
-  part = false,
-  editing = false,
-  bare = false,
+  editing,
   onSave,
   onDone,
-}: {
-  widget: WidgetModel;
-  api: ApiWidget;
-  named: ReadonlySet<string>;
-  /** Part of a combined widget: it takes the height it needs, and has no statistics of its own. */
-  part?: boolean;
+  ...view
+}: ElementPart & {
   /** Its text is typed in place. */
-  editing?: boolean;
-  /** Alone on the page: its controls are in its menu (ElementTools). */
-  bare?: boolean;
+  editing: boolean;
   onSave: (next: ElementContent) => void;
   onDone?: () => void;
 }) {
+  const { widget, api, at, bare } = view;
+  const editable = useLive((state) => state.report?.status === "draft");
   const views = useFigureViews((state) => state.views);
   const figures = figureViewOf(api, views);
-  const designed = designedWidget(widget, api, figures);
-  const Designed = designed ? DESIGNED[designed.content.kind] : undefined;
+  if (api.type === "narrative" && editing) {
+    return <LiveText widget={widget} content={api.content as TextContent} bare={bare} onSave={onSave} onDone={onDone} />;
+  }
   return (
     <>
-      {api.type === "narrative" ? (
-        <LiveText
-          widget={widget}
-          content={api.content as TextContent}
-          named={named}
-          editing={editing}
-          bare={bare}
-          onSave={onSave}
-          onDone={onDone}
-        />
-      ) : null}
       {!bare && (api.type === "chart" || api.type === "table") ? (
         <div className="flex flex-wrap items-start justify-between gap-1">
           {/* A chart's style is changed in Properties only (owner request 2026-12-20). */}
-          {part ? null : <StatisticsControls widget={widget} />}
+          {at === null ? <StatisticsControls widget={widget} /> : null}
         </div>
       ) : null}
       {api.type === "kpi" && !bare ? <FigureViews api={api} view={figures} onSave={onSave} /> : null}
-      {Designed && designed ? (
-        // Each part keeps the room it needs, so nothing is drawn over the part below: a chart at least
-        // its chart's height. A widget too small scrolls (the frame's content area) instead.
-        <div className={cn("min-w-0", api.type === "chart" ? "min-h-48 flex-1" : api.type === "kpi" && !part && "flex-1")}>
-          {part ? (
-            <Designed widget={designed} />
-          ) : (
-            <StatisticsBody widget={widget}>
-              <Designed widget={designed} />
-            </StatisticsBody>
-          )}
-        </div>
-      ) : null}
-      {api.type === "map" ? <LiveMap widget={widget} content={api.content as MapContent} /> : null}
-      {api.type === "image" ? <LiveImage content={api.content as ImageContent} onSave={onSave} /> : null}
+      <ElementView
+        {...view}
+        figures={figures}
+        // A part of a combined widget has no statistics of its own.
+        wrap={at === null ? (chart) => <StatisticsBody widget={widget}>{chart}</StatisticsBody> : undefined}
+        imageControls={api.type === "image" && editable ? <ImageUpload content={api.content as ImageContent} onSave={onSave} /> : undefined}
+      />
     </>
   );
 }
@@ -421,7 +227,11 @@ export const withElement = (content: CombinedContent, at: number, next: ElementC
   elements: content.elements.map((element, index) => (index === at ? { ...element, content: next } : element)),
 });
 
-// The content of a widget the API made, once it has data. Until then the frame shows its plan and its state.
+/** The pictures and the evidence of the workbench. */
+const HOST: ViewerHost = { loadImage: getImage, openClaim };
+
+// The content of a widget the API made, once it has data: the viewer's, with the editor's controls. Until
+// then the frame shows its plan and its state.
 export function LiveWidgetBody({
   widget,
   editing = false,
@@ -436,86 +246,36 @@ export function LiveWidgetBody({
   const claims = useLive((state) => state.report?.claims);
   const focus = useElementFocus((state) => state.focus);
   const pick = useElementFocus((state) => state.pick);
-  // A number in the name of an indicator is part of the name, as the API counts it.
-  const named = useMemo(() => inNames(Object.values(claims ?? {}).map((claim) => claim.indicator)), [claims]);
   if (!("api" in widget.content)) return null;
   const { api } = widget.content;
-  // No data yet: the frame shows the proposed state or the progress instead.
   if (!api.content) return null;
-  const count = api.verified;
   const combined = api.type === "combined" ? (api.content as CombinedContent) : null;
-  // A widget that mixes indicators says what each element shows.
-  const planned = api.plan?.elements ?? [];
-  const mixes = planned.some((element) => element.indicator);
-  const grows = (type: string) => ["chart", "map"].includes(type);
+  const save = (at: number | null, next: ElementContent) =>
+    change(api.id, { content: combined && at !== null ? withElement(combined, at, next) : next });
+  // A click picks the element, so Properties shows its own settings. The keyboard way is its row in
+  // Properties (R-21). Picked, it has an outline and data-picked, not only a colour (R-20).
+  const elementProps = (at: number) => {
+    const picked = focus?.widgetId === widget.id && focus.at === at;
+    return {
+      "data-picked": picked ? "" : undefined,
+      onClick: () => pick(widget.id, at),
+      className: picked ? "outline-2 outline-offset-4 outline-chosen outline-dashed" : undefined,
+    };
+  };
   return (
-    <ElementDrop api={api} items={combined ? combined.elements : [{}]}>
-    {/* A container, so what is inside sizes to the widget, not the screen (owner request 2026-12-14).
-        In a small widget the parts keep their least heights, one under the other, and the widget scrolls. */}
-    <div className={cn("@container flex flex-col gap-3", ["chart", "map", "image", "kpi", "combined"].includes(api.type) && "h-full")}>
-      {combined ? (
-        // Elements beside each other share a row (owner request 2026-12-20). A narrow widget puts them one under the other.
-        rowsOf(combined.elements).map((row) => (
-          <div
-            key={row[0].at}
-            className={cn("flex min-w-0 flex-col gap-3 @[16rem]:flex-row", row.some(({ item }) => grows(item.type)) && "flex-1")}
-          >
-            {row.map(({ item: element, at: index }) => (
-              <div
-                key={index}
-                data-at={index}
-                data-element={element.type}
-                // A click picks the element, so Properties shows its own settings. The keyboard way is its
-                // row in Properties (R-21). Picked, it has an outline and data-picked, not only a colour (R-20).
-                data-picked={focus?.widgetId === widget.id && focus.at === index ? "" : undefined}
-                onClick={() => pick(widget.id, index)}
-                className={cn(
-                  "flex min-w-0 flex-1 basis-0 flex-col gap-3 rounded-md",
-                  grows(element.type) && "min-h-48",
-                  focus?.widgetId === widget.id && focus.at === index && "outline-2 outline-offset-4 outline-chosen outline-dashed"
-                )}
-              >
-                {mixes && element.type !== "image" ? (
-                  <p className="-mb-1.5 text-xs font-semibold break-words text-ink-muted">
-                    {planned[index]?.indicator?.name ?? api.plan?.indicator.name}
-                  </p>
-                ) : null}
-                <LiveElement
-                  widget={widget}
-                  api={{ ...api, type: element.type, content: element.content }}
-                  named={named}
-                  part
-                  editing={editing}
-                  onDone={onDone}
-                  onSave={(next) => change(api.id, { content: withElement(combined, index, next) })}
-                />
-              </div>
-            ))}
-          </div>
-        ))
-      ) : (
-        <div data-at={0} className="flex h-full min-h-0 min-w-0 flex-col gap-3">
-          <LiveElement
-            widget={widget}
-            api={api}
-            named={named}
-            editing={editing}
-            bare={bare}
-            onDone={onDone}
-            onSave={(next) => change(api.id, { content: next })}
-          />
-        </div>
-      )}
-      {api.insight && api.insight.children.length > 0 ? (
-        <p className={cn("text-sm break-words", !bare && "rounded-lg bg-tint px-3 py-2")}>
-          <Pieces pieces={api.insight.children} widgetId={api.id} named={named} />
-        </p>
-      ) : null}
-      {count && count.n < count.m ? (
-        <p className="text-sm font-semibold text-error">{m.verifiedCount(count.n, count.m)}</p>
-      ) : null}
-    </div>
-    </ElementDrop>
+    <ViewerHostProvider value={HOST}>
+      <ElementDrop api={api} items={combined ? combined.elements : [{}]}>
+        <WidgetContent
+          widget={widget}
+          claims={claims}
+          bare={bare}
+          elementProps={elementProps}
+          renderElement={(part) => (
+            <LiveElement {...part} editing={editing} onDone={onDone} onSave={(next) => save(part.at, next)} />
+          )}
+        />
+      </ElementDrop>
+    </ViewerHostProvider>
   );
 }
 

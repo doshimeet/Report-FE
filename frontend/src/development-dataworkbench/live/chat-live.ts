@@ -13,7 +13,7 @@ import {
   type ParsedFields,
 } from "@/development-dataworkbench/services";
 
-import { toModel } from "./widget-model";
+import { toModel } from "@/product-viewer/widget-model";
 
 export const CHAT_LIVE = isLive("chats");
 export const DOCUMENTS_LIVE = isLive("documents");

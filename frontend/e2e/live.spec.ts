@@ -660,6 +660,43 @@ test("L16 an element has no title or card, its text is typed in place, and its m
   await expect.poll(weight).toBe("700");
 });
 
+test("L24 a saved version opens as a dashboard that can be read and not edited", async ({ page, request }) => {
+  await guidedReport(page, { widgets: [["Text"], ["Line chart"], ["Key figure", "Bar chart"]] });
+  await expect(page.getByRole("button", { name: /5\.7/ }).first()).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByText("Preparing your report")).toHaveCount(0);
+  const reportId = await page.evaluate(() => sessionStorage.getItem("atlas.report"));
+  const report = await (await request.get(`${API}/reports/${reportId}`)).json();
+
+  const calls: string[] = [];
+  page.on("request", (call) => {
+    if (call.url().startsWith(API) && call.method() !== "GET" && call.method() !== "OPTIONS") calls.push(`${call.method()} ${call.url()}`);
+  });
+  await page.goto(`/products/ver_${reportId}`);
+  await expect(page.getByRole("heading", { level: 1, name: report.title })).toBeVisible();
+  const viewer = page.locator("[data-product-viewer]");
+  await expect(viewer.locator("[data-product-widget]")).toHaveCount(3);
+  await expect(viewer.getByText("5.7").first()).toBeVisible();
+  await expect(viewer.locator(".recharts-line").first()).toBeAttached();
+  await expect(viewer.locator(".recharts-bar-rectangle").first()).toBeAttached();
+  // Nothing to press or to type in, and nothing was sent.
+  await expect(viewer.locator("button, input, textarea, [contenteditable]")).toHaveCount(0);
+  await expect(page.locator(".react-flow")).toHaveCount(0);
+  expect(calls).toEqual([]);
+
+  // On a phone the widgets are one under the other, and the page does not scroll sideways.
+  await page.setViewportSize({ width: 375, height: 812 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+});
+
+test.describe("when a dashboard is not there", () => {
+  test.use({ allowErrors: true });
+
+  test("L25 the page says so", async ({ page }) => {
+    await page.goto("/products/ver_nothing");
+    await expect(page.getByText("This dashboard is not available.", { exact: false })).toBeVisible();
+  });
+});
+
 test.describe("when the API cannot be reached", () => {
   test.use({ allowErrors: true });
 

@@ -7,6 +7,8 @@ import { MAX_WIDGET_HEIGHT, fitsContent, minWidgetHeight, widgetHeight, type Wid
 import { messages } from "@/development-dataworkbench/platform/messages";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 
+import { ElementCard } from "@/product-viewer/ElementCard";
+
 import { WidgetProposedBody } from "./WidgetProposedBody";
 import { WidgetStateBody } from "./WidgetStateBody";
 
@@ -84,109 +86,90 @@ export function ElementShell({
   }, [measures]);
 
   return (
-    <article
-      aria-label={title}
-      data-element-frame
-      data-editing-widget={editing ? widget.id : undefined}
-      data-selected={selected}
-      data-hidden={widget.hidden}
-      className={cn(
-        "group/element relative h-full w-full rounded-[4px] text-ink motion-safe:animate-in motion-safe:fade-in",
-        menu !== undefined && !selected && "hover:outline-1 hover:outline-offset-4 hover:outline-dashed hover:outline-primary/50",
-        selected && "outline-2 outline-offset-4 outline-solid outline-ring",
-        widget.hidden && "outline-1 outline-offset-4 outline-dashed outline-line-strong"
-      )}
-    >
-      <div
-        role="region"
-        data-widget-content
-        aria-label={messages.widget.contentLabel}
-        aria-busy={busy}
-        tabIndex={0}
-        // No `nodrag`: an element has no header, so it is moved by its content.
-        onClick={
-          onStartText && !editing && !waiting
-            ? (event) => onStartText(widget.id, { x: event.clientX, y: event.clientY })
-            : undefined
-        }
-        className={cn("nowheel h-full overflow-auto text-sm", onStartText && "cursor-text", widget.hidden && "grayscale", FOCUS)}
-      >
-        <div ref={inner} className={cn("flex flex-col gap-1", !fits && "h-full")}>
-          <div data-section="content" className={cn("min-w-0", !fits && "min-h-0 flex-1 overflow-auto")}>
-            {waiting ? (
-              <WidgetStateBody
-                stage={runStage}
-                title={title}
-                claimCount={claimCount}
-                reason={failedReason}
-                onRetry={onRetry ? () => onRetry(widget.id) : undefined}
-              />
-            ) : proposed ? (
-              <WidgetProposedBody kind={widget.content.kind} />
-            ) : (
-              children
+    <ElementCard
+      widget={widget}
+      caption={waiting || proposed ? "" : caption}
+      fits={fits}
+      selected={selected}
+      editing={editing}
+      busy={busy}
+      hoverable={menu !== undefined}
+      innerRef={inner}
+      onClick={
+        onStartText && !editing && !waiting
+          ? (event) => onStartText(widget.id, { x: event.clientX, y: event.clientY })
+          : undefined
+      }
+      typeable={onStartText !== undefined}
+      overlay={
+        menu !== undefined ? (
+          <div
+            className={cn(
+              "nodrag absolute flex items-center gap-1 transition-opacity focus-within:opacity-100 group-hover/element:opacity-100 has-[[data-state=open]]:opacity-100",
+              // On the corner of a text or a figure, where it covers no words. Inside anything larger.
+              fits ? "-end-6 -top-5" : "end-0 top-0",
+              !selected && !widget.hidden && onReviewProposal === undefined && "opacity-0"
             )}
+          >
+            {widget.hidden ? (
+              <span className="inline-flex items-center gap-1 rounded-full border border-border bg-card px-1.5 py-0.5 text-xs font-medium">
+                <EyeOff aria-hidden className="size-3" />
+                {messages.widget.hidden}
+              </span>
+            ) : null}
+            {onReviewProposal ? (
+              <button
+                type="button"
+                aria-label={messages.widget.proposal.pendingLabel(title)}
+                onClick={onReviewProposal}
+                className={cn("inline-flex items-center gap-1 rounded-full border-2 border-primary bg-card px-2 py-0.5 text-xs font-semibold hover:bg-accent", FOCUS)}
+              >
+                <Sparkles aria-hidden className="size-3" />
+                {messages.widget.proposal.pendingChip}
+              </button>
+            ) : null}
+            <Popover>
+              <PopoverTrigger
+                aria-label={messages.element.menu(title)}
+                title={messages.element.menu(title)}
+                data-widget-actions={widget.id}
+                className={cn(
+                  "inline-flex size-7 items-center justify-center rounded-full border border-border bg-card text-foreground shadow-sm hover:bg-accent data-[state=open]:bg-accent pointer-coarse:size-11",
+                  FOCUS
+                )}
+              >
+                <MoreHorizontal aria-hidden className="size-4" />
+              </PopoverTrigger>
+              <PopoverContent
+                side="right"
+                align="start"
+                aria-label={messages.element.menu(title)}
+                // Drawn outside the canvas, but its events still reach the element it belongs to.
+                onClick={(event) => event.stopPropagation()}
+                onPointerDown={(event) => event.stopPropagation()}
+                onKeyDown={(event) => event.stopPropagation()}
+                className="nodrag nopan nowheel grid w-64 gap-3"
+              >
+                {menu}
+              </PopoverContent>
+            </Popover>
           </div>
-          {caption && !waiting && !proposed ? (
-            <p title={caption} className="line-clamp-2 shrink-0 text-xs leading-snug text-ink-muted">
-              {caption}
-            </p>
-          ) : null}
-        </div>
-      </div>
-      {menu !== undefined ? (
-        <div
-          className={cn(
-            "nodrag absolute flex items-center gap-1 transition-opacity focus-within:opacity-100 group-hover/element:opacity-100 has-[[data-state=open]]:opacity-100",
-            // On the corner of a text or a figure, where it covers no words. Inside anything larger.
-            fits ? "-end-6 -top-5" : "end-0 top-0",
-            !selected && !widget.hidden && onReviewProposal === undefined && "opacity-0"
-          )}
-        >
-          {widget.hidden ? (
-            <span className="inline-flex items-center gap-1 rounded-full border border-border bg-card px-1.5 py-0.5 text-xs font-medium">
-              <EyeOff aria-hidden className="size-3" />
-              {messages.widget.hidden}
-            </span>
-          ) : null}
-          {onReviewProposal ? (
-            <button
-              type="button"
-              aria-label={messages.widget.proposal.pendingLabel(title)}
-              onClick={onReviewProposal}
-              className={cn("inline-flex items-center gap-1 rounded-full border-2 border-primary bg-card px-2 py-0.5 text-xs font-semibold hover:bg-accent", FOCUS)}
-            >
-              <Sparkles aria-hidden className="size-3" />
-              {messages.widget.proposal.pendingChip}
-            </button>
-          ) : null}
-          <Popover>
-            <PopoverTrigger
-              aria-label={messages.element.menu(title)}
-              title={messages.element.menu(title)}
-              data-widget-actions={widget.id}
-              className={cn(
-                "inline-flex size-7 items-center justify-center rounded-full border border-border bg-card text-foreground shadow-sm hover:bg-accent data-[state=open]:bg-accent pointer-coarse:size-11",
-                FOCUS
-              )}
-            >
-              <MoreHorizontal aria-hidden className="size-4" />
-            </PopoverTrigger>
-            <PopoverContent
-              side="right"
-              align="start"
-              aria-label={messages.element.menu(title)}
-              // Drawn outside the canvas, but its events still reach the element it belongs to.
-              onClick={(event) => event.stopPropagation()}
-              onPointerDown={(event) => event.stopPropagation()}
-              onKeyDown={(event) => event.stopPropagation()}
-              className="nodrag nopan nowheel grid w-64 gap-3"
-            >
-              {menu}
-            </PopoverContent>
-          </Popover>
-        </div>
-      ) : null}
-    </article>
+        ) : null
+      }
+    >
+      {waiting ? (
+        <WidgetStateBody
+          stage={runStage}
+          title={title}
+          claimCount={claimCount}
+          reason={failedReason}
+          onRetry={onRetry ? () => onRetry(widget.id) : undefined}
+        />
+      ) : proposed ? (
+        <WidgetProposedBody kind={widget.content.kind} />
+      ) : (
+        children
+      )}
+    </ElementCard>
   );
 }

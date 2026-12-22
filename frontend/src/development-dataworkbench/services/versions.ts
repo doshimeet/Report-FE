@@ -1,9 +1,9 @@
 import { apiFetch, apiFetchBlob } from "./http";
 import { seg, serve } from "./serve";
-import type { ExportAccepted, ExportStatus, Id, VersionCost, VersionSummary } from "./types";
+import type { ApiVersionDetail, ExportAccepted, ExportStatus, Id, VersionCost } from "./types";
 
-/** D3 */
-export function getVersion(versionId: Id): Promise<VersionSummary> {
+/** D3: a saved version, which never changes, with its whole report. */
+export function getVersion(versionId: Id): Promise<ApiVersionDetail> {
   return serve("versions", "getVersion", () => apiFetch(`/versions/${seg(versionId)}`));
 }
 

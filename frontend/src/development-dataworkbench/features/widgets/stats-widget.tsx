@@ -1,8 +1,7 @@
-import type { WidgetModel } from "@/development-dataworkbench/domain/widget";
-import { STATS_SHOWN } from "@/development-dataworkbench/live/backend";
+import { STATS_SHOWN, type WidgetModel } from "@/development-dataworkbench/domain/widget";
 import { messages } from "@/development-dataworkbench/platform/messages";
 import { ClaimValue } from "@/components/ui/claim-value";
-import { claimProps } from "@/development-dataworkbench/live/claim-props";
+import { useClaimProps } from "@/product-viewer/host";
 
 // A stats card (owner request 2026-12-09, after the bento reference): up to four key figures as
 // tiles in one card, each with its label (a year or an economy) above a large number. Numbers go
@@ -20,6 +19,7 @@ const COLUMNS: Record<number, string> = {
 };
 
 export function StatsWidgetBody({ widget }: { widget: WidgetModel }) {
+  const claimProps = useClaimProps(widget.id);
   if (widget.content.kind !== "stats") return null;
   const rows = widget.content.data;
   const shown = rows.slice(0, STATS_SHOWN);
@@ -40,7 +40,7 @@ export function StatsWidgetBody({ widget }: { widget: WidgetModel }) {
               {row.label}
             </span>
             <span className="flex flex-wrap items-baseline text-lg leading-none font-extrabold tracking-[-0.02em] text-ink-heading @[9rem]/tile:text-2xl">
-              <ClaimValue value={row.value} {...claimProps(row.mark, widget.id)} />
+              <ClaimValue value={row.value} {...claimProps(row.mark)} />
               {row.unit ? <span className="ms-1 text-[0.6em] font-bold text-ink-muted">{row.unit}</span> : null}
             </span>
           </li>

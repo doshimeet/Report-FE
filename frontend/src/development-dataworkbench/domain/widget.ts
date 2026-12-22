@@ -209,6 +209,9 @@ export function isElement(kind: WidgetKind): boolean {
   return kind !== "live-combined";
 }
 
+/** How many rows a stats card shows; the rest are in its table view (Change visual). */
+export const STATS_SHOWN = 4;
+
 /** The height an element starts at, so it takes less room than a widget. PROPOSED (R-35). */
 const ELEMENT_HEIGHT: Partial<Record<WidgetKind, number>> = {
   text: 96,

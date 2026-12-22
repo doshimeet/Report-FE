@@ -367,6 +367,12 @@ const server = http.createServer(async (req, res) => {
     const report = made.get(m[1]);
     return report ? send(res, 200, report) : send(res, 404, { status: 404, code: "not_found" });
   }
+  // D3: a saved version, with the whole report. The mock keeps one of each report, named after it.
+  if ((m = path.match(/^\/versions\/ver_([^/]+)$/)) && req.method === "GET") {
+    const report = made.get(m[1]);
+    if (!report) return send(res, 404, { status: 404, code: "not_found" });
+    return send(res, 200, { id: `ver_${m[1]}`, number: 1, event: "generation_complete", created_at: "2026-12-21T10:00:00Z", verified: report.verified, checks: null, report, claims: [] });
+  }
   // H10: Add to report. As the real API, a finalised report refuses, and "new" makes a draft.
   if ((m = path.match(/^\/reports\/([^/]+)\/widgets\/from-chat$/)) && req.method === "POST") {
     const answer = messages.get(body.chat_id).find((message) => message.id === body.message_id);

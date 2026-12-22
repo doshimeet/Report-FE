@@ -14,7 +14,7 @@ import { parseEconomies, parseIndicators } from "@/development-dataworkbench/dom
 import { tileForName } from "@/development-dataworkbench/domain/tile-map";
 import { MAX_ELEMENTS, kindsOf, structureHeight, structureProblem, type ElementKind, type WidgetStructure } from "@/development-dataworkbench/domain/widget-structure";
 import { isFull, moveElement as moved, placeAt, rowsHeight, withoutElement, type Side } from "@/development-dataworkbench/domain/element-rows";
-import { LIVE_KIND_OF, LIVE_KINDS, apiTypeOf, isLiveKind, widgetHeight, withInstanceIds, type LiveKind, type WidgetModel } from "@/development-dataworkbench/domain/widget";
+import { LIVE_KIND_OF, LIVE_KINDS, STATS_SHOWN, apiTypeOf, isLiveKind, widgetHeight, withInstanceIds, type LiveKind, type WidgetModel } from "@/development-dataworkbench/domain/widget";
 import { setSectionStyle } from "@/development-dataworkbench/domain/widget-sections";
 import { messages } from "@/development-dataworkbench/platform/messages";
 import { useElementFormats } from "@/development-dataworkbench/state/element-format-store";
@@ -83,7 +83,7 @@ import { useViewStore } from "@/development-dataworkbench/state/view-store";
 import { DESIGN_SOURCE, apiElement, elementKindOf, isLiveDesign, useFigureViews, type LiveDesign } from "./designs";
 import { LIVE } from "./mode";
 import { textOf } from "./text";
-import { heightOf, toModel } from "./widget-model";
+import { heightOf, toModel } from "@/product-viewer/widget-model";
 
 export { LIVE };
 const m = messages.live;
@@ -1150,9 +1150,6 @@ export function allVerified(widget: WidgetModel): boolean {
  * which every value of its sample data passed, matching the "Verified (sample)" badges and the
  * sample flow's version counts (use-flow). Text widgets carry no values and show none.
  */
-/** How many rows a stats card shows; the rest are in its table view (Change visual). */
-export const STATS_SHOWN = 4;
-
 export function claimsSummary(
   widget: WidgetModel,
   done: boolean,

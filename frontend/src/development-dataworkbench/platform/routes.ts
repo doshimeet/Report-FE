@@ -11,4 +11,6 @@ export const ROUTES = {
   guided: "/guided",
   reports: "/reports",
   chat: "/chat",
+  /** A dashboard to read, not to edit: /products/{id}, with the id of a saved version. */
+  products: "/products",
 } as const;

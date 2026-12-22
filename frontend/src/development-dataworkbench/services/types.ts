@@ -413,6 +413,10 @@ export interface ApiVersion {
   /** Null until the checks have run. */
   checks: { run_id: Id; decision: "pass" | "fail"; blocking: number; warn: number; info: number } | null;
 }
+/** GET /versions/{id}: the version with the report as it was. */
+export interface ApiVersionDetail extends ApiVersion {
+  report: ApiReport;
+}
 export interface ExportAccepted extends JobAccepted {
   export_id: Id;
 }

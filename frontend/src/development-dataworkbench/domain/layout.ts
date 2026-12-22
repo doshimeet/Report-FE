@@ -149,7 +149,7 @@ interface PackedRow<T> {
 /** Pack items (already in reading order) into rows, left to right. An item that does not fit starts a
  *  new row. With `honourBreaks`, an item flagged `pageBreakBefore` (except the very first) closes the
  *  row and its row is marked as starting a page. */
-function packRows<T extends Packable>(ordered: T[], honourBreaks: boolean): PackedRow<T>[] {
+export function packRows<T extends Packable>(ordered: T[], honourBreaks: boolean): PackedRow<T>[] {
   const rows: PackedRow<T>[] = [];
   let current: T[] = [];
   let currentStartsPage = false;

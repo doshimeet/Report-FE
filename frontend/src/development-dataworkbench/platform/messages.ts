@@ -305,6 +305,15 @@ body: "In 2024, 91.9% of people worldwide had electricity. The brighter a countr
     killedNote: "Generation is switched off. Nothing new can start until it is switched back on.",
     killedAnnounce: "Generation switched off",
   },
+  product: {
+    pageTitle: "Dashboard: Development Data Workbench",
+    loading: "Loading the dashboard",
+    version: (n: number) => `Version ${n}`,
+    empty: "This dashboard has no content to show.",
+    notFound: "This dashboard is not available. It may have been removed, or the address may be wrong.",
+    failed: "The dashboard could not be loaded.",
+    retry: "Try again",
+  },
   reports: {
     pageTitle: "Reports: Development Data Workbench",
     heading: "Reports",
