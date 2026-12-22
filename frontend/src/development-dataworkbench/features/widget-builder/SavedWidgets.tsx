@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
 
-import { structureProblem } from "@/development-dataworkbench/domain/widget-structure";
+import { kindsOf, structureProblem } from "@/development-dataworkbench/domain/widget-structure";
 import { LIVE } from "@/development-dataworkbench/live/mode";
 import { messages } from "@/development-dataworkbench/platform/messages";
 import { useSavedWidgets, type SavedWidget } from "@/development-dataworkbench/state/saved-widgets-store";
@@ -9,17 +9,17 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 
 import { StructurePreview } from "./StructurePreview";
-import { WidgetBuilder } from "./WidgetBuilder";
+import { WidgetBuilder, type WidgetDraft } from "./WidgetBuilder";
 import { elementNames, structureName } from "./names";
 
 const b = messages.widgetBuilder;
-const blank = (): SavedWidget => ({ id: "new", title: "", elements: [] });
+const blank = (): WidgetDraft => ({ title: "", elements: [] });
 
 // The Widgets panel of the left sidebar: the widgets the person built and saved, and a way to build one.
 // Only the API makes a widget of several elements, so without it there is nothing to build.
 export function SavedWidgets({ onAdd, locked }: { onAdd: (widget: SavedWidget) => void; locked: boolean }) {
   const { saved, save, remove } = useSavedWidgets();
-  const [draft, setDraft] = useState<SavedWidget | null>(null);
+  const [draft, setDraft] = useState<WidgetDraft | null>(null);
   return (
     <div className="p-3">
       <p className="mb-2 px-1 text-[11px] font-bold tracking-[0.12em] text-primary uppercase">{messages.chat.widgets}</p>
@@ -84,10 +84,10 @@ export function SavedWidgets({ onAdd, locked }: { onAdd: (widget: SavedWidget) =
           <DialogFooter>
             <Button
               type="button"
-              disabled={draft === null || structureProblem(draft.elements) !== null}
+              disabled={draft === null || structureProblem(kindsOf(draft)) !== null}
               onClick={() => {
                 if (!draft) return;
-                save(draft);
+                save({ title: draft.title, elements: kindsOf(draft) });
                 setDraft(null);
               }}
             >

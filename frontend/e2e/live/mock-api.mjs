@@ -67,7 +67,15 @@ function reply(text) {
       indicators: [{ database_id: "WB_WDI", id: "WB_WDI_FP_CPI_TOTL_ZG", name: "Inflation, consumer prices (annual %)" }],
       period: { from: 2019, to: 2021 },
     },
-    widgets: [widget(id("cw"), "Inflation: bar chart", "bar"), widget(id("cw"), "Inflation: line chart", "line")],
+    // Elements named in the words come as one widget that holds them.
+    widgets: /\bmap\b.*\btable\b/.test(text)
+      ? [{
+          ...widget(id("cw"), "Inflation in East Africa", "line"),
+          type: "combined",
+          layout: { height_px: 670 },
+          content: { elements: ["map", "table"].map((type) => ({ type, content: contentOf(type) })) },
+        }]
+      : [widget(id("cw"), "Inflation: bar chart", "bar"), widget(id("cw"), "Inflation: line chart", "line")],
   };
 }
 
@@ -286,7 +294,7 @@ const server = http.createServer(async (req, res) => {
     // The chat of a report just made starts with its request and what was made of it.
     messages.set(chat.id, about ? [
       { id: id("msg"), role: "user", at: now(), text: about.intake.request },
-      { id: id("msg"), role: "assistant", at: now(), agent: "report-assistant", model: "rules", quotes: [], widgets: [], status: "done",
+      { id: id("msg"), role: "assistant", at: now(), agent: "report-assistant", model: "us.anthropic.claude-sonnet-4-5-20250929-v1:0", quotes: [], widgets: [], status: "done",
         text: "Your report is ready: 1 widget on 1 page.", steps: STEPS, suggestions: ["Rename the report to Growth in Kenya"], changes: [] },
     ] : []);
     return send(res, 201, chat);
@@ -339,7 +347,18 @@ const server = http.createServer(async (req, res) => {
   }
   // The correction of what was typed: only the one spelling the tests use, as an API with a model would.
   if (req.method === "POST" && path === "/requests/correct")
-    return send(res, 200, { available: true, texts: Object.fromEntries(Object.entries(body.texts).map(([name, text]) => [name, text.replace("Kenia", "Kenya")])) });
+    return send(res, 200, { available: true, on_topic: !/poem/.test(body.texts.request ?? ""), texts: Object.fromEntries(Object.entries(body.texts).map(([name, text]) => [name, text.replace("Kenia", "Kenya")])) });
+  // The request box of the Widgets step: a map, an economy or a period, as the real API reads them.
+  if (req.method === "POST" && path === "/requests/widgets") {
+    const { text, economies, indicators, widgets } = body;
+    const plan = { economies, indicators, widgets, period: body.period };
+    const years = /(\d{4}) to (\d{4})/.exec(text);
+    if (/\bmap\b/i.test(text)) plan.widgets.push({ id: null, title: "", elements: [{ type: "map", chart_type: null, figures: null, indicator: plan.indicators[0] }] });
+    if (/uganda/i.test(text)) plan.economies.push({ code: "UGA", name: "Uganda" });
+    if (years) plan.period = { from: Number(years[1]), to: Number(years[2]), from_month: null, to_month: null };
+    const changed = /map|uganda|\d{4}/i.test(text);
+    return send(res, 200, { ...plan, available: true, changed, text: changed ? "Changed as asked." : "Name a widget to change." });
+  }
   if ((m = path.match(/^\/reports\/([^/]+)$/)) && req.method === "PATCH") return send(res, 200, Object.assign(made.get(m[1]), { title: body.title }));
   if (req.method === "GET" && path === "/__sent") return send(res, 200, sent);
   if (req.method === "GET" && path === "/lookup/economies") return send(res, 200, [{ code: "KEN", name: "Kenya", is_group: false, score: 100 }]);

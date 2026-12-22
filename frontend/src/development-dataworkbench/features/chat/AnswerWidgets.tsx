@@ -3,7 +3,7 @@ import { useRouter } from "next/router";
 import { useEffect, useRef, useState } from "react";
 
 import type { RequestFields } from "@/development-dataworkbench/domain/request";
-import { cardToneFor, type WidgetKind, type WidgetModel } from "@/development-dataworkbench/domain/widget";
+import { cardToneFor, widgetHeight, type WidgetKind, type WidgetModel } from "@/development-dataworkbench/domain/widget";
 import { WidgetBody } from "@/development-dataworkbench/features/editor/WidgetBody";
 import { WidgetShell } from "@/development-dataworkbench/features/widget-shell/WidgetShell";
 import { LIVE as CANVAS_LIVE, useLive } from "@/development-dataworkbench/live/backend";
@@ -36,8 +36,10 @@ const m = messages.chatPage;
 const r = m.report;
 
 // PROPOSED (R-35): a widget's height in the conversation. A map needs room; key figures need little.
-const HEIGHTS: Partial<Record<WidgetKind, number>> = { map: 440, stats: 260, datatable: 260 };
+const HEIGHTS: Partial<Record<WidgetKind, number>> = { map: 440, "live-map": 440, stats: 260, datatable: 260 };
 const HEIGHT = 340;
+/** A widget of several elements is as high as they need, as on the canvas. */
+const heightOf = (widget: WidgetModel) => (widget.content.kind === "live-combined" ? widgetHeight(widget) : (HEIGHTS[widget.content.kind] ?? HEIGHT));
 
 /** Opens a report where the person is: on the canvas in the workspace, beside the chat elsewhere. */
 function showReport(reportId: string, widgetId: string | null, compact: boolean) {
@@ -225,9 +227,9 @@ export function AnswerWidgets({
             <li
               key={widget.id}
               data-answer-widget={kind}
-              className={`flex min-w-0 flex-col gap-2 ${kind === "map" ? "@2xl:col-span-2" : "@2xl:odd:last:col-span-2"}`}
+              className={`flex min-w-0 flex-col gap-2 ${kind === "map" || kind === "live-map" || kind === "live-combined" ? "@2xl:col-span-2" : "@2xl:odd:last:col-span-2"}`}
             >
-              <div style={{ blockSize: HEIGHTS[kind] ?? HEIGHT }}>
+              <div style={{ blockSize: heightOf(widget) }}>
                 <WidgetShell widget={widget} selected={false} tone={cardToneFor(kind)}>
                   <WidgetBody widget={widget} query={fields.request} />
                 </WidgetShell>

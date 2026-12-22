@@ -9,13 +9,17 @@ export function MultiChips({
   options,
   value,
   onChange,
+  max,
 }: {
   legend: string;
   legendClassName?: string;
   options: readonly string[];
   value: readonly string[];
   onChange: (next: string[]) => void;
+  /** The most that can be chosen. The others cannot be ticked once it is reached. */
+  max?: number;
 }) {
+  const full = max !== undefined && value.length >= max;
   return (
     <fieldset className="min-w-0">
       <legend className={cn("mb-2 text-[0.8125rem] leading-4 font-semibold text-ink-muted", legendClassName)}>
@@ -29,6 +33,7 @@ export function MultiChips({
               <input
                 type="checkbox"
                 checked={checked}
+                disabled={full && !checked}
                 onChange={() => onChange(checked ? value.filter((v) => v !== option) : [...value, option])}
                 className="peer sr-only"
               />
@@ -38,7 +43,9 @@ export function MultiChips({
                   "peer-focus-visible:outline-2 peer-focus-visible:outline-solid peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ring",
                   checked
                     ? "border-chosen bg-chosen font-semibold text-white"
-                    : "border-input hover:bg-tint-hover"
+                    : full
+                      ? "cursor-not-allowed border-line text-ink-muted"
+                      : "border-input hover:bg-tint-hover"
                 )}
               >
                 {option}

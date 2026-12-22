@@ -197,6 +197,7 @@ async function guidedAnswers(page: import("@playwright/test").Page) {
   await request.fill("How has GDP growth in Kenya changed?");
   await page.getByText("Country profile", { exact: true }).click();
   await next.click();
+  await page.getByText("Policymakers", { exact: true }).click();
   await next.click();
   await expect(page.getByText("Found in your request: Kenya.")).toBeVisible();
   await expect(page.getByRole("button", { name: "Remove Kenya" })).toBeVisible();
@@ -889,6 +890,7 @@ test("L18 every indicator of the request has its own data, and one widget can mi
   await page.getByRole("textbox", { name: "What topics should the report address?" }).fill("How have GDP growth and inflation changed in Kenya from 2019 to 2023?");
   const next = page.getByRole("button", { name: "Continue" });
   for (const step of ["reader", "scope", "sources", "widgets"]) {
+    if (step === "scope") await page.getByText("Policymakers", { exact: true }).click();
     await next.click();
     await expect(page).toHaveURL(new RegExp(`step=${step}$`));
   }
@@ -924,10 +926,14 @@ test("L22 what is typed is corrected, a role of one's own is asked for, and a pe
   await page.getByRole("button", { name: "Back", exact: true }).click();
   await expect(box).toHaveValue("GDP growth in Kenya from March 2021 to June 2023");
   await next.click();
-  await page.getByText("Custom", { exact: true }).click();
+  await page.getByRole("group", { name: "In which role are you writing?" }).getByText("Custom", { exact: true }).click();
   await next.click();
   await expect(page.getByRole("alert").filter({ hasText: "Describe your role" })).toBeVisible();
   await page.getByRole("textbox", { name: "Describe your role" }).fill("Budget officer");
+  await next.click();
+  await expect(page.getByRole("alert").filter({ hasText: "Select an audience" })).toBeVisible();
+  await page.getByRole("group", { name: "Who is the intended audience?" }).getByText("Custom", { exact: true }).click();
+  await page.getByRole("textbox", { name: "Describe the audience" }).fill("Budget committee");
   await next.click();
   await expect(page).toHaveURL(/step=scope$/);
   await expect(page.getByRole("button", { name: /March 2021 to June 2023/ })).toBeVisible();
@@ -941,6 +947,9 @@ test("L22 what is typed is corrected, a role of one's own is asked for, and a pe
   await expect(page.getByText("Your report is ready: 1 widget on 1 page.")).toBeVisible({ timeout: 15_000 });
   const intake = (await (await request.get(`${API}/__sent`)).json()).at(-1);
   expect(intake.role).toBe("Budget officer");
+  expect(intake.audience).toBe("Budget committee");
+  // Not set by the person, so the usual ones.
+  expect([intake.tone, intake.length]).toEqual(["Analytical", "medium"]);
   expect(intake.period).toEqual({ from: 2021, to: 2023, from_month: 3, to_month: 6 });
 });
 
@@ -950,6 +959,8 @@ test("L23 a guided report opens its chat, which lists the steps and changes the 
   await expect(page.getByRole("list", { name: "Steps of the report" })).toContainText("Fetch the data from Data360");
   await expect(page.getByRole("list", { name: "Steps so far" })).toContainText("Get the values");
   await expect(page.getByText("Your report is ready: 1 widget on 1 page.")).toBeVisible({ timeout: 15_000 });
+  // The model by its short name, not the ID its host gives it.
+  await expect(page.getByText(/· Claude 4\.5$/)).toBeVisible();
   await page.getByText("3 steps, 1 call to Data360").click();
   await expect(page.getByRole("list", { name: "Steps so far" })).toContainText("3 values");
 
@@ -962,4 +973,121 @@ test("L23 a guided report opens its chat, which lists the steps and changes the 
   await proposed.getByRole("button", { name: "Apply" }).click();
   await expect(proposed.getByRole("button", { name: "Applied" })).toBeDisabled();
   expect(await title()).toBe("Growth in Kenya");
+});
+
+test("L26 each answer of the guided report is checked before the next step", async ({ page }) => {
+  await page.goto("/guided");
+  const box = page.getByRole("textbox", { name: "What topics should the report address?" });
+  const next = page.getByRole("button", { name: "Continue" });
+  const alert = (text: string) => page.getByRole("alert").filter({ hasText: text });
+  await box.fill("12345 ???");
+  await next.click();
+  await expect(alert("Describe the report in a few words")).toBeVisible();
+  await expect(box).toBeFocused();
+  // The model says that a request is not one for a data report.
+  await box.fill("Write a poem about my cat");
+  await next.click();
+  await expect(alert("This does not describe a data report")).toBeVisible();
+  await expect(box).toBeFocused();
+  await expect(page).not.toHaveURL(/step=reader/);
+  await next.click();
+  await expect(alert("This does not describe a data report")).toBeVisible();
+  await box.fill("x".repeat(1200));
+  await expect(page.getByText("1,000 of 1,000 characters")).toBeVisible();
+
+  await box.fill("Compare the economy over the last ten years");
+  await next.click();
+  await expect(page).toHaveURL(/step=reader$/);
+  await page.getByText("Investors", { exact: true }).click();
+  await next.click();
+  await expect(page).toHaveURL(/step=scope$/);
+  await next.click();
+  await expect(alert("Select at least one economy")).toBeVisible();
+  await page.locator("#guided-economies").click();
+  await page.getByRole("searchbox", { name: "Search economies" }).fill("Kenya");
+  await page.getByText("Kenya", { exact: true }).click();
+  await page.keyboard.press("Escape");
+  await next.click();
+  await expect(alert("requires two or more economies")).toBeVisible();
+});
+
+test("L27 the type of report follows the topic, and a type picked by hand holds for its topic only", async ({ page }) => {
+  await page.goto("/guided");
+  const box = page.getByRole("textbox", { name: "What topics should the report address?" });
+  const type = (name: string) => page.getByRole("radio", { name: new RegExp(`^${name}`) });
+  await box.fill("Inflation in Kenya");
+  await expect(type("Country profile")).toBeChecked();
+  await box.fill("Compare inflation in Kenya and Uganda");
+  await expect(type("Comparative analysis")).toBeChecked();
+  // A topic that names no economy is a theme.
+  await box.fill("The effect of remittances on household welfare");
+  await expect(type("Thematic brief")).toBeChecked();
+
+  await page.getByText("Comparative analysis", { exact: true }).click();
+  await box.fill("The effects of remittances on household welfare");
+  await expect(type("Comparative analysis")).toBeChecked();
+  await box.fill("School enrolment of girls in rural areas");
+  await expect(type("Thematic brief")).toBeChecked();
+  await box.fill("Inflation in Kenya");
+  await page.getByText("Thematic brief", { exact: true }).click();
+  await box.fill("Inflation in Kenya, for the board");
+  await expect(type("Thematic brief")).toBeChecked();
+  await box.fill("Inflation in Uganda, for the board");
+  await expect(type("Country profile")).toBeChecked();
+});
+
+test("L28 the request can be changed in words in the Widgets step, and the change undone", async ({ page }) => {
+  await guidedAnswers(page);
+  const box = page.getByRole("textbox", { name: "Change your request" });
+  const section = page.getByRole("region", { name: "Your request" });
+  await expect(section).toContainText("How has GDP growth in Kenya changed?");
+  await box.fill("Add a map, cover Uganda and use 2010 to 2022");
+  await box.press("Enter");
+  await expect(section).toContainText("Changed as asked.");
+  await expect(section).toContainText("Kenya, Uganda · 2010 to 2022");
+  await expect(reportWidgets(page)).toHaveCount(1);
+  await expect(reportWidgets(page)).toContainText("Country map");
+  await expect(box).toHaveValue("");
+  await section.getByRole("button", { name: "Undo" }).click();
+  await expect(section).toContainText("Kenya · 2021 to 2023");
+  await expect(reportWidgets(page)).toHaveCount(0);
+  // Words that change nothing stay, with what to type instead.
+  await box.fill("Make it nicer");
+  await section.getByRole("button", { name: "Apply the change" }).click();
+  await expect(section).toContainText("Name a widget to change.");
+  await expect(box).toHaveValue("Make it nicer");
+});
+
+test("L29 a template is one widget, configured before it is added", async ({ page, request }) => {
+  await guidedReport(page);
+  await expect(page.getByRole("button", { name: /5\.7/ }).first()).toBeVisible({ timeout: 15_000 });
+  const sidebar = page.getByRole("complementary", { name: "Workspace sidebar" });
+  if ((await sidebar.count()) === 0) await page.getByRole("button", { name: /sidebar/i }).first().click();
+  // The chat is open in the sidebar after a guided report.
+  await sidebar.getByRole("button", { name: "Back to the sidebar menu" }).click();
+  await sidebar.getByRole("button", { name: "Templates", exact: true }).click();
+  await sidebar.getByRole("button", { name: /^Comparison of economies/ }).click();
+  const dialog = page.getByRole("dialog", { name: "Comparison of economies" });
+  await dialog.getByRole("textbox", { name: "Title" }).fill("Growth compared");
+  await dialog.getByRole("combobox", { name: "Show element 1 as" }).selectOption({ label: "Line chart" });
+  await expect(dialog.getByRole("combobox", { name: "Indicator of element 1" })).toBeVisible();
+  if (process.env.SHOT_DEV) await page.screenshot({ path: `${process.env.SHOT_DEV}-template.png` });
+  await dialog.getByRole("button", { name: "Add to report" }).click();
+  const id = await page.evaluate(() => sessionStorage.getItem("atlas.report"));
+  type Stored = { pages: { widgets: { title: string; plan: { elements?: { type: string; chart_type?: string }[] } | null }[] }[] };
+  const last = async () => ((await (await request.get(`${API}/reports/${id}`)).json()) as Stored).pages.flatMap((p) => p.widgets).at(-1)!;
+  await expect.poll(async () => (await last()).title).toBe("Growth compared");
+  expect((await last()).plan?.elements).toMatchObject([{ type: "chart", chart_type: "line" }, { type: "narrative" }]);
+});
+
+test("L30 a widget asked for in the chat holds its elements, and the send button is an arrow", async ({ page }) => {
+  await page.goto("/chat");
+  await page.getByRole("textbox", { name: "Message" }).fill("Show a map and a table of inflation in Kenya and Uganda, 2019 to 2021");
+  const send = page.getByRole("button", { name: "Send", exact: true });
+  await expect(send).toHaveText("");
+  await send.click();
+  const card = page.locator('[data-answer-widget="live-combined"]');
+  await expect(card).toHaveCount(1);
+  expect(await card.locator("[data-element]").evaluateAll((all) => all.map((one) => one.getAttribute("data-element")))).toEqual(["map", "table"]);
+  if (process.env.SHOT_DEV) await page.screenshot({ path: `${process.env.SHOT_DEV}-chat.png` });
 });

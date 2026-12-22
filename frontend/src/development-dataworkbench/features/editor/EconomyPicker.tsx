@@ -36,6 +36,8 @@ export function EconomyPicker({
   onChange,
   copy = ECONOMIES,
   listed = value,
+  max,
+  describedBy,
 }: {
   /** The trigger's id, so the field's label names it. */
   id: string;
@@ -45,7 +47,12 @@ export function EconomyPicker({
   copy?: PickerCopy;
   /** The chosen names shown under the dropdown, when some of them are already shown elsewhere. */
   listed?: readonly string[];
+  /** The most names that can be chosen. The others cannot be ticked once it is reached. */
+  max?: number;
+  /** The id of the error said about the field. */
+  describedBy?: string;
 }) {
+  const full = max !== undefined && value.length >= max;
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const listId = useId();
@@ -76,6 +83,7 @@ export function EconomyPicker({
       >
         <Popover.Trigger
           id={id}
+          aria-describedby={describedBy}
           className={cn(
             "flex h-9 w-full max-w-64 items-center justify-between gap-2 rounded-[6px] border border-input bg-card px-3 text-left text-sm pointer-coarse:h-11",
             value.length ? "text-ink" : "text-ink-muted",
@@ -124,11 +132,13 @@ export function EconomyPicker({
                           "has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-1 has-[:focus-visible]:outline-ring has-[:focus-visible]:outline-solid",
                           // Filled while chosen, with no tick (owner request 2026-12-12).
                           checked ? "bg-chosen font-semibold text-white" : "text-ink hover:bg-accent",
+                          full && !checked && "cursor-not-allowed text-ink-muted hover:bg-transparent",
                         )}
                       >
                         <input
                           type="checkbox"
                           checked={checked}
+                          disabled={full && !checked}
                           onChange={() => toggle(name)}
                           className="sr-only"
                         />
@@ -139,6 +149,11 @@ export function EconomyPicker({
                 })
               )}
             </ul>
+            {full ? (
+              <p role="status" className="px-2.5 text-xs text-ink-muted">
+                {m.pickerFull(max)}
+              </p>
+            ) : null}
             {value.length ? (
               <button
                 type="button"

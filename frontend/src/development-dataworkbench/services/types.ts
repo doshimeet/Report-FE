@@ -93,6 +93,19 @@ export interface ApiElement {
   /** What it shows, when that is not the indicator of the widget. */
   indicator?: (IndicatorRef & { name?: string }) | null;
 }
+/** The answers of the guided report that a change in words can touch. An element names its indicator as the form does. */
+export interface FormPlan {
+  economies: { code: string; name: string }[];
+  indicators: string[];
+  period: { from: number; to: number; from_month?: number | null; to_month?: number | null } | null;
+  widgets: { id: string | null; title: string; elements: (Omit<ApiElement, "indicator" | "beside"> & { indicator: string | null })[] }[];
+}
+/** The answers after a change, and what was done. available is true when the AI model read the words. */
+export interface FormChange extends FormPlan {
+  available: boolean;
+  changed: boolean;
+  text: string;
+}
 /** Layout only, in canvas units. */
 export interface ApiWidgetLayout {
   width_px?: number | null;

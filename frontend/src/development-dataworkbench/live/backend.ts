@@ -12,7 +12,7 @@ import type { PagePlan } from "@/development-dataworkbench/state/request-store";
 import type { PageTemplateId } from "@/development-dataworkbench/domain/page-template";
 import { parseEconomies, parseIndicators } from "@/development-dataworkbench/domain/request";
 import { tileForName } from "@/development-dataworkbench/domain/tile-map";
-import { MAX_ELEMENTS, kindsOf, structureHeight, structureProblem, type ElementKind, type WidgetStructure } from "@/development-dataworkbench/domain/widget-structure";
+import { MAX_ELEMENTS, kindsOf, structureHeight, structureProblem, type ElementKind, type WidgetPart, type WidgetStructure } from "@/development-dataworkbench/domain/widget-structure";
 import { isFull, moveElement as moved, placeAt, rowsHeight, withoutElement, type Side } from "@/development-dataworkbench/domain/element-rows";
 import { LIVE_KIND_OF, LIVE_KINDS, apiTypeOf, isLiveKind, widgetHeight, withInstanceIds, type LiveKind, type WidgetModel } from "@/development-dataworkbench/domain/widget";
 import { setSectionStyle } from "@/development-dataworkbench/domain/widget-sections";
@@ -770,7 +770,8 @@ async function open(id: string): Promise<boolean> {
         request: intake.request,
         reportTypeId:
           intake.report_type === "scratch" ? "from-scratch" : intake.report_type.replace(/_/g, "-"),
-        personaId: intake.persona.id.replace(/_/g, "-"),
+        // A role of the author's own is sent beside a persona, and is the Custom choice of the form.
+        personaId: intake.role ? "custom" : intake.persona.id.replace(/_/g, "-"),
         audience: intake.audience,
         toneLength: `${intake.tone}, ${intake.length}`,
         economies: intake.economies.join(", "),
@@ -979,7 +980,7 @@ export function removeElement(widgetId: string, at: number): Promise<boolean> {
 }
 
 /** Adds a widget built from elements at the end of the last page. It shows the report's first indicator. */
-export function addStructure(widget: { title: string; elements: ElementKind[] }): Promise<boolean> {
+export function addStructure(widget: { title: string; elements: ElementKind[]; parts?: WidgetPart[] }): Promise<boolean> {
   return attempt(async () => {
     const problem = structureProblem(widget.elements);
     if (problem) throw new Refusal(messages.widgetBuilder.problems[problem]);
@@ -987,10 +988,24 @@ export function addStructure(widget: { title: string; elements: ElementKind[] })
     await addAtEnd({
       type: "combined",
       elements: widget.elements.map(apiElement),
+      ...(widget.parts ? shownBy(widget.parts) : {}),
       ...(widget.title.trim() ? { title: widget.title.trim() } : {}),
       layout: { height_px: structureHeight(widget.elements) },
     });
   });
+}
+
+/** The indicators of the open report by the name the person knows them by, in their order. */
+export function indicatorsOfReport(report: ApiReport | null, typed: string): Map<string, IndicatorRef> {
+  const named = parseIndicators(typed);
+  return new Map((report?.intake.indicators ?? []).map(({ database, id }, at) => [named[at] ?? id, { database, id }] as const));
+}
+
+/** The elements of a widget with what each shows, for the open report. */
+function shownBy(parts: WidgetPart[]): Pick<AddWidgetInput, "elements" | "indicator"> {
+  const known = indicatorsOfReport(useLive.getState().report, useRequestStore.getState().fields.indicators);
+  const { indicator, elements } = withIndicators({ id: "", title: "", elements: parts }, known);
+  return { elements, ...(indicator ? { indicator } : {}) };
 }
 
 /** Adds a widget at the end of the last page and follows the job that fills it. */

@@ -7,6 +7,8 @@ import type {
   ClarifyResponse,
   CreateReportInput,
   EconomyMatch,
+  FormChange,
+  FormPlan,
   IndicatorMatch,
   NewReportInput,
   ParseInput,
@@ -41,9 +43,24 @@ export function answerClarifications(reportId: string, answers: ClarifyAnswer[])
   );
 }
 
-/** Has the AI model correct the spelling of typed texts. available is false when none is set up or it did not answer. */
-export function correctTexts(texts: Record<string, string>, signal?: AbortSignal): Promise<{ available: boolean; texts: Record<string, string> }> {
+/** What the model made of typed texts. available is false when no model is set up or it did not answer. */
+export interface CorrectedTexts {
+  available: boolean;
+  texts: Record<string, string>;
+  /** False when the text named "request" asks for something other than a data report. Null or absent: not judged. */
+  on_topic?: boolean | null;
+  /** The type of report that suits the text named "request", by the API's name. Null or absent: not judged. */
+  report_type?: string | null;
+}
+
+/** Has the AI model correct the spelling of typed texts, and say whether the request is one for a data report. */
+export function correctTexts(texts: Record<string, string>, signal?: AbortSignal): Promise<CorrectedTexts> {
   return serve("intake", "correctTexts", () => apiFetch("/requests/correct", { method: "POST", body: { texts }, signal }));
+}
+
+/** Changes the widgets and the scope of the guided report as the person asks in words. Nothing is stored. */
+export function changeWidgets(input: FormPlan & { text: string; request: string }, signal?: AbortSignal): Promise<FormChange> {
+  return serve("intake", "changeWidgets", () => apiFetch("/requests/widgets", { method: "POST", body: input, signal }));
 }
 
 /** The ten best matches for one economy name, each with its code. One name per call. */

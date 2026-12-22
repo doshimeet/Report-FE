@@ -4,6 +4,7 @@ import { useEffect, useLayoutEffect, useRef } from "react";
 import type { Chat, ChatMessage } from "@/development-dataworkbench/domain/chat";
 import { AccentText } from "@/development-dataworkbench/features/shell/AccentText";
 import { CHAT_LIVE } from "@/development-dataworkbench/live/chat-live";
+import { shortModelName } from "@/development-dataworkbench/domain/model-name";
 import { messages } from "@/development-dataworkbench/platform/messages";
 import { exportChat } from "@/development-dataworkbench/services";
 import { useChatStore } from "@/development-dataworkbench/state/chat-store";
@@ -326,7 +327,7 @@ export function ChatThread({
                     <div className="flex flex-wrap items-center gap-2 text-xs text-ink-muted">
                       <span>
                         {time.format(message.at)}
-                        {message.model ? ` · ${m.models[message.model] ?? message.model}` : ""}
+                        {message.model ? ` · ${m.models[message.model] ?? shortModelName(message.model)}` : ""}
                         {message.status === "stopped"
                           ? ` · ${m.stoppedNote}`
                           : ""}
@@ -420,25 +421,25 @@ export function ChatThread({
                   key="stop"
                   type="button"
                   variant="outline"
-                  size={compact ? "icon-lg" : "lg"}
-                  aria-label={compact ? m.stop : undefined}
-                  className={`rounded-full ${compact ? "" : "h-9 px-4 font-medium"} ${FOCUS}`}
+                  size="icon-lg"
+                  aria-label={m.stop}
+                  title={m.stop}
+                  className={`rounded-full ${FOCUS}`}
                   onClick={stop}
                 >
                   <Square aria-hidden />
-                  {compact ? null : m.stop}
                 </Button>
               ) : (
                 <Button
                   key="send"
                   type="submit"
-                  size={compact ? "icon-lg" : "lg"}
-                  aria-label={compact ? m.send : undefined}
-                  className={`rounded-full ${compact ? "" : "h-9 px-4 font-medium"} ${FOCUS}`}
+                  size="icon-lg"
+                  aria-label={m.send}
+                  title={m.send}
+                  className={`rounded-full ${FOCUS}`}
                   disabled={!chat.draft.trim() || busyChatId !== null || chat.preparing}
                 >
                   <ArrowUp aria-hidden />
-                  {compact ? null : m.send}
                 </Button>
               )}
             </div>

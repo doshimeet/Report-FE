@@ -13,6 +13,7 @@ import {
   parseIndicators,
   parseToneLength,
 } from "@/development-dataworkbench/domain/request";
+import { AUDIENCES, FORM_LIMITS, type FormProblem } from "@/development-dataworkbench/domain/form-rules";
 import { INDICATOR_NAMES } from "@/development-dataworkbench/domain/indicators";
 import { economyNames } from "@/development-dataworkbench/domain/tile-map";
 import { ChoiceChips } from "@/development-dataworkbench/features/editor/ChoiceChips";
@@ -31,6 +32,7 @@ import { GUIDED_CARD, GuidedProgress, GuidedSummary } from "./GuidedProgress";
 import { IndicatorChoices } from "./IndicatorChoices";
 import { LayoutChoices, TemplateChoices } from "./PageChoices";
 import { WidgetChoices } from "./WidgetChoices";
+import { WidgetRequest } from "./WidgetRequest";
 import { useGuidedFlow } from "./use-guided-flow";
 
 const g = messages.guidedFlow;
@@ -40,6 +42,26 @@ const r = messages.request;
 const FOCUS =
   "focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-ring";
 const LABEL = "text-base font-semibold text-ink-heading";
+
+// The value of the Custom chip: no audience has it as its name.
+const OWN_AUDIENCE = "custom";
+
+/** The field each problem is about, which takes the focus. */
+const FIELD_OF: Record<FormProblem, string> = {
+  request: "guided-request",
+  requestShort: "guided-request",
+  requestLong: "guided-request",
+  requestTopic: "guided-request",
+  role: "guided-role",
+  audience: "guided-audience",
+  toneLength: "guided-tone",
+  economies: "guided-economies",
+  economiesTwo: "guided-economies",
+  economiesMany: "guided-economies",
+  period: "guided-period",
+  indicators: "guided-indicators",
+  indicatorsMany: "guided-indicators",
+};
 
 const asChips = (items: readonly string[]) => items.map((item) => ({ id: item, label: item }));
 
@@ -59,6 +81,21 @@ export function GuidedFlow({ variant = "page" }: { variant?: "page" | "embedded"
   const copy = g.steps[step];
   const indicators = parseIndicators(values.indicators);
 
+  const problem = error !== null && error in FIELD_OF ? (error as FormProblem) : null;
+  /** The problem, when it is about this field. */
+  const about = (field: string) => (problem !== null && FIELD_OF[problem] === field ? problem : null);
+  const requestError = about("guided-request");
+  const audienceError = about("guided-audience");
+  const economiesError = about("guided-economies");
+  const indicatorsError = about("guided-indicators");
+
+  // Runs after the render that shows the message, and for a problem found once the model has read the
+  // request, or on a step the flow went back to.
+  const field = problem === null ? null : FIELD_OF[problem];
+  useEffect(() => {
+    if (field) document.getElementById(field)?.focus();
+  }, [field, step]);
+
   // The page scrolls, not the step: each step opens from the top.
   useEffect(() => {
     if (!embedded) document.getElementById("main")?.scrollTo({ top: 0 });
@@ -69,17 +106,12 @@ export function GuidedFlow({ variant = "page" }: { variant?: "page" | "embedded"
     if (flow.next()) return;
     // The missing answer: its field takes focus, with its error tied to it.
     const id =
-      step === "report"
-        ? "guided-request"
-        : step === "reader"
-          ? "guided-role"
-        : step === "scope"
-          ? "guided-indicators"
-          : step === "widgets"
+      field ??
+      (step === "widgets"
           ? "guided-widgets"
           : step === "template"
           ? `guided-template-${flow.pages.suggestedTemplates[0]}`
-          : "guided-source-data360";
+          : "guided-source-data360");
     document.getElementById(id)?.focus();
   }
 
@@ -138,14 +170,18 @@ export function GuidedFlow({ variant = "page" }: { variant?: "page" | "embedded"
                   value={values.request}
                   placeholder={q.requestPlaceholder}
                   aria-required="true"
-                  aria-invalid={error === "request"}
-                  aria-describedby={error === "request" ? "guided-request-hint guided-request-error" : "guided-request-hint"}
+                  maxLength={FORM_LIMITS.request}
+                  aria-invalid={requestError !== null}
+                  aria-describedby={cn("guided-request-hint guided-request-count", requestError && "guided-request-error")}
                   onChange={(event) => onChange("request", event.target.value)}
                   className={`rounded-sm text-sm pointer-coarse:text-base ${FOCUS}`}
                 />
-                {error === "request" ? (
+                <p id="guided-request-count" className="text-end text-xs text-ink-muted tabular-nums">
+                  {q.characters(values.request.length, FORM_LIMITS.request)}
+                </p>
+                {requestError ? (
                   <p id="guided-request-error" role="alert" className="text-sm font-semibold text-error">
-                    {r.requestError}
+                    {q.problems[requestError]}
                   </p>
                 ) : null}
               </div>
@@ -207,7 +243,7 @@ export function GuidedFlow({ variant = "page" }: { variant?: "page" | "embedded"
                   </label>
                   <Input
                     id="guided-role"
-                    maxLength={120}
+                    maxLength={FORM_LIMITS.role}
                     value={values.role ?? ""}
                     placeholder={q.rolePlaceholder}
                     aria-required="true"
@@ -218,23 +254,47 @@ export function GuidedFlow({ variant = "page" }: { variant?: "page" | "embedded"
                   />
                   {error === "role" ? (
                     <p id="guided-role-error" role="alert" className="text-sm font-semibold text-error">
-                      {q.roleError}
+                      {q.problems.role}
                     </p>
                   ) : null}
                 </div>
               ) : null}
-              <div className="flex flex-col gap-2">
-                <label htmlFor="guided-audience" className={LABEL}>
-                  {q.audience}
-                </label>
-                <Input
-                  id="guided-audience"
-                  value={values.audience}
-                  onChange={(event) => onChange("audience", event.target.value)}
-                  className={`h-9 rounded-[6px] text-sm pointer-coarse:h-11 pointer-coarse:text-base ${FOCUS}`}
+              {/* Listed readers, so the model knows them; any other one is typed (owner request 2026-12-22). */}
+              <div id={flow.customAudience ? undefined : "guided-audience"} tabIndex={-1} className="flex flex-col gap-2 outline-none">
+                <ChoiceChips
+                  legend={q.audience}
+                  rows
+                  legendClassName={LABEL}
+                  options={[...asChips(AUDIENCES), { id: OWN_AUDIENCE, label: q.audienceCustom }]}
+                  value={flow.customAudience ? OWN_AUDIENCE : values.audience}
+                  describedBy={audienceError ? "guided-audience-error" : undefined}
+                  onChange={(id) => flow.chooseAudience(id === OWN_AUDIENCE ? null : id)}
                 />
+                {flow.customAudience ? (
+                  <>
+                    <label htmlFor="guided-audience" className="text-sm font-semibold text-ink-heading">
+                      {q.audienceOwn}
+                    </label>
+                    <Input
+                      id="guided-audience"
+                      maxLength={FORM_LIMITS.audience}
+                      value={values.audience}
+                      placeholder={q.audiencePlaceholder}
+                      aria-required="true"
+                      aria-invalid={audienceError !== null}
+                      aria-describedby={audienceError ? "guided-audience-error" : undefined}
+                      onChange={(event) => onChange("audience", event.target.value)}
+                      className={`h-9 rounded-[6px] text-sm pointer-coarse:h-11 pointer-coarse:text-base ${FOCUS}`}
+                    />
+                  </>
+                ) : null}
+                {audienceError ? (
+                  <p id="guided-audience-error" role="alert" className="text-sm font-semibold text-error">
+                    {q.problems[audienceError]}
+                  </p>
+                ) : null}
               </div>
-              <div className="flex flex-col gap-3">
+              <div id="guided-tone" tabIndex={-1} className="flex flex-col gap-3 outline-none">
                 <p className={LABEL}>{q.toneLength}</p>
                 <ChoiceChips
                   legend={r.tone}
@@ -248,6 +308,11 @@ export function GuidedFlow({ variant = "page" }: { variant?: "page" | "embedded"
                   value={tone.length}
                   onChange={(next) => onChange("toneLength", formatToneLength(tone.tone, next))}
                 />
+                {error === "toneLength" ? (
+                  <p role="alert" className="text-sm font-semibold text-error">
+                    {q.problems.toneLength}
+                  </p>
+                ) : null}
               </div>
             </>
           ) : null}
@@ -262,9 +327,16 @@ export function GuidedFlow({ variant = "page" }: { variant?: "page" | "embedded"
                   <EconomyPicker
                     id="guided-economies"
                     options={economyNames()}
+                    max={FORM_LIMITS.economies}
+                    describedBy={economiesError ? "guided-economies-error" : undefined}
                     value={parseEconomies(values.economies)}
                     onChange={(names) => onChange("economies", formatEconomies(names))}
                   />
+                  {economiesError ? (
+                    <p id="guided-economies-error" role="alert" className="text-sm font-semibold text-error">
+                      {q.problems[economiesError]}
+                    </p>
+                  ) : null}
                   {flow.foundEconomies.length > 0 ? (
                     <p className="text-sm text-ink-muted">
                       {flow.foundRegions.length > 0
@@ -278,6 +350,11 @@ export function GuidedFlow({ variant = "page" }: { variant?: "page" | "embedded"
                     {q.period}
                   </label>
                   <PeriodPicker id="guided-period" value={values.period} onChange={(next) => onChange("period", next)} />
+                  {error === "period" ? (
+                    <p role="alert" className="text-sm font-semibold text-error">
+                      {q.problems.period}
+                    </p>
+                  ) : null}
                 </div>
               </div>
               {/* The chat asks for these as well, so a plan edited here keeps them in view. One the
@@ -288,15 +365,16 @@ export function GuidedFlow({ variant = "page" }: { variant?: "page" | "embedded"
                   legendClassName={LABEL}
                   suggested={flow.suggestedIndicators}
                   options={INDICATOR_NAMES}
+                  max={FORM_LIMITS.indicators}
                   value={indicators}
                   onChange={(names) => onChange("indicators", formatIndicators(names))}
                 />
                 {flow.foundIndicators.length > 0 ? (
                   <p className="text-sm text-ink-muted">{q.indicatorsFound(flow.foundIndicators.join(", "))}</p>
                 ) : null}
-                {error === "indicators" ? (
+                {indicatorsError ? (
                   <p role="alert" className="text-sm font-semibold text-error">
-                    {q.indicatorsError}
+                    {q.problems[indicatorsError]}
                   </p>
                 ) : null}
               </div>
@@ -314,6 +392,9 @@ export function GuidedFlow({ variant = "page" }: { variant?: "page" | "embedded"
             />
           ) : null}
 
+          {step === "widgets" ? (
+            <WidgetRequest request={values.request.trim()} scope={flow.widgets.scope} onChange={flow.widgets.askChange} onUndo={flow.widgets.undoChange} />
+          ) : null}
           {step === "widgets" ? (
             <WidgetChoices
               widgets={flow.widgets.structures}

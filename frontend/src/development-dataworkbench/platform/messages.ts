@@ -8,6 +8,7 @@ import type { LayoutMode } from "@/development-dataworkbench/domain/layout";
 import type { PageLayoutId } from "@/development-dataworkbench/domain/page-layout";
 import type { PageTemplateId } from "@/development-dataworkbench/domain/page-template";
 import type { WidgetKind, WidgetSize } from "@/development-dataworkbench/domain/widget";
+import type { WidgetTemplateId } from "@/development-dataworkbench/domain/widget-templates";
 import { LIVE } from "@/development-dataworkbench/live/mode";
 import type { ErrorKind } from "@/development-dataworkbench/services";
 import { SAMPLES_ALLOWED } from "@/development-dataworkbench/services/config";
@@ -479,6 +480,7 @@ body: "In 2024, 91.9% of people worldwide had electricity. The brighter a countr
     economiesCount: (n: number) => (n === 1 ? "1 economy" : `${n} economies`),
     economiesSearch: "Search economies",
     economiesNone: "No economy matches",
+    pickerFull: (most: number) => `${most} is the most. Remove one to choose another.`,
     economiesClear: "Clear all",
     economyRemove: (name: string) => `Remove ${name}`,
     nothingFetched: "Nothing is fetched yet",
@@ -504,6 +506,26 @@ body: "In 2024, 91.9% of people worldwide had electricity. The brighter a countr
       questions: {
         request: "What topics should the report address?",
         requestPlaceholder: "For example: How has inflation changed in South Asia since 2015, and what factors contributed to the change?",
+        // What each answer must be before the next step (owner request 2026-12-22).
+        problems: {
+          request: "No description provided. Please describe your report.",
+          requestShort: "Describe the report in a few words, for example: Inflation in Kenya since 2015.",
+          requestLong: "Shorten the description to 1,000 characters or fewer.",
+          requestTopic: "This does not describe a data report. Name a topic, such as inflation, school enrolment or access to electricity, and the economies to cover.",
+          role: "Describe your role, or select one of the roles above.",
+          audience: "Select an audience, or describe your own under Custom.",
+          toneLength: "Select a tone and a length.",
+          economies: "Select at least one economy.",
+          economiesTwo: "A comparative analysis requires two or more economies. Select another one, or change the report type in step 1.",
+          economiesMany: "A report covers at most 50 economies. Remove some of them.",
+          period: "Select the period the report covers.",
+          indicators: "Choose at least one indicator. The report's widgets are planned from them.",
+          indicatorsMany: "A report presents at most 10 indicators. Remove some of them.",
+        },
+        characters: (used: number, most: number) => `${used.toLocaleString("en-US")} of ${most.toLocaleString("en-US")} characters`,
+        audienceCustom: "Custom",
+        audienceOwn: "Describe the audience",
+        audiencePlaceholder: "For example: Members of the parliamentary budget committee",
         requestHint:
           "Specify the topics, the economies or regions, and the years. The report type, the reader and the scope are filled in from what you write, and can be changed.",
         examplesLabel: "Or start from an example",
@@ -519,7 +541,6 @@ body: "In 2024, 91.9% of people worldwide had electricity. The brighter a countr
         persona: "In which role are you writing?",
         role: "Describe your role",
         rolePlaceholder: "For example: Budget officer in a ministry of finance",
-        roleError: "Describe your role, or select one of the roles above.",
         audience: "Who is the intended audience?",
         toneLength: "Which tone and length are appropriate?",
         economies: "Which economies should the report cover?",
@@ -527,7 +548,6 @@ body: "In 2024, 91.9% of people worldwide had electricity. The brighter a countr
         indicators: "Which indicators should the report present? (optional)",
         // With the API on, a report needs at least one: the API plans its widgets from them.
         indicatorsLive: "Which indicators should the report present?",
-        indicatorsError: "Choose at least one indicator. The report's widgets are planned from them.",
         indicatorsMore: "Or search all indicators",
         indicatorPicker: {
           choose: "Choose indicators",
@@ -629,6 +649,18 @@ body: "In 2024, 91.9% of people worldwide had electricity. The brighter a countr
     skip: "Proceed directly to the canvas",
   },
   guidedFlow: {
+    // The request box of the Widgets step (owner request 2026-12-22).
+    change: {
+      heading: "Your request",
+      label: "Change your request",
+      placeholder: "Describe a change. For example: Add a map of inflation, or cover 2010 to 2022.",
+      send: "Apply the change",
+      working: "Reading your change…",
+      failed: "The change could not be read. Try again, or edit the widgets below.",
+      moved: "The report was edited in the meantime, so the change was not applied. Try again.",
+      undo: "Undo",
+      undone: "The change was undone.",
+    },
     pageTitle: "Guided report · Development Data Workbench",
     eyebrow: "Guided report",
     trackerLabel: "Guided report progress",
@@ -642,6 +674,13 @@ body: "In 2024, 91.9% of people worldwide had electricity. The brighter a countr
     needed: {
       request: "A description of the report",
       role: "Your role",
+      requestFix: "A clear description of the report",
+      audience: "The audience",
+      toneLength: "A tone and a length",
+      economies: "At least one economy",
+      economiesTwo: "A second economy to compare",
+      tooMany: "Fewer economies or indicators",
+      period: "The period",
       indicators: "At least one indicator",
       sources: "A data source",
       template: "A page template, or Freeform",
@@ -667,7 +706,7 @@ body: "In 2024, 91.9% of people worldwide had electricity. The brighter a countr
       },
       scope: {
         title: "Set the scope",
-        intro: "Select the economies, the period and the indicators to be covered. If no economy is selected, the report covers all economies.",
+        intro: "Select the economies, the period and the indicators to be covered.",
       },
       sources: {
         title: "Confirm the data source",
@@ -1686,6 +1725,26 @@ body: "In 2024, 91.9% of people worldwide had electricity. The brighter a countr
     overflowLong: "Part of the text extends beyond the widget and is excluded from downloads. Shorten the text or enlarge the widget.",
   },
   // Building a widget from elements (owner request 2026-12-20).
+  // The Templates panel of the workspace: one widget each (owner request 2026-12-22). Names PROPOSED (R-35).
+  widgetTemplates: {
+    title: "Widget templates",
+    hint: "Select a widget, then set its title, elements and indicators.",
+    needsReport: "Open a draft report to add a widget. You can configure and save one now.",
+    configure: "Set the title and the elements, and choose what each element shows.",
+    add: "Add to report",
+    saved: "The widget was saved. It is listed under Widgets.",
+    names: {
+      headline: "Headline indicator",
+      comparison: "Comparison of economies",
+      trend: "Trend over time",
+      place: "Geographic overview",
+      evidence: "Trend with data",
+      share: "Composition",
+      figures: "Key figures",
+      table: "Statistical table",
+      commentary: "Commentary",
+    } satisfies Record<WidgetTemplateId, string>,
+  },
   widgetBuilder: {
     title: "Title",
     titlePlaceholder: "Optional. The indicator and the years if left empty.",

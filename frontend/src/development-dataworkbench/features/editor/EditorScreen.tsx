@@ -41,6 +41,7 @@ import { OutlineReview } from "./OutlineReview";
 import { ProposalDialogs } from "./ProposalDialogs";
 import { AddTarget, PagePanel } from "./PageContext";
 import { PageLayoutPanel } from "./PageLayoutPanel";
+import { ReportWidgetTemplates } from "./ReportWidgetTemplates";
 import { TemplateGallery } from "./TemplateGallery";
 import { PrintReport } from "./PrintReport";
 import { PropertiesPanel } from "./PropertiesPanel";
@@ -338,7 +339,9 @@ export function EditorScreen() {
           tools={{
             elements: addPanel("elements"),
             widgets: addPanel("widgets"),
-            templates: (
+            templates: LIVE ? (
+              <ReportWidgetTemplates locked={screen.addLocked} onAdd={screen.addConfigured} onBlankPage={screen.addBlankPage} />
+            ) : (
               <TemplateGallery
                 templates={screen.pageTemplates}
                 announcement={screen.pageTemplateAnnouncement}

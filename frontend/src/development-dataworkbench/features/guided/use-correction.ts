@@ -26,6 +26,8 @@ const textOf = (field: TypedField) => useRequestStore.getState().answers[field] 
 export function useCorrection() {
   const [corrections, setCorrections] = useState<Correction[]>([]);
   const [checking, setChecking] = useState(false);
+  /** The type of report the model read the request as, and the words it read. */
+  const [readAs, setReadAs] = useState<{ request: string; type: string } | null>(null);
   /** The texts that need no other look: corrected ones, right ones, and ones the person wants as they are. */
   const settled = useRef(new Set<string>());
 
@@ -35,15 +37,21 @@ export function useCorrection() {
     []
   );
 
-  const correct = useCallback(async (fields: readonly TypedField[]) => {
+  /** False when the request turned out to ask for something other than a data report. */
+  const correct = useCallback(async (fields: readonly TypedField[]): Promise<boolean> => {
     const asked = fields.filter((field) => textOf(field).trim() !== "" && !settled.current.has(textOf(field)));
-    if (!LIVE || asked.length === 0) return;
+    if (!LIVE || asked.length === 0) return true;
     const texts = Object.fromEntries(asked.map((field) => [field, textOf(field)]));
     setChecking(true);
     try {
       const reply = await correctTexts(texts, AbortSignal.timeout(LONGEST));
       // With no model nothing was read, so a later try, once there is one, asks again.
-      if (!reply.available) return;
+      if (!reply.available) return true;
+      // The request stays as it was typed, so that the person sees what is refused.
+      if (reply.on_topic === false && asked.includes("request")) return false;
+      if (asked.includes("request") && reply.report_type) {
+        setReadAs({ request: reply.texts.request ?? texts.request, type: reply.report_type.replace(/_/g, "-") });
+      }
       const made: Correction[] = [];
       for (const field of asked) {
         const before = texts[field];
@@ -60,6 +68,7 @@ export function useCorrection() {
     } finally {
       setChecking(false);
     }
+    return true;
   }, []);
 
   /** Puts the person's own words back. */
@@ -77,5 +86,5 @@ export function useCorrection() {
   /** The person edited the field, so what was said of it no longer holds. */
   const forget = useCallback((field: string) => setCorrections((held) => (held.some((one) => one.field === field) ? held.filter((one) => one.field !== field) : held)), []);
 
-  return { corrections, checking, needed, correct, undo, forget };
+  return { corrections, checking, readAs, needed, correct, undo, forget };
 }

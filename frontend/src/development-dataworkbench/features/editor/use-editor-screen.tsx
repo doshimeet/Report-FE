@@ -99,6 +99,7 @@ import { pendingFor, useProposalStore } from "@/development-dataworkbench/state/
 import { useDraftStore } from "@/development-dataworkbench/state/draft-store";
 import { useEvidenceStore } from "@/development-dataworkbench/state/evidence-store";
 import { useViewStore } from "@/development-dataworkbench/state/view-store";
+import { kindsOf, type WidgetStructure } from "@/development-dataworkbench/domain/widget-structure";
 import type { SavedWidget } from "@/development-dataworkbench/state/saved-widgets-store";
 
 /** A kind added through the API: one of its types, or with the API on one of the designs it fills. */
@@ -364,6 +365,14 @@ export function useEditorScreen() {
   const addSaved = useCallback(
     (widget: SavedWidget) => {
       if (!addLocked) void addStructure(widget);
+    },
+    [addLocked]
+  );
+
+  // A widget template the person configured: each element shows the indicator chosen for it.
+  const addConfigured = useCallback(
+    ({ title, elements }: Omit<WidgetStructure, "id">) => {
+      if (!addLocked) void addStructure({ title, elements: kindsOf({ elements }), parts: elements });
     },
     [addLocked]
   );
@@ -1386,6 +1395,7 @@ export function useEditorScreen() {
     reportExport,
     addWidget: addWidgetStaggered,
     addLocked,
+    addConfigured,
     updateSelected,
     expandedWidget: widgets.find((w) => w.id === expandedId) ?? null,
     closeExpanded: () => setExpandedId(null),

@@ -14,6 +14,7 @@ export function IndicatorChoices({
   options,
   value,
   onChange,
+  max,
 }: {
   legend: string;
   legendClassName?: string;
@@ -21,10 +22,11 @@ export function IndicatorChoices({
   options: readonly string[];
   value: readonly string[];
   onChange: (names: string[]) => void;
+  max?: number;
 }) {
   return (
     <div className="flex flex-col gap-4">
-      <MultiChips legend={legend} legendClassName={legendClassName} options={suggested} value={value} onChange={onChange} />
+      <MultiChips legend={legend} legendClassName={legendClassName} options={suggested} value={value} onChange={onChange} max={max} />
       <div className="flex flex-col gap-2">
         <label htmlFor="guided-more-indicators" className="text-sm text-ink-muted">
           {q.indicatorsMore}
@@ -34,6 +36,7 @@ export function IndicatorChoices({
           options={options}
           value={value}
           onChange={onChange}
+          max={max}
           copy={q.indicatorPicker}
           listed={value.filter((name) => !suggested.includes(name))}
         />

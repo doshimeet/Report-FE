@@ -11,6 +11,7 @@ import { suggestTemplates } from "@/development-dataworkbench/domain/report-plan
 import {
   EMPTY_REQUEST,
   LAST_YEAR,
+  TONES,
   PERIOD_YEARS,
   PERSONAS,
   SOURCES,
@@ -25,6 +26,7 @@ import {
   parseIndicators,
   type RequestFields,
 } from "@/development-dataworkbench/domain/request";
+import { AUDIENCES, readerProblem, requestProblem, scopeProblem, type FormProblem } from "@/development-dataworkbench/domain/form-rules";
 import { economiesIn, indicatorsIn, periodIn } from "@/development-dataworkbench/domain/economies-in-text";
 import {
   audienceIn,
@@ -46,13 +48,51 @@ import { useRequestStore } from "@/development-dataworkbench/state/request-store
 import { useSavedWidgets } from "@/development-dataworkbench/state/saved-widgets-store";
 import { useViewStore } from "@/development-dataworkbench/state/view-store";
 
+import { changeRequest } from "@/development-dataworkbench/live/request-change";
 import { useDataCheck } from "./use-data-check";
+import type { ChangeResult } from "./WidgetRequest";
 import type { GuidedStepState } from "./GuidedProgress";
 
 export type GuidedStep = "report" | "reader" | "scope" | "sources" | "template" | "widgets" | "layout";
 // With the API on, the person builds the report's widgets where the page templates were (owner request
 // 2026-12-20). Only the API makes a widget of several elements, so the sample mode keeps the templates.
 export const GUIDED_STEPS: readonly GuidedStep[] = ["report", "reader", "scope", "sources", LIVE ? "widgets" : "template", "layout"];
+
+const NEEDED: Record<FormProblem, string> = {
+  request: messages.guidedFlow.needed.request,
+  requestShort: messages.guidedFlow.needed.requestFix,
+  requestLong: messages.guidedFlow.needed.requestFix,
+  requestTopic: messages.guidedFlow.needed.requestFix,
+  role: messages.guidedFlow.needed.role,
+  audience: messages.guidedFlow.needed.audience,
+  toneLength: messages.guidedFlow.needed.toneLength,
+  economies: messages.guidedFlow.needed.economies,
+  economiesTwo: messages.guidedFlow.needed.economiesTwo,
+  economiesMany: messages.guidedFlow.needed.tooMany,
+  period: messages.guidedFlow.needed.period,
+  indicators: messages.guidedFlow.needed.indicators,
+  indicatorsMany: messages.guidedFlow.needed.tooMany,
+};
+
+/** What a request is about: the economies, regions and indicators it names, or its longer words when it names none. */
+function topicOf(request: string): string {
+  const named = [
+    ...economiesIn(request, economyNames()),
+    ...regionsIn(request, economyNames()).map(({ region }) => region),
+    ...indicatorsIn(request, INDICATOR_NAMES),
+  ];
+  const about = named.length > 0 ? named : (request.toLowerCase().match(/\p{L}{5,}/gu) ?? []);
+  return `${named.length > 0 ? "names" : "words"}|${[...new Set(about)].sort().join("|")}`;
+}
+
+/** True when two requests are about the same thing: the same names, or, where neither has any, mostly the same words. */
+function sameTopic(one: string, other: string): boolean {
+  if (one === other) return true;
+  const [kind, ...words] = one.split("|");
+  const [otherKind, ...others] = other.split("|");
+  if (kind !== "words" || otherKind !== "words") return false;
+  return words.filter((word) => others.includes(word)).length * 2 > Math.max(words.length, others.length);
+}
 
 // The guided report's state (R-27: the flow's steps stay presentational). The answers go into
 // the request store apart from the open report, which they never change.
@@ -132,7 +172,7 @@ export function useGuidedFlow(variant: "page" | "embedded") {
   );
   // True once Back or Continue was used, so an embedded flow moves focus only after that.
   const [moved, setMoved] = useState(false);
-  const [error, setError] = useState<"request" | "role" | "sources" | "template" | "widgets" | "indicators" | null>(null);
+  const [error, setError] = useState<FormProblem | "sources" | "template" | "widgets" | null>(null);
   // True from Build the report until the workspace opens, so the button shows that it is working.
   const [building, setBuilding] = useState(false);
 
@@ -143,13 +183,27 @@ export function useGuidedFlow(variant: "page" | "embedded") {
   if (index > furthest) setFurthest(index);
 
   const customRole = values.personaId === "custom";
-  const { corrections, checking, needed, correct, undo: undoCorrection, forget } = useCorrection();
+  // An audience of the person's own words: one they are typing, or one that is not on the list.
+  const [ownAudience, setOwnAudience] = useState(false);
+  const customAudience = ownAudience || (values.audience !== "" && !AUDIENCES.includes(values.audience));
+  /** The request the model found to be about something else, until it is changed. */
+  const [refused, setRefused] = useState<string | null>(null);
+  // What stands in the way at each step. The model writes from these answers, so none is left out (owner
+  // request 2026-12-22). The sample mode has no model and plans without economies or indicators.
+  const problems = useMemo<Partial<Record<GuidedStep, FormProblem | null>>>(
+    () => ({
+      report: values.request === refused ? "requestTopic" : requestProblem(values.request),
+      reader: readerProblem(values),
+      scope: LIVE ? scopeProblem(values) : null,
+    }),
+    [values, refused]
+  );
+  const { corrections, checking, readAs, needed, correct, undo: undoCorrection, forget } = useCorrection();
   // The required answers still missing, by the step that asks for them.
   const missing: Partial<Record<GuidedStep, string>> = {
-    ...(values.request.trim() === "" && { report: messages.guidedFlow.needed.request }),
-    ...(customRole && !values.role?.trim() && { reader: messages.guidedFlow.needed.role }),
-    // With the API on, the API plans the widgets from the indicators, so one is needed.
-    ...(LIVE && parseIndicators(values.indicators).length === 0 && { scope: messages.guidedFlow.needed.indicators }),
+    ...(problems.report && { report: NEEDED[problems.report] }),
+    ...(problems.reader && { reader: NEEDED[problems.reader] }),
+    ...(problems.scope && { scope: NEEDED[problems.scope] }),
     ...((values.sources ?? []).length === 0 && { sources: messages.guidedFlow.needed.sources }),
     ...(LIVE && !structuresReady && { widgets: messages.guidedFlow.needed.widgets }),
     ...(!LIVE && templates.length === 0 && !freeform && { template: messages.guidedFlow.needed.template }),
@@ -188,12 +242,21 @@ export function useGuidedFlow(variant: "page" | "embedded") {
   // types, the reader's fields when they leave step 1. Each is filled only while the person has not set
   // it themselves: it still holds the empty answer, or what an earlier version of the request gave.
   const [found, setFound] = useState<{ type?: string; persona?: string; audience?: string; toneLength?: string }>({});
-  const [typeByHand, setTypeByHand] = useState(false);
   const regions = useMemo(() => regionsIn(values.request, economyNames()), [values.request]);
-  const foundType = useMemo(
-    () => reportTypeIn(values.request, economiesIn(values.request, economyNames()).length, regions.length),
-    [values.request, regions]
-  );
+  // The type the request asks for: as the AI model read these very words, else from the words themselves. A
+  // topic that names no economy is a theme (owner request 2026-12-22).
+  const foundType = useMemo(() => {
+    if (readAs !== null && readAs.request === values.request) return readAs.type;
+    return (
+      reportTypeIn(values.request, economiesIn(values.request, economyNames()).length, regions.length) ??
+      (requestProblem(values.request) === null ? "thematic-brief" : null)
+    );
+  }, [values.request, regions, readAs]);
+  // A type the person picked holds for the topic they picked it for. Once the request names another topic, the
+  // type follows the request again. Other words about the same topic change nothing.
+  const [pickedFor, setPickedFor] = useState<string | null>(null);
+  const topic = useMemo(() => topicOf(values.request), [values.request]);
+  const typeByHand = pickedFor !== null && sameTopic(pickedFor, topic);
   const free = (key: "persona" | "audience" | "toneLength", now: string, empty: string) => now === empty || now === found[key];
   // The request is read from the store: a correction has just changed it.
   const chooseFoundEconomies = useCallback(() => {
@@ -226,15 +289,17 @@ export function useGuidedFlow(variant: "page" | "embedded") {
     const persona = personaIn(request);
     const audience = audienceIn(request);
     const said = toneLengthIn(request);
-    const toneLength = said.tone || said.length ? formatToneLength(said.tone || parseToneLength(values.toneLength).tone, said.length || parseToneLength(values.toneLength).length) : null;
+    // The usual tone and length stand until the request or the person names others.
+    const now = parseToneLength(values.toneLength);
+    const toneLength = formatToneLength(said.tone || now.tone || TONES[0], said.length || now.length || "Medium");
     if (persona && free("persona", values.personaId, EMPTY_REQUEST.personaId)) setField("personaId", persona);
     if (audience && free("audience", values.audience, "")) setField("audience", audience);
-    if (toneLength && free("toneLength", values.toneLength, "")) setField("toneLength", toneLength);
+    if (free("toneLength", values.toneLength, "")) setField("toneLength", toneLength);
     setFound((before) => ({
       ...before,
       persona: persona ?? before.persona,
       audience: audience ?? before.audience,
-      toneLength: toneLength ?? before.toneLength,
+      toneLength,
     }));
     // eslint-disable-next-line react-hooks/exhaustive-deps -- free reads found, which is in the list
   }, [values.economies, values.period, values.indicators, values.personaId, values.audience, values.toneLength, foundEconomies, foundPeriod, foundIndicators, found, setField]);
@@ -249,11 +314,9 @@ export function useGuidedFlow(variant: "page" | "embedded") {
     <K extends keyof RequestFields>(key: K, value: RequestFields[K]) => {
       setField(key, value);
       forget(key);
-      if (key === "role" || key === "personaId") setError(null);
-      if (key === "reportTypeId") setTypeByHand(true);
-      if (key === "request" && typeof value === "string" && value.trim() !== "") setError(null);
-      if (key === "sources" && Array.isArray(value) && value.length > 0) setError(null);
-      if (key === "indicators" && typeof value === "string" && value.trim() !== "") setError(null);
+      if (key === "reportTypeId") setPickedFor(topicOf(useRequestStore.getState().answers.request));
+      // Said again at the next Continue, if it still holds.
+      setError(null);
     },
     [setField, forget]
   );
@@ -266,27 +329,32 @@ export function useGuidedFlow(variant: "page" | "embedded") {
   /** Goes to a step once what was typed in this one is read: the spelling first, then what the request names. */
   const leave = useCallback(
     async (to: number) => {
-      const typed: readonly TypedField[] = step === "report" ? ["request"] : step === "reader" ? (customRole ? ["role", "audience"] : ["audience"]) : [];
-      if (needed(typed)) await correct(typed);
+      const before = topicOf(useRequestStore.getState().answers.request);
+      const typed: readonly TypedField[] = step === "report" ? ["request"] : step === "reader" ? [...(customRole ? (["role"] as const) : []), ...(customAudience ? (["audience"] as const) : [])] : [];
+      if (needed(typed) && !(await correct(typed))) {
+        const { request } = useRequestStore.getState().answers;
+        // A request that names an indicator is one for data, whatever the model makes of it.
+        if (indicatorsIn(request, INDICATOR_NAMES).length === 0) {
+          setRefused(request);
+          setError("requestTopic");
+          return;
+        }
+      }
+      // Corrected spelling is the same topic.
+      const after = topicOf(useRequestStore.getState().answers.request);
+      setPickedFor((held) => (held !== null && sameTopic(held, before) ? after : held));
       if (step === "report") chooseFound.current();
       goToIndex(to);
     },
-    [step, customRole, needed, correct, goToIndex]
+    [step, customRole, customAudience, needed, correct, goToIndex]
   );
 
   /** Checks the step's one required answer; the caller moves focus to the field on false. */
   const next = useCallback((): boolean => {
     if (building || checking) return true;
-    if (step === "report" && values.request.trim() === "") {
-      setError("request");
-      return false;
-    }
-    if (step === "reader" && customRole && !values.role?.trim()) {
-      setError("role");
-      return false;
-    }
-    if (step === "scope" && LIVE && parseIndicators(values.indicators).length === 0) {
-      setError("indicators");
+    const problem = problems[step];
+    if (problem) {
+      setError(problem);
       return false;
     }
     if (step === "sources" && (values.sources ?? []).length === 0) {
@@ -306,6 +374,13 @@ export function useGuidedFlow(variant: "page" | "embedded") {
     if (index < total - 1) {
       void leave(index + 1);
       return true;
+    }
+    // A step before can have been changed since, or the address opened this one.
+    const unready = (["report", "reader", "scope"] as const).find((id) => problems[id]);
+    if (unready) {
+      goToIndex(GUIDED_STEPS.indexOf(unready));
+      setError(problems[unready] ?? null);
+      return false;
     }
     // The last step can be opened with a widget that is not finished.
     if (LIVE && !structuresReady) {
@@ -330,7 +405,7 @@ export function useGuidedFlow(variant: "page" | "embedded") {
       () => setBuilding(false)
     );
     return true;
-  }, [index, step, total, values, templates, structures, structuresReady, layout, freeform, startReport, router, building, checking, customRole, leave, goToIndex]);
+  }, [index, step, total, values, templates, structures, structuresReady, layout, freeform, startReport, router, building, checking, problems, leave, goToIndex]);
 
   const back = useCallback(() => {
     setError(null);
@@ -352,6 +427,15 @@ export function useGuidedFlow(variant: "page" | "embedded") {
       }
     },
     [goToIndex, index, chooseFoundEconomies, leave]
+  );
+
+  /** One of the listed audiences, or null for one of the person's own words. */
+  const chooseAudience = useCallback(
+    (audience: string | null) => {
+      setOwnAudience(audience === null);
+      onChange("audience", audience ?? "");
+    },
+    [onChange]
   );
 
   const toggleTemplate = useCallback(
@@ -396,6 +480,40 @@ export function useGuidedFlow(variant: "page" | "embedded") {
     },
     [setStructures]
   );
+  // A change asked for in words, and the answers before it, to go back to.
+  const beforeChange = useRef<{ fields: Pick<RequestFields, "economies" | "indicators" | "period">; widgets: WidgetStructure[] } | null>(null);
+  const applyChange = useCallback(
+    (fields: Pick<RequestFields, "economies" | "indicators" | "period">, widgets: WidgetStructure[]) => {
+      setField("economies", fields.economies);
+      setField("indicators", fields.indicators);
+      setField("period", fields.period);
+      changeStructures(widgets);
+    },
+    [setField, changeStructures]
+  );
+  const askChange = useCallback(
+    async (text: string): Promise<ChangeResult> => {
+      try {
+        const { economies, indicators, period } = values;
+        const made = await changeRequest(text, values, structures);
+        // Edited while the words were read: what is there now stays.
+        const now = useRequestStore.getState();
+        if (now.answers !== values || now.structures !== chosenStructures) return { changed: false, text: messages.guidedFlow.change.moved };
+        if (made.changed) {
+          beforeChange.current = { fields: { economies, indicators, period }, widgets: structures };
+          applyChange(made.fields, made.widgets);
+        }
+        return { changed: made.changed, text: made.text };
+      } catch {
+        return { changed: false, text: messages.guidedFlow.change.failed };
+      }
+    },
+    [values, structures, chosenStructures, applyChange]
+  );
+  const undoChange = useCallback(() => {
+    if (beforeChange.current) applyChange(beforeChange.current.fields, beforeChange.current.widgets);
+    beforeChange.current = null;
+  }, [applyChange]);
   // A size or an arrangement is a choice of pages, so it ends Freeform.
   const chooseLayout = useCallback(
     (next: PageArrangementId) => {
@@ -406,12 +524,12 @@ export function useGuidedFlow(variant: "page" | "embedded") {
   );
 
   return {
-    widgets: { structures, changeStructures, suggestions, dataCheck, checkAgain, skipCheck, indicators, saved, saveWidget },
+    widgets: { structures, changeStructures, suggestions, dataCheck, checkAgain, skipCheck, indicators, saved, saveWidget, askChange, undoChange, scope: answers.scope },
     pages: { templates, suggestedTemplates, toggleTemplate, layout, setLayout: chooseLayout, summary, freeform, toggleFreeform },
     stepStates,
     missing: steps.flatMap((id) => missing[id] ?? []),
     suggestedIndicators,
     step, index, total, values, onChange, next, back, goTo, error, moved, building, foundEconomies, foundIndicators,
-    corrections, undoCorrection, checking,
+    customAudience, chooseAudience, corrections, undoCorrection, checking,
     foundType: typeByHand ? null : foundType, foundRegions: regions.map((region) => region.region) };
 }
