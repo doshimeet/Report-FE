@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, type ReactNode } from "react";
-import { Blocks, ChevronUp, LayoutGrid, LoaderCircle, Maximize2, Minimize2, Minus, Plus, Trash2 } from "lucide-react";
+import { Blocks, ChevronUp, LayoutGrid, ListTree, LoaderCircle, Maximize2, Minimize2, Minus, Plus, Trash2 } from "lucide-react";
 import { cn } from "cn";
 
 import { useCanvasControls } from "@/development-dataworkbench/canvas/reactflow/CanvasControls";
@@ -28,6 +28,7 @@ export function CanvasDock({
   saved,
   onAddSaved,
   addLocked = false,
+  sections,
   freeform,
   onFreeform,
   anyPaneOpen,
@@ -47,6 +48,9 @@ export function CanvasDock({
   onAddSaved: (widget: SavedWidget) => void;
   /** A report is being made, so nothing can be added yet. */
   addLocked?: boolean;
+  /** Opens the sections of the report. Absent without the API. `locked`: why they cannot be changed now.
+   *  `older`: the widgets have changed since they were written. */
+  sections?: { onOpen: () => void; locked: string | null; older: boolean };
   /** Freeform canvas is on (otherwise the widgets are on report pages). */
   freeform: boolean;
   onFreeform: () => void;
@@ -78,6 +82,7 @@ export function CanvasDock({
   const menuId = useId();
   const zoom = useCanvasControls();
   const lockedId = useId();
+  const sectionsLockedId = useId();
   const generateRef = useRef<HTMLButtonElement>(null);
   const { open: drawerOpen, id: drawerId, onClose: closeDrawer } = drawer;
 
@@ -180,6 +185,31 @@ export function CanvasDock({
             </ul>
           ) : null}
         </div>
+
+        {sections ? (
+          <button
+            type="button"
+            aria-haspopup="dialog"
+            aria-disabled={sections.locked !== null}
+            aria-label={sections.older ? messages.reportSections.dockOlder : messages.reportSections.dockLabel}
+            aria-describedby={sections.locked ? sectionsLockedId : undefined}
+            title={sections.locked ?? (sections.older ? messages.reportSections.dockOlder : messages.reportSections.dockLabel)}
+            onClick={sections.locked ? undefined : sections.onOpen}
+            className={cn(GHOST, FOCUS, sections.locked && "cursor-not-allowed opacity-60")}
+          >
+            <span className="relative">
+              <ListTree aria-hidden className="size-3.5" />
+              {/* The label says it too, so it is not colour alone (R-20). */}
+              {sections.older && !sections.locked ? <span aria-hidden className="absolute -end-1 -top-1 size-2 rounded-full border border-card bg-amber-500" /> : null}
+            </span>
+            <span className="hidden sm:inline">{messages.reportSections.dock}</span>
+            {sections.locked ? (
+              <span id={sectionsLockedId} className="sr-only">
+                {sections.locked}
+              </span>
+            ) : null}
+          </button>
+        ) : null}
 
         <button
           type="button"

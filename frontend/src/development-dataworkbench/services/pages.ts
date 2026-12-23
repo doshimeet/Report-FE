@@ -45,7 +45,7 @@ export function restoreWidget(pageId: Id, widgetId: Id): Promise<WidgetSummary> 
   );
 }
 
-/** Adds an empty page after the last one, as the API holds pages. */
-export function addReportPage(reportId: Id, page: { title: string; columns: number }): Promise<ApiPage> {
+/** Adds an empty page, as the API holds pages: before the page named, else after the last one. */
+export function addReportPage(reportId: Id, page: { title: string; columns: number; before?: Id }): Promise<ApiPage> {
   return serve("pages", "addReportPage", () => apiFetch(`/reports/${seg(reportId)}/pages`, { method: "POST", body: page }));
 }

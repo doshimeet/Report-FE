@@ -5,7 +5,7 @@
 // canvas, and the API makes it as one widget.
 
 import { parseEconomies, parseIndicators, type RequestFields } from "./request";
-import { MAX_WIDGET_HEIGHT, WIDGET_HEIGHT, startHeight } from "./widget";
+import { MAX_WIDGET_HEIGHT, WIDGET_HEIGHT, startHeight, type WidgetSize } from "./widget";
 
 /** The elements there are, in the order they are offered. */
 export const ELEMENT_KINDS = [
@@ -35,6 +35,9 @@ export interface WidgetStructure {
   /** Empty: the API names it after its indicators. */
   title: string;
   elements: WidgetPart[];
+  /** Its own width and height, in canvas units (owner request 2026-12-22). Left out: those of all the widgets. */
+  size?: WidgetSize;
+  height?: number;
 }
 
 export const kindsOf = ({ elements }: Pick<WidgetStructure, "elements">): ElementKind[] => elements.map(({ kind }) => kind);

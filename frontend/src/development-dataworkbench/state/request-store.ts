@@ -7,6 +7,7 @@ import { EMPTY_REQUEST, type RequestFields } from "@/development-dataworkbench/d
 import { SAMPLE_REQUEST } from "@/development-dataworkbench/demo/request";
 import { DEFAULT_ARRANGEMENT, type PageArrangementId } from "@/development-dataworkbench/domain/page-layout";
 import type { PageTemplateId } from "@/development-dataworkbench/domain/page-template";
+import type { ReportSection } from "@/development-dataworkbench/domain/report-sections";
 import type { WidgetStructure } from "@/development-dataworkbench/domain/widget-structure";
 import { LIVE } from "@/development-dataworkbench/live/mode";
 
@@ -19,12 +20,24 @@ export interface PagePlan {
   layout: PageArrangementId;
   /** No page templates: the widgets go on a freeform canvas (owner request 2026-12-14). */
   freeform?: boolean;
+  /** The sections written around the widgets. Left out: the widgets alone. */
+  sections?: ReportSection[];
 }
 
 export const newReportId = () => `report-${crypto.randomUUID().slice(0, 8)}`;
 
 // With the API on, Continue makes a real report, so the form starts empty.
 const DEFAULT_REQUEST = LIVE ? EMPTY_REQUEST : SAMPLE_REQUEST;
+
+/** The report whose request is open in the guided flow. */
+export interface EditedReport {
+  id: string;
+  title: string;
+  /** The request as the report has it, so only what a changed one names is chosen anew. */
+  request: string;
+  /** The report as it was read, to know whether it has changed since. */
+  from: string;
+}
 
 interface RequestState {
   /** The report's own id, the root of its JSON. A new one for each new report. */
@@ -43,6 +56,10 @@ interface RequestState {
   /** The "Get started" journey made the request: the report exists, and the canvas loads its
    *  proposed pages on arrival instead of opening the new-report form. */
   startFromJourney: (fields: RequestFields) => void;
+  /** The report the guided flow's answers come from (owner request 2026-12-22). Null: a new request. */
+  editing: EditedReport | null;
+  /** Leaves that report, or the answers so far, for an empty request. */
+  startOver: () => void;
   /** The guided flow's answers so far. Apart from `fields`, so filling in the form for another report
    *  never changes the one that is open. */
   answers: RequestFields;
@@ -53,6 +70,9 @@ interface RequestState {
   /** With the API on, the widgets in place of the templates. Null until the person changes the suggested ones. */
   structures: WidgetStructure[] | null;
   setStructures: (structures: WidgetStructure[] | null) => void;
+  /** The sections of the report around its widgets. Null until the person changes the suggested ones. */
+  sections: ReportSection[] | null;
+  setSections: (sections: ReportSection[] | null) => void;
   layout: PageArrangementId;
   setTemplates: (templates: PageTemplateId[] | null) => void;
   setLayout: (layout: PageArrangementId) => void;
@@ -87,26 +107,33 @@ export const useRequestStore = create<RequestState>()((set, get) => ({
       reportId: newReportId(),
       templates: null,
       structures: null,
+      sections: null,
       layout: DEFAULT_ARRANGEMENT,
       freeform: false,
       fromGuided: false,
+      editing: null,
       fields: { ...state.fields, request: query },
       answers: { ...state.answers, request: query },
     })),
   startFromJourney: (fields) =>
     set({ created: true, reportId: newReportId(), fields, autoLoad: true, fromGuided: true }),
+  editing: null,
+  startOver: () =>
+    set({ editing: null, answers: DEFAULT_REQUEST, templates: null, structures: null, sections: null, layout: DEFAULT_ARRANGEMENT, freeform: false }),
   answers: DEFAULT_REQUEST,
   setAnswer: (key, value) => set((state) => ({ answers: { ...state.answers, [key]: value } })),
   templates: null,
   structures: null,
   setStructures: (structures) => set({ structures }),
+  sections: null,
+  setSections: (sections) => set({ sections }),
   layout: DEFAULT_ARRANGEMENT,
   setTemplates: (templates) => set({ templates }),
   setLayout: (layout) => set({ layout }),
   freeform: false,
   setFreeform: (freeform) => set({ freeform }),
   startReport: (fields, pages) =>
-    set({ created: true, reportId: newReportId(), fields, pendingPages: pages, fromGuided: true }),
+    set({ created: true, reportId: newReportId(), fields, pendingPages: pages, fromGuided: true, editing: null }),
   pendingPages: null,
   consumePendingPages: () => {
     const pending = get().pendingPages;

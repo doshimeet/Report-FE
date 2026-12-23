@@ -112,7 +112,7 @@ test("L10 the message box stays in place while the first answer is prepared, the
   const start = await top();
   await box.fill("Inflation in Kenya and Uganda, 2019 to 2021");
   await box.press("Enter");
-  const waiting = page.getByText("Preparing a response…");
+  const waiting = page.locator('[data-robot="working"]');
   await expect(waiting).toBeVisible();
   expect(Math.abs((await top()) - start)).toBeLessThan(2);
   // The starting points are gone, though their place is kept.
@@ -245,7 +245,7 @@ async function composeWidget(page: import("@playwright/test").Page, elements: { 
  * Walks the guided flow for that request: with the first widget it suggests or the ones given by their
  * elements, on pages or Freeform.
  */
-async function guidedReport(page: import("@playwright/test").Page, { freeform = false, widgets }: { freeform?: boolean; widgets?: string[][] } = {}) {
+async function guidedReport(page: import("@playwright/test").Page, { freeform = false, sections = true, widgets }: { freeform?: boolean; sections?: boolean; widgets?: string[][] } = {}) {
   await guidedAnswers(page);
   const next = page.getByRole("button", { name: "Continue" });
   await expect(dataStatus(page).getByText(/^3 values for 1 economy, 2021 to 2023/)).toBeVisible();
@@ -263,6 +263,8 @@ async function guidedReport(page: import("@playwright/test").Page, { freeform = 
   } else {
     await expect(page.getByText(/^\d+ widgets? on \d+ pages?/)).toBeVisible();
   }
+  // Without the sections that are suggested, the report holds its widgets alone.
+  if (!sections) for (const name of ["Table of contents", "Introduction", "Overview", "Conclusion"]) await page.getByRole("button", { name: `Remove ${name}` }).click();
   // The layout is shown with the widgets themselves.
   await expect(page.getByRole("region", { name: "Preview" })).toBeVisible();
   await page.getByRole("button", { name: "Build the report" }).click();
@@ -614,7 +616,7 @@ test("L15 a widget of several elements is one widget on the canvas, and a saved 
 });
 
 test("L16 an element has no title or card, its text is typed in place, and its menu holds the rest", async ({ page, request }) => {
-  await guidedReport(page, { widgets: [["Text"], ["Line chart"], ["Key figure", "Line chart"]] });
+  await guidedReport(page, { sections: false, widgets: [["Text"], ["Line chart"], ["Key figure", "Line chart"]] });
   await expect(page.getByRole("button", { name: /5\.7/ }).first()).toBeVisible({ timeout: 15_000 });
   await expect(page.getByText("Preparing your report")).toHaveCount(0);
 
@@ -771,7 +773,7 @@ test.describe("when the data call fails on purpose", () => {
 });
 
 test("L19 an element dragged onto a widget goes above or below what is there, and Properties lists the elements", async ({ page, request }) => {
-  await guidedReport(page, { widgets: [["Line chart"]] });
+  await guidedReport(page, { sections: false, widgets: [["Line chart"]] });
   await expect(page.getByText("Preparing your report")).toHaveCount(0);
   const chart = page.locator(".react-flow__node").filter({ has: page.locator(".recharts-wrapper") });
   await expect(chart).toHaveCount(1);
@@ -812,7 +814,7 @@ test("L19 an element dragged onto a widget goes above or below what is there, an
 });
 
 test("L20 an element picked inside a widget has its own properties, and the widget still resizes", async ({ page, request }) => {
-  await guidedReport(page, { widgets: [["Text", "Line chart"]] });
+  await guidedReport(page, { sections: false, widgets: [["Text", "Line chart"]] });
   await expect(page.getByText("Preparing your report")).toHaveCount(0);
   const card = page.locator(".react-flow__node").filter({ has: page.locator("[data-element]") });
   await expect(card).toHaveCount(1);
@@ -849,7 +851,7 @@ test("L20 an element picked inside a widget has its own properties, and the widg
 });
 
 test("L21 a widget pulled down grows to the bottom of its page, and what no longer fits goes to the next page", async ({ page, request }) => {
-  await guidedReport(page, { widgets: [["Line chart"], ["Table"], ["Key figure"]] });
+  await guidedReport(page, { sections: false, widgets: [["Line chart"], ["Table"], ["Key figure"]] });
   await expect(page.getByText("Preparing your report")).toHaveCount(0);
   const reportId = await page.evaluate(() => sessionStorage.getItem("atlas.report"));
   type Stored = { pages: { widgets: { type: string; layout: { height_px?: number } | null }[] }[] };
@@ -957,16 +959,25 @@ test("L23 a guided report opens its chat, which lists the steps and changes the 
   await guidedReport(page);
   // The phases on the canvas and the calls in the chat are those the API recorded.
   await expect(page.getByRole("list", { name: "Steps of the report" })).toContainText("Fetch the data from Data360");
+  // The steps of the assistant stay closed until asked for, and stay open once they are.
+  const steps = page.getByRole("button", { name: "Steps of the assistant" });
+  await expect(page.locator('[data-robot="working"]')).toBeVisible();
+  await expect(page.getByRole("list", { name: "Steps so far" })).toHaveCount(0);
+  await steps.click();
   await expect(page.getByRole("list", { name: "Steps so far" })).toContainText("Get the values");
   await expect(page.getByText("Your report is ready: 1 widget on 1 page.")).toBeVisible({ timeout: 15_000 });
-  // The model by its short name, not the ID its host gives it.
-  await expect(page.getByText(/· Claude 4\.5$/)).toBeVisible();
-  await page.getByText("3 steps, 1 call to Data360").click();
+  // The first message is no reply, so nothing there says that the chat has no AI model (owner report 2026-12-22).
+  await expect(page.getByText(/Without an AI model/)).toHaveCount(0);
+  if ((await steps.getAttribute("aria-expanded")) === "false") await steps.click();
+  await expect(page.getByText("3 steps, 1 call to Data360")).toBeVisible();
   await expect(page.getByRole("list", { name: "Steps so far" })).toContainText("3 values");
 
   await page.getByRole("button", { name: "Rename the report to Growth in Kenya" }).click();
   const proposed = page.getByRole("region", { name: "Proposed changes" });
   await expect(proposed).toContainText("Rename the report to Growth in Kenya");
+  // A reply the model could not give says why.
+  await steps.last().click();
+  await expect(page.getByText(/^Without an AI model: the AI service refused the sign-in$/)).toBeVisible();
   const id = await page.evaluate(() => sessionStorage.getItem("atlas.report"));
   const title = async () => (await (await request.get(`${API}/reports/${id}`)).json()).title;
   expect(await title()).not.toBe("Growth in Kenya");
@@ -1039,6 +1050,10 @@ test("L27 the type of report follows the topic, and a type picked by hand holds 
 test("L28 the request can be changed in words in the Widgets step, and the change undone", async ({ page }) => {
   await guidedAnswers(page);
   const box = page.getByRole("textbox", { name: "Change your request" });
+  // The box opens when asked for: most people go straight to the widgets.
+  await expect(box).toHaveCount(0);
+  await page.getByRole("button", { name: "Need changes? Describe them here" }).click();
+  await expect(box).toBeFocused();
   const section = page.getByRole("region", { name: "Your request" });
   await expect(section).toContainText("How has GDP growth in Kenya changed?");
   await box.fill("Add a map, cover Uganda and use 2010 to 2022");
@@ -1059,7 +1074,7 @@ test("L28 the request can be changed in words in the Widgets step, and the chang
 });
 
 test("L29 a template is one widget, configured before it is added", async ({ page, request }) => {
-  await guidedReport(page);
+  await guidedReport(page, { sections: false });
   await expect(page.getByRole("button", { name: /5\.7/ }).first()).toBeVisible({ timeout: 15_000 });
   const sidebar = page.getByRole("complementary", { name: "Workspace sidebar" });
   if ((await sidebar.count()) === 0) await page.getByRole("button", { name: /sidebar/i }).first().click();
@@ -1090,4 +1105,359 @@ test("L30 a widget asked for in the chat holds its elements, and the send button
   await expect(card).toHaveCount(1);
   expect(await card.locator("[data-element]").evaluateAll((all) => all.map((one) => one.getAttribute("data-element")))).toEqual(["map", "table"]);
   if (process.env.SHOT_DEV) await page.screenshot({ path: `${process.env.SHOT_DEV}-chat.png` });
+});
+
+/** The widgets of the last report sent, page by page. */
+async function sentPages(request: import("@playwright/test").APIRequestContext) {
+  const intake = (await (await request.get(`${API}/__sent`)).json()).at(-1);
+  return (intake.pages as { widgets: { width: string; layout: { height_px: number } }[] }[]).map((page) =>
+    page.widgets.map((widget) => [widget.width, widget.layout.height_px])
+  );
+}
+
+test("L31 one widget or all of them can be resized in the Layout step, and Edit the request keeps the report", async ({ page, request }) => {
+  await guidedAnswers(page);
+  for (const kinds of [["Line chart", "Text"], ["Bar chart", "Text"], ["Table", "Text"]]) await composeWidget(page, kinds.map((kind) => ({ kind })));
+  const next = page.getByRole("button", { name: "Continue" });
+  await next.click();
+  await expect(page.getByText("3 widgets on 1 page")).toBeVisible();
+  const preview = page.getByRole("region", { name: "Preview" });
+  const widths = () => preview.locator("[data-preview-widget]").evaluateAll((all) => all.map((one) => one.getAttribute("data-preview-widget")));
+  expect(await widths()).toEqual(["half", "half", "half"]);
+
+  // One widget alone, from the keyboard.
+  await preview.getByRole("button", { name: /^Change the size of/ }).first().press("Enter");
+  const bar = page.getByRole("group", { name: "Size of the selected widget" });
+  await expect(bar.getByRole("radio", { name: /^Medium \. Half/ })).toBeFocused();
+  await page.keyboard.press("ArrowRight");
+  expect(await widths()).toEqual(["full", "half", "half"]);
+  await bar.getByText("Short", { exact: true }).click();
+  await expect(bar.getByRole("radio", { name: "Short" })).toBeChecked();
+  if (process.env.SHOT_DEV) await page.screenshot({ path: `${process.env.SHOT_DEV}-size.png`, fullPage: true });
+
+  // The same for all, and back.
+  await bar.getByRole("button", { name: "Apply to all widgets" }).click();
+  expect(await widths()).toEqual(["full", "full", "full"]);
+  await bar.getByRole("button", { name: "Done" }).click();
+  await expect(page.getByText("3 widgets have a size of their own.")).toBeVisible();
+  await page.getByRole("button", { name: "Reset all sizes" }).click();
+  expect(await widths()).toEqual(["half", "half", "half"]);
+
+  // A widget as high as the page has a page of its own.
+  await preview.getByRole("button", { name: /^Change the size of/ }).nth(1).click();
+  await bar.getByText("Large", { exact: true }).click();
+  await bar.getByText("Full page", { exact: true }).click();
+  await expect(page.getByText("3 widgets on 3 pages")).toBeVisible();
+  await bar.getByText("Tall", { exact: true }).click();
+  await expect(page.getByText("3 widgets on 2 pages")).toBeVisible();
+  await page.getByRole("button", { name: "Build the report" }).click();
+  await expect(page).toHaveURL(/\/workspace/);
+  await expect(page.getByText("Preparing your report")).toHaveCount(0, { timeout: 20_000 });
+  const sent = await sentPages(request);
+  expect(sent).toEqual([[["half", 582], ["full", 582]], [["half", 582]]]);
+
+  // Edit the request opens the steps with the report in them, sizes included.
+  await page.getByRole("button", { name: /^Request:/ }).click();
+  await page.getByRole("button", { name: "Edit the request" }).click();
+  await expect(page).toHaveURL(/\/guided\?step=report/);
+  await expect(page.getByText(/^Editing “/)).toBeVisible();
+  await expect(page.getByRole("textbox", { name: "What topics should the report address?" })).toHaveValue("How has GDP growth in Kenya changed?");
+  await expect(page.getByRole("radio", { name: /^Country profile/ })).toBeChecked();
+  if (process.env.SHOT_DEV) await page.screenshot({ path: `${process.env.SHOT_DEV}-editing.png`, fullPage: true });
+  await next.click();
+  await expect(page.getByRole("radio", { name: "Policymakers" })).toBeChecked();
+  await next.click();
+  await expect(page.getByRole("button", { name: "Remove Kenya" })).toHaveCount(1);
+  await expect(page.getByRole("button", { name: "Period: 2021 to 2023" })).toBeVisible();
+  // Reloading a step keeps it as well.
+  await page.reload();
+  await expect(page.getByRole("button", { name: "Remove Kenya" })).toHaveCount(1);
+  await next.click();
+  await next.click();
+  await expect(reportWidgets(page)).toHaveCount(3);
+  await next.click();
+  await expect(page.getByText("3 widgets on 2 pages")).toBeVisible();
+  expect(await widths()).toEqual(["half", "full", "half"]);
+  if (process.env.SHOT_DEV) await page.screenshot({ path: `${process.env.SHOT_DEV}-edited-layout.png`, fullPage: true });
+
+  // Starting over leaves the report.
+  await page.getByRole("button", { name: "Start an empty request" }).click();
+  await expect(page.getByRole("textbox", { name: "What topics should the report address?" })).toHaveValue("");
+  await expect(page.getByText(/^Editing “/)).toHaveCount(0);
+});
+
+test("L32 a whole answer added to a report says so once, with a pop-up that opens the report", async ({ page }) => {
+  await page.goto("/chat");
+  const box = page.getByRole("textbox", { name: "Message" });
+  await box.fill("Inflation in Kenya and Uganda, 2019 to 2021");
+  await box.press("Enter");
+  await expect(page.getByText("Response ready.")).toBeAttached();
+  expect(await page.getByRole("button", { name: /^Add to report/ }).count()).toBeGreaterThan(1);
+  await page.getByRole("button", { name: "Add to report: 2 widgets" }).click();
+  const notice = page.getByRole("status").filter({ hasText: /^2 widgets added to “/ });
+  await expect(notice).toBeVisible();
+  await expect(page.getByText(/^Added to “/)).toHaveCount(1);
+  await expect(page.getByRole("button", { name: /^View report with/ })).toHaveCount(1);
+  if (process.env.SHOT_DEV) await page.screenshot({ path: `${process.env.SHOT_DEV}-added.png` });
+  await notice.getByRole("button", { name: "View report" }).click();
+  await expect(notice).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Close the report" })).toBeVisible();
+});
+
+test("L33 the sidebar's Guided report starts from the report on the canvas", async ({ page }) => {
+  await page.goto("/reports");
+  await page.getByRole("listitem").filter({ hasText: "Prices in Ghana" }).getByRole("button", { name: /^Open/ }).click();
+  await expect(page.getByText("Inflation in Ghana").first()).toBeVisible();
+  const back = page.getByRole("button", { name: "Back to the sidebar menu" });
+  if (await back.isVisible().catch(() => false)) await back.click();
+  await page.getByRole("button", { name: /^Guided report/ }).click();
+  await expect(page).toHaveURL(/\/guided\?step=report/);
+  await expect(page.getByText(/^Editing “Prices in Ghana”/)).toBeVisible();
+  await expect(page.getByRole("textbox", { name: "What topics should the report address?" })).not.toHaveValue("");
+});
+
+// The 48 economies of Sub-Saharan Africa, whose names and number filled a chart (owner report 2026-12-22).
+const AFRICA = "AGO Angola,BEN Benin,BWA Botswana,BFA Burkina Faso,BDI Burundi,CPV Cabo Verde,CMR Cameroon,CAF Central African Republic,TCD Chad,COM Comoros,COD Congo Dem. Rep.,COG Congo Rep.,CIV Cote d'Ivoire,GNQ Equatorial Guinea,ERI Eritrea,SWZ Eswatini,ETH Ethiopia,GAB Gabon,GMB Gambia,GHA Ghana,GIN Guinea,GNB Guinea-Bissau,KEN Kenya,LSO Lesotho,LBR Liberia,MDG Madagascar,MWI Malawi,MLI Mali,MRT Mauritania,MUS Mauritius,MOZ Mozambique,NAM Namibia,NER Niger,NGA Nigeria,RWA Rwanda,STP Sao Tome and Principe,SEN Senegal,SYC Seychelles,SLE Sierra Leone,SOM Somalia,ZAF South Africa,SSD South Sudan,SDN Sudan,TZA Tanzania,TGO Togo,UGA Uganda,ZMB Zambia,ZWE Zimbabwe"
+  .split(",")
+  .map((one, at) => ({ code: one.slice(0, 3), name: one.slice(4), value: 10 + ((at * 37) % 90) }));
+
+test("L34 a long comment never covers its map, and a chart of 48 economies shows the highest and lowest", async ({ page }) => {
+  const mark = (value: number, id: string) => ({ claim: id, display: String(value), verified: true });
+  const chart = (type: string) => ({
+    chart_type: type,
+    allowed_chart_types: ["line", "bar", "area", "pie", "scatter"],
+    y: { title: "%" },
+    series: AFRICA.map(({ code, name, value }) => ({ name, points: [2015, 2019, 2023].map((year, at) => ({ x: String(year), y: value - 6 + at * 3, ...mark(value - 6 + at * 3, `clm_${code}${year}`) })) })),
+  });
+  const map = {
+    indicator: { id: "x", database_id: "WB_WDI", name: "Access to electricity" },
+    unit: "%",
+    year: 2023,
+    values: AFRICA.map(({ code, name, value }) => ({ economy: code, name, value, ...mark(value, `clm_${code}`) })),
+  };
+  const words = "Access to electricity rose in most economies of the region over the period, although the pace differed widely between them. ".repeat(12);
+  const text = { blocks: [{ type: "paragraph", children: [{ text: words }] }] };
+  await page.route(/\/api\/v1\/reports\/[^/]+$/, async (route) => {
+    const response = await route.fetch();
+    const report = await response.json();
+    const base = report.pages[0].widgets[0];
+    const made = (id: string, type: string, content: unknown, more = {}) => ({ ...base, id, type, title: `Electricity: ${id}`, content, layout: { height_px: 582 }, width: "half", insight: null, ...more });
+    report.pages = [
+      {
+        ...report.pages[0],
+        widgets: [
+          made("one-map", "map", map, { insight: { children: [{ text: words }] } }),
+          made("bar-text", "combined", { elements: [{ type: "chart", content: chart("bar") }, { type: "narrative", content: text }] }),
+          made("map-text", "combined", { elements: [{ type: "map", content: map }, { type: "narrative", content: text }] }, { insight: { children: [{ text: words }] } }),
+          made("lines", "chart", chart("line")),
+        ],
+      },
+    ];
+    await route.fulfill({ json: report });
+  });
+  await page.goto("/reports");
+  await page.getByRole("listitem").filter({ hasText: "Prices in Ghana" }).getByRole("button", { name: /^Open/ }).click();
+  const bars = page.getByText("Highest 5 and lowest 5 of 48 economies, 2023").first();
+  await expect(bars).toBeVisible();
+  await expect(page.getByText("Highest 3 and lowest 3 of 48 economies, by their value in 2023").first()).toBeVisible();
+  // No legend for the bars, and one of six names for the lines.
+  const chartOf = (name: string) => page.getByTestId(`rf__node-${name}`);
+  await expect(chartOf("bar-text").locator(".recharts-legend-wrapper")).toHaveCount(0);
+  await expect(chartOf("lines").locator("path.recharts-line-curve")).toHaveCount(6);
+  // Every value is still in the data table.
+  await expect(chartOf("bar-text").getByRole("columnheader")).toHaveCount(49);
+
+  for (const name of ["one-map", "map-text"]) {
+    const node = chartOf(name);
+    await expect(node.locator("svg path[role=button]").first()).toBeAttached({ timeout: 20_000 });
+    const boxes = await node.evaluate((root) => {
+      const list = [...root.querySelectorAll("ul")].at(-1)!;
+      const comment = root.querySelector("[data-insight]")!;
+      const map = root.querySelector("svg[role=group]")!.parentElement!;
+      const at = (one: Element) => one.getBoundingClientRect();
+      return { map: at(map).height, listTop: at(list).top, mapBottom: at(map).bottom, listBottom: at(list).bottom, comment: at(comment).top, high: comment.clientHeight, whole: comment.scrollHeight };
+    });
+    expect(boxes.map).toBeGreaterThan(40);
+    expect(boxes.mapBottom).toBeLessThanOrEqual(boxes.listTop);
+    expect(boxes.listBottom).toBeLessThanOrEqual(boxes.comment);
+    expect(boxes.high).toBeLessThanOrEqual(100);
+    expect(boxes.whole).toBeGreaterThan(boxes.high);
+  }
+  if (process.env.SHOT_DEV) await page.screenshot({ path: `${process.env.SHOT_DEV}-crowded.png` });
+  for (const name of process.env.SHOT_DEV ? ["one-map", "bar-text", "map-text", "lines"] : []) {
+    await chartOf(name).screenshot({ path: `${process.env.SHOT_DEV}-${name}.png` });
+  }
+});
+
+/** The sections of the report as the chooser lists them, the place of the widgets included. */
+const sectionRows = (page: import("@playwright/test").Page) => page.locator("[data-section-row]").evaluateAll((all) => all.map((one) => one.getAttribute("data-section-row")));
+/** The headings of the sections on the canvas, in reading order. */
+const sectionHeadings = (page: import("@playwright/test").Page) =>
+  page.locator("#canvas-main [data-section-heading]").evaluateAll((all) =>
+    all.map((one) => ({ text: one.textContent, at: one.getBoundingClientRect() })).sort((a, b) => a.at.left - b.at.left || a.at.top - b.at.top).map(({ text }) => text)
+  );
+
+test("L35 a guided report is a document: its sections are chosen, ordered and written around the widgets", async ({ page, request }) => {
+  await guidedAnswers(page);
+  await composeWidget(page, [{ kind: "Line chart" }, { kind: "Text" }]);
+  await page.getByRole("button", { name: "Continue" }).click();
+  // One economy has nothing to be compared with, so no comparison is suggested.
+  await expect.poll(() => sectionRows(page)).toEqual(["contents", "introduction", "overview", "findings", "conclusion"]);
+  await expect(page.getByText("1 widget on 1 page, with 4 sections")).toBeVisible();
+  // The widgets' own row can be neither moved nor removed.
+  await expect(page.locator('[data-section-row="findings"] button')).toHaveCount(0);
+
+  await page.getByRole("button", { name: "Add Data and sources" }).click();
+  await expect(page.getByRole("button", { name: "Remove Data and sources" })).toBeFocused();
+  await page.getByRole("button", { name: "Remove Overview" }).click();
+  await expect(page.getByRole("button", { name: "Add Overview" })).toBeFocused();
+  // One of the author's own needs a title. Enter adds it and does not build the report.
+  await page.getByRole("button", { name: "Add your own section" }).click();
+  await expect(page.getByRole("textbox", { name: "Section title" })).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page.getByText("Give the section a title.")).toBeVisible();
+  await page.getByRole("textbox", { name: "What it should cover (optional)" }).fill("What growth means for the budget.");
+  await page.getByRole("textbox", { name: "Section title" }).fill("Policy context");
+  await page.getByRole("textbox", { name: "Section title" }).press("Enter");
+  await expect(page).toHaveURL(/step=layout/);
+  await expect.poll(() => sectionRows(page)).toEqual(["contents", "introduction", "findings", "own-1", "conclusion", "sources"]);
+  await page.getByRole("button", { name: "Move Policy context down" }).press("Enter");
+  await expect(page.getByRole("button", { name: "Move Policy context down" })).toBeFocused();
+  await expect.poll(() => sectionRows(page)).toEqual(["contents", "introduction", "findings", "conclusion", "own-1", "sources"]);
+  if (process.env.SHOT_DEV) await page.screenshot({ path: `${process.env.SHOT_DEV}-sections.png`, fullPage: true });
+
+  await page.getByRole("button", { name: "Build the report" }).click();
+  await expect(page.getByText("Preparing your report")).toBeVisible();
+  await expect(page.getByText("Preparing your report")).toHaveCount(0, { timeout: 20_000 });
+  const intake = (await (await request.get(`${API}/__sent`)).json()).at(-1);
+  expect(intake.sections).toEqual([
+    { id: "contents" }, { id: "introduction" }, { id: "findings" }, { id: "conclusion" },
+    { id: "own-1", title: "Policy context", about: "What growth means for the budget." }, { id: "sources" },
+  ]);
+  const canvas = page.locator("#canvas-main");
+  await expect(canvas.locator("[data-section-heading]")).toHaveCount(5);
+  await expect.poll(() => sectionHeadings(page)).toEqual(["Table of contents", "Introduction", "Conclusion", "Policy context", "Data and sources"]);
+  // The contents name each part with its page: the opening page, the widgets, the closing page.
+  const contents = canvas.locator("article").filter({ has: page.locator('[data-section-heading="contents"]') });
+  await expect(contents.getByRole("listitem")).toHaveText([/^Introduction\s*page 1$/, /^GDP growth\s*page 2$/, /^Conclusion\s*page 3$/, /^Policy context\s*page 3$/, /^Data and sources\s*page 3$/]);
+  await expect(canvas.getByText("This section has no text yet.", { exact: false })).toBeVisible();
+  if (process.env.SHOT_DEV) await page.screenshot({ path: `${process.env.SHOT_DEV}-document.png` });
+
+  // Edit the request keeps the sections, and the sections are not widgets there.
+  await page.getByRole("button", { name: /^Request:/ }).click();
+  await page.getByRole("button", { name: "Edit the request" }).click();
+  await page.goto("/guided?step=layout");
+  await expect(page.getByText("1 widget on 1 page, with 5 sections")).toBeVisible();
+  await expect.poll(() => sectionRows(page)).toEqual(["contents", "introduction", "findings", "conclusion", "own-1", "sources"]);
+});
+
+test("L36 the sections of a draft are changed in the workspace, and a widget added goes before the closing ones", async ({ page, request }) => {
+  await guidedAnswers(page);
+  await composeWidget(page, [{ kind: "Line chart" }, { kind: "Text" }]);
+  await page.getByRole("button", { name: "Continue" }).click();
+  for (const name of ["Table of contents", "Introduction", "Overview", "Conclusion"]) await page.getByRole("button", { name: `Remove ${name}` }).click();
+  await page.getByRole("button", { name: "Build the report" }).click();
+  await expect(page.getByText("Preparing your report")).toBeVisible();
+  await expect(page.getByText("Preparing your report")).toHaveCount(0, { timeout: 20_000 });
+  const canvas = page.locator("#canvas-main");
+  await expect(canvas.locator("[data-section-heading]")).toHaveCount(0);
+
+  const dock = page.getByRole("button", { name: "Organize the report into sections" });
+  await dock.click();
+  const dialog = page.getByRole("dialog", { name: "Organize the report" });
+  await expect.poll(() => sectionRows(page)).toEqual(["contents", "introduction", "overview", "findings", "conclusion"]);
+  if (process.env.SHOT_DEV) await page.screenshot({ path: `${process.env.SHOT_DEV}-organize.png` });
+  await dialog.getByRole("button", { name: "Organize the report" }).click();
+  await expect(canvas.locator("[data-section-heading]")).toHaveCount(4);
+  await expect(canvas.getByText(/^Introduction: growth in Kenya reached/)).toBeVisible();
+
+  // A new widget goes after the widgets, and the sections are then older than the report.
+  await page.getByRole("button", { name: "Add widget", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Add Table" }).click();
+  await expect(page.getByRole("button", { name: /The widgets have changed since the sections were written/ })).toBeVisible();
+  const pages = async () => {
+    const sent = await page.evaluate(() => sessionStorage.getItem("atlas.report"));
+    const report = await (await request.get(`${API}/reports/${sent}`)).json();
+    return report.pages.map((one: { widgets: { type: string; section?: { id: string } }[] }) => one.widgets.map((w) => w.section?.id ?? w.type));
+  };
+  expect(await pages()).toEqual([["contents", "introduction", "overview"], ["combined", "table"], ["conclusion"]]);
+  await page.getByRole("button", { name: /The widgets have changed since the sections were written/ }).click();
+  await expect(dialog.getByRole("checkbox", { name: /Write all sections again/ })).toBeChecked();
+  await dialog.getByRole("button", { name: "Save the sections" }).click();
+  await expect(dock).toBeVisible();
+  await expect(page.getByRole("button", { name: /The widgets have changed/ })).toHaveCount(0);
+  expect((await (await request.get(`${API}/__sent`)).json()).at(-1).rewrite).toBe(true);
+});
+
+test("L37 the report being made is drawn in squares that join, and the reply ends in one list of requests with icons", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await guidedAnswers(page);
+  await expect(page.getByRole("button", { name: "Need changes? Describe them here" })).toBeVisible();
+  if (process.env.SHOT_DEV) await page.screenshot({ path: `${process.env.SHOT_DEV}-step5.png` });
+  await composeWidget(page, [{ kind: "Line chart" }, { kind: "Text" }]);
+  await page.getByRole("button", { name: "Continue" }).click();
+  if (process.env.SHOT_DEV) {
+    await page.getByRole("button", { name: "Build the report" }).scrollIntoViewIfNeeded();
+    await page.screenshot({ path: `${process.env.SHOT_DEV}-layout.png` });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.getByRole("heading", { name: "Report sections" }).scrollIntoViewIfNeeded();
+    await page.screenshot({ path: `${process.env.SHOT_DEV}-narrow-sections.png` });
+    await page.setViewportSize({ width: 1440, height: 900 });
+  }
+  await page.getByRole("button", { name: "Build the report" }).click();
+  // The whole report is drawn: a page of opening sections, the widgets, and the closing sections.
+  const pages = page.getByRole("list", { name: "The widgets of the report, page by page" });
+  await expect(pages.locator("canvas")).toHaveCount(3);
+  await expect(pages).toContainText("Introduction");
+  await expect(pages).toContainText("Conclusion");
+  if (process.env.SHOT_DEV) await page.waitForTimeout(350);
+  if (process.env.SHOT_DEV) await page.screenshot({ path: `${process.env.SHOT_DEV}-building.png` });
+  await expect(page.getByRole("heading", { name: "Your report is ready" })).toBeVisible({ timeout: 20_000 });
+  await expect(pages.locator('canvas[data-page-squares="joining"]')).toHaveCount(3);
+  if (process.env.SHOT_DEV) await page.screenshot({ path: `${process.env.SHOT_DEV}-joining.png` });
+  if (process.env.SHOT_DEV) await page.waitForTimeout(200);
+  if (process.env.SHOT_DEV) await page.screenshot({ path: `${process.env.SHOT_DEV}-joined.png` });
+  await expect(pages).toHaveCount(0);
+  await expect(page.locator("#canvas-main [data-section-heading]")).toHaveCount(4);
+
+  await page.goto("/chat");
+  const box = page.getByRole("textbox", { name: "Message" });
+  await box.fill("Inflation in Kenya and Uganda, 2019 to 2021");
+  await box.press("Enter");
+  await expect(page.locator('[data-robot="working"]')).toBeVisible();
+  if (process.env.SHOT_DEV) await page.screenshot({ path: `${process.env.SHOT_DEV}-thinking.png` });
+  await expect(page.getByText("Response ready.")).toBeAttached();
+  await expect(page.locator('[data-robot="working"]')).toHaveCount(0);
+  await expect(page.getByRole("list", { name: "Suggested requests" })).toHaveCount(1);
+  await page.getByRole("button", { name: "Copy", exact: true }).last().hover();
+  await expect(page.getByRole("tooltip")).toHaveText("Copy");
+  await expect(page.getByRole("button", { name: "Try again" })).toBeVisible();
+  if (process.env.SHOT_DEV) await page.screenshot({ path: `${process.env.SHOT_DEV}-reply.png` });
+  if (process.env.SHOT_DEV) {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.waitForTimeout(300);
+    await page.screenshot({ path: `${process.env.SHOT_DEV}-narrow-reply.png` });
+  }
+});
+
+test("L38 what no longer fits a page goes to a page of its own, before the closing sections", async ({ page, request }) => {
+  await guidedReport(page, { widgets: [["Line chart"], ["Table"], ["Key figure"]] });
+  await expect(page.getByText("Preparing your report")).toHaveCount(0, { timeout: 15_000 });
+  const id = await page.evaluate(() => sessionStorage.getItem("atlas.report"));
+  type Stored = { pages: { widgets: { type: string; section?: { id: string } }[] }[] };
+  const stored = async () =>
+    ((await (await request.get(`${API}/reports/${id}`)).json()) as Stored).pages.map((one) => one.widgets.map((w) => w.section?.id ?? w.type)).filter((one) => one.length > 0);
+  const [opening, closing] = [["contents", "introduction", "overview"], ["conclusion"]];
+  await expect.poll(stored).toEqual([opening, ["chart", "table", "kpi"], closing]);
+  const chart = page.locator(".react-flow__node").filter({ has: page.locator(".recharts-wrapper") });
+  await chart.click({ position: { x: 30, y: 6 } });
+  const height = page.getByLabel("Height", { exact: true });
+  await height.fill("1188");
+  await height.press("Enter");
+  await expect.poll(stored).toEqual([opening, ["chart", "table"], ["kpi"], closing]);
+  await height.fill("380");
+  await height.press("Enter");
+  await expect.poll(stored).toEqual([opening, ["chart", "table", "kpi"], closing]);
+  // The contents follow the pages.
+  await expect(page.locator("#canvas-main article").filter({ has: page.locator('[data-section-heading="contents"]') }).getByRole("listitem").last()).toHaveText(/^Conclusion\s*page 3$/);
 });

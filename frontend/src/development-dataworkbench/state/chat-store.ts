@@ -649,6 +649,8 @@ export const useChatStore = create<ChatState>()((set, get) => {
           message_id: messageId,
           widget_ids: widgetIds,
           page_id: null,
+          // A new report is a document, not only the widgets (owner request 2026-12-22).
+          ...(reportId ? {} : { organize: true }),
         });
         // The report goes on the canvas, or is read again there, so the new widgets show.
         if (CANVAS_LIVE) await openReport(result.report_id);

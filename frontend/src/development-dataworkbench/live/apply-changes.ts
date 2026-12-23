@@ -77,7 +77,7 @@ export function changedRequest(changes: readonly ApiChange[]): { fields: Request
   if (asked.length === 0 || !useLive.getState().report) return null;
   // The guided flow's own way to start from a report: its answers and its widgets.
   editRequestAnswers();
-  const { answers, structures, layout, freeform, templates } = useRequestStore.getState();
+  const { answers, structures, sections, layout, freeform, templates } = useRequestStore.getState();
   const fields = { ...EMPTY_REQUEST, ...answers };
   fields.economies = formatEconomies(namesOfCodes(fields.economies.split(", ")));
   for (const one of asked) {
@@ -92,9 +92,13 @@ export function changedRequest(changes: readonly ApiChange[]): { fields: Request
   fields.request = `${fields.request.split(c.scopeStart)[0].trimEnd()}\n\n${c.scopeStart}${fields.economies}, ${fields.period}.`;
   const known = new Set(parseIndicators(fields.indicators));
   const widgets = (structures ?? []).filter((widget) => widget.elements.every(({ indicator }) => indicator === null || known.has(indicator)));
+  const kept = sections ? { sections } : {};
   return {
     fields,
-    plan: widgets.length > 0 ? { templates: [], widgets, layout, freeform } : { templates: templates ?? [], layout, freeform: templates === null || freeform },
+    plan:
+      widgets.length > 0
+        ? { templates: [], widgets, layout, freeform, ...kept }
+        : { templates: templates ?? [], layout, freeform: templates === null || freeform, ...kept },
   };
 }
 

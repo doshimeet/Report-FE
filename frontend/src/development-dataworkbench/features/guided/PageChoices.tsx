@@ -12,10 +12,12 @@ import { PAGE_TEMPLATES, getPageTemplate, templateWidgetCount, type PageTemplate
 import { WIDGET_SIZES, type WidgetSize } from "@/development-dataworkbench/domain/widget";
 import { TemplateDiagram } from "@/development-dataworkbench/features/editor/PageTemplatePanel";
 import type { IndicatorData } from "@/development-dataworkbench/domain/data-shape";
+import type { ReportSection } from "@/development-dataworkbench/domain/report-sections";
 import type { WidgetStructure } from "@/development-dataworkbench/domain/widget-structure";
 import { messages } from "@/development-dataworkbench/platform/messages";
 
 import { LayoutPreview } from "./LayoutPreview";
+import { Segments } from "./Segments";
 
 const g = messages.guidedFlow;
 
@@ -191,50 +193,6 @@ export function TemplateChoices({
   );
 }
 
-/** One choice of a few short ones, side by side in one frame, over native radios (R-21). The chosen one is
- *  raised and bold, so it is not told by colour alone (R-20). */
-function Segments<T extends string>({
-  legend,
-  name,
-  options,
-  value,
-  onChange,
-}: {
-  legend: string;
-  name: string;
-  options: readonly { id: T; label: string; /** Said after the label, not shown. */ spoken?: string; mark?: ReactNode }[];
-  /** Null when none is chosen. */
-  value: T | null;
-  onChange: (id: T) => void;
-}) {
-  return (
-    <fieldset className="min-w-0">
-      <legend className="mb-2 text-[0.8125rem] font-medium text-ink-muted">{legend}</legend>
-      <div className="inline-flex max-w-full gap-0.5 rounded-lg border border-line bg-surface-2 p-0.5">
-        {options.map((option) => {
-          const checked = option.id === value;
-          return (
-            <label key={option.id} className="relative min-w-0 cursor-pointer">
-              <input type="radio" name={name} id={`${name}-${option.id}`} checked={checked} onChange={() => onChange(option.id)} className="peer sr-only" />
-              <span
-                className={cn(
-                  "flex h-8 items-center gap-2 rounded-md border px-3 text-[0.8125rem] transition-colors pointer-coarse:h-11",
-                  "peer-focus-visible:outline-2 peer-focus-visible:outline-offset-1 peer-focus-visible:outline-ring peer-focus-visible:outline-solid",
-                  checked ? "border-line-strong/50 bg-card font-semibold text-ink-heading shadow-sm" : "border-transparent text-ink-muted hover:text-ink"
-                )}
-              >
-                {option.mark}
-                <span>{option.label}</span>
-                {option.spoken ? <span className="sr-only">{option.spoken}</span> : null}
-              </span>
-            </label>
-          );
-        })}
-      </div>
-    </fieldset>
-  );
-}
-
 /** A page a few pixels tall with its places drawn in. */
 function PageMark({ rows, across, only = false }: { rows: number; across: number; /** Fills the first place alone. */ only?: boolean }) {
   return (
@@ -257,6 +215,8 @@ export function LayoutChoices({
   freeform = false,
   onFreeform,
   widgets,
+  onWidgets,
+  sections,
   data = [],
 }: {
   value: PageArrangementId;
@@ -269,6 +229,10 @@ export function LayoutChoices({
   onFreeform?: () => void;
   /** The report's widgets, where they are chosen already: they are then shown in the layout. */
   widgets?: readonly WidgetStructure[];
+  /** Takes the widgets back once one of them has another size. */
+  onWidgets?: (widgets: WidgetStructure[]) => void;
+  /** The sections of the report around its widgets, shown before and after the pages. */
+  sections?: readonly ReportSection[];
   data?: readonly IndicatorData[];
 }) {
   const { size } = getArrangement(value);
@@ -318,7 +282,7 @@ export function LayoutChoices({
         )}
       </div>
       {widgets && widgets.length > 0 ? (
-        <LayoutPreview widgets={widgets} data={data} layout={value} freeform={freeform} summary={summary} />
+        <LayoutPreview widgets={widgets} onWidgets={onWidgets} sections={sections} data={data} layout={value} freeform={freeform} summary={summary} />
       ) : (
         <p role="status" className="text-sm text-ink-muted">
           {summary}

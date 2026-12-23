@@ -1,4 +1,5 @@
 import { fitsContent, type WidgetModel } from "@/development-dataworkbench/domain/widget";
+import { sectionOf } from "@/development-dataworkbench/domain/report-sections";
 import { messages } from "@/development-dataworkbench/platform/messages";
 
 const TEXTS = new Set(["text", "richtext", "narrative"]);
@@ -13,6 +14,10 @@ export function elementCaption(widget: WidgetModel): string {
     .filter(Boolean)
     .join(". ");
 }
+
+/** True when the title of a single element shows on the page: under its data, or over a section of the report. */
+export const showsTitle = (widget: WidgetModel) =>
+  sectionOf(widget) !== null || elementCaption({ ...widget, citation: "", isSample: false }) !== "";
 
 /** A text typed on the page, with one set of formatting for all of it. */
 export const isPlainText = (widget: WidgetModel) => fitsContent(widget) && TEXTS.has(widget.content.kind);

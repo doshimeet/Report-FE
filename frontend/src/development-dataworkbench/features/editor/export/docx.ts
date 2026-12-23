@@ -182,11 +182,16 @@ export async function buildDocx({
     page.items.flatMap((item, itemIndex) => {
       const index = counter;
       counter += 1;
-      const image = images.get(item.id);
+      const image = item.paragraphs ? undefined : images.get(item.id);
+      // A part of the report starts with what it is about, over its widgets.
+      const opens = itemIndex === 0 && page.heading !== undefined;
+      const part = opens
+        ? [new d.Paragraph({ heading: d.HeadingLevel.HEADING_1, pageBreakBefore: true, keepNext: true, children: [new d.TextRun(page.heading ?? "")] })]
+        : [];
       const blocks = [
         new d.Paragraph({
-          heading: d.HeadingLevel.HEADING_1,
-          pageBreakBefore: itemIndex === 0,
+          heading: page.heading ? d.HeadingLevel.HEADING_2 : d.HeadingLevel.HEADING_1,
+          pageBreakBefore: itemIndex === 0 && !opens,
           keepNext: true,
           children: [new d.Bookmark({ id: anchor(index), children: [new d.TextRun(item.title)] })],
         }),
@@ -208,10 +213,11 @@ export async function buildDocx({
         );
       } else {
         // No picture (the capture failed): the words stand in for it.
-        for (const text of [item.description, item.citation ? m.source(item.citation) : ""].filter(Boolean))
+        // A section of the report is words of its own.
+        for (const text of [...(item.paragraphs ?? [item.description]), item.citation ? (item.paragraphs ? item.citation : m.source(item.citation)) : ""].filter(Boolean))
           blocks.push(new d.Paragraph({ spacing: { after: 160 }, children: [new d.TextRun(text)] }));
       }
-      return blocks;
+      return [...part, ...blocks];
     })
   );
 

@@ -3,6 +3,7 @@
 // The values the source holds for a request, how each kind of element shows them, and the widgets that much
 // data calls for (owner request 2026-12-20). The values come from the API; nothing here makes one up.
 
+import { isCrowded } from "./ranked-series";
 import { MONTHS, parseToneLength } from "./request";
 import type { WidgetContent } from "./widget";
 import { MAX_STRUCTURES, suggestedWidget, type ElementKind, type WidgetStructure } from "./widget-structure";
@@ -116,6 +117,8 @@ export function contentOf(kind: ElementKind, { series, unit }: IndicatorValues):
     case "area":
       return { kind, data: lines[0].data, series: several ? lines : undefined };
     case "pie":
+      // No pie can be read with this many slices: the bars rank them.
+      if (isCrowded(lines)) return { kind: "bar", data: lines[0].data, series: lines };
       return { kind, data: several ? latest.map(({ name, last }) => ({ label: `${name} (${timeOf(last)})`, value: shown(last.value) })) : lines[0].data };
     case "scatter":
       return {

@@ -18,6 +18,8 @@ import { cn } from "cn";
 export function PageSheet({
   page,
   pageCount,
+  title,
+  sections = false,
   selected = false,
   emptyText = messages.layout.emptyPage,
   canDelete = false,
@@ -26,6 +28,10 @@ export function PageSheet({
 }: {
   page: PageFrame;
   pageCount: number;
+  /** What the page of a report is about. */
+  title?: string;
+  /** The page holds sections of the report, not widgets. */
+  sections?: boolean;
   /** The whole page is selected. */
   selected?: boolean;
   /** Shown when no widget landed on the page. Empty: nothing is shown. */
@@ -75,8 +81,13 @@ export function PageSheet({
               {messages.layout.pageTitle(number)}
             </span>
           )}
-          <span className="truncate text-sm font-medium text-ink-muted">
-            {messages.editorShell.pageCount(page.widgetIds.length)}
+          {title ? (
+            <span title={title} className="min-w-0 truncate text-base font-bold text-ink-heading">
+              {title}
+            </span>
+          ) : null}
+          <span className="shrink-0 text-sm font-medium text-ink-muted">
+            {sections ? messages.reportSections.count(page.widgetIds.length) : messages.editorShell.pageCount(page.widgetIds.length)}
           </span>
         </div>
         <span className="shrink-0 text-sm font-medium text-ink-muted tabular-nums">

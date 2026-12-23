@@ -12,6 +12,8 @@ import type {
   Page,
   ReportDetail,
   ReportListItem,
+  SectionsInput,
+  SectionsSaved,
   Suggestion,
   VersionSummary,
 } from "./types";
@@ -92,6 +94,11 @@ export function saveOutline(reportId: Id, pages: OutlinePage[], rowVersion: numb
 /** C19: start the generate job. 409 unless the report is in outline. */
 export function generateReport(reportId: Id): Promise<JobAccepted> {
   return serve("reports", "generateReport", () => apiFetch(`/reports/${seg(reportId)}/generate`, { method: "POST" }));
+}
+
+/** Puts the sections of a draft around its widgets, in order, and has the new ones written. 409 while a job runs on it. */
+export function saveSections(reportId: Id, input: SectionsInput): Promise<SectionsSaved> {
+  return serve("reports", "saveSections", () => apiFetch(`/reports/${seg(reportId)}/sections`, { method: "PUT", body: input }));
 }
 
 /** Asks the AI model which widgets are worth adding to a draft. The job ends with a list to read. */

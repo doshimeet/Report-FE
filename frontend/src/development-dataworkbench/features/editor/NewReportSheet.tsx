@@ -3,6 +3,7 @@ import Link from "next/link";
 import { MessagesSquare } from "lucide-react";
 
 import type { RequestFields } from "@/development-dataworkbench/domain/request";
+import { editReport } from "@/development-dataworkbench/live/backend";
 import { messages } from "@/development-dataworkbench/platform/messages";
 import { ROUTES } from "@/development-dataworkbench/platform/routes";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
@@ -73,6 +74,8 @@ export function NewReportSheet({
           {step === "request" ? (
             <Link
               href={ROUTES.guided}
+              // With a report open, the steps start from it.
+              onClick={() => void editReport()}
               className={`inline-flex min-h-9 items-center gap-1.5 rounded-full border border-line bg-page px-3 text-sm font-semibold text-ink-heading hover:bg-tint-hover ${FOCUS}`}
             >
               <MessagesSquare aria-hidden className="size-4" />

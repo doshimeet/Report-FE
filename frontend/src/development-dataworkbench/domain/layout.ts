@@ -22,6 +22,7 @@
 // Packing uses the three existing widget sizes (third, half, full) and invents no rule about which
 // column and width combinations are valid: that is an open question in RULES.md (R-39).
 
+import { sectionOf } from "./report-sections";
 import { placeholderSizes, type PageLayoutPreset } from "./page-layout";
 import {
   MAX_WIDGET_HEIGHT,
@@ -360,6 +361,9 @@ export function reflowResize(
   return changes;
 }
 
+/** The sections around the widgets, such as a conclusion, stay on pages of their own (owner request 2026-12-22). */
+const keptApart = (one: WidgetModel, other: WidgetModel) => (sectionOf(one) === null) !== (sectionOf(other) === null);
+
 /** After a resize in the multi-page report, the widgets of the next page move up while there is room
  *  (owner request 2026-12-12). Plain flowing does most of it; this covers the two cases it cannot: a
  *  page break in the way, which then passes to the widget after it, and a row a little higher than the
@@ -382,6 +386,7 @@ export function fillPages(
     // Only the page after the resized one is adjusted by height; later pages just flow.
     if (page[next - 1] !== page[from]) return current;
     const row = rows[next];
+    if (keptApart(row.items[0], rows[next - 1].items[0])) return current;
     const free = capacity - offset[next - 1] - rows[next - 1].height - ROW_GAP;
     const broken = row.items[0].pageBreakBefore === true;
     if (free < Math.min(MIN_WIDGET_HEIGHT, row.height)) return current;
@@ -428,7 +433,7 @@ export function carryOver(
     // The page that starts after them takes them at its top: its break goes to the first row carried.
     const next = rows.findIndex((row, index) => index > over && row.items[0].pageBreakBefore === true);
     const first = rows[over].items[0].id;
-    const joined = next >= 0 ? rows[next].items[0].id : null;
+    const joined = next >= 0 && !keptApart(rows[over].items[0], rows[next].items[0]) ? rows[next].items[0].id : null;
     current = current.map((widget) =>
       widget.id === first
         ? { ...widget, pageBreakBefore: true, rowBreakBefore: undefined }

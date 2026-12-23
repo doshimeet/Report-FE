@@ -64,6 +64,8 @@ export async function changeRequest(text: string, fields: RequestFields, widgets
           : formatPeriod(period.from, period.to),
     },
     widgets: reply.widgets.map(({ id, title, elements }) => ({
+      // Its own width and height are not part of the request, so they stay as they were.
+      ...widgets.find((widget) => widget.id === id),
       id: id ?? crypto.randomUUID(),
       title,
       elements: elements.map(({ indicator, ...element }) => ({ kind: elementKindOf(element), indicator: element.type === "image" ? null : indicator })),

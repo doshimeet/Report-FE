@@ -7,6 +7,7 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 
+import { isCrowded } from "@/development-dataworkbench/domain/ranked-series";
 import type { CategoryDatum, NamedSeries, WidgetContent, WidgetKind, WidgetModel } from "@/development-dataworkbench/domain/widget";
 import { ELEMENT_KINDS, type ElementKind } from "@/development-dataworkbench/domain/widget-structure";
 import type { ApiElement, ApiWidget, ChartContent, ChartType, KpiContent, Mark, TableContent } from "@/development-dataworkbench/services";
@@ -110,6 +111,8 @@ function chartContent(content: ChartContent): WidgetContent {
   const data = series[0]?.data ?? [];
   switch (content.chart_type) {
     case "pie":
+      // No pie can be read with this many slices: the bars rank them.
+      if (isCrowded(series)) return { kind: "bar", data, series };
       return { kind: "pie", data: slicesOf(content) };
     case "scatter":
       return {

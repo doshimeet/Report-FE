@@ -3,6 +3,9 @@ import { useCallback, useMemo, useState } from "react";
 import type { LayoutResult, PageOrientation } from "@/development-dataworkbench/domain/layout";
 import { buildExportDocument, exportFileName, type ExportFormat } from "@/development-dataworkbench/domain/report-export";
 import type { WidgetModel } from "@/development-dataworkbench/domain/widget";
+import { sectionOf } from "@/development-dataworkbench/domain/report-sections";
+import { useLive } from "@/development-dataworkbench/live/backend";
+import { textOf } from "@/development-dataworkbench/live/text";
 import { messages } from "@/development-dataworkbench/platform/messages";
 import { useRequestStore } from "@/development-dataworkbench/state/request-store";
 
@@ -10,6 +13,12 @@ import { captureWidgets, rasterize, readBrandColors, saveBlob } from "./capture"
 
 const m = messages.export;
 const DATE = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long", year: "numeric" });
+
+/** The paragraphs of a section, as they are read. */
+function wordsOfSection(widget: WidgetModel): string[] {
+  const content = "api" in widget.content ? widget.content.api.content : null;
+  return content && "blocks" in content ? content.blocks.map((block) => textOf(block.children).trim()).filter(Boolean) : [];
+}
 
 // Download as PDF, Word, PowerPoint (owner request 2026-12-10) or HTML (J1 step 8). The document structure is built
 // once (domain/report-export) and feeds the printed PDF's cover and contents and both files. The
@@ -31,20 +40,25 @@ export function useReportExport({
   downloadPdf: () => void;
 }) {
   const request = useRequestStore((state) => state.fields);
+  const pages = useLive((state) => state.report?.pages);
   const [busy, setBusy] = useState<ExportFormat | null>(null);
   const [status, setStatus] = useState("");
 
-  const doc = useMemo(
-    () =>
-      buildExportDocument({
+  const doc = useMemo(() => {
+    // Only a report with sections names its parts.
+    const sections = new Set(widgets.filter(sectionOf).map(({ id }) => id));
+    const titles = new Map(sections.size > 0 ? (pages ?? []).flatMap((page) => page.widgets.map(({ id }) => [id, page.title] as const)) : []);
+    return buildExportDocument({
         widgets,
         layout,
         request,
         versionNumber,
         date: DATE.format(new Date()),
         labels: m,
-      }),
-    [widgets, layout, request, versionNumber]
+        headingOf: (id) => (sections.has(id) ? undefined : titles.get(id)),
+        paragraphsOf: (widget) => (sections.has(widget.id) ? wordsOfSection(widget) : undefined),
+      });
+  }, [widgets, layout, request, versionNumber, pages]
   );
 
   const download = useCallback(

@@ -4,6 +4,7 @@ import { cn } from "cn";
 
 import { isBusy, type RunStage } from "@/development-dataworkbench/domain/generation";
 import { MAX_WIDGET_HEIGHT, fitsContent, minWidgetHeight, widgetHeight, type WidgetModel } from "@/development-dataworkbench/domain/widget";
+import { sectionOf } from "@/development-dataworkbench/domain/report-sections";
 import { messages } from "@/development-dataworkbench/platform/messages";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 
@@ -54,6 +55,8 @@ export function ElementShell({
   children: ReactNode;
 }) {
   const title = widget.title || messages.widget.untitled;
+  // A section of the report stands under its heading. Any other element has none.
+  const section = sectionOf(widget);
   const busy = isBusy(runStage);
   const waiting = runStage !== undefined && runStage !== "done";
   // A text with nothing in it yet opens for typing too.
@@ -112,6 +115,11 @@ export function ElementShell({
         className={cn("nowheel h-full overflow-auto text-sm", onStartText && "cursor-text", widget.hidden && "grayscale", FOCUS)}
       >
         <div ref={inner} className={cn("flex flex-col gap-1", !fits && "h-full")}>
+          {section ? (
+            <h2 data-section-heading={section.id} className="mb-1 shrink-0 text-2xl leading-8 font-bold tracking-[-0.01em] text-balance break-words text-ink-heading">
+              {title}
+            </h2>
+          ) : null}
           <div data-section="content" className={cn("min-w-0", !fits && "min-h-0 flex-1 overflow-auto")}>
             {waiting ? (
               <WidgetStateBody

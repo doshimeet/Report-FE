@@ -8,12 +8,14 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet";
 
+import { sectionOf, sectionsAreOlder } from "@/development-dataworkbench/domain/report-sections";
+import { SectionsSheet } from "@/development-dataworkbench/features/sections/SectionsSheet";
 import { CanvasProvider } from "@/development-dataworkbench/canvas/reactflow/CanvasControls";
 import { ReactFlowCanvas } from "@/development-dataworkbench/canvas/reactflow/ReactFlowCanvas";
 import { EvidencePanel } from "@/development-dataworkbench/features/evidence/EvidencePanel";
 import { LiveNotice } from "@/development-dataworkbench/live/LiveWidget";
 import { GenerationOverlay } from "@/development-dataworkbench/live/GenerationOverlay";
-import { editRequestAnswers, useLive } from "@/development-dataworkbench/live/backend";
+import { editReport, organize, useLive } from "@/development-dataworkbench/live/backend";
 import { LiveProposal } from "@/development-dataworkbench/live/LiveProposal";
 import { LIVE } from "@/development-dataworkbench/live/mode";
 import { SuggestedWidgets } from "@/development-dataworkbench/live/SuggestedWidgets";
@@ -94,7 +96,11 @@ export function EditorScreen() {
   // From the chat page the workspace opens with the same conversation beside the canvas (?chat=open).
   const [chosenView, setSidebarView] = useState<SidebarView | null>(null);
   const sidebarView = chosenView ?? (router.query.chat === "open" ? "chat" : "menu");
-  const openGuided = () => void router.push(ROUTES.guided);
+  // Every way from here to the guided report carries the report on the canvas (owner request 2026-12-22).
+  const openGuided = () => {
+    if (LIVE && editReport()) void router.push({ pathname: ROUTES.guided, query: { step: "report" } });
+    else void router.push(ROUTES.guided);
+  };
   // A report from the guided flow: the sidebar leaves out Guided report (owner request 2026-12-11).
   const fromGuided = useRequestStore((state) => state.fromGuided);
   const sidebarCollapsed = useViewStore((state) => state.depthMenuCollapsed);
@@ -157,6 +163,21 @@ export function EditorScreen() {
     const { pendingPages, autoLoad } = useRequestStore.getState();
     return pendingPages === null && !autoLoad && screen.widgets.length === 0;
   });
+  // The structure of the report, changed once it is a draft (owner request 2026-12-22).
+  const [sectionsOpen, setSectionsOpen] = useState(false);
+  const reportStatus = useLive((state) => state.report?.status);
+  const economyCount = useLive((state) => state.report?.intake.economies.length ?? 0);
+  const sections = LIVE
+    ? {
+        onOpen: () => setSectionsOpen(true),
+        locked: screen.widgets.every((widget) => sectionOf(widget) || widget.hidden)
+          ? messages.reportSections.dockEmpty
+          : reportStatus !== "draft" || screen.addLocked
+            ? messages.reportSections.dockDraft
+            : null,
+        older: sectionsAreOlder(screen.widgets),
+      }
+    : undefined;
   const openReview = () => {
     screen.clearPageSelection();
     setReviewOpen(true);
@@ -316,14 +337,7 @@ export function EditorScreen() {
           line={flow.summary.line}
           details={flow.summary.details}
           onEditRequest={() => flow.form.setOpen(true)}
-          onEditInSteps={
-            LIVE
-              ? () => {
-                  editRequestAnswers();
-                  void router.push({ pathname: ROUTES.guided, query: { step: "report" } });
-                }
-              : undefined
-          }
+          onEditInSteps={LIVE ? openGuided : undefined}
           onClearRequest={flow.clearRequest}
           newReport={flow.form.newReport}
           canExport={flow.finalise.exportReady}
@@ -546,6 +560,7 @@ export function EditorScreen() {
                       saved={LIVE ? savedWidgets : []}
                       onAddSaved={screen.addSaved}
                       addLocked={screen.addLocked}
+                      sections={sections}
                       freeform={screen.layoutMode === "freeform"}
                       onFreeform={() =>
                         screen.changeLayoutMode(
@@ -653,6 +668,15 @@ export function EditorScreen() {
         again={run.total > 0}
         onConfirm={confirmReview}
       />
+      {LIVE ? (
+        <SectionsSheet
+          open={sectionsOpen}
+          onOpenChange={setSectionsOpen}
+          widgets={screen.widgets}
+          economies={economyCount}
+          onSave={(next, rewrite) => void organize(next, rewrite)}
+        />
+      ) : null}
       <EvidencePanel />
       {LIVE ? <LiveProposal /> : <ProposalDialogs />}
       <WidgetExpandDialog

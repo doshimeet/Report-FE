@@ -4,6 +4,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
+import { sectionOf } from "@/development-dataworkbench/domain/report-sections";
 import { buildOutline } from "@/development-dataworkbench/domain/outline";
 import {
   computeLayout,
@@ -174,6 +175,7 @@ export function useEditorScreen() {
   // No widget can be added while a report is being made (owner request 2026-12-14): the API's plan or
   // generation, the sample run, or any widget still fetching its data.
   const building = useLive((state) => state.building);
+  const reportPages = useLive((state) => state.report?.pages);
   const addLocked =
     building !== null || flow.generate.running || Object.values(flow.stages).some((stage) => isBusy(stage));
   const { clearRun } = flow;
@@ -200,13 +202,17 @@ export function useEditorScreen() {
   // The PDF is always the multi-page layout, whatever the editing mode is, and it holds the VISIBLE
   // widgets only: a hidden widget is excluded from outputs (R-11).
   // `outputWidgets` also carries a hidden widget's "start on a new page" onto the next visible one.
-  const printWidgets = useMemo(() => outputWidgets(widgets), [widgets]);
+  // The files have a table of contents of their own at the front, with their own page numbers.
+  const printWidgets = useMemo(
+    () => outputWidgets(widgets.map((widget) => (sectionOf(widget)?.id === "contents" ? { ...widget, hidden: true } : widget))),
+    [widgets]
+  );
   // The preset sets the rows per page, so the printed pages match the screen. No placeholders.
   const printLayout = useMemo(
     () => computeLayout(printWidgets, "multi", { preset, orientation }),
     [printWidgets, preset, orientation]
   );
-  const hiddenCount = widgets.length - printWidgets.length;
+  const hiddenCount = widgets.filter((widget) => widget.hidden).length;
   const printEmptyMessage =
     widgets.length === 0 ? messages.print.noWidgets : messages.print.allHidden;
 
@@ -822,11 +828,19 @@ export function useEditorScreen() {
   // The frames drawn, so a page that exists only for empty slots still reads "n of m".
   const drawnPageCount = layout.pages.length;
   const hasPlaceholders = layout.placeholders.length > 0;
+  // What each page is about, where the API holds a report whose sections name its parts.
+  const pageTitles = useMemo(() => {
+    if (!widgets.some(sectionOf)) return null;
+    const inSections = new Set(widgets.filter(sectionOf).map((widget) => widget.id));
+    return { inSections, titleOf: new Map((reportPages ?? []).flatMap((page) => page.widgets.map((widget) => [widget.id, page.title] as const))) };
+  }, [widgets, reportPages]);
   const renderPage = useCallback(
     (page: PageFrame) => (
       <PageSheet
         page={page}
         pageCount={drawnPageCount}
+        title={page.widgetIds.map((id) => (pageTitles?.inSections.has(id) ? undefined : pageTitles?.titleOf.get(id))).find(Boolean)}
+        sections={page.widgetIds.length > 0 && page.widgetIds.every((id) => pageTitles?.inSections.has(id))}
         selected={page.index === selectedPage}
         onSelect={(frame) => togglePage(frame.index)}
         canDelete={page.widgetIds.length > 0 || (page.index === drawnPageCount - 1 && drawnPageCount > 1)}
@@ -835,7 +849,7 @@ export function useEditorScreen() {
         emptyText={hasPlaceholders ? "" : undefined}
       />
     ),
-    [drawnPageCount, hasPlaceholders, deletePage, selectedPage, togglePage]
+    [drawnPageCount, hasPlaceholders, pageTitles, deletePage, selectedPage, togglePage]
   );
 
   // In-place editing: one widget at a time. The pencil starts it, Save commits the changed fields
@@ -1155,6 +1169,8 @@ export function useEditorScreen() {
         const typeable =
           TYPEABLE_KINDS.has(widget.content.kind) &&
           takesText &&
+          // The table of contents follows the report.
+          sectionOf(widget)?.id !== "contents" &&
           (stage === undefined || stage === "done") &&
           // A text the API writes has no words to change before it is generated.
           !(widget.proposed && widget.content.kind === "narrative");

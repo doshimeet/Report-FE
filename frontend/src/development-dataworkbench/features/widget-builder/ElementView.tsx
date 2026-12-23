@@ -55,7 +55,7 @@ export function ElementView({
       </div>
     );
   }
-  const { Body } = getWidgetDefinition(kind);
+  const { Body } = getWidgetDefinition(widget.content.kind);
   return (
     <StaticChartsContext.Provider value={true}>
       <div className={cn("min-w-0", fill && HEIGHT[kind] ? "min-h-0 flex-1 overflow-hidden" : HEIGHT[kind])}>

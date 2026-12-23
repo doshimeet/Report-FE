@@ -6,6 +6,7 @@ import { Segmented } from "@/development-dataworkbench/features/editor/property-
 import type { EvidenceRecord } from "@/development-dataworkbench/domain/evidence";
 import type { WidgetKind, WidgetModel, WidgetPatch } from "@/development-dataworkbench/domain/widget";
 import { resolvedSectionStyle } from "@/development-dataworkbench/domain/widget-sections";
+import { sectionOf } from "@/development-dataworkbench/domain/report-sections";
 import { messages } from "@/development-dataworkbench/platform/messages";
 import { InlineText } from "@/development-dataworkbench/features/widget-shell/InlineText";
 import { sectionTextClass, sectionTextStyle } from "@/development-dataworkbench/features/widget-shell/section-style";
@@ -40,8 +41,10 @@ import { Textarea } from "@/components/ui/textarea";
 import { LIVE, change, evidenceOf, marksOf, openClaim, savedMarks, useLive } from "./backend";
 import { ElementDrop } from "./ElementDrop";
 import { useElementFocus } from "./element-focus";
+import { isCrowded } from "@/development-dataworkbench/domain/ranked-series";
 import { rowsOf } from "@/development-dataworkbench/domain/element-rows";
 import { designedWidget, figureViewOf, useFigureViews, type FigureView } from "./designs";
+import { ReportContents } from "./ReportContents";
 import { inNames, isMark, piecesOf, textOf, typedNumbers } from "./text";
 
 const m = messages.live;
@@ -159,6 +162,9 @@ const DESIGNED: Partial<Record<WidgetKind, (props: { widget: WidgetModel }) => R
   datatable: TableWidgetBody,
 };
 
+/** The most values listed in full under a map. PROPOSED (R-35). */
+const LISTED = 12;
+
 // The latest value of each economy, shaded on the map. Each value is listed under it with its mark, so
 // it opens its claim as every other number does.
 function LiveMap({ widget, content }: { widget: WidgetModel; content: MapContent }) {
@@ -173,7 +179,12 @@ function LiveMap({ widget, content }: { widget: WidgetModel; content: MapContent
       <div className="flex flex-1 flex-col">
         <MapWidgetBody widget={drawn} stack />
       </div>
-      <ul className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
+      {/* Many economies: the list scrolls in its own box, so the map keeps its room. */}
+      <ul
+        aria-label={m.mapValues}
+        tabIndex={content.values.length > LISTED ? 0 : undefined}
+        className={cn("flex shrink-0 flex-wrap gap-x-4 gap-y-1 text-sm", content.values.length > LISTED && cn("max-h-20 overflow-y-auto", FOCUS))}
+      >
         {content.values.map((row) => (
           <li key={row.economy} className="min-w-0 break-words">
             {row.name}: <Figure mark={row} widgetId={widget.id} />
@@ -309,6 +320,8 @@ function LiveText({
 }) {
   const look = resolvedSectionStyle(widget.sections, "content");
   const style = sectionTextStyle("content", look);
+  const section = sectionOf(widget);
+  if (section?.id === "contents") return <ReportContents />;
   if (editing) {
     return (
       <InlineText
@@ -326,10 +339,10 @@ function LiveText({
     );
   }
   // A text just added has no words yet: its place shows, so it can be found and written in.
-  if (content.blocks.length === 0)
+  if (content.blocks.length === 0 || (section && wordsOf(content).trim() === ""))
     return (
       <p className="grid min-h-16 flex-1 place-items-center rounded-md border border-dashed border-line px-3 py-2 text-center text-sm text-ink-muted">
-        {messages.element.emptyText}
+        {section ? messages.reportSections.emptySection : messages.element.emptyText}
       </p>
     );
   return content.blocks.map((block, index) => {
@@ -400,7 +413,7 @@ function LiveElement({
       {Designed && designed ? (
         // Each part keeps the room it needs, so nothing is drawn over the part below: a chart at least
         // its chart's height. A widget too small scrolls (the frame's content area) instead.
-        <div className={cn("min-w-0", api.type === "chart" ? "min-h-48 flex-1" : api.type === "kpi" && !part && "flex-1")}>
+        <div className={cn("min-w-0", api.type === "chart" ? cn("flex-1", isCrowded((api.content as ChartContent).series) ? "min-h-72" : "min-h-48") : api.type === "kpi" && !part && "flex-1")}>
           {part ? (
             <Designed widget={designed} />
           ) : (
@@ -471,7 +484,9 @@ export function LiveWidgetBody({
                 onClick={() => pick(widget.id, index)}
                 className={cn(
                   "flex min-w-0 flex-1 basis-0 flex-col gap-3 rounded-md",
-                  grows(element.type) && "min-h-48",
+                  // One under the other, a chart or a map takes all the height it needs, so it is never drawn
+                  // over the element below it.
+                  grows(element.type) && "min-h-48 shrink-0 basis-auto @[16rem]:shrink @[16rem]:basis-0",
                   focus?.widgetId === widget.id && focus.at === index && "outline-2 outline-offset-4 outline-chosen outline-dashed"
                 )}
               >
@@ -494,7 +509,8 @@ export function LiveWidgetBody({
           </div>
         ))
       ) : (
-        <div data-at={0} className="flex h-full min-h-0 min-w-0 flex-col gap-3">
+        // Its least height is what is in it, so the comment below never ends up under a map or a chart.
+        <div data-at={0} className="flex min-w-0 flex-1 shrink-0 basis-auto flex-col gap-3">
           <LiveElement
             widget={widget}
             api={api}
@@ -507,9 +523,18 @@ export function LiveWidgetBody({
         </div>
       )}
       {api.insight && api.insight.children.length > 0 ? (
-        <p className={cn("text-sm break-words", !bare && "rounded-lg bg-tint px-3 py-2")}>
-          <Pieces pieces={api.insight.children} widgetId={api.id} named={named} />
-        </p>
+        // A long comment scrolls in its own box and takes no room from what is above it (owner request 2026-12-22).
+        <div
+          role="group"
+          aria-label={m.insight}
+          data-insight
+          tabIndex={0}
+          className={cn("nowheel max-h-25 shrink-0 overflow-y-auto text-sm break-words", !bare && "rounded-lg bg-tint px-3 py-2", FOCUS)}
+        >
+          <p>
+            <Pieces pieces={api.insight.children} widgetId={api.id} named={named} />
+          </p>
+        </div>
       ) : null}
       {count && count.n < count.m ? (
         <p className="text-sm font-semibold text-error">{m.verifiedCount(count.n, count.m)}</p>

@@ -23,6 +23,8 @@ export interface ExportItem {
   description: string;
   citation: string;
   isSample: boolean;
+  /** The words of a section of the report, which the Word file and the web page hold as text and not as a picture. */
+  paragraphs?: string[];
   /** Where the widget sits on its page, in page units (the page's top left is 0, 0). */
   box: { x: number; y: number; width: number; height: number };
 }
@@ -30,6 +32,8 @@ export interface ExportItem {
 export interface ExportPage {
   /** The page number as printed, cover included. */
   number: number;
+  /** What a page of widgets is about, in a report with sections. */
+  heading?: string;
   items: ExportItem[];
 }
 
@@ -70,6 +74,8 @@ export function buildExportDocument({
   versionNumber,
   date,
   labels,
+  headingOf,
+  paragraphsOf,
 }: {
   /** The visible widgets only (R-11). */
   widgets: WidgetModel[];
@@ -79,10 +85,15 @@ export function buildExportDocument({
   versionNumber: number | null;
   date: string;
   labels: ExportLabels;
+  /** The title of the page a widget is on, for a report with sections. */
+  headingOf?: (id: string) => string | undefined;
+  /** The words of a section, or undefined for any other widget. */
+  paragraphsOf?: (widget: WidgetModel) => string[] | undefined;
 }): ExportDocument {
   const byId = new Map(widgets.map((w) => [w.id, w]));
   const pages: ExportPage[] = layout.pages.map((page) => ({
     number: page.index + 1 + FRONT_PAGES,
+    ...headingIn(page.widgetIds, headingOf),
     items: page.widgetIds.flatMap((id) => {
       const w = byId.get(id);
       const at = layout.positions[id];
@@ -94,6 +105,7 @@ export function buildExportDocument({
               description: w.description.trim(),
               citation: w.citation.trim(),
               isSample: w.isSample,
+              ...wordsIn(w, paragraphsOf),
               box: {
                 x: at.x - page.origin.x,
                 y: at.y - page.origin.y,
@@ -124,6 +136,17 @@ export function buildExportDocument({
     pages,
     hasSample: widgets.some((w) => w.isSample),
   };
+}
+
+/** The first title the widgets of a page have. */
+function headingIn(ids: readonly string[], headingOf?: (id: string) => string | undefined): { heading?: string } {
+  const heading = headingOf && ids.map(headingOf).find(Boolean);
+  return heading ? { heading } : {};
+}
+
+function wordsIn(widget: WidgetModel, paragraphsOf?: (widget: WidgetModel) => string[] | undefined): { paragraphs?: string[] } {
+  const paragraphs = paragraphsOf?.(widget);
+  return paragraphs ? { paragraphs } : {};
 }
 
 /** A safe file name from the title: letters, digits and hyphens, at most 60 characters. */

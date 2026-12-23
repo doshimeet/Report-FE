@@ -251,7 +251,8 @@ export function lowestFreeY(widgets: WidgetModel[]): number {
   );
 }
 
-function nearestSize(width: number): WidgetSize {
+/** The preset width nearest to a width in canvas units. */
+export function nearestSize(width: number): WidgetSize {
   let best: WidgetSize = WIDGET_SIZES[0];
   for (const size of WIDGET_SIZES) {
     if (Math.abs(WIDGET_WIDTH[size] - width) < Math.abs(WIDGET_WIDTH[best] - width)) best = size;

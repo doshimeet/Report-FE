@@ -48,10 +48,34 @@ function restore() {
   }
 }
 
+// With the API on, the report itself is on the server. Only the answers of one that is edited in the guided
+// flow are kept, so a reload of a step does not start it from scratch (owner request 2026-12-22).
+const EDITING_KEY = "atlas.editing";
+
+function keepEditing() {
+  try {
+    const saved = JSON.parse(sessionStorage.getItem(EDITING_KEY) ?? "null");
+    if (saved?.editing && saved.answers && PAGE_ARRANGEMENT_IDS.includes(saved.layout)) {
+      const { editing, answers, templates, structures, sections, layout, freeform } = saved;
+      useRequestStore.setState({ editing, answers, templates, structures, sections, layout, freeform });
+    }
+  } catch {
+    // Not readable: the flow starts empty.
+  }
+  return useRequestStore.subscribe(({ editing, answers, templates, structures, sections, layout, freeform }) => {
+    try {
+      if (editing) sessionStorage.setItem(EDITING_KEY, JSON.stringify({ editing, answers, templates, structures, sections, layout, freeform }));
+      else sessionStorage.removeItem(EDITING_KEY);
+    } catch {
+      // Storage is full or blocked: the answers stay usable, they are only not kept.
+    }
+  });
+}
+
 /** Mount once, in `_app`. */
 export function useDraftSession() {
   useEffect(() => {
-    if (LIVE) return;
+    if (LIVE) return keepEditing();
     restore();
     let timer: number | undefined;
     const schedule = () => {

@@ -80,7 +80,9 @@ export function messageOf(api: ApiChatMessage): ChatMessage {
     role: "assistant",
     at,
     agent: api.agent,
-    model: api.model,
+    // Null on the first message of a report's chat, which is no reply.
+    model: api.model ?? "",
+    modelNote: api.model_note,
     // A reply that failed says why, and offers Try again like a stopped one.
     text: failed ? failureText(api.error?.code) : api.text,
     quotes: api.quotes.map((quote) => ({ text: quote.text, source: quote.source, verdict: quote.verdict })),

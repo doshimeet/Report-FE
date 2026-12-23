@@ -19,6 +19,7 @@ import {
   type ReportEntry,
 } from "@/development-dataworkbench/state/reports-store";
 import { useRequestStore } from "@/development-dataworkbench/state/request-store";
+import { useToastStore } from "@/development-dataworkbench/state/toast-store";
 import { useViewStore } from "@/development-dataworkbench/state/view-store";
 import { Button } from "@/components/ui/button";
 import {
@@ -60,6 +61,12 @@ export function useOpenWorkspace() {
 
 type Added = Record<string, { reportId: string; widgetId: string }[]>;
 
+/** Where the widgets are in a report, as long as they are still there. */
+const placesIn = (report: ReportEntry, widgets: readonly WidgetModel[], added: Added) =>
+  widgets.flatMap((widget) =>
+    (added[widget.id] ?? []).filter((place) => place.reportId === report.id && report.widgetIds.includes(place.widgetId)).slice(-1)
+  );
+
 /** Add to report, for one widget or all of an answer's. With several reports it asks which one; once
  *  added, it says where and offers View report. */
 function AddToReport({
@@ -68,6 +75,7 @@ function AddToReport({
   name,
   added,
   compact,
+  focused,
   onAdd,
 }: {
   widgets: WidgetModel[];
@@ -76,19 +84,13 @@ function AddToReport({
   name: string;
   added: Added;
   compact: boolean;
+  /** Just added: View report takes the focus once it is there. */
+  focused: boolean;
   onAdd: (reportId: string | null) => void;
 }) {
   const reports = useReportList();
   const viewButton = useRef<HTMLButtonElement>(null);
-  const [justAdded, setJustAdded] = useState(false);
-  // The widgets' places in a report, as long as they are still there.
-  const placesIn = (report: ReportEntry) =>
-    widgets.flatMap((widget) =>
-      (added[widget.id] ?? [])
-        .filter((place) => place.reportId === report.id && report.widgetIds.includes(place.widgetId))
-        .slice(-1)
-    );
-  const holding = reports.filter((report) => placesIn(report).length === widgets.length);
+  const holding = reports.filter((report) => placesIn(report, widgets, added).length === widgets.length);
   const shown = holding.find((report) => report.open) ?? holding[0];
   // A finalised report takes no more widgets, so it is not offered; with no other report, a new one is made.
   const closed = useLive((state) => state.report?.status === "finalised");
@@ -96,26 +98,21 @@ function AddToReport({
 
   // Add to report turns into View report, so focus goes to the button that takes its place.
   useEffect(() => {
-    if (justAdded && shown) viewButton.current?.focus();
-  }, [justAdded, shown]);
-
-  const add = (reportId: string | null) => {
-    onAdd(reportId);
-    setJustAdded(true);
-  };
+    if (focused && shown) viewButton.current?.focus();
+  }, [focused, shown]);
 
   const choice = (trigger: React.ReactNode) => (
     <DropdownMenu modal={false}>
       <DropdownMenuTrigger asChild>{trigger}</DropdownMenuTrigger>
-      <DropdownMenuContent align="start" className="max-w-80" onCloseAutoFocus={(event) => justAdded && event.preventDefault()}>
+      <DropdownMenuContent align="start" className="max-w-80" onCloseAutoFocus={(event) => focused && event.preventDefault()}>
         <DropdownMenuLabel>{r.choose}</DropdownMenuLabel>
         {free.map((report) => (
-          <DropdownMenuItem key={report.id} onSelect={() => add(report.id)}>
+          <DropdownMenuItem key={report.id} onSelect={() => onAdd(report.id)}>
             <span className="truncate">{report.title}</span>
           </DropdownMenuItem>
         ))}
         {free.length > 0 ? <DropdownMenuSeparator /> : null}
-        <DropdownMenuItem onSelect={() => add(null)}>
+        <DropdownMenuItem onSelect={() => onAdd(null)}>
           <Plus aria-hidden />
           {r.newReport}
         </DropdownMenuItem>
@@ -133,7 +130,7 @@ function AddToReport({
           size="sm"
           aria-label={r.viewOf(name)}
           className={`rounded-full font-bold ${FOCUS}`}
-          onClick={() => showReport(shown.id, placesIn(shown)[0]?.widgetId ?? null, compact)}
+          onClick={() => showReport(shown.id, placesIn(shown, widgets, added)[0]?.widgetId ?? null, compact)}
         >
           {r.view}
           <ArrowRight aria-hidden className="rtl:rotate-180" />
@@ -159,7 +156,7 @@ function AddToReport({
       {label}
     </Button>
   );
-  return reports.length > 1 ? choice(button()) : button(() => add(free[0]?.id ?? null));
+  return reports.length > 1 ? choice(button()) : button(() => onAdd(free[0]?.id ?? null));
 }
 
 /** The data of a chat answer as widgets, drawn as they will be in the report. */
@@ -179,10 +176,23 @@ export function AnswerWidgets({
   compact: boolean;
 }) {
   const reports = useReportList();
-  const [announcement, setAnnouncement] = useState("");
+  // What was added last: one widget, by its id, or the whole answer.
+  const [justAdded, setJustAdded] = useState<string | null>(null);
+  // Once a report has the whole answer, that is said once, under it, and not again under each widget (owner
+  // request 2026-12-22).
+  const whole = widgets.length > 1 && reports.some((report) => placesIn(report, widgets, added).length === widgets.length);
+
+  /** The pop-up that says what was added, and where, with a way to it. */
+  function tell(count: number, title: string, reportId: string, widgetId: string | null) {
+    useToastStore.getState().show({
+      text: r.announceAdded(messages.layout.widgets(count), title),
+      action: { label: r.view, onSelect: () => showReport(reportId, widgetId, compact) },
+    });
+  }
 
   // `reportId` null: a new report, made from the request behind this answer.
   function add(chosen: WidgetModel[], reportId: string | null) {
+    setJustAdded(chosen.length === 1 ? chosen[0].id : "all");
     // Chat and canvas live: the API copies the widgets into the report (H10) and the canvas shows it.
     if (CHAT_LIVE && CANVAS_LIVE) return void addLive(chosen, reportId);
     if (reportId === null) startEmptyReport(fields);
@@ -199,7 +209,7 @@ export function AnswerWidgets({
       Object.fromEntries(missing.map((widget, index) => [widget.id, ids[index]]))
     );
     const title = reports.find((report) => report.id === target)?.title ?? fields.request;
-    setAnnouncement(r.announceAdded(messages.layout.widgets(missing.length), title));
+    tell(missing.length, title, target, ids[0] ?? null);
   }
 
   async function addLive(chosen: WidgetModel[], reportId: string | null) {
@@ -215,7 +225,7 @@ export function AnswerWidgets({
     const here = useRequestStore.getState().reportId;
     useChatStore.getState().markAdded(chatId, messageId, here, done.ids);
     const title = useLive.getState().report?.title ?? fields.request;
-    setAnnouncement(r.announceAdded(messages.layout.widgets(chosen.length), title));
+    tell(chosen.length, title, here, done.ids[chosen[0].id] ?? null);
   }
 
   return (
@@ -234,22 +244,21 @@ export function AnswerWidgets({
                   <WidgetBody widget={widget} query={fields.request} />
                 </WidgetShell>
               </div>
-              <AddToReport
-                widgets={[widget]}
-                label={r.add}
-                name={widget.title}
-                added={added}
-                compact={compact}
-                onAdd={(reportId) => add([widget], reportId)}
-              />
+              {whole ? null : (
+                <AddToReport
+                  widgets={[widget]}
+                  label={r.add}
+                  name={widget.title}
+                  added={added}
+                  compact={compact}
+                  focused={justAdded === widget.id}
+                  onAdd={(reportId) => add([widget], reportId)}
+                />
+              )}
             </li>
           );
         })}
       </ul>
-      {/* What was added shows on the button; this says it (R-19). */}
-      <p role="status" className="sr-only">
-        {announcement}
-      </p>
       {widgets.length > 1 ? (
         <div className="border-t border-border pt-3">
           <AddToReport
@@ -258,6 +267,7 @@ export function AnswerWidgets({
             name={messages.layout.widgets(widgets.length)}
             added={added}
             compact={compact}
+            focused={whole && justAdded !== null}
             onAdd={(reportId) => add(widgets, reportId)}
           />
         </div>

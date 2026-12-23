@@ -31,6 +31,8 @@ export type ChatMessage =
       at: number;
       agent: string;
       model: string;
+      /** Why no AI model answered, as a code of the API. */
+      modelNote?: string | null;
       text: string;
       quotes: ChatQuote[];
       /** The data the reply answers with, as widgets, and the request they were made from. Each can

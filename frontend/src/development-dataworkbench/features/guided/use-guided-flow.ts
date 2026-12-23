@@ -4,8 +4,10 @@ import { useRouter } from "next/router";
 import { formatUsd, widgetCostUsd } from "@/development-dataworkbench/domain/cost";
 import { computeLayout } from "@/development-dataworkbench/domain/layout";
 import { arrangementCount, getArrangement, type PageArrangementId } from "@/development-dataworkbench/domain/page-layout";
+import { hasOwnSize, structurePages, withoutOwnSize } from "@/development-dataworkbench/domain/structure-layout";
 import { suggestFromData } from "@/development-dataworkbench/domain/data-shape";
 import { kindsOf, structureProblem, suggestStructures, type WidgetStructure } from "@/development-dataworkbench/domain/widget-structure";
+import { hasSections, suggestedSections } from "@/development-dataworkbench/domain/report-sections";
 import type { PageTemplateId } from "@/development-dataworkbench/domain/page-template";
 import { suggestTemplates } from "@/development-dataworkbench/domain/report-plan";
 import {
@@ -85,6 +87,13 @@ function topicOf(request: string): string {
   return `${named.length > 0 ? "names" : "words"}|${[...new Set(about)].sort().join("|")}`;
 }
 
+/** The economies a request names, and those of the regions it names. */
+function economiesNamed(request: string): string[] {
+  const named = economiesIn(request, economyNames());
+  const inRegions = regionsIn(request, economyNames()).flatMap((region) => region.economies);
+  return [...named, ...inRegions.filter((name) => !named.includes(name))];
+}
+
 /** True when two requests are about the same thing: the same names, or, where neither has any, mostly the same words. */
 function sameTopic(one: string, other: string): boolean {
   if (one === other) return true;
@@ -113,6 +122,11 @@ export function useGuidedFlow(variant: "page" | "embedded") {
   const setFreeform = useRequestStore((state) => state.setFreeform);
   const chosenStructures = useRequestStore((state) => state.structures);
   const setStructures = useRequestStore((state) => state.setStructures);
+  const chosenSections = useRequestStore((state) => state.sections);
+  const setSections = useRequestStore((state) => state.setSections);
+  // They follow the economies until the person changes them: one economy has no comparison.
+  const sections = useMemo(() => chosenSections ?? suggestedSections(parseEconomies(values.economies).length), [chosenSections, values.economies]);
+  const editing = useRequestStore((state) => state.editing);
   const saved = useSavedWidgets((state) => state.saved);
   const saveWidget = useSavedWidgets((state) => state.save);
   // Freeform in place of templates has no pages, so no page layout to choose: the template step is the
@@ -178,9 +192,11 @@ export function useGuidedFlow(variant: "page" | "embedded") {
 
   const step: GuidedStep = GUIDED_STEPS[index] ?? "report";
 
-  // The furthest step reached, so a step stays done while the person is back at an earlier one.
-  const [furthest, setFurthest] = useState(index);
-  if (index > furthest) setFurthest(index);
+  // The furthest step reached, so a step stays done while the person is back at an earlier one. A report that
+  // exists has them all.
+  const [reached, setFurthest] = useState(index);
+  if (index > reached) setFurthest(index);
+  const furthest = editing ? total - 1 : reached;
 
   const customRole = values.personaId === "custom";
   // An audience of the person's own words: one they are typing, or one that is not on the list.
@@ -235,9 +251,19 @@ export function useGuidedFlow(variant: "page" | "embedded") {
   // step 1. Ones found in an earlier version of the request and no longer named are taken out again;
   // ones the person chose themselves stay.
   // The period the request names is filled in the same way, unless the person set another one.
-  const [foundEconomies, setFoundEconomies] = useState<string[]>([]);
+  // For a report that exists, they are what its own request names.
+  const held = useMemo(
+    () => ({
+      economies: editing ? economiesNamed(editing.request) : [],
+      indicators: editing ? indicatorsIn(editing.request, INDICATOR_NAMES) : [],
+    }),
+    [editing]
+  );
+  const [economiesFound, setFoundEconomies] = useState<string[] | null>(null);
   const [foundPeriod, setFoundPeriod] = useState<string | null>(null);
-  const [foundIndicators, setFoundIndicators] = useState<string[]>([]);
+  const [indicatorsFound, setFoundIndicators] = useState<string[] | null>(null);
+  const foundEconomies = economiesFound ?? held.economies;
+  const foundIndicators = indicatorsFound ?? held.indicators;
   // The other details the request gives (owner request 2026-12-20): the report type as the person
   // types, the reader's fields when they leave step 1. Each is filled only while the person has not set
   // it themselves: it still holds the empty answer, or what an earlier version of the request gave.
@@ -256,15 +282,17 @@ export function useGuidedFlow(variant: "page" | "embedded") {
   // type follows the request again. Other words about the same topic change nothing.
   const [pickedFor, setPickedFor] = useState<string | null>(null);
   const topic = useMemo(() => topicOf(values.request), [values.request]);
-  const typeByHand = pickedFor !== null && sameTopic(pickedFor, topic);
+  // The type of a report that exists counts as picked.
+  const typeFor = useMemo(() => pickedFor ?? (editing ? topicOf(editing.request) : null), [pickedFor, editing]);
+  const typeByHand = typeFor !== null && sameTopic(typeFor, topic);
   const free = (key: "persona" | "audience" | "toneLength", now: string, empty: string) => now === empty || now === found[key];
   // The request is read from the store: a correction has just changed it.
   const chooseFoundEconomies = useCallback(() => {
-    const { request } = useRequestStore.getState().answers;
-    const regions = regionsIn(request, economyNames());
-    const regionEconomies = regions.flatMap((region) => region.economies);
-    const named = economiesIn(request, economyNames());
-    const found = [...named, ...regionEconomies.filter((name) => !named.includes(name))];
+    const { answers, editing } = useRequestStore.getState();
+    const { request } = answers;
+    // The request of a report that exists was read when it was made. The choices in it stay.
+    if (editing?.request === request) return;
+    const found = economiesNamed(request);
     const kept = parseEconomies(values.economies).filter((name) => !foundEconomies.includes(name) || found.includes(name));
     setField("economies", formatEconomies([...kept, ...found.filter((name) => !kept.includes(name))]));
     setFoundEconomies(found);
@@ -392,7 +420,7 @@ export function useGuidedFlow(variant: "page" | "embedded") {
     parkOpenReport();
     // The canvas opens in the mode chosen: freeform, or the report's pages.
     useViewStore.getState().setLayoutMode(freeform ? "freeform" : "multi");
-    if (LIVE) startReport(values, { templates: [], widgets: structures, layout, freeform });
+    if (LIVE) startReport(values, { templates: [], widgets: structures, layout, freeform, sections });
     else startReport(values, freeform ? { templates: [], layout, freeform: true } : { templates, layout });
     setBuilding(true);
     // Back to the button if the page change fails or is cancelled.
@@ -405,7 +433,7 @@ export function useGuidedFlow(variant: "page" | "embedded") {
       () => setBuilding(false)
     );
     return true;
-  }, [index, step, total, values, templates, structures, structuresReady, layout, freeform, startReport, router, building, checking, problems, leave, goToIndex]);
+  }, [index, step, total, values, templates, structures, structuresReady, layout, freeform, sections, startReport, router, building, checking, problems, leave, goToIndex]);
 
   const back = useCallback(() => {
     setError(null);
@@ -460,9 +488,10 @@ export function useGuidedFlow(variant: "page" | "embedded") {
     if (step !== "layout") return "";
     if (LIVE) {
       const count = messages.layout.widgets(structures.length);
-      if (freeform) return messages.guidedFlow.summaryFreeform(count);
-      const perPage = arrangementCount(getArrangement(layout));
-      return messages.guidedFlow.summaryLive(messages.layout.pages(Math.ceil(structures.length / perPage)), count);
+      const text = freeform
+        ? messages.guidedFlow.summaryFreeform(count)
+        : messages.guidedFlow.summaryLive(messages.layout.pages(structurePages(structures, { layout }).length), count);
+      return hasSections(sections) ? messages.reportSections.withSections(text, messages.reportSections.count(sections.length - 1)) : text;
     }
     const widgets = createPlannedPages(templates, layout, values);
     const { pageCount } = computeLayout(widgets, "multi", { orientation: "portrait" });
@@ -471,7 +500,7 @@ export function useGuidedFlow(variant: "page" | "embedded") {
       messages.layout.widgets(widgets.length),
       formatUsd(widgets.reduce((sum, w) => sum + widgetCostUsd(w.content.kind), 0))
     );
-  }, [step, templates, structures, freeform, layout, values]);
+  }, [step, templates, structures, sections, freeform, layout, values]);
 
   const changeStructures = useCallback(
     (next: WidgetStructure[]) => {
@@ -519,14 +548,29 @@ export function useGuidedFlow(variant: "page" | "embedded") {
     (next: PageArrangementId) => {
       setLayout(next);
       if (LIVE) setFreeform(false);
+      // A size chosen for all the widgets is the size of all of them.
+      if (structures.some(hasOwnSize)) changeStructures(structures.map(withoutOwnSize));
     },
-    [setLayout, setFreeform]
+    [setLayout, setFreeform, structures, changeStructures]
   );
+  /** Leaves the report that is edited, for an empty request. */
+  const startOver = useCallback(() => {
+    useRequestStore.getState().startOver();
+    setFurthest(0);
+    setPickedFor(null);
+    setFoundEconomies(null);
+    setFoundIndicators(null);
+    setFoundPeriod(null);
+    setFound({});
+    setError(null);
+    setMoved(true);
+    goToIndex(0);
+  }, [goToIndex]);
 
   return {
     widgets: { structures, changeStructures, suggestions, dataCheck, checkAgain, skipCheck, indicators, saved, saveWidget, askChange, undoChange, scope: answers.scope },
-    pages: { templates, suggestedTemplates, toggleTemplate, layout, setLayout: chooseLayout, summary, freeform, toggleFreeform },
-    stepStates,
+    pages: { templates, suggestedTemplates, toggleTemplate, layout, setLayout: chooseLayout, summary, freeform, toggleFreeform, sections, setSections },
+    stepStates, editing, startOver,
     missing: steps.flatMap((id) => missing[id] ?? []),
     suggestedIndicators,
     step, index, total, values, onChange, next, back, goTo, error, moved, building, foundEconomies, foundIndicators,

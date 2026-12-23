@@ -196,13 +196,50 @@ function plan(report) {
     const template = TEMPLATES.find((t) => t.id === choice.template);
     return { id: id("pg"), title: template.label, columns, position: at, widgets: template.widgets.map((w) => newWidget(w.type, w.width, report.intake)) };
   });
+  if (report.intake.sections) placeSections(report, report.intake.sections);
   report.status = "outline";
+}
+
+const SECTION_TITLES = { contents: "Table of contents", introduction: "Introduction", overview: "Overview", comparison: "Comparison", conclusion: "Conclusion", sources: "Data and sources" };
+const holdsWidgets = (page) => page.widgets.length === 0 || page.widgets.some((w) => !w.section);
+
+/** As the real API: the sections go on pages of their own around the pages of widgets. One the report has keeps its text. */
+function placeSections(report, sections) {
+  const old = new Map(report.pages.flatMap((p) => p.widgets.filter((w) => w.section).map((w) => [w.section.id, w])));
+  const body = report.pages.filter(holdsWidgets);
+  for (const page of body) if (/^Page \d+$/.test(page.title)) page.title = "GDP growth";
+  const cut = sections.findIndex((s) => s.id === "findings");
+  const made = (list, title) => {
+    if (list.length === 0) return [];
+    const widgets = list.map((s) => {
+      const name = s.title ?? SECTION_TITLES[s.id];
+      const kept = old.get(s.id);
+      if (kept) return Object.assign(kept, { title: name, section: { ...kept.section, ...s, title: name } });
+      return { id: id("wid"), type: "narrative", title: name, state: "planned", width: "full", row_version: 1, source_line: null, verified: null, failure: null, plan: null, content: null, insight: null, section: { ...s, title: name } };
+    });
+    return [{ id: id("pg"), title, columns: 1, position: 0, widgets }];
+  };
+  report.pages = [...made(sections.slice(0, cut), "Opening"), ...body, ...made(sections.slice(cut + 1), "Closing")];
+}
+
+/** The sections are written last. Without a model, one of the author's own is left for them to write. */
+function writeSections(report, rewrite = false) {
+  const shown = report.pages.flatMap((p) => p.widgets).filter((w) => !w.section && w.state !== "hidden").map((w) => w.id);
+  for (const w of report.pages.flatMap((p) => p.widgets)) {
+    if (!w.section || (w.content && !rewrite)) continue;
+    const own = w.section.id.startsWith("own-");
+    const words = own ? [] : [{ text: `${w.title}: growth in Kenya reached ` }, { claim: "clm_2023", display: "5.7", verified: true }, { text: " percent in 2023." }];
+    w.content = { blocks: w.section.id === "contents" ? [] : [{ type: "paragraph", children: words }] };
+    w.section.from = shown;
+    w.verified = own || w.section.id === "contents" ? { n: 0, m: 0 } : { n: 1, m: 1 };
+    w.state = "draft";
+  }
 }
 
 function generate(report) {
   for (const page of report.pages)
     for (const w of page.widgets) {
-      if (w.type === "image") continue;
+      if (w.type === "image" || w.section) continue;
       const elements = w.plan?.elements;
       // Generating again keeps what is there, so a chart style picked on the canvas stays.
       w.content ??=
@@ -214,6 +251,7 @@ function generate(report) {
       w.state = "draft";
       w.verified = { n: 1, m: 1 };
     }
+  writeSections(report);
   report.status = "draft";
   report.verified = { n: 1, m: 1 };
   report.claims = Object.fromEntries(["clm_2021", "clm_2022", "clm_2023"].map((c) => [c, { indicator: "GDP growth (annual %)" }]));
@@ -294,7 +332,7 @@ const server = http.createServer(async (req, res) => {
     // The chat of a report just made starts with its request and what was made of it.
     messages.set(chat.id, about ? [
       { id: id("msg"), role: "user", at: now(), text: about.intake.request },
-      { id: id("msg"), role: "assistant", at: now(), agent: "report-assistant", model: "us.anthropic.claude-sonnet-4-5-20250929-v1:0", quotes: [], widgets: [], status: "done",
+      { id: id("msg"), role: "assistant", at: now(), agent: "report-assistant", model: null, quotes: [], widgets: [], status: "done",
         text: "Your report is ready: 1 widget on 1 page.", steps: STEPS, suggestions: ["Rename the report to Growth in Kenya"], changes: [] },
     ] : []);
     return send(res, 201, chat);
@@ -320,7 +358,7 @@ const server = http.createServer(async (req, res) => {
       list.push({ id: id("msg"), role: "user", at: now(), text: body.text });
       const rename = /^rename the report to (.+)$/i.exec(body.text);
       const full = rename
-        ? { id: id("msg"), role: "assistant", at: now(), agent: "report-assistant", model: "rules", quotes: [], widgets: [], status: "done",
+        ? { id: id("msg"), role: "assistant", at: now(), agent: "report-assistant", model: "rules", model_note: "login", quotes: [], widgets: [], status: "done",
             text: "I can rename the report. Nothing changes until you apply it.", steps: [STEPS[0]], suggestions: [],
             changes: [{ action: "rename_report", title: chat.title, value: rename[1] }] }
         : { id: id("msg"), ...reply(list.filter((x) => x.role === "user").map((x) => x.text).join(" ")) };
@@ -392,12 +430,26 @@ const server = http.createServer(async (req, res) => {
     const added = body.widget_ids.map((wid) => ({ ...answer.widgets.find((w) => w.id === wid), id: id("wid") }));
     let report = made.get(m[1]);
     if (report && report.status !== "draft") return send(res, 409, { status: 409, code: "wrong-state", title: "A widget cannot be added now" });
-    if (report) report.pages[0].widgets.push(...added);
+    if (report) report.pages.findLast(holdsWidgets).widgets.push(...added);
     else {
       report = fromChat("Inflation, Kenya and Uganda", added);
+      if (body.organize) {
+        placeSections(report, ["contents", "introduction", "overview", "findings", "comparison", "conclusion"].map((one) => ({ id: one })));
+        writeSections(report);
+      }
       made.set(report.id, report);
     }
     return send(res, 201, { report_id: report.id, widgets: added });
+  }
+  if ((m = path.match(/^\/reports\/([^/]+)\/sections$/)) && req.method === "PUT") {
+    const report = made.get(m[1]);
+    sent.push({ sections: body.sections, rewrite: body.rewrite });
+    placeSections(report, body.sections.length > 0 ? body.sections : [{ id: "findings" }]);
+    report.intake.sections = body.sections;
+    for (const w of report.pages.flatMap((p) => p.widgets)) if (w.section && (!w.content || body.rewrite)) w.state = "generating";
+    const job = id("job");
+    jobs.set(job, { report, kind: "sections", rewrite: body.rewrite });
+    return send(res, 200, { report, job_id: job });
   }
   if ((m = path.match(/^\/reports\/([^/]+)\/(outline|generate)$/)) && req.method === "POST") {
     const job = id("job");
@@ -405,14 +457,15 @@ const server = http.createServer(async (req, res) => {
     return send(res, 202, { job_id: job });
   }
   if ((m = path.match(/^\/jobs\/([^/]+)\/events$/))) {
-    const { report, kind } = jobs.get(m[1]);
+    const { report, kind, rewrite } = jobs.get(m[1]);
     if (kind === "outline") plan(report);
-    else generate(report);
+    else if (kind !== "sections") generate(report);
     res.writeHead(200, { "Content-Type": "text/event-stream", "Cache-Control": "no-cache" });
     // Generating takes a moment, as with the real API, so the canvas's progress can be seen.
     if (kind !== "outline") {
       res.write(`event: job\ndata: ${JSON.stringify({ id: m[1], status: "running", widgets: [], error: null, steps: [{ ...STEPS[1], status: "running", count: null, ms: null }] })}\n\n`);
       await new Promise((r) => setTimeout(r, 600));
+      if (kind === "sections") writeSections(report, rewrite);
     }
     const widgets = report.pages.flatMap((p) => p.widgets.map((w) => ({ widget_id: w.id, state: w.state, stage: null })));
     res.write(`event: job\ndata: ${JSON.stringify({ id: m[1], status: "succeeded", widgets, error: null, steps: kind === "outline" ? [STEPS[0]] : STEPS.slice(1) })}\n\n`);
@@ -468,7 +521,8 @@ const server = http.createServer(async (req, res) => {
     const report = made.get(m[1]);
     if (!report) return send(res, 404, { status: 404, code: "not_found" });
     const page = { id: id("pg"), title: body.title ?? "New page", columns: body.columns ?? 2, position: report.pages.length, widgets: [] };
-    report.pages.push(page);
+    const at = report.pages.findIndex((p) => p.id === body.before);
+    report.pages.splice(at < 0 ? report.pages.length : at, 0, page);
     return send(res, 201, page);
   }
   if ((m = path.match(/^\/pages\/([^/]+)\/layout$/)) && req.method === "PATCH") {

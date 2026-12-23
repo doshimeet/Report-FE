@@ -33,7 +33,7 @@ export function buildHtml({
   const contents = pages
     .map(
       (page, index) =>
-        `<li><a href="#page-${index + 1}">${esc(m.pageOf(index + 1, pages.length))}: ${esc(
+        `<li><a href="#page-${index + 1}">${esc(page.heading ?? m.pageOf(index + 1, pages.length))}: ${esc(
           page.items.map((item) => item.title).join(", ")
         )}</a></li>`
     )
@@ -43,6 +43,8 @@ export function buildHtml({
         .map((page, index) => {
           const items = page.items
             .map((item) => {
+              if (item.paragraphs)
+                return `<h3>${esc(item.title)}</h3>\n${item.paragraphs.map((text) => `<p>${esc(text)}</p>`).join("\n")}${item.citation ? `\n<p class="desc">${esc(item.citation)}</p>` : ""}`;
               const image = images.get(item.id);
               const alt = [item.title, item.description].filter(Boolean).join(". ");
               return `<figure>
@@ -59,7 +61,7 @@ export function buildHtml({
             })
             .join("\n");
           return `<section id="page-${index + 1}" aria-labelledby="page-${index + 1}-h">
-<h2 id="page-${index + 1}-h">${esc(m.pageOf(index + 1, pages.length))}</h2>
+<h2 id="page-${index + 1}-h">${esc(page.heading ?? m.pageOf(index + 1, pages.length))}</h2>
 ${items}
 </section>`;
         })

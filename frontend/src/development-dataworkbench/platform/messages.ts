@@ -3,6 +3,7 @@
 
 import type { DataGroup } from "@/development-dataworkbench/domain/data-shape";
 import type { FontFamily, TextAlign, TextColor } from "@/development-dataworkbench/domain/rich-text";
+import type { ReportSectionId } from "@/development-dataworkbench/domain/report-sections";
 import type { SectionId } from "@/development-dataworkbench/domain/widget-sections";
 import type { LayoutMode } from "@/development-dataworkbench/domain/layout";
 import type { PageLayoutId } from "@/development-dataworkbench/domain/page-layout";
@@ -36,6 +37,7 @@ export const messages = {
   // Shell strings (owner review: the disclaimer is design.md section 8 with the product name
   // substituted).
   shell: {
+    closeNotice: "Close this message",
     logoAlt: "World Bank logo",
     skipToMain: "Skip to main content",
     mainNavLabel: "Main",
@@ -648,11 +650,94 @@ body: "In 2024, 91.9% of people worldwide had electricity. The brighter a countr
     },
     skip: "Proceed directly to the canvas",
   },
+  // The structure of a report: the sections of text around its widgets (owner request 2026-12-22). The titles are
+  // those of the API's configuration (GET /config/report-sections).
+  reportSections: {
+    heading: "Report sections",
+    guidedHint: "Select the sections to include. Each is written around your widgets from the report's data. You can reorder or remove them, or add your own.",
+    sheetTitle: "Organize the report",
+    sheetHint: "Sections are written around your widgets from the report's data. The widgets themselves are not changed.",
+    findings: { title: "Your widgets" },
+    names: {
+      contents: { title: "Table of contents", about: "The parts of the report and the page each starts on." },
+      introduction: { title: "Introduction", about: "What the report is about, what it covers and how it is set out." },
+      overview: { title: "Overview", about: "The main findings in short, before the evidence." },
+      comparison: { title: "Comparison", about: "How the economies stand against each other." },
+      conclusion: { title: "Conclusion", about: "What the findings show together, and what the data leave open." },
+      sources: { title: "Data and sources", about: "The databases behind the numbers and when they were read." },
+    } satisfies Record<ReportSectionId, { title: string; about: string }>,
+    addLabel: "Add a section",
+    add: (title: string) => `Add ${title}`,
+    addOwn: "Add your own section",
+    editOwn: "Edit your section",
+    ownAbout: "Your own section.",
+    ownTitle: "Section title",
+    ownTitlePlaceholder: "For example: Policy context",
+    ownTitleNeeded: "Give the section a title.",
+    ownCovers: "What it should cover (optional)",
+    ownCoversPlaceholder: "For example: How growth changed after 2020, and what it means for the budget.",
+    ownAdd: "Add the section",
+    ownSave: "Save the section",
+    cancel: "Cancel",
+    full: "The report has the most sections it can take. Remove one to add another.",
+    up: (title: string) => `Move ${title} up`,
+    down: (title: string) => `Move ${title} down`,
+    remove: (title: string) => `Remove ${title}`,
+    edit: (title: string) => `Edit ${title}`,
+    moved: (title: string, place: number, total: number) => `${title} is now ${place} of ${total}.`,
+    added: (title: string) => `${title} added.`,
+    removed: (title: string) => `${title} removed.`,
+    saved: (title: string) => `${title} saved.`,
+    // In the workspace.
+    dock: "Sections",
+    dockLabel: "Organize the report into sections",
+    dockOlder: "Organize the report into sections. The widgets have changed since the sections were written.",
+    dockDraft: "Sections can be added once the report has been generated.",
+    dockEmpty: "Add a widget first, then organize the report into sections.",
+    rewrite: "Write all sections again",
+    rewriteHint: "Replaces the text of the sections, including your edits. Left off, only new sections are written.",
+    older: "The widgets have changed since the sections were written. This replaces their text, including your edits.",
+    chooseOne: "Add at least one section.",
+    organize: "Organize the report",
+    save: "Save the sections",
+    // In the report itself.
+    noContents: "The parts of the report are listed here once it has some.",
+    onPage: "page",
+    emptySection: "This section has no text yet. Select it to write it yourself, or have it written once an AI model is connected.",
+    count: (n: number) => (n === 1 ? "1 section" : `${n} sections`),
+    preview: { before: "Opening sections", after: "Closing sections" },
+    withSections: (summary: string, sections: string) => `${summary}, with ${sections}`,
+  },
   guidedFlow: {
+    // The report whose request is open in the steps (owner request 2026-12-22).
+    editing: {
+      title: (report: string) => `Editing “${report}”`,
+      body: "The steps hold its request, widgets and layout. Building makes a new report and keeps this one.",
+      startOver: "Start an empty request",
+    },
+    // The size of one widget in the Layout step (owner request 2026-12-22).
+    ownSize: {
+      hint: "Select a widget in the preview to change its size.",
+      name: (n: number, widget: string) => `Widget ${n}: ${widget}`,
+      label: (widget: string) => `Change the size of ${widget}`,
+      region: "Size of the selected widget",
+      width: "Width",
+      height: "Height",
+      heights: { short: "Short", medium: "Standard", tall: "Tall", page: "Full page" },
+      heightFits: "The height follows the text.",
+      applyAll: "Apply to all widgets",
+      reset: "Use the common size",
+      resetAll: "Reset all sizes",
+      count: (n: number) => (n === 1 ? "1 widget has a size of its own." : `${n} widgets have a size of their own.`),
+      done: "Done",
+      announce: (widget: string, width: string, height: string | null) => `${widget}: ${[width, height].filter(Boolean).join(", ").toLowerCase()}.`,
+    },
     // The request box of the Widgets step (owner request 2026-12-22).
     change: {
       heading: "Your request",
       label: "Change your request",
+      open: "Need changes? Describe them here",
+      close: "Close the change box",
       placeholder: "Describe a change. For example: Add a map of inflation, or cover 2010 to 2022.",
       send: "Apply the change",
       working: "Reading your change…",
@@ -722,7 +807,7 @@ body: "In 2024, 91.9% of people worldwide had electricity. The brighter a countr
       },
       layout: {
         title: "Select the page layout",
-        intro: "Arrange the widgets on the page.",
+        intro: LIVE ? "Choose the sections of the report, then arrange the widgets on its pages." : "Arrange the widgets on the page.",
       },
     },
     preview: {
@@ -743,7 +828,7 @@ body: "In 2024, 91.9% of people worldwide had electricity. The brighter a countr
     templatesError: "Select at least one page template.",
     templatesChosen: (n: number) => (n === 1 ? "1 template selected" : `${n} templates selected`),
     templateOrder: (n: number) => `No. ${n}`,
-    widgetSize: "Widget size",
+    widgetSize: "Size of all widgets",
     widgetSizes: {
       third: { title: "Small", meta: "A third of the page width" },
       half: { title: "Medium", meta: "Half of the page width" },
@@ -1173,7 +1258,6 @@ body: "In 2024, 91.9% of people worldwide had electricity. The brighter a countr
     dismiss: "Dismiss",
     welcome: "Which data would you like to explore?",
     welcomeAccent: "data",
-    writing: "Preparing a response…",
     reading: "Reading the file…",
     readingFile: (name: string) => `Reading ${name}…`,
     welcomeBody: "Describe the data required. The assistant confirms the economies, indicators and years, then responds with data and visuals that can be added to your report.",
@@ -1222,13 +1306,26 @@ body: "In 2024, 91.9% of people worldwide had electricity. The brighter a countr
     },
     // Who answered, by the name the API gives it.
     agents: {
-      "data-assistant": "Data assistant",
-      "report-assistant": "Report assistant",
+      "data-assistant": "AI assistant",
+      "report-assistant": "AI assistant",
       "document-synthesis": "Document assistant",
     } as Record<string, string>,
     models: { rules: "Without an AI model" } as Record<string, string>,
+    // Why no AI model answered, by the code of the API (model_note). Owner request 2026-12-22.
+    modelNotes: {
+      not_set_up: "no model is set up",
+      not_private: "the model is not approved for chat text",
+      stopped: "AI work is stopped",
+      allowance: "today's AI allowance is used up",
+      login: "the AI service refused the sign-in",
+      access: "the AI service refused access",
+      busy: "the AI service is busy",
+      timeout: "the AI service took too long",
+      unreachable: "the AI service could not be reached",
+      service: "the AI service had an error",
+      answer: "the model's answer could not be used",
+    } as Record<string, string>,
     // The chat of a report made in the guided flow (owner request 2026-12-21).
-    making: "Your report is being prepared. Each step is listed as it happens.",
     makingHint: "Changes can be requested once the report is ready.",
     madeOnly: "Your report is ready. Describe what to change, or name another indicator to add.",
     notMade: (reason: string) => `The report could not be completed. ${reason}`,
@@ -1253,7 +1350,6 @@ body: "In 2024, 91.9% of people worldwide had electricity. The brighter a countr
         economies: (names: string) => `Cover ${names}`,
       },
     },
-    suggestionsLabel: "Suggested messages",
     // The answer, with its data as widgets.
     answer: {
       opening: (facts: { economies: string; indicators: string; period: string }, widgets: string) =>
@@ -1887,6 +1983,7 @@ body: "In 2024, 91.9% of people worldwide had electricity. The brighter a countr
     chartTypes: { line: "Line", bar: "Bar", area: "Area", pie: "Pie", scatter: "Scatter" },
     building: {
       title: "Preparing your report",
+      joined: "Your report is ready",
       progressLabel: "Report progress",
       phasesLabel: "Steps of the report",
       phases: {
@@ -1897,7 +1994,7 @@ body: "In 2024, 91.9% of people worldwide had electricity. The brighter a countr
         write: "Write the text",
         check: "Check every value against its source",
       },
-      states: { waiting: "not started", running: "in progress", done: "done" },
+      states: { waiting: "not started", running: "in progress", done: "done", failed: "failed" },
       reading: "Finding the economies and the indicators",
       planning: "Arranging the widgets on the pages",
       fetched: (calls: number, values: number) =>
@@ -1907,6 +2004,21 @@ body: "In 2024, 91.9% of people worldwide had electricity. The brighter a countr
       checking: "Comparing the values",
       checked: (values: number) => `${values.toLocaleString("en-US")} ${values === 1 ? "value" : "values"} checked`,
       widgets: "The widgets of the report, page by page",
+    },
+    // The assistant while it works (owner request 2026-12-22): words for each kind of step, taken in turn.
+    assistant: {
+      working: "is working on your request.",
+      steps: "Steps of the assistant",
+      show: "Show the steps",
+      hide: "Hide the steps",
+      words: {
+        understand: ["Thinking", "Contemplating"],
+        source: ["Gathering", "Processing"],
+        plan: ["Contemplating", "Arranging"],
+        build: ["Visualizing", "Animating"],
+        write: ["Generating", "Composing"],
+        check: ["Processing", "Checking"],
+      },
     },
     // The steps the API recorded, each call to Data360 among them (owner request 2026-12-21).
     steps: {
@@ -1940,6 +2052,7 @@ body: "In 2024, 91.9% of people worldwide had electricity. The brighter a countr
     },
     figureView: "Key figures shown",
     figureViews: { one: "One", all: "All" },
+    mapValues: "Values by economy",
     mapNote: (unit: string, year: number) => `${unit ? `${unit}, ` : ""}${year}. The latest year with a value for every economy shown.`,
     imageChoose: "Choose a picture",
     imageReplace: "Replace the picture",
@@ -2404,6 +2517,10 @@ body: "In 2024, 91.9% of people worldwide had electricity. The brighter a countr
     note: "Calculated from the values in this widget. These figures are not verified against the source.",
   },
   charts: {
+    // A chart of more economies than can be told apart (owner request 2026-12-22).
+    ranked: (each: number, count: number, period: string) => `Highest ${each} and lowest ${each} of ${count} economies, ${period}`,
+    rankedAll: (count: number, period: string) => `${count} economies, ${period}`,
+    rankedLines: (each: number, count: number, period: string) => `Highest ${each} and lowest ${each} of ${count} economies, by their value in ${period}`,
     valueLabel: "Value",
     xLabel: "X",
     yLabel: "Y",

@@ -1,5 +1,6 @@
 import { useId, useState } from "react";
 
+import { sectionOf } from "@/development-dataworkbench/domain/report-sections";
 import {
   MAX_WIDGET_HEIGHT,
   MAX_WIDGET_WIDTH,
@@ -15,7 +16,7 @@ import {
   type WidgetModel,
   type WidgetPatch,
 } from "@/development-dataworkbench/domain/widget";
-import { elementCaption } from "@/development-dataworkbench/features/widget-shell/element-caption";
+import { showsTitle } from "@/development-dataworkbench/features/widget-shell/element-caption";
 import { AddElement, useElementRows } from "@/development-dataworkbench/live/ElementDrop";
 import { ElementProperties, usePickedElement } from "@/development-dataworkbench/live/ElementProperties";
 import { ElementTools } from "@/development-dataworkbench/live/LiveWidget";
@@ -128,7 +129,8 @@ export function PropertiesPanel({
   const proposed = widget.proposed === true;
   // A single element has no title or sections. The name of its data shows in the line under it.
   const element = isElement(widget.content.kind);
-  const named = !element || elementCaption({ ...widget, citation: "", isSample: false }) !== "";
+  const named = !element || showsTitle(widget);
+  const section = sectionOf(widget);
   const lowest = minWidgetHeight(widget);
 
   const chart = !proposed && "api" in widget.content && widget.content.api.type === "chart";
@@ -154,7 +156,7 @@ export function PropertiesPanel({
 
       <PropSection title={p.sectionContent}>
         {named ? (
-          <PropRow label={element ? messages.element.fieldTitle : p.fieldTitle} htmlFor={`${id}-title`}>
+          <PropRow label={element && !section ? messages.element.fieldTitle : p.fieldTitle} htmlFor={`${id}-title`}>
             <input
               id={`${id}-title`}
               className={PROP_FIELD}
@@ -164,7 +166,7 @@ export function PropertiesPanel({
           </PropRow>
         ) : null}
         {sections && !element ? <SectionList widget={widget} handlers={sections} elements={elementRows} /> : null}
-        <AddElement widget={widget} />
+        {section ? null : <AddElement widget={widget} />}
         {proposed ? (
           <p className="text-xs text-ink-muted">{definition.apiText ? messages.live.proposedHint : p.proposedHint}</p>
         ) : definition.apiText ? null : (

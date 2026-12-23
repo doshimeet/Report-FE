@@ -6,6 +6,7 @@ import { useDraftSession } from "@/development-dataworkbench/state/draft-session
 import { useThemeHydration } from "@/development-dataworkbench/state/theme-store";
 import { REDIRECT_PATH } from "@/development-dataworkbench/features/auth/auth-config";
 import { AuthProvider } from "@/development-dataworkbench/features/auth/AuthProvider";
+import { ToastRegion } from "@/development-dataworkbench/features/shell/ToastRegion";
 import { RouteProgress } from "@/development-dataworkbench/features/shell/RouteProgress";
 import "@/styles/globals.css";
 
@@ -21,6 +22,7 @@ export default function App({ Component, pageProps }: AppProps) {
     <AuthProvider>
       <RouteProgress />
       <Component {...pageProps} />
+      <ToastRegion />
     </AuthProvider>
   );
 }

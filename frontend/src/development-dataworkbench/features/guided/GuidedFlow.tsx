@@ -1,6 +1,7 @@
 import { useEffect, type FormEvent } from "react";
 import { cn } from "cn";
 
+import { SectionChooser } from "@/development-dataworkbench/features/sections/SectionChooser";
 import {
   LENGTHS,
   PERSONAS,
@@ -22,6 +23,7 @@ import { PeriodPicker } from "@/development-dataworkbench/features/editor/Period
 import { SourcesField } from "@/development-dataworkbench/features/editor/SourcesField";
 import { JourneyFooter, JourneyForm, JourneyHeading } from "@/development-dataworkbench/features/journey/JourneyParts";
 import { messages } from "@/development-dataworkbench/platform/messages";
+import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { LIVE } from "@/development-dataworkbench/live/mode";
@@ -118,6 +120,17 @@ export function GuidedFlow({ variant = "page" }: { variant?: "page" | "embedded"
   const dataStatus = { state: flow.widgets.dataCheck, onCheckAgain: flow.widgets.checkAgain, onSkip: flow.widgets.skipCheck };
   const questions = (
     <div className="flex min-h-0 min-w-0 flex-col gap-4 sm:gap-5">
+      {flow.editing ? (
+        <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2 rounded-lg border border-line bg-card px-4 py-3">
+          <div className="min-w-0 flex-1 basis-64">
+            <p className="truncate text-sm font-semibold text-ink-heading">{g.editing.title(flow.editing.title)}</p>
+            <p className="text-[0.8125rem] leading-5 text-ink-muted">{g.editing.body}</p>
+          </div>
+          <Button type="button" variant="outline" size="sm" className="shrink-0 pointer-coarse:min-h-11" onClick={flow.startOver}>
+            {g.editing.startOver}
+          </Button>
+        </div>
+      ) : null}
       <GuidedProgress steps={flow.stepStates} index={flow.index} onStep={flow.goTo} />
       <div
         className={cn(
@@ -411,6 +424,15 @@ export function GuidedFlow({ variant = "page" }: { variant?: "page" | "embedded"
           {/* The panel beside the step shows this on a wide screen. */}
           {step === "widgets" ? <DataStatus {...dataStatus} className={cn("border-t border-line pt-6", !embedded && "lg:hidden")} /> : null}
 
+          {step === "layout" && LIVE ? (
+            <SectionChooser
+              value={flow.pages.sections}
+              onChange={flow.pages.setSections}
+              widgets={messages.layout.widgets(flow.widgets.structures.length)}
+              heading={messages.reportSections.heading}
+              hint={messages.reportSections.guidedHint}
+            />
+          ) : null}
           {step === "layout" ? (
             <LayoutChoices
               value={flow.pages.layout}
@@ -419,6 +441,8 @@ export function GuidedFlow({ variant = "page" }: { variant?: "page" | "embedded"
               freeform={flow.pages.freeform}
               onFreeform={LIVE ? flow.pages.toggleFreeform : undefined}
               widgets={LIVE ? flow.widgets.structures : undefined}
+              onWidgets={flow.widgets.changeStructures}
+              sections={LIVE ? flow.pages.sections : undefined}
               data={flow.widgets.dataCheck.data}
             />
           ) : null}

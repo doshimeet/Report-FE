@@ -12,13 +12,13 @@ import { useRequestStore } from "@/development-dataworkbench/state/request-store
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 
-import { StepLog } from "@/development-dataworkbench/features/generation/StepLog";
-import { StepSummary } from "@/development-dataworkbench/features/generation/StepSummary";
+import { AssistantLine } from "@/development-dataworkbench/features/generation/AssistantLine";
 import { useLive } from "@/development-dataworkbench/live/backend";
 
 import { AnswerWidgets, ReportActions } from "./AnswerWidgets";
 import { ProposedChanges } from "./ProposedChanges";
 import { QuestionChoices } from "./QuestionChoices";
+import { ReplyFooter } from "./ReplyFooter";
 import { ReplyText } from "./ReplyText";
 import { FOCUS } from "./styles";
 
@@ -57,6 +57,24 @@ export function downloadChat(chat: Chat) {
     new Blob([JSON.stringify({ note: m.sample, chat }, null, 2)], { type: "application/json" }),
     "chat-transcript.json",
   );
+}
+
+type Reply = Extract<ChatMessage, { role: "assistant" }>;
+
+/** Which model wrote a reply, or why none did. */
+function modelOf({ model, modelNote }: Reply): string | undefined {
+  if (!model) return undefined;
+  const why = model === "rules" && modelNote ? m.modelNotes[modelNote] : undefined;
+  return `${m.models[model] ?? shortModelName(model)}${why ? `: ${why}` : ""}`;
+}
+
+/** The most requests offered after a reply. PROPOSED (R-35). */
+const MAX_NEXT = 4;
+
+/** What can be asked next: what the assistant suggests, then other views of the data it answered with. */
+function nextRequests({ status, suggestions = [], widgets }: Reply): string[] {
+  if (status !== "done") return [];
+  return [...new Set([...suggestions, ...(widgets ? m.answer.prompts : [])])].slice(0, MAX_NEXT);
 }
 
 interface Props {
@@ -127,7 +145,7 @@ export function ChatThread({
     input.current?.focus();
   }
 
-  function copy(message: Extract<ChatMessage, { role: "assistant" }>) {
+  function copy(message: Reply) {
     const text = [
       message.text.replaceAll("**", ""),
       ...message.quotes.map((q) => `"${q.text}" (${q.source})`),
@@ -223,30 +241,15 @@ export function ChatThread({
                   data-last-reply={message.id === last?.id || undefined}
                   className="flex flex-col gap-2"
                 >
-                  {message.agent ? (
-                    <p className="text-sm font-semibold text-ink-muted">
-                      {m.agents[message.agent] ?? message.agent}
-                    </p>
-                  ) : null}
-                  {/* Until the first words arrive, the reply says it is being written (owner
-                      request 2026-12-11): three dots that pulse under motion-safe, and the words.
-                      The finished reply is announced by the status below (R-19). */}
-                  {message.status === "streaming" && !message.text ? (
-                    <>
-                      <p className="flex items-center gap-2 text-sm text-ink-muted">
-                        <span aria-hidden className="flex gap-1">
-                          <span className="size-1.5 rounded-full bg-primary motion-safe:animate-pulse" />
-                          <span className="size-1.5 rounded-full bg-primary motion-safe:animate-pulse [animation-delay:150ms]" />
-                          <span className="size-1.5 rounded-full bg-primary motion-safe:animate-pulse [animation-delay:300ms]" />
-                        </span>
-                        {chat.preparing ? m.making : m.writing}
-                      </p>
-                      {/* What the API does, as it does it (owner request 2026-12-21). */}
-                      {(making ?? message.steps)?.length ? <StepLog steps={making ?? message.steps ?? []} className="mt-1" /> : null}
-                    </>
-                  ) : (
-                    <ReplyText text={message.text} />
-                  )}
+                  {/* The robot, a word for what it does, and the steps behind a button (owner request 2026-12-22). */}
+                  <AssistantLine
+                    name={m.agents[message.agent] ?? m.agents["data-assistant"]}
+                    steps={(message.status === "streaming" ? making : undefined) ?? message.steps ?? []}
+                    working={message.status === "streaming"}
+                    aside={`${time.format(message.at)}${message.status === "stopped" ? ` · ${m.stoppedNote}` : ""}`}
+                    model={message.status === "streaming" ? undefined : modelOf(message)}
+                  />
+                  {message.text ? <ReplyText text={message.text} /> : null}
                   {message.status === "done"
                     ? message.quotes.map((quote) => (
                         <blockquote
@@ -278,44 +281,8 @@ export function ChatThread({
                   {message.status === "done" && message.changes?.length ? (
                     <ProposedChanges changes={message.changes} reportId={chat.reportId ?? null} compact={compact} />
                   ) : null}
-                  {message.status === "done" && message.suggestions?.length && message.id === last?.id ? (
-                    <div role="group" aria-label={m.suggestionsLabel} className="flex flex-col items-start gap-1.5">
-                      {message.suggestions.map((text) => (
-                        <Button
-                          key={text}
-                          type="button"
-                          variant="outline"
-                          size="sm"
-                          className={`h-auto min-h-8 max-w-full justify-start rounded-[6px] bg-card py-1 text-start leading-5 font-normal whitespace-normal pointer-coarse:min-h-11 ${FOCUS}`}
-                          onClick={() => answer(text)}
-                        >
-                          {text}
-                        </Button>
-                      ))}
-                    </div>
-                  ) : null}
-                  {message.status === "done" && message.steps?.length ? <StepSummary steps={message.steps} /> : null}
                   {message.status === "done" && message.report ? (
                     <ReportActions compact={compact} edit={message.report === "edit"} />
-                  ) : null}
-                  {message.status === "done" && message.widgets && message.id === last?.id ? (
-                    <div role="group" aria-label={m.answer.followUps} className="flex flex-wrap items-center gap-2">
-                      <span aria-hidden className="text-xs text-ink-muted">
-                        {m.answer.followUps}
-                      </span>
-                      {m.answer.prompts.map((text) => (
-                        <Button
-                          key={text}
-                          type="button"
-                          variant="outline"
-                          size="sm"
-                          className={`rounded-full bg-card ${FOCUS}`}
-                          onClick={() => answer(text)}
-                        >
-                          {text}
-                        </Button>
-                      ))}
-                    </div>
                   ) : null}
                   {message.status === "done" && message.question && message.id === last?.id ? (
                     <QuestionChoices
@@ -324,48 +291,15 @@ export function ChatThread({
                     />
                   ) : null}
                   {message.status === "streaming" ? null : (
-                    <div className="flex flex-wrap items-center gap-2 text-xs text-ink-muted">
-                      <span>
-                        {time.format(message.at)}
-                        {message.model ? ` · ${m.models[message.model] ?? shortModelName(message.model)}` : ""}
-                        {message.status === "stopped"
-                          ? ` · ${m.stoppedNote}`
-                          : ""}
-                      </span>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        className={FOCUS}
-                        onClick={() => copy(message)}
-                      >
-                        {m.copy}
-                      </Button>
-                      {message.quotes.length ? (
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="sm"
-                          className={FOCUS}
-                          onClick={() => onShowSources(message.id)}
-                        >
-                          {m.sources}
-                        </Button>
-                      ) : null}
-                      {/* What the report assistant says of the report would come out the same. */}
-                      {message.id === last?.id && !(message.agent === "report-assistant" && message.status === "done") ? (
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="sm"
-                          className={FOCUS}
-                          disabled={busyChatId !== null}
-                          onClick={retry}
-                        >
-                          {m.retry}
-                        </Button>
-                      ) : null}
-                    </div>
+                    <ReplyFooter
+                      suggestions={message.id === last?.id ? nextRequests(message) : []}
+                      onSuggestion={answer}
+                      onCopy={() => copy(message)}
+                      onSources={message.quotes.length > 0 ? () => onShowSources(message.id) : undefined}
+                      // What the report assistant says of the report would come out the same.
+                      onRetry={message.id === last?.id && !(message.agent === "report-assistant" && message.status === "done") ? retry : undefined}
+                      retryDisabled={busyChatId !== null}
+                    />
                   )}
                 </div>
               ),

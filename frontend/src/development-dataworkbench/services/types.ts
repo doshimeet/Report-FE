@@ -64,6 +64,25 @@ export interface Intake {
   external_publishing?: boolean;
   /** The pages picked in the guided flow. Null or left out: the plan follows the report type. */
   pages?: (TemplatePage | WidgetsPage)[] | null;
+  /** The sections written around the widgets, in order. Left out: the widgets alone. */
+  sections?: SectionChoice[];
+}
+/** A section of the report: one of GET /config/report-sections, or the author's own (own-…). findings marks the place of the widgets. */
+export interface SectionChoice {
+  id: string;
+  title?: string;
+  about?: string;
+}
+/** PUT /reports/{id}/sections */
+export interface SectionsInput {
+  sections: SectionChoice[];
+  /** Writes the sections the report has already again as well. */
+  rewrite?: boolean;
+}
+export interface SectionsSaved {
+  report: ApiReport;
+  /** The job that writes them. Null when nothing is to be written. */
+  job_id: string | null;
 }
 export interface TemplatePage {
   template: string;
@@ -291,6 +310,8 @@ export interface ApiWidget {
   content: ElementContent | CombinedContent | null;
   insight: { children: Piece[] } | null;
   layout?: ApiWidgetLayout | null;
+  /** Which section of the report this text is. Left out for any other widget. `from`: the widgets on show when it was written. */
+  section?: SectionChoice & { title: string; from?: Id[] | null };
   /** What the AI model proposed and nobody has answered yet. One at a time. */
   proposal?: Proposal | null;
 }
@@ -625,7 +646,10 @@ export type ApiChatMessage =
       at: string;
       status: "streaming" | "done" | "stopped" | "failed";
       agent: string;
-      model: string;
+      /** Null on a message no one was asked for, such as the first one beside a new report. */
+      model: string | null;
+      /** Why no AI model answered, when model is "rules". */
+      model_note?: string | null;
       text: string;
       quotes: ApiQuote[];
       question: ParsedQuestion | null;
@@ -665,9 +689,13 @@ export interface FromChatInput {
   message_id: Id;
   widget_ids: Id[];
   page_id: Id | null;
+  /** For a new report: writes the suggested sections around the widgets. */
+  organize?: boolean;
 }
 export interface FromChatResult {
   report_id: Id;
+  /** The job that writes the sections, or null. */
+  job_id?: Id | null;
   widgets: ApiWidget[];
 }
 
