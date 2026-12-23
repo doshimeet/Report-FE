@@ -3,9 +3,8 @@ import { cn } from "cn";
 
 import type { RunStage } from "@/development-dataworkbench/domain/generation";
 import { currentStep, phasesOf, type Phase, type PhaseId } from "@/development-dataworkbench/domain/generation-steps";
-import { placedSize, structurePages } from "@/development-dataworkbench/domain/structure-layout";
-import { sectionPicture, widgetPicture, type Square } from "@/development-dataworkbench/domain/page-picture";
-import { aroundFindings, type ReportSection } from "@/development-dataworkbench/domain/report-sections";
+import { plannedPages } from "@/development-dataworkbench/domain/page-plan";
+import { pagePicture, type Square } from "@/development-dataworkbench/domain/page-picture";
 import { getPageTemplate } from "@/development-dataworkbench/domain/page-template";
 import { indicatorsOf, kindsOf } from "@/development-dataworkbench/domain/widget-structure";
 import { TemplateDiagram } from "@/development-dataworkbench/features/editor/PageTemplatePanel";
@@ -52,19 +51,18 @@ interface MadePage {
 const stateOf = (stage: RunStage | null | undefined): PartState =>
   stage === "done" ? "done" : stage === "failed" ? "failed" : stage === "loading" || stage === "writing" ? "making" : "waiting";
 
-/** The pages as they will be: the opening sections, the widgets, and the closing sections. */
+/** The pages as they will be, each with the sections and the widgets on it, and no others. */
 function picturesOf(plan: PagePlan): { squares: Square[]; parts: { name: string; widget?: number; section?: string }[] }[] {
-  const { before, after } = aroundFindings(plan.sections ?? []);
-  const sections = (list: ReportSection[]) =>
-    list.length > 0 ? [{ squares: sectionPicture(list.length), parts: list.map((one) => ({ name: sectionTitle(one), section: one.id })) }] : [];
-  const widgets = plan.widgets ?? [];
-  const body = plan.widgets
-    ? structurePages(widgets, plan).map((page) => ({
-        squares: widgetPicture(page.map((widget) => ({ kinds: kindsOf(widget), size: placedSize(widget, plan).size }))),
-        parts: page.map((widget) => ({ name: widget.title.trim() || indicatorsOf(widget).join(", "), widget: widgets.indexOf(widget) })),
-      }))
-    : [];
-  return [...sections(before), ...body, ...sections(after)];
+  const { widgets } = plan;
+  if (!widgets) return [];
+  return plannedPages(widgets, plan, plan.sections).map((page) => ({
+    squares: pagePicture(page.map((part) => (part.section ? { height: part.height } : { kinds: kindsOf(part.widget), size: part.size, height: part.height }))),
+    parts: page.map((part) =>
+      part.section
+        ? { name: sectionTitle(part.section), section: part.section.id }
+        : { name: part.widget.title.trim() || indicatorsOf(part.widget).join(", "), widget: widgets.indexOf(part.widget) }
+    ),
+  }));
 }
 
 /** The report's pages in squares. At the end they come together into one report. */

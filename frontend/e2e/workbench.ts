@@ -30,7 +30,7 @@ export const test = base.extend<{ allowErrors: boolean; errors: string[] }>({
       const errors: string[] = [];
       page.on("pageerror", (error) => errors.push(`Uncaught: ${error.message}`));
       page.on("console", (message) => {
-        if (message.type() === "error") errors.push(`Console: ${message.text()}`);
+        if (message.type() === "error") errors.push(`Console: ${message.text()} ${message.location().url}`.trim());
       });
       await use(errors);
       if (!allowErrors) expect(errors, "page and console errors").toEqual([]);

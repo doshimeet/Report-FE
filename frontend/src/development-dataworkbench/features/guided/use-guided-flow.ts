@@ -4,9 +4,9 @@ import { useRouter } from "next/router";
 import { formatUsd, widgetCostUsd } from "@/development-dataworkbench/domain/cost";
 import { computeLayout } from "@/development-dataworkbench/domain/layout";
 import { arrangementCount, getArrangement, type PageArrangementId } from "@/development-dataworkbench/domain/page-layout";
-import { hasOwnSize, structurePages, withoutOwnSize } from "@/development-dataworkbench/domain/structure-layout";
-import { suggestFromData } from "@/development-dataworkbench/domain/data-shape";
-import { kindsOf, structureProblem, suggestStructures, type WidgetStructure } from "@/development-dataworkbench/domain/widget-structure";
+import { plannedPages } from "@/development-dataworkbench/domain/page-plan";
+import { hasOwnSize, withoutOwnSize } from "@/development-dataworkbench/domain/structure-layout";
+import { kindsOf, structureProblem, type WidgetStructure } from "@/development-dataworkbench/domain/widget-structure";
 import { hasSections, suggestedSections } from "@/development-dataworkbench/domain/report-sections";
 import type { PageTemplateId } from "@/development-dataworkbench/domain/page-template";
 import { suggestTemplates } from "@/development-dataworkbench/domain/report-plan";
@@ -52,6 +52,7 @@ import { useViewStore } from "@/development-dataworkbench/state/view-store";
 
 import { changeRequest } from "@/development-dataworkbench/live/request-change";
 import { useDataCheck } from "./use-data-check";
+import { useSuggestions } from "./use-suggestions";
 import type { ChangeResult } from "./WidgetRequest";
 import type { GuidedStepState } from "./GuidedProgress";
 
@@ -167,15 +168,8 @@ export function useGuidedFlow(variant: "page" | "embedded") {
       }),
     [chosenStructures, indicators]
   );
-  // What is suggested, to be added or not. It grows as the data arrives.
-  const suggestions = useMemo(() => {
-    if (dataCheck.status === "off") return suggestStructures(values);
-    const [from, to = from] = (values.period.match(/\d{4}/g) ?? []).map(Number);
-    return suggestFromData(dataCheck.data, values.toneLength, {
-      economies: parseEconomies(values.economies).length,
-      years: Math.abs(to - from) + 1,
-    });
-  }, [dataCheck, values]);
+  // What is suggested, to be added or not.
+  const { suggestions, thinking } = useSuggestions(values, dataCheck);
   const structuresReady = structures.length > 0 && structures.every((widget) => structureProblem(kindsOf(widget)) === null);
   const goToIndex = useCallback(
     (to: number) => {
@@ -490,7 +484,7 @@ export function useGuidedFlow(variant: "page" | "embedded") {
       const count = messages.layout.widgets(structures.length);
       const text = freeform
         ? messages.guidedFlow.summaryFreeform(count)
-        : messages.guidedFlow.summaryLive(messages.layout.pages(structurePages(structures, { layout }).length), count);
+        : messages.guidedFlow.summaryLive(messages.layout.pages(plannedPages(structures, { layout }, sections).length), count);
       return hasSections(sections) ? messages.reportSections.withSections(text, messages.reportSections.count(sections.length - 1)) : text;
     }
     const widgets = createPlannedPages(templates, layout, values);
@@ -568,7 +562,7 @@ export function useGuidedFlow(variant: "page" | "embedded") {
   }, [goToIndex]);
 
   return {
-    widgets: { structures, changeStructures, suggestions, dataCheck, checkAgain, skipCheck, indicators, saved, saveWidget, askChange, undoChange, scope: answers.scope },
+    widgets: { structures, changeStructures, suggestions, thinking, dataCheck, checkAgain, skipCheck, indicators, saved, saveWidget, askChange, undoChange, scope: answers.scope },
     pages: { templates, suggestedTemplates, toggleTemplate, layout, setLayout: chooseLayout, summary, freeform, toggleFreeform, sections, setSections },
     stepStates, editing, startOver,
     missing: steps.flatMap((id) => missing[id] ?? []),

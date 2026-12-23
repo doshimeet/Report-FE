@@ -1,7 +1,6 @@
 import { useEffect, type FormEvent } from "react";
 import { cn } from "cn";
 
-import { SectionChooser } from "@/development-dataworkbench/features/sections/SectionChooser";
 import {
   LENGTHS,
   PERSONAS,
@@ -33,6 +32,7 @@ import { DataStatus } from "./DataStatus";
 import { GUIDED_CARD, GuidedProgress, GuidedSummary } from "./GuidedProgress";
 import { IndicatorChoices } from "./IndicatorChoices";
 import { LayoutChoices, TemplateChoices } from "./PageChoices";
+import { ReportParts } from "./ReportParts";
 import { WidgetChoices } from "./WidgetChoices";
 import { WidgetRequest } from "./WidgetRequest";
 import { useGuidedFlow } from "./use-guided-flow";
@@ -413,6 +413,7 @@ export function GuidedFlow({ variant = "page" }: { variant?: "page" | "embedded"
               widgets={flow.widgets.structures}
               onChange={flow.widgets.changeStructures}
               suggestions={flow.widgets.suggestions}
+              thinking={flow.widgets.thinking}
               dataCheck={flow.widgets.dataCheck}
               indicators={flow.widgets.indicators}
               saved={flow.widgets.saved}
@@ -425,13 +426,7 @@ export function GuidedFlow({ variant = "page" }: { variant?: "page" | "embedded"
           {step === "widgets" ? <DataStatus {...dataStatus} className={cn("border-t border-line pt-6", !embedded && "lg:hidden")} /> : null}
 
           {step === "layout" && LIVE ? (
-            <SectionChooser
-              value={flow.pages.sections}
-              onChange={flow.pages.setSections}
-              widgets={messages.layout.widgets(flow.widgets.structures.length)}
-              heading={messages.reportSections.heading}
-              hint={messages.reportSections.guidedHint}
-            />
+            <ReportParts value={flow.pages.sections} onChange={flow.pages.setSections} widgets={messages.layout.widgets(flow.widgets.structures.length)} />
           ) : null}
           {step === "layout" ? (
             <LayoutChoices

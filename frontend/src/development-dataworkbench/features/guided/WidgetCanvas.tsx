@@ -11,6 +11,7 @@ import {
   type WidgetPart,
   type WidgetStructure,
 } from "@/development-dataworkbench/domain/widget-structure";
+import { partName } from "@/development-dataworkbench/features/widget-builder/names";
 import { ElementView } from "@/development-dataworkbench/features/widget-builder/ElementView";
 import { messages } from "@/development-dataworkbench/platform/messages";
 import { getWidgetDefinition } from "@/development-dataworkbench/registries/widget-registry";
@@ -47,6 +48,7 @@ export function WidgetCanvas({
   onAdd,
   canAdd,
   onSave,
+  problem: shownProblem = null,
 }: {
   widget: WidgetStructure;
   /** "Widget 2". */
@@ -64,6 +66,8 @@ export function WidgetCanvas({
   /** Whether some indicator can be shown this way. */
   canAdd: (kind: ElementKind) => boolean;
   onSave: () => void;
+  /** Set once Continue was pressed: what is wrong is then said in red. */
+  problem?: ReturnType<typeof structureProblem>;
 }) {
   const id = useId();
   const { elements } = widget;
@@ -123,14 +127,14 @@ export function WidgetCanvas({
       </div>
       {elements.length === 0 ? (
         <div className="flex min-h-36 flex-col items-center justify-center gap-3 px-4 pb-4 text-center">
-          <p className="text-sm text-ink-muted">{c.blank}</p>
+          <p className={shownProblem ? "text-sm font-semibold text-error" : "text-sm text-ink-muted"}>{c.blank}</p>
           {addMenu}
         </div>
       ) : (
         <>
           <ol aria-label={b.elements} className="flex flex-col gap-6">
             {elements.map((part, at) => {
-              const kindName = messages.kinds[part.kind].label;
+              const kindName = partName(part);
               const others = swaps(part.kind);
               return (
                 <li key={at} className="flex min-w-0 flex-col gap-2">
@@ -188,7 +192,7 @@ export function WidgetCanvas({
               );
             })}
           </ol>
-          {problem ? <p className="text-sm text-ink-muted">{b.problems[problem]}</p> : null}
+          {problem ? <p className={shownProblem ? "text-sm font-semibold text-error" : "text-sm text-ink-muted"}>{b.problems[problem]}</p> : null}
           <div className="pt-1">{elements.length >= MAX_ELEMENTS ? <p className="text-xs leading-5 text-ink-muted">{b.full(MAX_ELEMENTS)}</p> : addMenu}</div>
         </>
       )}

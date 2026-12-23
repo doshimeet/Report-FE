@@ -5,7 +5,7 @@ import { buildExportDocument, exportFileName, type ExportFormat } from "@/develo
 import type { WidgetModel } from "@/development-dataworkbench/domain/widget";
 import { sectionOf } from "@/development-dataworkbench/domain/report-sections";
 import { useLive } from "@/development-dataworkbench/live/backend";
-import { textOf } from "@/development-dataworkbench/live/text";
+import { wordsOf } from "@/development-dataworkbench/live/text-content";
 import { messages } from "@/development-dataworkbench/platform/messages";
 import { useRequestStore } from "@/development-dataworkbench/state/request-store";
 
@@ -17,7 +17,7 @@ const DATE = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long", y
 /** The paragraphs of a section, as they are read. */
 function wordsOfSection(widget: WidgetModel): string[] {
   const content = "api" in widget.content ? widget.content.api.content : null;
-  return content && "blocks" in content ? content.blocks.map((block) => textOf(block.children).trim()).filter(Boolean) : [];
+  return content && "blocks" in content ? wordsOf(content).split(/\n+/).map((line) => line.trim()).filter(Boolean) : [];
 }
 
 // Download as PDF, Word, PowerPoint (owner request 2026-12-10) or HTML (J1 step 8). The document structure is built

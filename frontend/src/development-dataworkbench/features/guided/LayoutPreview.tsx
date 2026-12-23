@@ -2,7 +2,8 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { cn } from "cn";
 
 import type { IndicatorData } from "@/development-dataworkbench/domain/data-shape";
-import { aroundFindings, type ReportSection } from "@/development-dataworkbench/domain/report-sections";
+import type { ReportSection } from "@/development-dataworkbench/domain/report-sections";
+import { plannedPages } from "@/development-dataworkbench/domain/page-plan";
 import type { PageArrangementId } from "@/development-dataworkbench/domain/page-layout";
 import {
   STRUCTURE_HEIGHTS,
@@ -11,7 +12,6 @@ import {
   heightFollowsContent,
   placedSize,
   resized,
-  structurePages,
   withoutOwnSize,
 } from "@/development-dataworkbench/domain/structure-layout";
 import { PAGE_WIDTH, WIDGET_GAP, WIDGET_SIZES, WIDGET_WIDTH, type WidgetSize } from "@/development-dataworkbench/domain/widget";
@@ -63,26 +63,17 @@ function Scaled({ children }: { children: ReactNode }) {
 /** How long the lines of a section that is not written yet are drawn, in percent. */
 const LINES = [100, 96, 62];
 
-/** The sections before or after the widgets: their titles, over lines where the text will be. */
-function SectionsPage({ label, sections }: { label: string; sections: readonly ReportSection[] }) {
+/** A section as it will stand on its page: its title over lines where the text will be. */
+function SectionPart({ section, height }: { section: ReportSection; height: number }) {
   return (
-    <li className="min-w-0">
-      <p className="mb-1.5 text-xs text-ink-muted">{label}</p>
-      <Scaled>
-        <ol className="flex flex-col gap-8">
-          {sections.map((section) => (
-            <li key={section.id} data-preview-section={section.id}>
-              <p className="text-2xl font-bold break-words text-ink-heading">{sectionTitle(section)}</p>
-              <span aria-hidden className="mt-4 flex flex-col gap-2.5">
-                {LINES.map((width) => (
-                  <span key={width} className="h-3 rounded-sm bg-surface-2" style={{ width: `${width}%` }} />
-                ))}
-              </span>
-            </li>
-          ))}
-        </ol>
-      </Scaled>
-    </li>
+    <div data-preview-section={section.id} className="w-full overflow-hidden" style={{ height }}>
+      <p className="text-2xl font-bold break-words text-ink-heading">{sectionTitle(section)}</p>
+      <span aria-hidden className="mt-4 flex flex-col gap-2.5">
+        {LINES.map((width) => (
+          <span key={width} className="h-3 rounded-sm bg-surface-2" style={{ width: `${width}%` }} />
+        ))}
+      </span>
+    </div>
   );
 }
 
@@ -92,7 +83,7 @@ function SectionsPage({ label, sections }: { label: string; sections: readonly R
 export function LayoutPreview({
   widgets,
   onWidgets,
-  sections = [],
+  sections,
   data,
   layout,
   freeform,
@@ -110,7 +101,7 @@ export function LayoutPreview({
   summary: string;
 }) {
   const shared = { layout, freeform };
-  const pages = structurePages(widgets, shared);
+  const pages = plannedPages(widgets, shared, sections);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [announcement, setAnnouncement] = useState("");
   const bar = useRef<HTMLDivElement>(null);
@@ -144,7 +135,6 @@ export function LayoutPreview({
     const fits = heightFollowsContent(selected);
     onWidgets(widgets.map((widget) => (widget.id === selected.id ? widget : resized(widget, fits ? { size } : { size, height }, shared))));
   };
-  const { before, after } = aroundFindings(sections);
   const placed = selected ? placedSize(selected, shared) : null;
 
   return (
@@ -234,17 +224,17 @@ export function LayoutPreview({
         </div>
       ) : null}
       <ol className="flex flex-col gap-5 rounded-lg bg-surface-2/60 p-3 sm:p-6">
-        {before.length > 0 ? <SectionsPage label={messages.reportSections.preview.before} sections={before} /> : null}
         {pages.map((page, at) => (
           <li key={at} className="min-w-0">
-            {pages.length === 1 && before.length + after.length === 0 ? null : <p className="mb-1.5 text-xs text-ink-muted">{p.page(at + 1)}</p>}
-            {onWidgets ? null : <p className="sr-only">{page.map(nameOf).join("; ")}</p>}
+            {pages.length === 1 ? null : <p className="mb-1.5 text-xs text-ink-muted">{p.page(at + 1)}</p>}
+            {onWidgets ? null : <p className="sr-only">{page.map((part) => (part.section ? sectionTitle(part.section) : nameOf(part.widget))).join("; ")}</p>}
             <Scaled>
               <div className="flex flex-wrap items-start" style={{ gap: WIDGET_GAP }}>
-                {page.map((widget) => {
+                {page.map((part) => {
+                  if (part.section) return <SectionPart key={part.id} section={part.section} height={part.height} />;
+                  const { widget, size, height } = part;
                   // One element is drawn alone, with no card and no title, as on the canvas.
                   const alone = widget.elements.length === 1;
-                  const { size, height } = placedSize(widget, shared);
                   return (
                     <div key={widget.id} data-preview-widget={size} className="relative min-w-0" style={{ width: WIDGET_WIDTH[size], height }}>
                       <div inert className={cn("flex h-full min-w-0 flex-col gap-3 overflow-hidden", !alone && "rounded-md border border-line bg-card p-4")}>
@@ -274,7 +264,6 @@ export function LayoutPreview({
             </Scaled>
           </li>
         ))}
-        {after.length > 0 ? <SectionsPage label={messages.reportSections.preview.after} sections={after} /> : null}
       </ol>
     </section>
   );

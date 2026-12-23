@@ -233,7 +233,7 @@ export function RequestForm({
           error={sourcesError}
           onChange={(key, value) => {
             onChange(key, value);
-            if (key === "sources" && Array.isArray(value) && value.length > 0) setSourcesError(false);
+            if (value.length > 0) setSourcesError(false);
           }}
         />
       </div>

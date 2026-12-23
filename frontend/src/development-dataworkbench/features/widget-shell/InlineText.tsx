@@ -1,6 +1,7 @@
 import { useEffect, useRef, type CSSProperties, type ElementType } from "react";
 import { cn } from "cn";
 
+import { continueFieldList } from "./typed-field";
 import { overflows, widgetContentBox } from "./text-fit";
 
 // Text typed straight into the widget (owner request 2026-12-11, Canva-style editing). Outside edit
@@ -25,6 +26,7 @@ export function InlineText({
   style,
   fitBox = false,
   plain = false,
+  lists = false,
   onFull,
 }: {
   as?: ElementType;
@@ -43,6 +45,8 @@ export function InlineText({
   fitBox?: boolean;
   /** No outline of its own: the frame round it already shows that it is being edited. */
   plain?: boolean;
+  /** Lines may be lists: Enter goes on with the list the caret is in. */
+  lists?: boolean;
   /** Typing or a paste reached the edge of the box. */
   onFull?: () => void;
 }) {
@@ -127,7 +131,9 @@ export function InlineText({
       onKeyDown={(event: React.KeyboardEvent<HTMLElement>) => {
         // Keys stay in the field: the canvas never reads Delete or the arrows from here.
         event.stopPropagation();
-        if (event.key === "Enter" && !multiline) {
+        if (event.key === "Enter" && lists && !event.shiftKey && !event.nativeEvent.isComposing && continueFieldList(event.currentTarget)) {
+          event.preventDefault();
+        } else if (event.key === "Enter" && !multiline) {
           event.preventDefault();
           event.currentTarget.blur();
         } else if (event.key === "Escape") {

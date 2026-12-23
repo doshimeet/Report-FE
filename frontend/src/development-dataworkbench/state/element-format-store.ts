@@ -3,13 +3,8 @@ import { persist } from "zustand/middleware";
 
 import type { SectionStyle } from "@/development-dataworkbench/domain/widget-sections";
 
-// The font, size, colour and alignment chosen for each text. The API keeps no such field, so they are kept
-// in this browser, as the calculations are (statistics-store.ts). The downloads, which the API makes, do
-// not have them.
+// The format chosen for texts before the API kept one with each text (owner request 2026-12-23). It is only
+// read: a new choice is saved with the text (live/text-content.ts), over what is here.
 export const useElementFormats = create<{ byWidget: Record<string, SectionStyle> }>()(
   persist(() => ({ byWidget: {} }), { name: "atlas-element-formats" })
 );
-
-export function saveFormat(widgetId: string, style: SectionStyle) {
-  useElementFormats.setState((state) => ({ byWidget: { ...state.byWidget, [widgetId]: style } }));
-}

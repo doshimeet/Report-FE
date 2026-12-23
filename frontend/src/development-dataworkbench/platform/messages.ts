@@ -1,6 +1,8 @@
 // Message catalogue (R-23): every UI string comes from here.
 // The i18n library is an open question (RULES.md), so this is a plain typed object for now.
 
+import type { SuggestionPurpose, SuggestionTheme } from "@/development-dataworkbench/domain/widget-suggestions";
+import type { TextTopic } from "@/development-dataworkbench/domain/widget-structure";
 import type { DataGroup } from "@/development-dataworkbench/domain/data-shape";
 import type { FontFamily, TextAlign, TextColor } from "@/development-dataworkbench/domain/rich-text";
 import type { ReportSectionId } from "@/development-dataworkbench/domain/report-sections";
@@ -495,14 +497,6 @@ body: "In 2024, 91.9% of people worldwide had electricity. The brighter a countr
     sourceAccess: { public: "Public", internal: "Internal" },
     sourcesNone: "No sources",
     sourcesError: "Select at least one source.",
-    external: "Intended for external publishing",
-    externalHint: "Marks the report for publishing outside the organisation. The route is checked from its sources.",
-    externalYes: "Yes, for external publishing",
-    externalNo: "Internal use",
-    externalBlocked: (names: string, count: number) =>
-      count === 1
-        ? `Internal source on: ${names}. The report cannot be published externally until it is turned off.`
-        : `Internal sources on: ${names}. The report cannot be published externally until they are turned off.`,
     // The guided report flow's questions (features/guided), one label per field.
     guided: {
       questions: {
@@ -558,7 +552,7 @@ body: "In 2024, 91.9% of people worldwide had electricity. The brighter a countr
           none: "No indicator matches",
         },
         indicatorsFound: (names: string) => `Found in your request: ${names}.`,
-        sources: "Which sources may be used, and is the report intended for external publication?",
+        sources: "Which source may be used?",
       },
     },
   },
@@ -610,7 +604,7 @@ body: "In 2024, 91.9% of people worldwide had electricity. The brighter a countr
     recents: "Recents",
     back: "Back",
     backLabel: "Back to the sidebar menu",
-    closeProperties: "Close the properties and clear the selection",
+    closeProperties: "Close the properties",
     menuTab: "Chats",
     guidedTab: "Guided",
     railLabel: "Sidebar tabs",
@@ -654,6 +648,15 @@ body: "In 2024, 91.9% of people worldwide had electricity. The brighter a countr
   // those of the API's configuration (GET /config/report-sections).
   reportSections: {
     heading: "Report sections",
+    // A report, or the widgets alone (owner request 2026-12-23).
+    kind: {
+      heading: "What to build",
+      legend: "Build as",
+      report: "Report",
+      reportMeta: "Sections such as an introduction and a conclusion are written around your widgets.",
+      widgets: "Widgets only",
+      widgetsMeta: "Your widgets go straight onto the page, with no text around them.",
+    },
     guidedHint: "Select the sections to include. Each is written around your widgets from the report's data. You can reorder or remove them, or add your own.",
     sheetTitle: "Organize the report",
     sheetHint: "Sections are written around your widgets from the report's data. The widgets themselves are not changed.",
@@ -705,7 +708,6 @@ body: "In 2024, 91.9% of people worldwide had electricity. The brighter a countr
     onPage: "page",
     emptySection: "This section has no text yet. Select it to write it yourself, or have it written once an AI model is connected.",
     count: (n: number) => (n === 1 ? "1 section" : `${n} sections`),
-    preview: { before: "Opening sections", after: "Closing sections" },
     withSections: (summary: string, sections: string) => `${summary}, with ${sections}`,
   },
   guidedFlow: {
@@ -795,7 +797,7 @@ body: "In 2024, 91.9% of people worldwide had electricity. The brighter a countr
       },
       sources: {
         title: "Confirm the data source",
-        intro: "The report draws its data from Data360. Indicate whether the report is intended for external publication.",
+        intro: "The report draws its data from Data360, the World Bank's public data platform.",
       },
       template: {
         title: "Select the page templates",
@@ -807,7 +809,7 @@ body: "In 2024, 91.9% of people worldwide had electricity. The brighter a countr
       },
       layout: {
         title: "Select the page layout",
-        intro: LIVE ? "Choose the sections of the report, then arrange the widgets on its pages." : "Arrange the widgets on the page.",
+        intro: LIVE ? "Choose a report or the widgets alone, then arrange the widgets on the pages." : "Arrange the widgets on the page.",
       },
     },
     preview: {
@@ -861,8 +863,8 @@ body: "In 2024, 91.9% of people worldwide had electricity. The brighter a countr
     building: "Building the report…",
     // The spelling of what is typed, read by the AI model when one is set up (owner request 2026-12-21).
     correction: {
-      checking: "Checking the spelling…",
-      title: (field: string) => `Corrected in ${field}:`,
+      checking: "Checking…",
+      title: (field: string) => `Updated in ${field}:`,
       fields: { request: "your request", role: "your role", audience: "the audience" },
       undo: "Undo",
     },
@@ -1409,6 +1411,7 @@ body: "In 2024, 91.9% of people worldwide had electricity. The brighter a countr
       uploadFailed: "The file could not be uploaded. Please try again.",
       loadFailed: "Your chats could not be loaded. Please reload the page.",
       actionFailed: "The change could not be saved. Please try again.",
+      reportGone: "The report of this chat could not be opened. The previous report is still shown.",
       // A reply that failed, by the code the backend sends (docs/api/data360-integration.md, section 11).
       failed: {
         data_source_unavailable: "Data360 is currently unavailable. Please try again in a few minutes.",
@@ -1687,7 +1690,7 @@ body: "In 2024, 91.9% of people worldwide had electricity. The brighter a countr
   uiTree: {
     open: "Dev mode",
     openLabel: "View and edit the selection as JSON",
-    switchLabel: "View of the selection",
+    short: "Dev",
     title: "Dev mode",
     pageDescription:
       "This page as JSON. Changes on the canvas show here at once. Edit the JSON and apply it to change the page and its widgets.",
@@ -1855,6 +1858,8 @@ body: "In 2024, 91.9% of people worldwide had electricity. The brighter a countr
     remove: (name: string, at: number) => `Remove ${name}, number ${at}`,
     numbered: (at: number) => `Widget ${at}`,
     moved: (at: number) => `The widget is now number ${at}.`,
+    /** What each text of a widget of several texts is about. */
+    topics: { findings: "Text on the findings", trend: "Text on the trend", comparison: "Text on the comparison" } satisfies Record<TextTopic, string>,
     // Where a widget is composed.
     composer: {
       heading: "Create a widget",
@@ -1877,6 +1882,18 @@ body: "In 2024, 91.9% of people worldwide had electricity. The brighter a countr
     suggested: {
       heading: "Suggested widgets",
       waiting: "Suggestions appear as the data arrives.",
+      thinking: "Choosing widgets for your request…",
+      themes: { figures: "Figures and charts", text: "Written analysis", map: "Maps" } satisfies Record<SuggestionTheme, string>,
+      // The subject first, then what the widget is for.
+      titles: {
+        glance: (subject: string) => `${subject}: key figures at a glance`,
+        trend: (subject: string) => `${subject}: trend and values over time`,
+        ranking: (subject: string) => `${subject}: comparison of economies`,
+        values: (subject: string) => `${subject}: latest values`,
+        analysis: (subject: string) => `${subject}: written analysis`,
+        map: (subject: string) => `${subject}: map of economies`,
+      } satisfies Record<SuggestionPurpose, (subject: string) => string>,
+      several: (first: string, others: number) => `${first} and ${others} other indicators`,
       none: "There are no suggestions, because no data was found.",
       numbered: (at: number) => `Suggested widget ${at}`,
       addLabel: (name: string) => `Add ${name} to the report`,
@@ -1917,7 +1934,11 @@ body: "In 2024, 91.9% of people worldwide had electricity. The brighter a countr
     added: (at: number) => `Widget ${at} was added to the report.`,
     removed: "The widget was removed from the report.",
     noneError: "Add at least one widget.",
-    brokenError: "Complete or remove the widgets that are not finished.",
+    // Names the widgets, so the one to fix is known at once (owner request 2026-12-23).
+    brokenError: (at: number[]) =>
+      at.length === 1 ? `Widget ${at[0]} is not complete. Add an element to it or remove it.` : `Widgets ${at.slice(0, -1).join(", ")} and ${at.at(-1)} are not complete. Add an element to each or remove them.`,
+    /** On the row of a widget that cannot be built as it is. */
+    flags: { empty: "Empty", onlyImages: "Not complete" },
     saveForReuse: "Save for reuse",
     savedNote: (name: string) => `${name} was saved in this browser. It is under Widgets on the canvas.`,
     // The Widgets panel of the canvas.
@@ -2159,6 +2180,7 @@ body: "In 2024, 91.9% of people worldwide had electricity. The brighter a countr
       `Width ${min} to ${max}, height ${minH} to ${maxH}. You can also drag the right edge, the bottom edge or the corner of a widget. Picking a size above resets both.`,
     proposedHint: "No data yet, so the content and citation appear after Generate. You can change the title, description and size now.",
     title: "Properties",
+    openFor: (title: string) => `Open the properties of ${title}`,
     emptyTitle: "No widget selected",
     emptyBody: "Select a widget on the canvas to edit it.",
     typeLabel: (kind: string) => `Widget type: ${kind}`,
@@ -2219,6 +2241,8 @@ body: "In 2024, 91.9% of people worldwide had electricity. The brighter a countr
     larger: "Larger text",
     bold: "Bold",
     italic: "Italic",
+    bullets: "Bulleted list",
+    numbering: "Numbered list",
     align: "Alignment",
     color: "Colour",
     addDescription: "Add a description",

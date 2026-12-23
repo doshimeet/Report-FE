@@ -41,12 +41,6 @@ export function suggestedSections(economies: number): ReportSection[] {
 /** True when the report has sections besides its widgets. */
 export const hasSections = (sections: readonly ReportSection[]) => sections.some(({ id }) => id !== FINDINGS);
 
-/** The sections before the widgets and those after them. */
-export function aroundFindings(sections: readonly ReportSection[]): { before: ReportSection[]; after: ReportSection[] } {
-  const at = sections.findIndex(({ id }) => id === FINDINGS);
-  return { before: sections.slice(0, Math.max(at, 0)), after: sections.slice(at + 1) };
-}
-
 /** Adds a section at its usual place. One of the author's own goes after the widgets, before the closing sections. */
 export function withSection(sections: readonly ReportSection[], section: ReportSection): ReportSection[] {
   const rank = isOwnSection(section.id) ? ORDER.indexOf("conclusion") - 0.5 : ORDER.indexOf(section.id);

@@ -10,7 +10,7 @@ import { SOURCES, formatEconomies, formatIndicators, formatMonths, monthsIn, typ
 import { DEFAULT_ARRANGEMENT, getArrangement, type PageArrangementId } from "@/development-dataworkbench/domain/page-layout";
 import { layoutFrom, placedSize, structurePages } from "@/development-dataworkbench/domain/structure-layout";
 import type { PagePlan } from "@/development-dataworkbench/state/request-store";
-import { hasSections, sectionOf, sectionsOf, type ReportSection } from "@/development-dataworkbench/domain/report-sections";
+import { FINDINGS, hasSections, sectionOf, sectionsOf, type ReportSection } from "@/development-dataworkbench/domain/report-sections";
 import { usualTitle } from "@/development-dataworkbench/features/sections/usual-title";
 import type { PageTemplateId } from "@/development-dataworkbench/domain/page-template";
 import { parseEconomies, parseIndicators } from "@/development-dataworkbench/domain/request";
@@ -18,6 +18,7 @@ import { namesOfCodes, tileForName } from "@/development-dataworkbench/domain/ti
 import { MAX_ELEMENTS, indicatorsOf, structureHeight, structureProblem, type ElementKind, type WidgetPart, type WidgetStructure } from "@/development-dataworkbench/domain/widget-structure";
 import { isFull, moveElement as moved, placeAt, rowsHeight, withoutElement, type Side } from "@/development-dataworkbench/domain/element-rows";
 import { LIVE_KIND_OF, LIVE_KINDS, apiTypeOf, isLiveKind, nearestSize, widgetHeight, widgetWidth, withInstanceIds, type LiveKind, type WidgetModel } from "@/development-dataworkbench/domain/widget";
+import { computeLayout } from "@/development-dataworkbench/domain/layout";
 import { setSectionStyle } from "@/development-dataworkbench/domain/widget-sections";
 import { messages } from "@/development-dataworkbench/platform/messages";
 import { useElementFormats } from "@/development-dataworkbench/state/element-format-store";
@@ -61,6 +62,7 @@ import type {
   ApiReport,
   ApiStep,
   ApiWidget,
+  ApiWidgetLayout,
   ChartContent,
   CombinedContent,
   ElementContent,
@@ -81,11 +83,13 @@ import type {
 import { useDraftStore } from "@/development-dataworkbench/state/draft-store";
 import { useEvidenceStore } from "@/development-dataworkbench/state/evidence-store";
 import { useGenerationStore } from "@/development-dataworkbench/state/generation-store";
+import { dropParked, openReport as openLocalReport, setAsideFor } from "@/development-dataworkbench/state/reports-store";
 import { useRequestStore } from "@/development-dataworkbench/state/request-store";
 import { useSessionStore } from "@/development-dataworkbench/state/session-store";
 import { useViewStore } from "@/development-dataworkbench/state/view-store";
 
 import { DESIGN_SOURCE, apiElement, elementKindOf, isLiveDesign, useFigureViews, type LiveDesign } from "./designs";
+import { fitReport, heightBeforeFit } from "./fit-report";
 import { LIVE } from "./mode";
 import { textOf } from "./text";
 import { heightOf, toModel } from "./widget-model";
@@ -236,6 +240,10 @@ const isFindingsPage = (page: ApiPage) => page.widgets.length === 0 || page.widg
 /** The page a widget is added to: the last page of widgets, so the closing sections stay behind it. */
 const pageToAddTo = (report: ApiReport) => report.pages.findLast(isFindingsPage) ?? report.pages.at(-1);
 
+/** The widget that is drawn already, when nothing in it changed: a widget that is the same is not drawn again, which
+ *  was seen as a flicker while a report is made or saved (owner request 2026-12-23). */
+const unchanged = (next: WidgetModel, drawnNow: WidgetModel) => (same(next, drawnNow) ? drawnNow : next);
+
 /** Puts a report from the API on the canvas. A job gives the step each widget is at. */
 function show(report: ApiReport, job?: ApiJob) {
   const canvas = useDraftStore.getState().widgets;
@@ -265,11 +273,12 @@ function show(report: ApiReport, job?: ApiJob) {
     .flatMap((page) =>
       page.widgets
         .filter((widget) => !off(widget))
-        .map((widget, index) => ({ widget, first: index === 0, template: templates[holdsWidgets.indexOf(page)] }))
+        .map((widget) => ({ widget, template: templates[holdsWidgets.indexOf(page)] }))
     )
-    .map(({ widget, first, template }, index) => {
-      // The first widget on show of each page starts it.
-      const model = toModel(widget, index, first && index > 0, template);
+    .map(({ widget, template }, index) => {
+      // The pages of the API are parts of the report, not sheets: widgets run on from one to the next, and only a
+      // page the author started is one (owner request 2026-12-23).
+      const model = toModel(widget, index, index > 0 && widget.layout?.page_break_before === true, template);
       const local = onCanvas.get(widget.id);
       const format = useElementFormats.getState().byWidget[widget.id];
       if (format) model.sections = setSectionStyle(model.sections, "content", format);
@@ -288,7 +297,7 @@ function show(report: ApiReport, job?: ApiJob) {
         sections: local.sections,
         rowBreakBefore: local.rowBreakBefore,
       };
-      if (!open) return kept;
+      if (!open) return unchanged(kept, local);
       if (keepLayout) {
         kept.size = local.size;
         kept.pageBreakBefore = local.pageBreakBefore;
@@ -310,7 +319,7 @@ function show(report: ApiReport, job?: ApiJob) {
           },
         };
       }
-      return kept;
+      return unchanged(kept, local);
     });
   if (open && keepLayout) {
     // The canvas keeps its order. A widget new to it goes after the one before it in the API's order.
@@ -326,7 +335,12 @@ function show(report: ApiReport, job?: ApiJob) {
       .map(({ model }) => model);
   }
   useLive.setState({ report });
-  useGenerationStore.setState({ stages });
+  // The lists of reports and the chats know a report by its id on the server.
+  if (useRequestStore.getState().reportId !== report.id) {
+    dropParked(report.id);
+    useRequestStore.setState({ reportId: report.id });
+  }
+  if (!same(stages, useGenerationStore.getState().stages)) useGenerationStore.setState({ stages });
   // A new report starts a new canvas, with nothing open or selected. A reload keeps its blank pages and its
   // page layout.
   if (!again) {
@@ -336,7 +350,8 @@ function show(report: ApiReport, job?: ApiJob) {
   } else {
     // A widget new to the canvas gets the next number of its kind. A deleted one keeps its own for Undo.
     const undo = (useDraftStore.getState().removed ?? []).map((entry) => entry.widget);
-    useDraftStore.setState({ widgets: withInstanceIds(models, undo) });
+    const next = withInstanceIds(models, undo);
+    if (next.length !== canvas.length || next.some((widget, at) => widget !== canvas[at])) useDraftStore.setState({ widgets: next });
   }
   shownId = report.id;
 }
@@ -486,7 +501,7 @@ function withIndicators(widget: WidgetStructure, indicators: Map<string, Indicat
     indicator: own,
     elements: widget.elements.map((part) => {
       const ref = refOf(part.indicator);
-      return { ...apiElement(part.kind), ...(ref && own && (ref.id !== own.id || ref.database !== own.database) ? { indicator: ref } : {}) };
+      return { ...apiElement(part.kind), ...(part.topic ? { topic: part.topic } : {}), ...(ref && own && (ref.id !== own.id || ref.database !== own.database) ? { indicator: ref } : {}) };
     }),
   };
 }
@@ -524,7 +539,7 @@ function plannedParts(api: ApiWidget, names: ReadonlyMap<string, string>): Widge
     const { type, content } = contents[at] ?? { type: plan.type, content: null };
     const shown = (content ?? {}) as { chart_type?: ApiElement["chart_type"]; figures?: ApiElement["figures"] };
     const kind = elementKindOf({ type: type as ApiElement["type"], chart_type: shown.chart_type ?? plan?.chart_type, figures: shown.figures ?? plan?.figures });
-    return { kind, indicator: kind === "image" ? null : (nameOf(plan?.indicator) ?? own) };
+    return { kind, indicator: kind === "image" ? null : (nameOf(plan?.indicator) ?? own), ...(kind === "text" && plan?.topic ? { topic: plan.topic } : {}) };
   });
 }
 
@@ -538,17 +553,15 @@ function isGivenTitle({ title, plan }: ApiWidget): boolean {
 /** The widgets as they are on the canvas, as the guided flow edits them, with the layout they are in. */
 function structuresOnCanvas(freeform: boolean, names: ReadonlyMap<string, string>): { layout: PageArrangementId; widgets: WidgetStructure[] } | null {
   const shown = useDraftStore.getState().widgets.filter((widget) => !widget.hidden && "api" in widget.content && !sectionOf(widget));
-  let page = 0;
-  let fullest = 0;
-  const items = shown.flatMap((model, at) => {
+  const report = useLive.getState().report;
+  const fullest = Math.max(1, ...computeLayout(shown, "multi", { orientation: "portrait" }).pages.map((page) => page.widgetIds.length));
+  const items = shown.flatMap((model) => {
     if (!("api" in model.content)) return [];
     const { api } = model.content;
-    page = at === 0 || model.pageBreakBefore ? 1 : page + 1;
-    fullest = Math.max(fullest, page);
     const elements = plannedParts(api, names);
     if (elements.length === 0) return [];
     const widget = { id: model.id, title: isGivenTitle({ ...api, title: model.title }) ? "" : model.title, elements };
-    return [{ widget, size: nearestSize(widgetWidth(model)), height: widgetHeight(model) }];
+    return [{ widget, size: nearestSize(widgetWidth(model)), height: report ? heightBeforeFit(report.id, model) : widgetHeight(model) }];
   });
   return items.length > 0 ? layoutFrom(items, fullest, freeform) : null;
 }
@@ -597,8 +610,8 @@ export function editRequestAnswers() {
     },
     templates: templates.length > 0 ? templates : null,
     structures: canvas?.widgets ?? null,
-    // A report with none gets the suggested ones, as a new report does.
-    sections: report ? sectionsOf(useDraftStore.getState().widgets, usualTitle) : null,
+    // A report of widgets alone stays one (owner request 2026-12-23): Report, in the Layout step, suggests sections.
+    sections: report ? (sectionsOf(useDraftStore.getState().widgets, usualTitle) ?? (canvas ? [{ id: FINDINGS }] : null)) : null,
     layout: canvas?.layout ?? DEFAULT_ARRANGEMENT,
     freeform,
   });
@@ -770,7 +783,10 @@ export async function startGuided(fields: RequestFields, plan: PagePlan): Promis
     if (!(await createReport(fields, plan))) return false;
     if (useLive.getState().report?.status !== "outline") return true;
     useLive.setState((state) => ({ building: { plan, phase: "generating", steps: state.building?.steps ?? [] } }));
-    return await generate();
+    const made = await generate();
+    const id = useLive.getState().report?.id;
+    if (made && id) await fitReport(id, plan);
+    return made;
   } finally {
     useLive.setState({ building: null });
   }
@@ -788,7 +804,8 @@ export async function resume(): Promise<boolean> {
  * (H10). Waits for the edits of the report on the canvas before, so none is lost.
  */
 export async function openReport(id: string): Promise<boolean> {
-  if (useLive.getState().report?.id === id) {
+  // A canvas emptied for a report that was then not made holds nothing to read again.
+  if (useLive.getState().report?.id === id && useRequestStore.getState().created) {
     await reload();
     return true;
   }
@@ -797,6 +814,40 @@ export async function openReport(id: string): Promise<boolean> {
   pending.clear();
   keep(id);
   return open(id);
+}
+
+// The report asked for last, by the chat or a list. Only that one opens, however fast the choices follow.
+let wanted: string | null = null;
+
+/** Forgets a report that waits to be opened: the person went somewhere that has none. */
+export function cancelSwitch() {
+  wanted = null;
+}
+
+/**
+ * Opens the report that belongs to what the person chose (owner request 2026-12-23: the canvas follows the
+ * chat). It waits for work on the open report, so nothing is lost. False when the report could not be opened;
+ * the one before then stays.
+ */
+export async function switchReport(id: string): Promise<boolean> {
+  wanted = id;
+  while (useLive.getState().busy || useLive.getState().building) {
+    await new Promise((done) => setTimeout(done, 100));
+    if (wanted !== id) return true;
+  }
+  const { report } = useLive.getState();
+  if (report?.id === id && useRequestStore.getState().created) return true;
+  const opened = await openReport(id);
+  // The canvas still holds the report before it, which a reload of the page then brings back.
+  if (!opened && useLive.getState().report) keep(useLive.getState().report?.id ?? null);
+  return opened;
+}
+
+/** Opens a report from a list of this session: the API's, or the one kept in the browser in the demo. */
+export async function openListed(id: string): Promise<boolean> {
+  if (LIVE) return switchReport(id);
+  openLocalReport(id);
+  return true;
 }
 
 /** A period of the API as the request form writes it. */
@@ -823,6 +874,7 @@ async function open(id: string): Promise<boolean> {
   try {
     const report = await getReport(id);
     const { intake } = report;
+    setAsideFor(id);
     // The form takes indicators by name. The plan of a widget gives the name of its indicator.
     reportIndicators = new Map(intake.indicators.map(({ database, id }) => [id, { database, id }]));
     const names = new Map(
@@ -1092,8 +1144,8 @@ async function addAtEnd(input: AddWidgetInput) {
  * Makes the draft on the canvas an organized report (owner request 2026-12-22): puts these sections around its
  * widgets and follows the job that writes them. The ones it has keep their text, unless `rewrite`.
  */
-export function organize(sections: ReportSection[], rewrite: boolean): Promise<boolean> {
-  return attempt(async () => {
+export async function organize(sections: ReportSection[], rewrite: boolean): Promise<boolean> {
+  const done = await attempt(async () => {
     const report = useLive.getState().report;
     if (report?.status !== "draft") throw new Refusal(messages.reportSections.dockDraft);
     // What was typed in a section is saved before it moves.
@@ -1105,6 +1157,10 @@ export function organize(sections: ReportSection[], rewrite: boolean): Promise<b
     });
     if (made.job_id) await follow(made.job_id);
   });
+  // The sections are there to be worked with, so nothing waits for the pages to be fitted.
+  const id = useLive.getState().report?.id;
+  if (done && id) void fitReport(id);
+  return done;
 }
 
 /** Why the AI model cannot rewrite a widget, or null when it can. It writes text about figures, so a map and a
@@ -1516,56 +1572,66 @@ function pagesOf(parts: WidgetModel[][], home: Map<string, number>, count: numbe
  * The canvas set against the API: cut at its page breaks, each part on an API page (see pagesOf). The
  * next page to save, null when none differs.
  */
-/** The canvas cut at its page breaks: the widgets of each page, in order. */
-function partsOf(canvas: WidgetModel[]): WidgetModel[][] {
+/** The canvas cut at its page breaks, and where the widgets of the next page of the API begin: they run on from
+ *  the page before with no break, and stay on the page that holds them. */
+function partsOf(canvas: WidgetModel[], home: ReadonlyMap<string, number>): WidgetModel[][] {
   const parts: WidgetModel[][] = [];
   let cut = false;
+  let at = 0;
   for (const widget of canvas) {
     cut ||= widget.pageBreakBefore === true;
     if (!known.has(widget.id)) continue;
-    if (cut || parts.length === 0) parts.push([]);
+    const page = home.get(widget.id) ?? at;
+    if (cut || parts.length === 0 || page > at) parts.push([]);
+    at = Math.max(at, page);
     parts[parts.length - 1].push(widget);
     cut = false;
   }
   return parts;
 }
 
+/** The page of the API each widget is on, by its place in the report. */
+const homesOf = ({ pages }: ApiReport) => new Map(pages.flatMap((page, at) => page.widgets.map((widget) => [widget.id, at] as const)));
+
 /** The least height the API takes for a widget. */
 const LEAST_HEIGHT = 100;
 
-/** A widget whose height on the canvas is not the one the API holds, as after it was pulled taller. */
-function heightToSave(): { id: string; height: number } | null {
+/** What the API does not hold yet of how a widget is laid out: a page the author started with it, or its height
+ *  on the canvas, as after it was pulled taller. */
+function changeToSave(): { id: string; layout: ApiWidgetLayout } | null {
   for (const widget of useDraftStore.getState().widgets) {
     const server = known.get(widget.id);
     if (!server || server.state === "planned" || server.state === "generating") continue;
+    const starts = widget.pageBreakBefore === true;
+    if (starts !== (server.layout?.page_break_before === true)) return { id: widget.id, layout: { page_break_before: starts || null } };
     const height = widgetHeight(widget);
     // A short text takes the height of its words, which is measured again each time it is drawn. Under what
     // the API takes it is not sent: the refusal showed as an error on every load of the report.
     if (height < LEAST_HEIGHT) continue;
-    if (height !== (server.layout?.height_px ?? heightOf(server))) return { id: widget.id, height };
+    if (height !== (server.layout?.height_px ?? heightOf(server))) return { id: widget.id, layout: { height_px: height } };
   }
   return null;
 }
 
 /** What the canvas needs saved next (owner request 2026-12-20): a page the API does not have yet, then
- *  the order and widths of a page, then a height. Null when the API holds the canvas as it is. */
-type Arrangement = { page: "new" } | { page: string; widgets: PageOrder } | { height: { id: string; height: number } };
+ *  the order and widths of a page, then the page breaks and the heights. Null when the API holds the canvas as it is. */
+type Arrangement = { page: "new" } | { page: string; widgets: PageOrder } | { change: { id: string; layout: ApiWidgetLayout } };
 
 function nextArrangement(report: ApiReport): Arrangement | null {
   if (report.pages.length === 0) return null;
-  if (partsOf(useDraftStore.getState().widgets).length > report.pages.length) return { page: "new" };
+  if (partsOf(useDraftStore.getState().widgets, homesOf(report)).length > report.pages.length) return { page: "new" };
   const layout = layoutOf(report);
   if (layout) return layout;
-  const height = heightToSave();
-  return height ? { height } : null;
+  const change = changeToSave();
+  return change ? { change } : null;
 }
 
 function layoutOf(report: ApiReport): { page: string; widgets: PageOrder } | null {
   const { pages } = report;
   if (pages.length === 0) return null;
   const canvas = useDraftStore.getState().widgets;
-  const parts = partsOf(canvas);
-  const home = new Map(pages.flatMap((page, at) => page.widgets.map((widget) => [widget.id, at] as const)));
+  const home = homesOf(report);
+  const parts = partsOf(canvas, home);
   const taken = pagesOf(parts, home, pages.length);
   const flow = new Set(parts.flat().map((widget) => widget.id));
   const sizes = new Map(canvas.map((widget) => [widget.id, widget.size]));
@@ -1629,12 +1695,12 @@ function arrange() {
       const now = useLive.getState().report;
       const next = now && (now.status === "outline" || now.status === "draft") ? nextArrangement(now) : null;
       if (!now || !next) return false;
-      if ("height" in next) {
-        // A height is layout: it makes no new version of the widget.
-        const { id, height } = next.height;
-        await setWidgetLayout(id, { height_px: height });
+      if ("change" in next) {
+        // It is layout: it makes no new version of the widget.
+        const { id, layout } = next.change;
+        await setWidgetLayout(id, layout);
         const server = known.get(id);
-        if (server) known.set(id, { ...server, layout: { ...server.layout, height_px: height } });
+        if (server) known.set(id, { ...server, layout: { ...server.layout, ...layout } });
       } else if (next.page === "new") {
         // Widgets carried past the last page: the API gets a page for them, after the last page of widgets. The
         // closing sections stay behind it, and the contents name both pages as one part.
@@ -1674,6 +1740,7 @@ function arrange() {
 
 /** Clears the canvas if it holds this report, as when the report was deleted (D5). */
 export async function closeReport(id: string): Promise<void> {
+  dropParked(id);
   if (useLive.getState().report?.id !== id && kept() !== id) return;
   await settled();
   forget();

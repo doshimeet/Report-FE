@@ -9,10 +9,12 @@ import type {
   EconomyMatch,
   FormChange,
   FormPlan,
+  FormSuggestions,
   IndicatorMatch,
   NewReportInput,
   ParseInput,
   ParseResult,
+  SuggestInput,
 } from "./types";
 
 /** Start a report (modal, step 1). Returns the whole report, in status intake. */
@@ -61,6 +63,11 @@ export function correctTexts(texts: Record<string, string>, signal?: AbortSignal
 /** Changes the widgets and the scope of the guided report as the person asks in words. Nothing is stored. */
 export function changeWidgets(input: FormPlan & { text: string; request: string }, signal?: AbortSignal): Promise<FormChange> {
   return serve("intake", "changeWidgets", () => apiFetch("/requests/widgets", { method: "POST", body: input, signal }));
+}
+
+/** Has the AI model suggest widgets for the guided report. Nothing is stored. */
+export function suggestFormWidgets(input: SuggestInput, signal?: AbortSignal): Promise<FormSuggestions> {
+  return serve("intake", "suggestFormWidgets", () => apiFetch("/requests/suggestions", { method: "POST", body: input, signal }));
 }
 
 /** The ten best matches for one economy name, each with its code. One name per call. */

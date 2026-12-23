@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
+import { useLayoutEffect, useRef, type ReactNode } from "react";
 import { EyeOff, MoreHorizontal, Sparkles } from "lucide-react";
 import { cn } from "cn";
 
@@ -67,8 +67,9 @@ export function ElementShell({
   const height = widgetHeight(widget);
   const measures = fits && onFit !== undefined;
   const report = useRef<() => void>(() => {});
-  // After every draw too: a new height from elsewhere changes the box and not what is in it.
-  useEffect(() => {
+  // After every draw too: a new height from elsewhere changes the box and not what is in it. Before the draw is
+  // seen, so the box is never shown at the wrong height first.
+  useLayoutEffect(() => {
     report.current = () => {
       const node = inner.current;
       if (!measures || !node) return;

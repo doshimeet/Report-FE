@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 
 import {
   WorkspaceSidebar,
@@ -8,10 +8,10 @@ import {
 import { messages } from "@/development-dataworkbench/platform/messages";
 import { useViewStore } from "@/development-dataworkbench/state/view-store";
 
-import { PropertiesSidebar, type SelectionContext } from "./PropertiesSidebar";
+import { PropertiesSidebar, PropertiesTab, type SelectionContext } from "./PropertiesSidebar";
 
-// Presentational (R-27). The workspace: the left sidebar, the canvas editor and, while something is
-// selected, its properties on the right (reviewer feedback 2026-12-12)
+// Presentational (R-27). The workspace: the left sidebar, the canvas editor and, for what is
+// selected, a small tab on the right that opens its properties (reviewer feedback 2026-12-12, owner request 2026-12-23)
 // (owner request 2026-12-10: no In depth sections, such as Our results, linked to the workspace).
 // The canvas fills the rest of the window.
 export function WorkspaceLayout({
@@ -29,11 +29,15 @@ export function WorkspaceLayout({
   onSidebarView: (view: SidebarView) => void;
   /** Left out after the guided flow, so the sidebar shows no Guided report. */
   onGuided?: () => void;
-  /** The selection's properties, shown on the right while something is selected. */
+  /** The selection's properties, on the right. Null when nothing is selected. */
   context?: SelectionContext | null;
 }) {
   const collapsed = useViewStore((state) => state.depthMenuCollapsed);
   const toggle = useViewStore((state) => state.toggleDepthMenu);
+  const open = useViewStore((state) => state.propertiesOpen);
+  const setOpen = useViewStore((state) => state.setPropertiesOpen);
+  // The selection whose properties were closed last: its tab has the focus then (R-21).
+  const [closed, setClosed] = useState<string | null>(null);
   return (
     <div className="relative flex min-h-0 flex-1">
       <WorkspaceSidebar
@@ -52,7 +56,19 @@ export function WorkspaceLayout({
       >
         {builder}
       </main>
-      {context ? <PropertiesSidebar context={context} /> : null}
+      {!context ? null : open ? (
+        <PropertiesSidebar
+          context={{
+            ...context,
+            onClose: () => {
+              setClosed(context.key);
+              context.onClose();
+            },
+          }}
+        />
+      ) : (
+        <PropertiesTab title={context.title} onOpen={() => setOpen(true)} focused={closed === context.key} />
+      )}
     </div>
   );
 }

@@ -333,7 +333,7 @@ const server = http.createServer(async (req, res) => {
     messages.set(chat.id, about ? [
       { id: id("msg"), role: "user", at: now(), text: about.intake.request },
       { id: id("msg"), role: "assistant", at: now(), agent: "report-assistant", model: null, quotes: [], widgets: [], status: "done",
-        text: "Your report is ready: 1 widget on 1 page.", steps: STEPS, suggestions: ["Rename the report to Growth in Kenya"], changes: [] },
+        text: "Your report is ready: 1 widget and 4 sections, built from 3 values of Data360.", steps: STEPS, suggestions: ["Rename the report to Growth in Kenya"], changes: [] },
     ] : []);
     return send(res, 201, chat);
   }
@@ -386,6 +386,10 @@ const server = http.createServer(async (req, res) => {
   // The correction of what was typed: only the one spelling the tests use, as an API with a model would.
   if (req.method === "POST" && path === "/requests/correct")
     return send(res, 200, { available: true, on_topic: !/poem/.test(body.texts.request ?? ""), texts: Object.fromEntries(Object.entries(body.texts).map(([name, text]) => [name, text.replace("Kenia", "Kenya")])) });
+  // Nothing more to add to a report.
+  if (req.method === "GET" && /^\/reports\/[^/]+\/suggestions$/.test(path)) return send(res, 200, []);
+  // No model writes suggestions here, so the app's own rules do.
+  if (req.method === "POST" && path === "/requests/suggestions") return send(res, 200, { available: false, widgets: [] });
   // The request box of the Widgets step: a map, an economy or a period, as the real API reads them.
   if (req.method === "POST" && path === "/requests/widgets") {
     const { text, economies, indicators, widgets } = body;

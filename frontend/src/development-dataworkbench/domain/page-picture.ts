@@ -4,7 +4,7 @@
 // place on the grid, and its squares are darker or lighter so that they draw what the part is, such as bars or
 // lines of text. The numbers are PROPOSED (R-35).
 
-import type { WidgetSize } from "./widget";
+import { MAX_WIDGET_HEIGHT, WIDGET_GAP, type WidgetSize } from "./widget";
 import type { ElementKind } from "./widget-structure";
 
 export const PICTURE_COLUMNS = 20;
@@ -18,9 +18,12 @@ export interface Square {
   part: number;
 }
 
+/** What is drawn: a widget, or a section when it has no size. */
 export interface PicturePart {
-  kinds: readonly ElementKind[];
-  size: WidgetSize;
+  kinds?: readonly ElementKind[];
+  size?: WidgetSize;
+  /** In canvas units. */
+  height: number;
 }
 
 /** The columns of the grid a part takes, the gap beside it not counted. */
@@ -69,44 +72,49 @@ function draw(part: number, kinds: readonly ElementKind[], left: number, top: nu
   return squares;
 }
 
-/** A page of widgets: rows are filled from left to right, as on the page itself. */
-export function widgetPicture(parts: readonly PicturePart[]): Square[] {
-  const rows: number[][] = [];
+/** The squares of a section: a dark heading over lines of text. */
+function drawSection(part: number, top: number, height: number): Square[] {
+  const heading = 6 + ((part * 3) % 4);
+  const squares: Square[] = Array.from({ length: heading }, (_, x) => ({ column: 1 + x, row: top, level: 4, part }));
+  for (let y = 2; y < Math.max(3, height); y += 2) {
+    const width = y + 2 >= height ? 11 : 18;
+    for (let x = 0; x < width; x += 1) squares.push({ column: 1 + x, row: top + y, level: 1, part });
+  }
+  return squares;
+}
+
+/** A page with its sections and widgets as high as they are on it: rows are filled from left to right. */
+export function pagePicture(parts: readonly PicturePart[]): Square[] {
+  const rows: { parts: number[]; height: number }[] = [];
   let used = 0;
-  parts.forEach(({ size }, index) => {
-    const width = WIDTH[size];
-    if (rows.length > 0 && used + 1 + width <= PICTURE_COLUMNS - 2 + (size === "third" ? 1 : 0)) {
-      rows[rows.length - 1].push(index);
+  parts.forEach(({ size, height }, index) => {
+    const width = size ? WIDTH[size] : PICTURE_COLUMNS;
+    const row = rows.at(-1);
+    if (row && used + 1 + width <= PICTURE_COLUMNS - 2 + (size === "third" ? 1 : 0)) {
+      row.parts.push(index);
+      row.height = Math.max(row.height, height);
       used += 1 + width;
     } else {
-      rows.push([index]);
+      rows.push({ parts: [index], height });
       used = width;
     }
   });
-  const height = Math.min(11, Math.floor((PICTURE_ROWS - 2 - (rows.length - 1)) / Math.max(1, rows.length)));
-  return rows.flatMap((row, at) => {
-    let left = 1;
-    return row.flatMap((index) => {
-      const { kinds, size } = parts[index];
-      const width = size === "half" && left > 1 ? PICTURE_COLUMNS - 1 - left : WIDTH[size];
-      const squares = draw(index, kinds.slice(0, 3), left, 1 + at * (height + 1), width, Math.max(1, height));
-      left += WIDTH[size] + 1;
-      return squares.filter((square) => square.column < PICTURE_COLUMNS && square.row < PICTURE_ROWS);
-    });
-  });
-}
-
-/** A page of sections: a dark heading over lines of text for each. */
-export function sectionPicture(count: number): Square[] {
-  const height = Math.min(8, Math.floor((PICTURE_ROWS - 2) / Math.max(1, count)));
-  return Array.from({ length: count }, (_, part) => part).flatMap((part) => {
-    const top = 1 + part * height;
-    const heading = 6 + ((part * 3) % 4);
-    const squares: Square[] = Array.from({ length: heading }, (_, x) => ({ column: 1 + x, row: top, level: 4, part }));
-    for (let y = 2; y < height - 1; y += 2) {
-      const width = y + 2 >= height - 1 ? 11 : 18;
-      for (let x = 0; x < width; x += 1) squares.push({ column: 1 + x, row: top + y, level: 1, part });
-    }
-    return squares;
-  });
+  const share = (PICTURE_ROWS - 1) / (MAX_WIDGET_HEIGHT + WIDGET_GAP);
+  let down = 0;
+  return rows
+    .flatMap((row) => {
+      const top = 1 + Math.round(down * share);
+      down += row.height + WIDGET_GAP;
+      const height = Math.max(2, Math.round(down * share) - top);
+      let left = 1;
+      return row.parts.flatMap((index) => {
+        const { kinds, size } = parts[index];
+        if (!size || !kinds) return drawSection(index, top, height);
+        const width = size === "half" && left > 1 ? PICTURE_COLUMNS - 1 - left : WIDTH[size];
+        const squares = draw(index, kinds.slice(0, 3), left, top, width, height);
+        left += WIDTH[size] + 1;
+        return squares;
+      });
+    })
+    .filter((square) => square.column < PICTURE_COLUMNS && square.row < PICTURE_ROWS);
 }

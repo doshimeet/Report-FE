@@ -1,19 +1,18 @@
 import { ArrowRight, Pencil, Plus } from "lucide-react";
 import { useRouter } from "next/router";
-import { useEffect, useRef, useState } from "react";
+import { memo, useEffect, useRef, useState } from "react";
 
 import type { RequestFields } from "@/development-dataworkbench/domain/request";
 import { cardToneFor, widgetHeight, type WidgetKind, type WidgetModel } from "@/development-dataworkbench/domain/widget";
 import { WidgetBody } from "@/development-dataworkbench/features/editor/WidgetBody";
 import { WidgetShell } from "@/development-dataworkbench/features/widget-shell/WidgetShell";
-import { LIVE as CANVAS_LIVE, useLive } from "@/development-dataworkbench/live/backend";
+import { LIVE as CANVAS_LIVE, openListed, useLive } from "@/development-dataworkbench/live/backend";
 import { CHAT_LIVE } from "@/development-dataworkbench/live/chat-live";
 import { messages } from "@/development-dataworkbench/platform/messages";
 import { ROUTES } from "@/development-dataworkbench/platform/routes";
 import { useChatStore } from "@/development-dataworkbench/state/chat-store";
 import {
   addToReport,
-  openReport,
   startEmptyReport,
   useReportList,
   type ReportEntry,
@@ -43,8 +42,8 @@ const HEIGHT = 340;
 const heightOf = (widget: WidgetModel) => (widget.content.kind === "live-combined" ? widgetHeight(widget) : (HEIGHTS[widget.content.kind] ?? HEIGHT));
 
 /** Opens a report where the person is: on the canvas in the workspace, beside the chat elsewhere. */
-function showReport(reportId: string, widgetId: string | null, compact: boolean) {
-  openReport(reportId);
+async function showReport(reportId: string, widgetId: string | null, compact: boolean) {
+  if (!(await openListed(reportId))) return;
   if (compact) useViewStore.getState().select(widgetId);
   else useChatStore.getState().setReportOpen(true);
   if (widgetId) useViewStore.getState().requestReveal(widgetId);
@@ -130,7 +129,7 @@ function AddToReport({
           size="sm"
           aria-label={r.viewOf(name)}
           className={`rounded-full font-bold ${FOCUS}`}
-          onClick={() => showReport(shown.id, placesIn(shown, widgets, added)[0]?.widgetId ?? null, compact)}
+          onClick={() => void showReport(shown.id, placesIn(shown, widgets, added)[0]?.widgetId ?? null, compact)}
         >
           {r.view}
           <ArrowRight aria-hidden className="rtl:rotate-180" />
@@ -159,6 +158,17 @@ function AddToReport({
   return reports.length > 1 ? choice(button()) : button(() => onAdd(free[0]?.id ?? null));
 }
 
+/** One widget of an answer. It is drawn again only when it changes, not with each word of a reply that streams. */
+const AnswerCard = memo(function AnswerCard({ widget, query }: { widget: WidgetModel; query: string }) {
+  return (
+    <div style={{ blockSize: heightOf(widget) }}>
+      <WidgetShell widget={widget} selected={false} tone={cardToneFor(widget.content.kind)}>
+        <WidgetBody widget={widget} query={query} />
+      </WidgetShell>
+    </div>
+  );
+});
+
 /** The data of a chat answer as widgets, drawn as they will be in the report. */
 export function AnswerWidgets({
   chatId,
@@ -186,7 +196,7 @@ export function AnswerWidgets({
   function tell(count: number, title: string, reportId: string, widgetId: string | null) {
     useToastStore.getState().show({
       text: r.announceAdded(messages.layout.widgets(count), title),
-      action: { label: r.view, onSelect: () => showReport(reportId, widgetId, compact) },
+      action: { label: r.view, onSelect: () => void showReport(reportId, widgetId, compact) },
     });
   }
 
@@ -213,16 +223,12 @@ export function AnswerWidgets({
   }
 
   async function addLive(chosen: WidgetModel[], reportId: string | null) {
-    // The canvas holds one report from the API. Any other choice makes a new one.
-    const open = useRequestStore.getState().reportId;
+    // A finalised report takes no more widgets, so they go into a new one.
     const canvas = useLive.getState().report;
-    const onCanvas = canvas && canvas.status !== "finalised" ? canvas.id : null;
-    const done = await useChatStore
-      .getState()
-      .addLive(chatId, messageId, chosen.map((widget) => widget.id), reportId === open ? onCanvas : null);
+    const target = canvas?.id === reportId && canvas?.status === "finalised" ? null : reportId;
+    const done = await useChatStore.getState().addLive(chatId, messageId, chosen.map((widget) => widget.id), target);
     if (!done) return;
-    // The report list knows the report by the canvas's own id, so the places are recorded under it.
-    const here = useRequestStore.getState().reportId;
+    const here = done.reportId;
     useChatStore.getState().markAdded(chatId, messageId, here, done.ids);
     const title = useLive.getState().report?.title ?? fields.request;
     tell(chosen.length, title, here, done.ids[chosen[0].id] ?? null);
@@ -239,11 +245,7 @@ export function AnswerWidgets({
               data-answer-widget={kind}
               className={`flex min-w-0 flex-col gap-2 ${kind === "map" || kind === "live-map" || kind === "live-combined" ? "@2xl:col-span-2" : "@2xl:odd:last:col-span-2"}`}
             >
-              <div style={{ blockSize: heightOf(widget) }}>
-                <WidgetShell widget={widget} selected={false} tone={cardToneFor(kind)}>
-                  <WidgetBody widget={widget} query={fields.request} />
-                </WidgetShell>
-              </div>
+              <AnswerCard widget={widget} query={fields.request} />
               {whole ? null : (
                 <AddToReport
                   widgets={[widget]}

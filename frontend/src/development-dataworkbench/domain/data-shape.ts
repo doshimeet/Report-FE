@@ -1,12 +1,12 @@
 // Pure TypeScript: no React, no strings (R-28, R-23).
 //
-// The values the source holds for a request, how each kind of element shows them, and the widgets that much
-// data calls for (owner request 2026-12-20). The values come from the API; nothing here makes one up.
+// The values the source holds for a request, and how each kind of element shows them (owner request 2026-12-20).
+// The widgets that much data calls for are in widget-suggestions.ts. The values come from the API; nothing here makes one up.
 
 import { isCrowded } from "./ranked-series";
-import { MONTHS, parseToneLength } from "./request";
+import { MONTHS } from "./request";
 import type { WidgetContent } from "./widget";
-import { MAX_STRUCTURES, suggestedWidget, type ElementKind, type WidgetStructure } from "./widget-structure";
+import type { ElementKind } from "./widget-structure";
 
 /** What the source holds for one indicator of the request, in its economies and period. */
 export interface IndicatorShape {
@@ -135,55 +135,4 @@ export function contentOf(kind: ElementKind, { series, unit }: IndicatorValues):
       return { kind, data: latest.flatMap(({ code, last }) => (timeKey(last) === newest ? [{ label: code, value: shown(last.value) }] : [])) };
     }
   }
-}
-
-// PROPOSED (R-35): how much data each element needs before it says something the others do not.
-/** Fewer years than this are a figure or bars, not a trend. */
-const TREND_YEARS = 3;
-/** With more years than this, a table gives the values a chart cannot be read for. */
-const TABLE_YEARS = 8;
-/** More lines than this cannot be told apart. */
-const MOST_LINES = 8;
-/** Fewer economies than this say nothing on a map. */
-const MAP_ECONOMIES = 4;
-
-/** The one widget an indicator needs. */
-function mainElements({ economies, years }: IndicatorShape): ElementKind[] {
-  const trend = years >= TREND_YEARS;
-  if (economies === 1) return trend ? ["stat", "line", "text"] : ["stat", "text"];
-  return [trend && economies <= MOST_LINES ? "line" : "bar", "text"];
-}
-
-/** What else the data of an indicator is enough for. */
-function moreElements({ economies, years }: IndicatorShape): ElementKind[][] {
-  if (economies === 1) return years >= TABLE_YEARS ? [["datatable"]] : [];
-  return [
-    ...(years >= TREND_YEARS ? [["bar", "datatable"] as ElementKind[]] : []),
-    ...(economies >= MAP_ECONOMIES ? [["map", "stats"] as ElementKind[]] : []),
-  ];
-}
-
-/**
- * The widgets the data calls for, by indicator in the order of the request: one for each that has values,
- * and for the first of them a closer look where there is enough data. A short report keeps to the first
- * kind. No data, no widget. An indicator still on its way has none yet, and one whose values are not
- * known is judged by what was `asked` for.
- */
-export function suggestFromData(data: readonly IndicatorData[], toneLength: string, asked: { economies: number; years: number }): WidgetStructure[] {
-  const closer = parseToneLength(toneLength).length !== "Short";
-  // Which one is first is known only once those before it have answered.
-  let first: "open" | "taken" = "open";
-  return data
-    .flatMap((one): WidgetStructure[] => {
-      if (one.status === "loading") {
-        first = "taken";
-        return [];
-      }
-      const shape = one.status === "ready" ? one.shape : { indicator: one.indicator, values: asked.economies * asked.years, from: null, to: null, ...asked };
-      if (shape.values === 0) return [];
-      const more = first === "open" && closer ? moreElements(shape) : [];
-      first = "taken";
-      return [mainElements(shape), ...more].map((elements) => suggestedWidget(one.indicator, elements));
-    })
-    .slice(0, MAX_STRUCTURES);
 }

@@ -107,6 +107,8 @@ export interface ApiElement {
   type: ElementType;
   chart_type?: ChartType | null;
   figures?: "one" | "all" | null;
+  /** What a text is about, in a widget of several texts. */
+  topic?: "findings" | "trend" | "comparison" | null;
   /** In the same row as the element before it, side by side. */
   beside?: boolean | null;
   /** What it shows, when that is not the indicator of the widget. */
@@ -125,10 +127,25 @@ export interface FormChange extends FormPlan {
   changed: boolean;
   text: string;
 }
+/** What the guided report asks widgets for: its answers, and how much data each indicator has. */
+export interface SuggestInput {
+  request: string;
+  audience: string;
+  economies: string[];
+  period: FormPlan["period"];
+  data: { indicator: string; values: number; economies: number; years: number }[];
+}
+/** The widgets the AI model suggests. available is false when it gave none. */
+export interface FormSuggestions {
+  available: boolean;
+  widgets: { theme: "figures" | "text" | "map"; title: string; elements: FormPlan["widgets"][number]["elements"] }[];
+}
 /** Layout only, in canvas units. */
 export interface ApiWidgetLayout {
   width_px?: number | null;
   height_px?: number | null;
+  /** The author started a page with it. Any other widget runs on from the one before. */
+  page_break_before?: boolean | null;
 }
 /** A page template as GET /config/page-templates gives it: the layouts it offers and its widgets. */
 export interface ApiPageTemplate {
@@ -250,7 +267,18 @@ export interface Mark {
 }
 export type Piece = { text: string } | Mark;
 export interface TextContent {
-  blocks: { type: "paragraph" | "heading"; children: Piece[] }[];
+  /** bullet and number are one line of a list each. */
+  blocks: { type: "paragraph" | "heading" | "bullet" | "number"; children: Piece[] }[];
+  /** The format of all its words. Left out: as every other text. */
+  style?: TextStyle | null;
+}
+export interface TextStyle {
+  size?: number;
+  family?: "sans" | "serif" | "mono";
+  bold?: boolean;
+  italic?: boolean;
+  align?: "start" | "center" | "end" | "justify";
+  color?: "ink" | "muted" | "primary" | "navy";
 }
 export interface KpiContent {
   items: { label: string; value: Mark; unit: string; period: string }[];

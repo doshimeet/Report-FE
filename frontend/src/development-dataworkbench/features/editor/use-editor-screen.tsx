@@ -65,6 +65,7 @@ import {
   addStructure,
   addWidget as addLiveWidget,
   allVerified,
+  change,
   claimsSummary,
   isApiType,
   refineRefusal,
@@ -73,6 +74,11 @@ import {
 } from "@/development-dataworkbench/live/backend";
 import { isBusy } from "@/development-dataworkbench/domain/generation";
 import { LIVE_DESIGNS, isLiveDesign, type LiveDesign } from "@/development-dataworkbench/live/designs";
+import { useElementFocus } from "@/development-dataworkbench/live/element-focus";
+import { withElement } from "@/development-dataworkbench/live/LiveWidget";
+import { listOfText, textStyleOf, toggleListOf } from "@/development-dataworkbench/live/text-content";
+import { toggleFieldList, typedFieldOf } from "@/development-dataworkbench/features/widget-shell/typed-field";
+import type { CombinedContent, TextContent } from "@/development-dataworkbench/services";
 import { useLiveFlow } from "@/development-dataworkbench/live/use-live-flow";
 import { createTemplateWidgets } from "@/development-dataworkbench/registries/page-template-registry";
 import {
@@ -92,7 +98,6 @@ import {
 import { withStyle } from "@/development-dataworkbench/domain/rich-text";
 import { ElementShell } from "@/development-dataworkbench/features/widget-shell/ElementShell";
 import { elementCaption, isPlainText } from "@/development-dataworkbench/features/widget-shell/element-caption";
-import { saveFormat } from "@/development-dataworkbench/state/element-format-store";
 import { ElementMenu } from "./ElementMenu";
 import type { FormatTarget } from "./SectionFormatBar";
 import { messages } from "@/development-dataworkbench/platform/messages";
@@ -1043,23 +1048,54 @@ export function useEditorScreen() {
     (widgetId: string, id: SectionId, patch: SectionStyle) => {
       const widget = widgets.find((w) => w.id === widgetId);
       if (!widget) return;
-      const sections = setSectionStyle(widget.sections, id, patch);
-      updateWidget(widgetId, { sections });
-      if (widget.content.kind === "narrative" && sections.styles?.content) saveFormat(widgetId, sections.styles.content);
+      updateWidget(widgetId, { sections: setSectionStyle(widget.sections, id, patch) });
     },
     [widgets, updateWidget],
   );
 
   // What the top text bar formats (owner request 2026-12-11): the picked text part of the selected
-  // widget. A title, description or source, a Text widget's text, or a Rich text section. Null for
-  // anything else (a chart's or a table's content, or nothing picked): then there is no bar.
+  // widget. A title or source, a text on its own or the one picked inside a widget, or a Rich text section.
+  // Null for anything else (a chart's or a table's content, or nothing picked): then there is no bar.
   const selectedBlockId = useViewStore((state) => state.selectedBlockId);
   const selectBlock = useViewStore((state) => state.selectBlock);
+  const pickedElement = useElementFocus((state) => state.focus);
   const formatTarget = useMemo((): FormatTarget | null => {
     const widget = widgets.find((w) => w.id === selectedId);
-    if (!widget || selectedSection === null) return null;
+    if (!widget) return null;
+    if ("api" in widget.content && (selectedSection === null || selectedSection === "content")) {
+      // Its format and its lists are saved with the text (owner request 2026-12-23).
+      const { api } = widget.content;
+      const combined = api.type === "combined" ? (api.content as CombinedContent | null) : null;
+      const at = combined && pickedElement?.widgetId === widget.id ? pickedElement.at : -1;
+      const element = combined ? combined.elements[at] : api;
+      if (reportStatus !== "draft" || element?.type !== "narrative" || !element.content || sectionOf(widget)?.id === "contents") return null;
+      const text = element.content as TextContent;
+      const save = (next: TextContent) => change(widget.id, { content: combined ? withElement(combined, at, next) : next });
+      return {
+        label: messages.sections.bodyLabel,
+        style: textStyleOf(widget, text),
+        apply: (patch) => save({ ...text, style: { ...textStyleOf(widget, text), ...patch } }),
+        list: {
+          kind: listOfText(text),
+          // While it is typed, the lines of the selection. Otherwise the whole text.
+          toggle: (kind) => {
+            const field = typedFieldOf(widget.id);
+            if (field) toggleFieldList(field, kind);
+            else save(toggleListOf(text, kind));
+          },
+        },
+      };
+    }
+    if (isPlainText(widget) && widget.content.kind !== "richtext") {
+      return {
+        label: messages.sections.bodyLabel,
+        style: resolvedSectionStyle(widget.sections, "content"),
+        apply: (patch) => styleSectionOf(widget.id, "content", patch),
+      };
+    }
+    if (selectedSection === null) return null;
     if (!visibleSections(widget.sections).includes(selectedSection)) return null;
-    // A single element is formatted from its own menu. Only rich text has parts to pick for the bar.
+    // Of the other single elements, only rich text has parts to pick for the bar.
     if (isElement(widget.content.kind) && (widget.content.kind !== "richtext" || selectedSection !== "content")) return null;
     if (selectedSection !== "content") {
       return {
@@ -1093,7 +1129,7 @@ export function useEditorScreen() {
       };
     }
     return null;
-  }, [widgets, selectedId, selectedSection, selectedBlockId, styleSectionOf, updateWidget]);
+  }, [widgets, selectedId, selectedSection, selectedBlockId, styleSectionOf, updateWidget, pickedElement, reportStatus]);
 
   // The widget's actions menu (R-10). Expand opens a larger read-only view; Refine asks for a
   // proposal for this widget, and nothing changes until it is accepted (R-12).
@@ -1191,21 +1227,16 @@ export function useEditorScreen() {
             menu={
               <ElementMenu
                 widget={widget}
-                format={
-                  isPlainText(widget)
-                    ? {
-                        label: messages.sections.bodyLabel,
-                        style: resolvedSectionStyle(widget.sections, "content"),
-                        apply: (patch) => styleSectionOf(widget.id, "content", patch),
-                      }
-                    : undefined
-                }
                 actions={actions}
                 ready={ready}
                 move={move}
                 onEditText={typeable ? () => startText(widget.id) : undefined}
                 onOpenEvidence={ready && onOpenEvidence ? () => onOpenEvidence(widget.id) : undefined}
                 onRemove={() => deleteWidget(widget.id)}
+                onProperties={() => {
+                  useViewStore.getState().select(widget.id);
+                  useViewStore.getState().setPropertiesOpen(true);
+                }}
               />
             }
           >
@@ -1269,7 +1300,6 @@ export function useEditorScreen() {
       editText,
       fitHeight,
       takesText,
-      styleSectionOf,
       deleteWidget,
       flow.stages,
       flow.claimCount,

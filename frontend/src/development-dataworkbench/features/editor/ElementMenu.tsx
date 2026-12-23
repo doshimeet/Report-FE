@@ -1,4 +1,4 @@
-import { ArrowDown, ArrowUp, Eye, EyeOff, FileSearch, Maximize2, PenLine, Sparkles, Trash2, type LucideIcon } from "lucide-react";
+import { ArrowDown, ArrowUp, Eye, EyeOff, FileSearch, Maximize2, PenLine, Sparkles, Trash2, type LucideIcon, SlidersHorizontal } from "lucide-react";
 import { cn } from "cn";
 
 import { WIDGET_SIZES, type WidgetModel } from "@/development-dataworkbench/domain/widget";
@@ -9,8 +9,6 @@ import { ElementTools } from "@/development-dataworkbench/live/LiveWidget";
 import { messages } from "@/development-dataworkbench/platform/messages";
 
 import { PopoverClose } from "@/components/ui/popover";
-
-import { FormatTools, type FormatTarget } from "./SectionFormatBar";
 
 const a = messages.widget.actions;
 const FOCUS =
@@ -39,20 +37,19 @@ function Action({ icon: Icon, label, onSelect, disabled, danger }: { icon: Lucid
 }
 
 // The menu of a single element (owner request 2026-12-20): all that a card's header and the bar over the
-// canvas hold for a widget. First what changes its look, then what is done with it.
+// canvas hold for a widget. A text is formatted in the bar over the canvas, which shows while it is selected
+// (owner request 2026-12-23). First what changes its look, then what is done with it.
 export function ElementMenu({
   widget,
-  format,
   actions,
   ready,
   move,
   onEditText,
   onOpenEvidence,
   onRemove,
+  onProperties,
 }: {
   widget: WidgetModel;
-  /** The formatting of a text. */
-  format?: FormatTarget;
   actions: WidgetActions;
   /** It has its data. */
   ready: boolean;
@@ -61,14 +58,11 @@ export function ElementMenu({
   onEditText?: () => void;
   onOpenEvidence?: () => void;
   onRemove: () => void;
+  /** Opens the rest of what can be set, such as the style of a chart. */
+  onProperties: () => void;
 }) {
   return (
     <>
-      {format ? (
-        <div role="group" aria-label={messages.sections.barLabel(format.label)} className="flex flex-wrap items-center gap-1">
-          <FormatTools target={format} />
-        </div>
-      ) : null}
       {ready ? <ElementTools widget={widget} charts={false} /> : null}
       {ready ? <StatisticsProperties widget={widget} /> : null}
       {ready ? <AddElement widget={widget} /> : null}
@@ -95,6 +89,7 @@ export function ElementMenu({
       </div>
       <ul className="-mx-1 grid border-t border-line pt-2">
         {onEditText ? <Action icon={PenLine} label={messages.element.editText} onSelect={onEditText} /> : null}
+        <Action icon={SlidersHorizontal} label={messages.properties.title} onSelect={onProperties} />
         <Action icon={Maximize2} label={a.expand} onSelect={actions.onExpand} />
         <Action icon={Sparkles} label={actions.hasPendingProposal ? a.reviewProposal : actions.refineNot ? a.refineNot(actions.refineNot) : a.refine} disabled={!ready || actions.refineNot !== undefined} onSelect={actions.onRefine} />
         {onOpenEvidence ? <Action icon={FileSearch} label={a.evidence} onSelect={onOpenEvidence} /> : null}

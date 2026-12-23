@@ -28,6 +28,7 @@ export function DisclosureRow({
   title,
   detail,
   actions,
+  level = 3,
   children,
 }: {
   /** "Suggested widget 2": said, not shown. */
@@ -35,18 +36,21 @@ export function DisclosureRow({
   title: string;
   detail: string;
   actions?: ReactNode;
+  /** The heading level of the row. */
+  level?: 3 | 4;
   children: ReactNode;
 }) {
+  const Heading = `h${level}` as const;
   return (
     <li className="min-w-0 scroll-my-4">
       <Collapsible>
         <div className="flex items-center pe-3">
-          <h3 className="min-w-0 flex-1">
+          <Heading className="min-w-0 flex-1">
             <CollapsibleTrigger className={ROW_TRIGGER}>
               <ChevronRight aria-hidden className="size-4 shrink-0 text-ink-muted transition-transform group-data-[state=open]:rotate-90" />
               <RowWords name={name} title={title} detail={detail} />
             </CollapsibleTrigger>
-          </h3>
+          </Heading>
           {actions}
         </div>
         <CollapsibleContent className="border-t border-line p-4 sm:p-5">{children}</CollapsibleContent>

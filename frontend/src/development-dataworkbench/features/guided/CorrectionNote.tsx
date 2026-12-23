@@ -1,4 +1,4 @@
-import { SpellCheck2 } from "lucide-react";
+import { PencilLine } from "lucide-react";
 
 import { changedWords } from "@/development-dataworkbench/domain/changed-words";
 import { messages } from "@/development-dataworkbench/platform/messages";
@@ -15,7 +15,7 @@ export function CorrectionNote({ corrections, onUndo }: { corrections: readonly 
     <div role="status" className="flex flex-col gap-2 empty:hidden">
       {corrections.map(({ field, before, after }) => (
         <div key={field} className="flex min-w-0 items-start gap-3 rounded-[6px] border border-line bg-tint-hover px-3 py-2">
-          <SpellCheck2 aria-hidden className="mt-0.5 size-4 shrink-0 text-chosen" />
+          <PencilLine aria-hidden className="mt-0.5 size-4 shrink-0 text-chosen" />
           <p className="min-w-0 flex-1 text-[0.8125rem] leading-5 break-words text-ink">
             <span className="font-semibold text-ink-heading">{c.title(c.fields[field])}</span>{" "}
             {changedWords(before, after).map((change, at) => (

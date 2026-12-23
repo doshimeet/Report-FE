@@ -119,7 +119,8 @@ export function CanvasDock({
       role="group"
       data-enter="up"
       aria-label={messages.editorShell.dockLabel}
-      className="absolute bottom-5 left-1/2 z-30 max-w-[95%] -translate-x-1/2"
+      // Beside the open properties the canvas is narrow, and the labels go before a button would.
+      className="absolute bottom-5 left-1/2 z-30 w-max max-w-[95%] -translate-x-1/2"
     >
       {/* The Generate drawer opens just above the dock, anchored to its right edge. */}
       {run && drawer.open ? drawer.content : null}
@@ -202,7 +203,7 @@ export function CanvasDock({
               {/* The label says it too, so it is not colour alone (R-20). */}
               {sections.older && !sections.locked ? <span aria-hidden className="absolute -end-1 -top-1 size-2 rounded-full border border-card bg-amber-500" /> : null}
             </span>
-            <span className="hidden sm:inline">{messages.reportSections.dock}</span>
+            <span className="hidden @min-[52rem]/canvas:inline">{messages.reportSections.dock}</span>
             {sections.locked ? (
               <span id={sectionsLockedId} className="sr-only">
                 {sections.locked}
@@ -220,7 +221,7 @@ export function CanvasDock({
           className={cn(GHOST, FOCUS, freeform && "bg-tint text-ink-heading ring-1 ring-primary/40")}
         >
           <LayoutGrid aria-hidden className="size-3.5" />
-          <span className="hidden sm:inline">{messages.editorShell.freeform}</span>
+          <span className="hidden @min-[52rem]/canvas:inline">{messages.editorShell.freeform}</span>
         </button>
 
         <button
@@ -231,7 +232,7 @@ export function CanvasDock({
           className={cn(GHOST, FOCUS, !anyPaneOpen && "bg-tint text-ink-heading")}
         >
           {anyPaneOpen ? <Maximize2 aria-hidden className="size-3.5" /> : <Minimize2 aria-hidden className="size-3.5" />}
-          <span className="hidden sm:inline">{messages.editorShell.focus}</span>
+          <span className="hidden @min-[52rem]/canvas:inline">{messages.editorShell.focus}</span>
         </button>
 
         <button
@@ -252,7 +253,7 @@ export function CanvasDock({
           )}
         >
           <Trash2 aria-hidden className="size-3.5" />
-          <span className="hidden md:inline">{messages.editorShell.clear}</span>
+          <span className="hidden @min-[52rem]/canvas:inline">{messages.editorShell.clear}</span>
         </button>
 
         <div aria-hidden className="mx-0.5 hidden h-5 w-px shrink-0 bg-border sm:block" />

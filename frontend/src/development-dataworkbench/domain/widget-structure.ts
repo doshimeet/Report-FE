@@ -4,7 +4,6 @@
 // under one title, one indicator and one source. The person builds it in the guided report or on the
 // canvas, and the API makes it as one widget.
 
-import { parseEconomies, parseIndicators, type RequestFields } from "./request";
 import { MAX_WIDGET_HEIGHT, WIDGET_HEIGHT, startHeight, type WidgetSize } from "./widget";
 
 /** The elements there are, in the order they are offered. */
@@ -23,11 +22,16 @@ export const ELEMENT_KINDS = [
 ] as const;
 export type ElementKind = (typeof ELEMENT_KINDS)[number];
 
+/** What one text of several in a widget is about: what stands out, how it moved, or how the economies differ. */
+export type TextTopic = "findings" | "trend" | "comparison";
+
 /** One element of a widget, and what it shows. A widget can mix indicators (owner request 2026-12-20). */
 export interface WidgetPart {
   kind: ElementKind;
   /** The name of one of the request's indicators. Null: the first one, and always for a picture. */
   indicator: string | null;
+  /** A text only. Left out, it says what the data show. */
+  topic?: TextTopic;
 }
 
 export interface WidgetStructure {
@@ -50,37 +54,6 @@ export const indicatorsOf = ({ elements }: Pick<WidgetStructure, "elements">): s
 /** The API's own limits. */
 export const MAX_ELEMENTS = 6;
 export const MAX_STRUCTURES = 20;
-
-/** Structures to start a widget from. PROPOSED (R-35). */
-const STARTERS = {
-  headline: ["stat", "line", "text"],
-  comparison: ["bar", "text", "datatable"],
-  place: ["map", "stats"],
-} as const satisfies Record<string, readonly ElementKind[]>;
-
-/** The most widgets suggested for a request. PROPOSED (R-35). */
-const SUGGESTED = 4;
-
-/** A suggested widget. Its id is what it shows, so one that was added is known again when the list is made anew. */
-export const suggestedWidget = (indicator: string | null, elements: readonly ElementKind[]): WidgetStructure => ({
-  id: `suggested:${indicator ?? ""}:${elements.join("+")}`,
-  title: "",
-  elements: elements.map((kind) => ({ kind, indicator })),
-});
-
-/** The widgets suggested for a request: a headline for each indicator, then for the first indicator a
- *  comparison and a place when there are economies to compare, or else its table. */
-export function suggestStructures(fields: Pick<RequestFields, "economies" | "indicators">): WidgetStructure[] {
-  const indicators = parseIndicators(fields.indicators);
-  const first = indicators[0] ?? null;
-  const several = parseEconomies(fields.economies).length > 1;
-  const more: (readonly ElementKind[])[] = several ? [STARTERS.comparison, STARTERS.place] : [["datatable"]];
-  const headlines = (indicators.length > 0 ? indicators : [null]).slice(0, SUGGESTED - more.length);
-  return [
-    ...headlines.map((indicator) => ({ indicator, elements: STARTERS.headline as readonly ElementKind[] })),
-    ...more.map((elements) => ({ indicator: first, elements })),
-  ].map(({ indicator, elements }) => suggestedWidget(indicator, elements));
-}
 
 /** What is wrong with a structure, or null. Pictures alone have no data to share, so they stay one to a widget. */
 export function structureProblem(elements: readonly ElementKind[]): "empty" | "onlyImages" | null {

@@ -13,6 +13,7 @@ import { SectionsSheet } from "@/development-dataworkbench/features/sections/Sec
 import { CanvasProvider } from "@/development-dataworkbench/canvas/reactflow/CanvasControls";
 import { ReactFlowCanvas } from "@/development-dataworkbench/canvas/reactflow/ReactFlowCanvas";
 import { EvidencePanel } from "@/development-dataworkbench/features/evidence/EvidencePanel";
+import { usePickedElement } from "@/development-dataworkbench/live/ElementProperties";
 import { LiveNotice } from "@/development-dataworkbench/live/LiveWidget";
 import { GenerationOverlay } from "@/development-dataworkbench/live/GenerationOverlay";
 import { editReport, organize, useLive } from "@/development-dataworkbench/live/backend";
@@ -105,11 +106,15 @@ export function EditorScreen() {
   const fromGuided = useRequestStore((state) => state.fromGuided);
   const sidebarCollapsed = useViewStore((state) => state.depthMenuCollapsed);
   const toggleSidebar = useViewStore((state) => state.toggleDepthMenu);
-  // The right panel shows only while a widget or a page is selected; Close clears the selection
-  // (owner request 2026-12-10).
+  // The right panel shows for a selected widget or page once its tab is pressed; Close leaves the selection
+  // (owner request 2026-12-23).
   const selectedId = screen.selectedWidget?.id ?? null;
   const selectedPage = screen.selectedPage;
-  const panelOpen = selectedId !== null || selectedPage !== null;
+  const hasSelection = selectedId !== null || selectedPage !== null;
+  const setPropertiesOpen = useViewStore((state) => state.setPropertiesOpen);
+  const panelOpen = useViewStore((state) => state.propertiesOpen) && hasSelection;
+  // An element picked inside a widget is let go when another widget is selected, also while the properties are closed.
+  usePickedElement(screen.selectedWidget);
   const openWidgets = () => {
     setSidebarView("elements");
     if (sidebarCollapsed) toggleSidebar();
@@ -117,12 +122,12 @@ export function EditorScreen() {
   const hasWidgets = screen.widgets.length > 0;
   const { run } = flow.generate;
   // Focus mode (owner request 2026-12-11): the left sidebar collapses to its icon rail and the
-  // selection clears, which closes the properties. Pressed again, the left sidebar comes back.
+  // properties close. Pressed again, the left sidebar comes back.
   const anySidebarOpen = !sidebarCollapsed || panelOpen;
   const toggleFocus = () => {
     if (anySidebarOpen) {
       if (!sidebarCollapsed) toggleSidebar();
-      if (panelOpen) screen.clearPageSelection();
+      if (panelOpen) setPropertiesOpen(false);
     } else {
       toggleSidebar();
     }
@@ -131,14 +136,14 @@ export function EditorScreen() {
   // canvas brings it back into view; otherwise nothing moves.
   const requestReveal = useViewStore((state) => state.requestReveal);
   useEffect(() => {
-    if (selectedId === null) return;
+    if (selectedId === null || !panelOpen) return;
     const frame = requestAnimationFrame(() => {
       const canvas = document.getElementById("canvas-main")?.getBoundingClientRect();
       const node = document.querySelector(`.react-flow__node[data-id="${CSS.escape(selectedId)}"]`)?.getBoundingClientRect();
       if (canvas && node && node.right > canvas.right && node.left > canvas.left) requestReveal(selectedId);
     });
     return () => cancelAnimationFrame(frame);
-  }, [selectedId, requestReveal]);
+  }, [selectedId, panelOpen, requestReveal]);
   const generateBlocked = flow.generate.running || flow.finalise.killed;
   // The Generate drawer above the dock. The first press of Generate starts a run and opens it; after
   // that the button opens and closes it.
@@ -226,14 +231,14 @@ export function EditorScreen() {
 
   // Properties of the selection, on the right of the canvas (reviewer feedback 2026-12-12). A widget
   // shows its properties; a page its pages, widgets, orientation and outline.
-  const selectionContext: SelectionContext | null = !panelOpen
+  const selectionContext: SelectionContext | null = !hasSelection
     ? null
     : {
         title: screen.selectedWidget
           ? screen.selectedWidget.title || messages.widget.untitled
           : messages.uiTree.page((selectedPage ?? 0) + 1),
         key: `${selectedId ?? ""}|${selectedPage ?? ""}`,
-        onClose: screen.clearPageSelection,
+        onClose: () => setPropertiesOpen(false),
         devMode: {
           on: uiTree.open,
           onToggle: () => uiTree.setOpen(!uiTree.open),
@@ -391,7 +396,7 @@ export function EditorScreen() {
                     // line on every side; while the pointer or focus is inside, the frame turns primary
                     // with a soft ring, so it is clear the workspace is active. Not colour alone: the
                     // frame also thickens (R-20). Primary on the page 9.9:1.
-                    className="workspace-frame relative m-2 flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-none border border-line-strong/40 outline-none"
+                    className="@container/canvas workspace-frame relative m-2 flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-none border border-line-strong/40 outline-none"
                   >
                     <div className="relative min-h-0 flex-1">
                       <GenerationOverlay />
@@ -501,7 +506,7 @@ export function EditorScreen() {
                         placeholders={screen.canvasLayout.placeholders}
                         renderPlaceholder={screen.renderPlaceholder}
                         reveal={screen.revealRequest}
-                        refitKey={`${panes.key}${sidebarCollapsed ? 1 : sidebarView === "chat" ? 2 : 0}${screen.layout.pages.length}`}
+                        refitKey={`${panes.key}${sidebarCollapsed ? 1 : sidebarView === "chat" ? 2 : 0}${screen.layout.pages.length}${reportId}`}
                       />
                     </div>
 

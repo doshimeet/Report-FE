@@ -89,6 +89,21 @@ export function parkOpenReport() {
   closeReport();
 }
 
+/** Live: keeps the open report on the list while the API's report `nextId` takes its place on the canvas. */
+export function setAsideFor(nextId: string) {
+  const open = takeSnapshot();
+  const { reportId, created } = open.request;
+  const aside = reportId !== nextId && isReport(created, open.draft.widgets) ? [open] : [];
+  useReportsStore.setState((state) => ({
+    parked: [...aside, ...state.parked.filter(({ request }) => request.reportId !== nextId && request.reportId !== reportId)],
+  }));
+}
+
+/** Takes a report off the list of the ones that are not open. */
+export function dropParked(reportId: string) {
+  useReportsStore.setState((state) => ({ parked: state.parked.filter((saved) => saved.request.reportId !== reportId) }));
+}
+
 /** A finalised version goes on the canvas as a draft. While its report is still in progress, the two
  *  are kept apart: the version opens as a report of its own. */
 export function openVersion(version: FinalVersion) {

@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from "react";
-import { ArrowDown, ArrowUp, ChevronRight, Plus, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, ChevronRight, CircleAlert, Plus, Trash2 } from "lucide-react";
 import { cn } from "cn";
 
 import { kindProblem, type IndicatorData } from "@/development-dataworkbench/domain/data-shape";
-import { MAX_STRUCTURES, indicatorsOf, kindsOf, type ElementKind, type WidgetStructure } from "@/development-dataworkbench/domain/widget-structure";
+import { MAX_STRUCTURES, indicatorsOf, kindsOf, structureProblem, type ElementKind, type WidgetStructure } from "@/development-dataworkbench/domain/widget-structure";
+import { SUGGESTION_THEMES, type WidgetSuggestion } from "@/development-dataworkbench/domain/widget-suggestions";
 import { PartsView } from "@/development-dataworkbench/features/widget-builder/PartsView";
-import { elementNames, structureName } from "@/development-dataworkbench/features/widget-builder/names";
+import { partNames, structureName } from "@/development-dataworkbench/features/widget-builder/names";
 import styles from "@/development-dataworkbench/live/generation.module.css";
 import { messages } from "@/development-dataworkbench/platform/messages";
 import type { SavedWidget } from "@/development-dataworkbench/state/saved-widgets-store";
@@ -23,8 +24,11 @@ const HINT = "text-sm text-ink-muted";
 /** What a widget is called, and what it holds: "GDP growth, Inflation" and "Line chart, Text". */
 const wordsOf = (widget: WidgetStructure) => ({
   title: widget.title.trim() || indicatorsOf(widget).join(", ") || b.untitled,
-  detail: elementNames(kindsOf(widget)) || b.composer.nothing,
+  detail: partNames(widget.elements) || b.composer.nothing,
 });
+
+/** The row of a widget that is not complete: a red bar at its start, beside the words that say so (R-20). */
+const BROKEN = "bg-error/5 shadow-[inset_3px_0_0_var(--color-error)]";
 
 const rowId = (id: string) => `guided-widget-${id}`;
 
@@ -56,6 +60,7 @@ export function WidgetChoices({
   widgets,
   onChange,
   suggestions,
+  thinking,
   dataCheck,
   indicators,
   saved,
@@ -65,7 +70,9 @@ export function WidgetChoices({
   /** The widgets of the report. */
   widgets: readonly WidgetStructure[];
   onChange: (next: WidgetStructure[]) => void;
-  suggestions: readonly WidgetStructure[];
+  suggestions: readonly WidgetSuggestion[];
+  /** The AI model is choosing them. */
+  thinking: boolean;
   dataCheck: DataState;
   indicators: readonly string[];
   saved: readonly SavedWidget[];
@@ -79,8 +86,10 @@ export function WidgetChoices({
   const [note, setNote] = useState("");
   /** The widget whose control takes the focus once it is drawn: it was just made, opened or closed. */
   const focusOn = useRef<string | null>(null);
+  /** What stops each widget from being built. It is shown once Continue was pressed. */
+  const problems = widgets.map((widget) => (error ? structureProblem(kindsOf(widget)) : null));
   const full = widgets.length >= MAX_STRUCTURES;
-  const loading = data.some((one) => one.status === "loading");
+  const loading = data.some((one) => one.status === "loading") || thinking;
   const { allowed, indicatorFor } = fitting(data, indicators);
   // It comes into view, after the widget that was open has closed, which moves this one up.
   useEffect(() => {
@@ -139,13 +148,14 @@ export function WidgetChoices({
         </h2>
         {error ? (
           <p id="guided-widgets-error" role="alert" className="mb-3 text-sm font-semibold text-error">
-            {widgets.length === 0 ? b.noneError : b.brokenError}
+            {widgets.length === 0 ? b.noneError : b.brokenError(problems.flatMap((problem, at) => (problem ? [at + 1] : [])))}
           </p>
         ) : null}
         <section aria-label={b.inReport(widgets.length)} className="min-w-0">
           <ol className={cn(ROWS, widgets.length === 0 && "hidden")}>
             {widgets.map((widget, at) => {
               const name = b.numbered(at + 1);
+              const problem = problems[at];
               const actions: MenuAction[] = [
                 ...(widgets.length > 1
                   ? [
@@ -157,8 +167,9 @@ export function WidgetChoices({
               ];
               if (widget.id === openId)
                 return (
-                  <li key={widget.id} className="min-w-0 scroll-my-4">
+                  <li key={widget.id} className={cn("min-w-0 scroll-my-4", problem && BROKEN)}>
                     <WidgetCanvas
+                      problem={problem}
                       widget={widget}
                       name={name}
                       triggerId={rowId(widget.id)}
@@ -179,10 +190,16 @@ export function WidgetChoices({
                   </li>
                 );
               return (
-                <li key={widget.id} className="flex min-w-0 scroll-my-4 items-center pe-3">
+                <li key={widget.id} className={cn("flex min-w-0 scroll-my-4 items-center pe-3", problem && BROKEN)}>
                   <button id={rowId(widget.id)} type="button" aria-expanded={false} onClick={() => show(widget.id, true)} className={ROW_TRIGGER}>
                     <ChevronRight aria-hidden className="size-4 shrink-0 text-ink-muted" />
                     <RowWords name={name} {...wordsOf(widget)} />
+                    {problem ? (
+                      <span className="inline-flex shrink-0 items-center gap-1.5 text-[0.8125rem] font-semibold text-error">
+                        <CircleAlert aria-hidden className="size-4" />
+                        {b.flags[problem]}
+                      </span>
+                    ) : null}
                   </button>
                   <ActionMenu label={b.composer.optionsOf(name)} actions={actions} />
                 </li>
@@ -243,7 +260,7 @@ export function WidgetChoices({
         <h2 id="guided-suggested" className={GROUP}>
           {b.suggested.heading}
         </h2>
-        {suggestions.length === 0 ? <p className={`mt-1 ${HINT}`}>{loading ? b.suggested.waiting : b.suggested.none}</p> : null}
+        {suggestions.length === 0 ? <p className={`mt-1 ${HINT}`}>{thinking ? b.suggested.thinking : loading ? b.suggested.waiting : b.suggested.none}</p> : null}
         {/* The rows to come, so the step keeps its place while the data is on its way. */}
         {loading && suggestions.length === 0 ? (
           <ul aria-hidden className={cn("mt-3", ROWS)}>
@@ -255,35 +272,49 @@ export function WidgetChoices({
             ))}
           </ul>
         ) : null}
-        <ul className={cn("mt-3", ROWS, suggestions.length === 0 && "hidden")}>
-          {suggestions.map((widget, at) => {
-            const name = b.suggested.numbered(at + 1);
-            const added = widgets.some((one) => one.id === widget.id);
-            return (
-              <DisclosureRow
-                key={widget.id}
-                name={name}
-                {...wordsOf(widget)}
-                actions={
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    className={cn("shrink-0 pointer-coarse:min-h-11", added ? "text-ink-muted" : "text-chosen")}
-                    disabled={!added && full}
-                    aria-label={added ? b.suggested.removeLabel(name) : b.suggested.addLabel(name)}
-                    onClick={() => (added ? remove(widget.id) : add(widget))}
-                  >
-                    {added ? null : <Plus aria-hidden />}
-                    {added ? b.suggested.remove : b.suggested.add}
-                  </Button>
-                }
-              >
-                <PartsView widget={widget} data={data} />
-              </DisclosureRow>
-            );
-          })}
-        </ul>
+        {/* By what they are made of: figures, texts and maps (owner request 2026-12-23). */}
+        {SUGGESTION_THEMES.map((theme) => {
+          const ofTheme = suggestions.filter((one) => one.theme === theme);
+          if (ofTheme.length === 0) return null;
+          return (
+            <section key={theme} aria-labelledby={`guided-suggested-${theme}`} className="mt-4 min-w-0">
+              <h3 id={`guided-suggested-${theme}`} className="mb-2 text-[0.8125rem] font-medium text-ink-muted">
+                {b.suggested.themes[theme]}
+              </h3>
+              <ul className={ROWS}>
+                {ofTheme.map((one) => {
+                  const { widget } = one;
+                  const name = b.suggested.numbered(suggestions.indexOf(one) + 1);
+                  const added = widgets.some(({ id }) => id === widget.id);
+                  return (
+                    <DisclosureRow
+                      key={widget.id}
+                      name={name}
+                      {...wordsOf(widget)}
+                      level={4}
+                      actions={
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          className={cn("shrink-0 pointer-coarse:min-h-11", added ? "text-ink-muted" : "text-chosen")}
+                          disabled={!added && full}
+                          aria-label={added ? b.suggested.removeLabel(name) : b.suggested.addLabel(name)}
+                          onClick={() => (added ? remove(widget.id) : add(widget))}
+                        >
+                          {added ? null : <Plus aria-hidden />}
+                          {added ? b.suggested.remove : b.suggested.add}
+                        </Button>
+                      }
+                    >
+                      <PartsView widget={widget} data={data} />
+                    </DisclosureRow>
+                  );
+                })}
+              </ul>
+            </section>
+          );
+        })}
       </section>
     </>
   );

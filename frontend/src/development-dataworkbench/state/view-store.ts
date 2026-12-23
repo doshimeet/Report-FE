@@ -26,6 +26,10 @@ interface ViewState {
   selectedId: string | null;
   /** Selecting a widget clears the page selection, and selecting nothing clears both. */
   select: (id: string | null) => void;
+  /** The properties of the selection are shown. A selection alone does not open them (owner request 2026-12-23): its
+   *  small tab at the right edge does, and they then stay open for the next selection until closed. */
+  propertiesOpen: boolean;
+  setPropertiesOpen: (open: boolean) => void;
   /** The page selected as a whole (zero-based), or null. Page layouts and templates then apply to it. */
   selectedPage: number | null;
   selectPage: (index: number | null) => void;
@@ -94,6 +98,8 @@ export const useViewStore = create<ViewState>()((set) => ({
       selectedSection: id === state.selectedId ? state.selectedSection : null,
       selectedBlockId: id === state.selectedId ? state.selectedBlockId : null,
     })),
+  propertiesOpen: false,
+  setPropertiesOpen: (open) => set({ propertiesOpen: open }),
   selectedPage: null,
   selectPage: (index) =>
     set({ selectedPage: index, selectedId: null, selectedSection: null, selectedBlockId: null }),

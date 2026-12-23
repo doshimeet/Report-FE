@@ -1,10 +1,10 @@
 import { Pie, PieChart } from "recharts"
+import { HangingLegend, useLegendRoom } from "./chart-legend"
 import { useChartAnimation } from "./static-charts"
 
 import {
   ChartContainer,
   ChartLegend,
-  ChartLegendContent,
   ChartTooltip,
   ChartTooltipContent,
   type ChartConfig,
@@ -26,6 +26,7 @@ export function PieChartView({
   ariaLabel: string
 }) {
   const animate = useChartAnimation()
+  const legend = useLegendRoom()
   // Slices get stable keys so labels with spaces never become CSS variable names.
   const slices = data.map((datum, index) => ({
     ...datum,
@@ -49,12 +50,12 @@ export function PieChartView({
       aria-label={ariaLabel}
       className="aspect-auto h-full w-full"
     >
-      <PieChart accessibilityLayer>
+      <PieChart margin={legend.margin} accessibilityLayer>
         <ChartTooltip
           content={<ChartTooltipContent hideLabel nameKey="slice" />}
         />
         <Pie isAnimationActive={animate} data={slices} dataKey="value" nameKey="slice" innerRadius="45%" stroke="var(--card)" strokeWidth={2} />
-        <ChartLegend content={<ChartLegendContent nameKey="slice" />} />
+        <ChartLegend content={<HangingLegend boxRef={legend.boxRef} nameKey="slice" />} />
       </PieChart>
     </ChartContainer>
   )

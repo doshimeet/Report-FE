@@ -22,7 +22,6 @@
 // Packing uses the three existing widget sizes (third, half, full) and invents no rule about which
 // column and width combinations are valid: that is an open question in RULES.md (R-39).
 
-import { sectionOf } from "./report-sections";
 import { placeholderSizes, type PageLayoutPreset } from "./page-layout";
 import {
   MAX_WIDGET_HEIGHT,
@@ -273,7 +272,7 @@ function shareWidth(width: number, count: number): number[] {
  *    smallest width moves to the next row and keeps its size. With none on that side, the next widget
  *    moves up beside the resized one when there is room for it;
  *  - down: the rest of the row takes the same height. The rows below keep their size: those that no
- *    longer fit the page go to the next one (owner request 2026-12-20, see `carryOver`).
+ *    longer fit the page run on to the next one (owner request 2026-12-20).
  *  The first change is always the resized widget itself. Pure. A layout change, never a version (R-14). */
 export function reflowResize(
   widgets: WidgetModel[],
@@ -361,9 +360,6 @@ export function reflowResize(
   return changes;
 }
 
-/** The sections around the widgets, such as a conclusion, stay on pages of their own (owner request 2026-12-22). */
-const keptApart = (one: WidgetModel, other: WidgetModel) => (sectionOf(one) === null) !== (sectionOf(other) === null);
-
 /** After a resize in the multi-page report, the widgets of the next page move up while there is room
  *  (owner request 2026-12-12). Plain flowing does most of it; this covers the two cases it cannot: a
  *  page break in the way, which then passes to the widget after it, and a row a little higher than the
@@ -386,7 +382,6 @@ export function fillPages(
     // Only the page after the resized one is adjusted by height; later pages just flow.
     if (page[next - 1] !== page[from]) return current;
     const row = rows[next];
-    if (keptApart(row.items[0], rows[next - 1].items[0])) return current;
     const free = capacity - offset[next - 1] - rows[next - 1].height - ROW_GAP;
     const broken = row.items[0].pageBreakBefore === true;
     if (free < Math.min(MIN_WIDGET_HEIGHT, row.height)) return current;
@@ -403,44 +398,6 @@ export function fillPages(
       }
       return broken && onSamePage && widget.id === after.id ? { ...widget, pageBreakBefore: true } : widget;
     });
-  }
-  return current;
-}
-
-/**
- * After a widget grew in the multi-page report, the rows that no longer fit its page go to the next page
- * (owner request 2026-12-20): to the top of the page that is there, or to a new page when there is none.
- * Each move is a page break, so the pages are the same in every view and in the API. When the next page
- * then overflows in turn, its last rows go on the same way. Returns the widgets unchanged when nothing
- * moves. Pure.
- */
-export function carryOver(
-  widgets: WidgetModel[],
-  layout: Pick<LayoutResult, "mode" | "orientation">,
-  fromId: string
-): WidgetModel[] {
-  if (layout.mode !== "multi") return widgets;
-  const capacity = pageContentHeight(layout.orientation);
-  let current = widgets;
-  // Each turn makes one more page start explicit, so this ends; the cap is a guard only.
-  for (let guard = 0; guard <= widgets.length; guard += 1) {
-    const rows = packRows(current, true);
-    const { page } = assignPages(rows, "multi", capacity);
-    const from = rows.findIndex((row) => row.items.some((item) => item.id === fromId));
-    if (from < 0) return current;
-    const over = rows.findIndex((row, index) => index > from && page[index] > page[index - 1] && row.items[0].pageBreakBefore !== true);
-    if (over < 0) return current;
-    // The page that starts after them takes them at its top: its break goes to the first row carried.
-    const next = rows.findIndex((row, index) => index > over && row.items[0].pageBreakBefore === true);
-    const first = rows[over].items[0].id;
-    const joined = next >= 0 && !keptApart(rows[over].items[0], rows[next].items[0]) ? rows[next].items[0].id : null;
-    current = current.map((widget) =>
-      widget.id === first
-        ? { ...widget, pageBreakBefore: true, rowBreakBefore: undefined }
-        : widget.id === joined
-          ? { ...widget, pageBreakBefore: undefined }
-          : widget
-    );
   }
   return current;
 }
@@ -566,12 +523,12 @@ export function resizeReport(
     resizeChanges(widgets, layout, id, size.width, size.height, size.edge)
   );
   const first = hold && layout.mode === "multi" && layout.pages.some((page) => page.index > 0 && page.widgetIds[0] === id);
-  const filled = fillPages(
+  // The rows that no longer fit the page run on to the next one by themselves, and those after them follow.
+  return fillPages(
     first ? resized.map((widget) => (widget.id === id ? { ...widget, pageBreakBefore: true } : widget)) : resized,
     layout,
     id
   );
-  return carryOver(filled, layout, id);
 }
 
 /** The widgets an output (the PDF) is made from: the visible ones. A hidden widget's page break is

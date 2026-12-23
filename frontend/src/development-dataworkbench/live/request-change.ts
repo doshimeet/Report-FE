@@ -12,7 +12,7 @@ import { apiElement, elementKindOf } from "./designs";
 /** The longest wait, in milliseconds: the model has 30 seconds, and names are looked up after it. PROPOSED (R-35). */
 const LONGEST = 60_000;
 
-function periodOf(text: string): FormPlan["period"] {
+export function periodOf(text: string): FormPlan["period"] {
   const months = monthsIn(text);
   if (months) return { from: months.from, to: months.to, from_month: months.fromMonth, to_month: months.toMonth };
   const { from, to } = parsePeriod(text);
@@ -38,7 +38,7 @@ export async function changeRequest(text: string, fields: RequestFields, widgets
       widgets: widgets.map(({ id, title, elements }) => ({
         id,
         title,
-        elements: elements.map(({ kind, indicator }) => ({ ...apiElement(kind), indicator })),
+        elements: elements.map(({ kind, indicator, topic }) => ({ ...apiElement(kind), indicator, ...(topic ? { topic } : {}) })),
       })),
     },
     AbortSignal.timeout(LONGEST)
@@ -68,7 +68,11 @@ export async function changeRequest(text: string, fields: RequestFields, widgets
       ...widgets.find((widget) => widget.id === id),
       id: id ?? crypto.randomUUID(),
       title,
-      elements: elements.map(({ indicator, ...element }) => ({ kind: elementKindOf(element), indicator: element.type === "image" ? null : indicator })),
+      elements: elements.map(({ indicator, ...element }) => ({
+        kind: elementKindOf(element),
+        indicator: element.type === "image" ? null : indicator,
+        ...(element.topic ? { topic: element.topic } : {}),
+      })),
     })),
   };
 }

@@ -7,10 +7,11 @@ import { WidgetBody } from "@/development-dataworkbench/features/editor/WidgetBo
 import { ElementShell } from "@/development-dataworkbench/features/widget-shell/ElementShell";
 import { elementCaption } from "@/development-dataworkbench/features/widget-shell/element-caption";
 import { WidgetShell } from "@/development-dataworkbench/features/widget-shell/WidgetShell";
+import { openListed } from "@/development-dataworkbench/live/backend";
 import { messages } from "@/development-dataworkbench/platform/messages";
 import { useDraftStore } from "@/development-dataworkbench/state/draft-store";
 import { useGenerationStore } from "@/development-dataworkbench/state/generation-store";
-import { openReport, useReportList } from "@/development-dataworkbench/state/reports-store";
+import { useReportList } from "@/development-dataworkbench/state/reports-store";
 import { useRequestStore } from "@/development-dataworkbench/state/request-store";
 import { useViewStore } from "@/development-dataworkbench/state/view-store";
 import { Button } from "@/components/ui/button";
@@ -78,7 +79,7 @@ export function ReportPane({ onClose }: { onClose: () => void }) {
             aria-label={r.picker}
             className={`${FIELD} h-9 min-w-32 flex-1 truncate font-semibold`}
             value={current?.id}
-            onChange={(event) => openReport(event.target.value)}
+            onChange={(event) => void openListed(event.target.value)}
           >
             {reports.map((report) => (
               <option key={report.id} value={report.id}>
@@ -109,7 +110,8 @@ export function ReportPane({ onClose }: { onClose: () => void }) {
         {visible.length === 0 ? <p className="py-8 text-center text-sm text-ink-muted">{r.empty}</p> : null}
         {ready && visible.length > 0 ? (
           <StaticChartsContext.Provider value={true}>
-          <div className="flex flex-col gap-4">
+          {/* No fade-in: a widget that moves to another page as the texts get their height would fade in anew. */}
+          <div className="flex flex-col gap-4 [&_article]:animate-none!">
             {layout.pages.map((page) => {
               const scale = width / page.size.width;
               const label = r.page(page.index + 1, layout.pages.length);

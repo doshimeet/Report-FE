@@ -40,13 +40,6 @@ export const SOURCES: readonly SourceOption[] = [
 
 export const DEFAULT_SOURCES: readonly string[] = ["data360"];
 
-/** The chosen sources that cannot go on the external route (J1 step 2). Empty when the report is
- *  not meant for external publishing, or every chosen source is public. */
-export function sourcesBlockingExternal(fields: Pick<RequestFields, "sources" | "externalPublishing">): SourceOption[] {
-  if (!fields.externalPublishing) return [];
-  return SOURCES.filter((s) => s.access === "internal" && (fields.sources ?? []).includes(s.id));
-}
-
 export interface RequestFields {
   request: string;
   reportTypeId: string;

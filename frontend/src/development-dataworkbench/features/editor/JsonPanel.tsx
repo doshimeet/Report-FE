@@ -75,7 +75,7 @@ export function JsonPanel({ state }: { state: UiTreeState }) {
           </Button>
         </div>
 
-        <div className="flex items-center gap-2 px-4">
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 px-4">
           <div role="group" aria-label={m.viewLabel} className="inline-flex rounded-md border border-line p-0.5">
             {(["tree", "edit"] as const).map((id) => (
               <button

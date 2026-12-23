@@ -1,6 +1,6 @@
 import { Braces, SlidersHorizontal, X } from "lucide-react";
 import { cn } from "cn";
-import { useId, type ReactNode } from "react";
+import type { ReactNode } from "react";
 
 import { messages } from "@/development-dataworkbench/platform/messages";
 import { Button } from "@/components/ui/button";
@@ -15,51 +15,75 @@ export interface SelectionContext {
   /** Dev mode, the selection's JSON in place of its properties (owner request 2026-12-20). It stays on
    *  while the selection changes. */
   devMode: { on: boolean; onToggle: () => void; content: ReactNode };
-  /** Clears the selection, which closes the sidebar. */
+  /** Closes the properties. What is selected stays selected. */
   onClose: () => void;
 }
 
 // Presentational (R-27). The selection's properties, on the right of the canvas (reviewer feedback
-// 2026-12-12; it replaces the Properties tab of the left sidebar). It shows only while something is
-// selected. From 1024px it sits beside the canvas; below that it lies over it, so the canvas keeps
+// 2026-12-12; it replaces the Properties tab of the left sidebar). It shows once its tab was pressed, while
+// something is selected. From 1024px it sits beside the canvas; below that it lies over it, so the canvas keeps
 // its width. PROPOSED (R-35): 20rem wide, as the left sidebar is at its widest; 28rem in Dev mode, whose
 // lines are longer, on a window wide enough that the dock still fits on the canvas.
 const FOCUS =
   "focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-ring";
 
-// Properties or Dev mode: a switch with both names on it, whose thumb slides to the one shown (owner
-// request 2026-12-20). Native radio inputs, so the arrow keys and the checked state come from the browser
-// (R-21). The thumb and the bold name mark the choice, not only the hue (R-20); it slides only under
-// motion-safe.
-function ViewSwitch({ devMode, onToggle }: { devMode: boolean; onToggle: () => void }) {
-  const name = useId();
-  const t = messages.uiTree;
-  const views = [
-    { on: false, label: messages.properties.title, hint: undefined, Icon: SlidersHorizontal },
-    { on: true, label: t.open, hint: t.openLabel, Icon: Braces },
-  ];
+/** The small tab at the right edge of the canvas while something is selected: it opens the properties (owner
+ *  request 2026-12-23), so a click on the canvas only selects. */
+export function PropertiesTab({ title, onOpen, focused }: { title: string; onOpen: () => void; /** Takes the focus back when the properties close. */ focused: boolean }) {
   return (
-    // Tabs with a line under the chosen one, as in the owner's reference (2026-12-20).
-    <div role="radiogroup" aria-label={t.switchLabel} className="flex shrink-0 gap-1 border-b border-line px-4 pt-2">
-      {views.map(({ on, label, hint, Icon }) => (
-        <label key={label} title={hint} className="relative flex cursor-pointer pb-2">
-          <input type="radio" name={name} checked={devMode === on} onChange={onToggle} className="peer sr-only" />
-          <span
-            className={cn(
-              "flex min-h-8 items-center gap-1.5 rounded-[10px] border px-3 text-sm transition-colors pointer-coarse:min-h-11",
-              "peer-focus-visible:outline-2 peer-focus-visible:outline-solid peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ring",
-              devMode === on
-                ? "border-line bg-card font-semibold text-ink-heading shadow-xs"
-                : "border-transparent font-medium text-ink-muted hover:text-ink"
-            )}
-          >
-            <Icon aria-hidden className="size-3.5 shrink-0" />
-            {label}
-          </span>
-          {devMode === on ? <span aria-hidden className="absolute inset-x-0 -bottom-px h-0.5 rounded-full bg-ink-heading" /> : null}
-        </label>
-      ))}
-    </div>
+    <button
+      type="button"
+      data-properties-tab
+      data-enter="right"
+      autoFocus={focused}
+      aria-label={messages.properties.openFor(title)}
+      title={messages.properties.openFor(title)}
+      onClick={onOpen}
+      className={cn(
+        "absolute end-0 top-1/2 z-10 flex -translate-y-1/2 flex-col items-center gap-2 rounded-s-xl border border-e-0 border-line-strong/40 bg-card px-2 py-3 text-ink-muted shadow-md",
+        "transition-[padding,color] hover:pe-3 hover:text-ink-heading pointer-coarse:min-w-11",
+        FOCUS
+      )}
+    >
+      <SlidersHorizontal aria-hidden className="size-4 shrink-0" />
+      <span className="text-xs font-semibold [writing-mode:vertical-rl]">{messages.properties.title}</span>
+    </button>
+  );
+}
+
+// Dev mode is a small switch beside the name of what is selected, not a view of its own (owner request
+// 2026-12-23). Its thumb carries the braces and slides over; the track fills and the word turns bold, so it is
+// not told by colour alone (R-20).
+function DevSwitch({ on, onToggle }: { on: boolean; onToggle: () => void }) {
+  const t = messages.uiTree;
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={on}
+      aria-label={t.open}
+      title={t.openLabel}
+      onClick={onToggle}
+      className={cn("group flex h-8 shrink-0 items-center gap-1.5 rounded-full px-1.5 pointer-coarse:h-11", FOCUS)}
+    >
+      <span className={cn("font-mono text-[0.6875rem] tracking-wide", on ? "font-bold text-ink-heading" : "text-ink-muted group-hover:text-ink")}>{t.short}</span>
+      <span
+        aria-hidden
+        className={cn(
+          "relative h-5 w-9 rounded-full border transition-colors",
+          on ? "border-ink-heading bg-ink-heading" : "border-line-strong/60 bg-surface-2 group-hover:border-line-strong"
+        )}
+      >
+        <span
+          className={cn(
+            "absolute start-px top-px grid size-4 place-items-center rounded-full shadow-sm motion-safe:transition-transform motion-safe:duration-200",
+            on ? "translate-x-4 bg-card text-ink-heading rtl:-translate-x-4" : "bg-card text-ink-muted"
+          )}
+        >
+          <Braces className="size-2.5" strokeWidth={2.75} />
+        </span>
+      </span>
+    </button>
   );
 }
 
@@ -83,8 +107,10 @@ export function PropertiesSidebar({ context }: { context: SelectionContext }) {
           <span aria-hidden className="shrink-0 text-ink-muted">/</span>
           <span className="min-w-0 truncate font-semibold text-ink-heading">{context.title}</span>
         </p>
+        <DevSwitch on={devMode.on} onToggle={devMode.onToggle} />
         <Button
           type="button"
+          autoFocus
           variant="ghost"
           size="icon-sm"
           aria-label={messages.chat.closeProperties}
@@ -95,7 +121,6 @@ export function PropertiesSidebar({ context }: { context: SelectionContext }) {
           <X aria-hidden className="size-4" />
         </Button>
       </div>
-      <ViewSwitch devMode={devMode.on} onToggle={devMode.onToggle} />
       {devMode.on ? (
         devMode.content
       ) : (

@@ -157,10 +157,6 @@ export function useFlow(widgets: WidgetModel[]) {
             .map((s) => s.label)
             .join(", "),
         },
-        {
-          label: messages.request.external,
-          value: fields.externalPublishing ? messages.request.externalYes : messages.request.externalNo,
-        },
       ],
     };
   }, [fields]);

@@ -5,6 +5,8 @@ import {
   AlignRight,
   Bold,
   Italic,
+  List,
+  ListOrdered,
   Minus,
   Plus,
   type LucideIcon,
@@ -23,6 +25,7 @@ import {
   type ResolvedSectionStyle,
   type SectionStyle,
 } from "@/development-dataworkbench/domain/widget-sections";
+import type { ListKind } from "@/development-dataworkbench/domain/list-lines";
 import { messages } from "@/development-dataworkbench/platform/messages";
 import { SECTION_SWATCH_CLASS } from "@/development-dataworkbench/features/widget-shell/section-style";
 
@@ -83,12 +86,14 @@ export interface FormatTarget {
   label: string;
   style: ResolvedSectionStyle;
   apply: (patch: SectionStyle) => void;
+  /** Bullets and numbering, for a text that takes them: the kind it is now, and the switch. */
+  list?: { kind: ListKind | null; toggle: (kind: ListKind) => void };
 }
 
 // Presentational (R-27). The Canva-style text bar (owner request 2026-12-11): it floats at the top
-// centre of the canvas only while a text part of the selected widget is picked (its title,
-// description or source, a Text widget's text, or a Rich text section), and holds that part's
-// font, size, weight, slant, alignment and colour. Nothing else: a chart's or a table's data is in
+// centre of the canvas only while a text part of the selected widget is picked (its title or source, a
+// text on its own or inside a widget, or a Rich text section), and holds that part's font, size, weight,
+// slant, lists, alignment and colour. Nothing else: a chart's or a table's data is in
 // the right sidebar. The part's name leads the bar as plain text (not a picker), so it is clear what
 // is being formatted. Pressed states use aria-pressed or aria-checked, never colour alone (R-20).
 // PROPOSED look (R-35).
@@ -102,8 +107,9 @@ export function SectionFormatBar({
   return (
     <div
       role="toolbar"
+      // Beside the open properties it takes a second line, so no control is out of sight.
       aria-label={t.barLabel(`${target.label}, ${widgetTitle}`)}
-      className="nodrag absolute top-3 left-1/2 z-30 flex max-w-[calc(100%-1.5rem)] -translate-x-1/2 items-center gap-1 overflow-x-auto rounded-full border border-line bg-card/95 px-2 py-1.5 shadow-lg backdrop-blur"
+      className="nodrag absolute top-3 left-1/2 z-30 flex w-max max-w-[calc(100%-1.5rem)] -translate-x-1/2 flex-wrap items-center gap-1 rounded-3xl border border-line bg-card/95 px-2 py-1.5 shadow-lg backdrop-blur"
     >
       <span className="shrink-0 rounded-full bg-tint px-3 py-1 text-sm font-semibold text-ink-heading">
         {target.label}
@@ -115,8 +121,8 @@ export function SectionFormatBar({
   );
 }
 
-/** Font, size, weight, slant, alignment and colour: in the bar, and in the menu of a text. */
-export function FormatTools({ target }: { target: FormatTarget }) {
+/** Font, size, weight, slant, lists, alignment and colour. */
+function FormatTools({ target }: { target: FormatTarget }) {
   const fontId = useId();
   const { style, apply } = target;
   return (
@@ -180,6 +186,18 @@ export function FormatTools({ target }: { target: FormatTarget }) {
       >
         <Italic aria-hidden className="size-4" />
       </Tool>
+
+      {target.list ? (
+        <>
+          <Divider />
+          <Tool label={t.bullets} pressed={target.list.kind === "bullet"} onClick={() => target.list?.toggle("bullet")}>
+            <List aria-hidden className="size-4" />
+          </Tool>
+          <Tool label={t.numbering} pressed={target.list.kind === "number"} onClick={() => target.list?.toggle("number")}>
+            <ListOrdered aria-hidden className="size-4" />
+          </Tool>
+        </>
+      ) : null}
 
       <Divider />
       <div role="radiogroup" aria-label={t.align} className="flex items-center">

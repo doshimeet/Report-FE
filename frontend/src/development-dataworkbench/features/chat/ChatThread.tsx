@@ -166,7 +166,7 @@ export function ChatThread({
       >
         <div
           ref={list}
-          className={`${centred ? "flex-none" : "min-h-0 flex-1 overflow-y-auto"} ${compact ? "px-3 py-4" : centred ? "px-4 pb-8" : "px-4 pt-6 pb-6"}`}
+          className={`relative ${centred ? "flex-none" : "min-h-0 flex-1 overflow-y-auto"} ${compact ? "px-3 py-4" : centred ? "px-4 pb-8" : "px-4 pt-6 pb-6"}`}
         >
           {/* 60rem wide, up from 48rem (reviewer feedback 2026-12-12, PROPOSED R-35). */}
           <div

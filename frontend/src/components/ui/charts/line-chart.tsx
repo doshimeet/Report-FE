@@ -1,11 +1,11 @@
 import { Area, AreaChart, CartesianGrid, Line, LineChart, XAxis, YAxis } from "recharts"
+import { HangingLegend, useLegendRoom } from "./chart-legend"
 import { useChartAnimation } from "./static-charts"
 import { AXIS_WIDTH, axisTick } from "./axis-ticks"
 
 import {
   ChartContainer,
   ChartLegend,
-  ChartLegendContent,
   ChartTooltip,
   ChartTooltipContent,
   type ChartConfig,
@@ -80,6 +80,7 @@ export function LineChartView({
   series?: { name: string; data: SeriesDatum[] }[]
 }) {
   const animate = useChartAnimation()
+  const legend = useLegendRoom()
   const many = series && series.length > 1 ? seriesRows(series) : null
   const config: ChartConfig = many?.config ?? {
     value: { label: valueLabel, color: "var(--chart-1)" },
@@ -93,7 +94,7 @@ export function LineChartView({
       <XAxis dataKey="label" tickLine={false} axisLine={false} tickMargin={8} />
       <YAxis tickLine={false} axisLine={false} width={AXIS_WIDTH} tickFormatter={axisTick} />
       <ChartTooltip cursor={false} content={<ChartTooltipContent />} />
-      {many ? <ChartLegend content={<ChartLegendContent />} /> : null}
+      {many ? <ChartLegend content={<HangingLegend boxRef={legend.boxRef} />} /> : null}
     </>
   )
 
@@ -105,7 +106,7 @@ export function LineChartView({
       className="aspect-auto h-full w-full"
     >
       {filled ? (
-        <AreaChart data={many?.rows ?? data} accessibilityLayer>
+        <AreaChart data={many?.rows ?? data} margin={many ? legend.margin : undefined} accessibilityLayer>
           {axes}
           {keys.map((key, index) => (
             <Area
@@ -122,7 +123,7 @@ export function LineChartView({
           ))}
         </AreaChart>
       ) : (
-        <LineChart data={many?.rows ?? data} accessibilityLayer>
+        <LineChart data={many?.rows ?? data} margin={many ? legend.margin : undefined} accessibilityLayer>
           {axes}
           {keys.map((key, index) => (
             <Line

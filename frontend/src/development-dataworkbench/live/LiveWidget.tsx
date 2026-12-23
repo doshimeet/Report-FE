@@ -5,7 +5,6 @@ import { Segmented } from "@/development-dataworkbench/features/editor/property-
 
 import type { EvidenceRecord } from "@/development-dataworkbench/domain/evidence";
 import type { WidgetKind, WidgetModel, WidgetPatch } from "@/development-dataworkbench/domain/widget";
-import { resolvedSectionStyle } from "@/development-dataworkbench/domain/widget-sections";
 import { sectionOf } from "@/development-dataworkbench/domain/report-sections";
 import { messages } from "@/development-dataworkbench/platform/messages";
 import { InlineText } from "@/development-dataworkbench/features/widget-shell/InlineText";
@@ -45,6 +44,7 @@ import { isCrowded } from "@/development-dataworkbench/domain/ranked-series";
 import { rowsOf } from "@/development-dataworkbench/domain/element-rows";
 import { designedWidget, figureViewOf, useFigureViews, type FigureView } from "./designs";
 import { ReportContents } from "./ReportContents";
+import { blocksOf, textStyleOf, wordsOf } from "./text-content";
 import { inNames, isMark, piecesOf, textOf, typedNumbers } from "./text";
 
 const m = messages.live;
@@ -290,15 +290,9 @@ function LiveImage({ content, onSave }: { content: ImageContent; onSave: (next: 
   );
 }
 
-const wordsOf = (content: TextContent) => content.blocks.map((block) => textOf(block.children)).join("\n\n");
-
-/** Typed words as the API stores them: a blank line starts a paragraph, and a number keeps its claim. */
-const blocksOf = (words: string, widgetId: string, before: TextContent): TextContent => ({
-  blocks: words.split("\n\n").map((part, index) => ({
-    type: before.blocks[index]?.type ?? "paragraph",
-    children: piecesOf(part, savedMarks(widgetId, index, part)),
-  })),
-});
+/** Typed words as the API stores them. A number keeps its claim. */
+const typedIn = (words: string, widgetId: string, before: TextContent) =>
+  blocksOf(words, before, (index, text) => savedMarks(widgetId, index, text));
 
 /** The words of a text, in the formatting chosen for it. They are typed in place while it is edited. */
 function LiveText({
@@ -318,7 +312,7 @@ function LiveText({
   onSave: (next: ElementContent) => void;
   onDone?: () => void;
 }) {
-  const look = resolvedSectionStyle(widget.sections, "content");
+  const look = textStyleOf(widget, content);
   const style = sectionTextStyle("content", look);
   const section = sectionOf(widget);
   if (section?.id === "contents") return <ReportContents />;
@@ -331,7 +325,8 @@ function LiveText({
         plain={bare}
         label={messages.sections.bodyLabel}
         placeholder={messages.sections.bodyLabel}
-        onCommit={(words) => onSave(blocksOf(words, widget.id, content))}
+        lists
+        onCommit={(words) => onSave(typedIn(words, widget.id, content))}
         onDone={onDone}
         className={cn("break-words", sectionTextClass(look))}
         style={style}
@@ -345,16 +340,38 @@ function LiveText({
         {section ? messages.reportSections.emptySection : messages.element.emptyText}
       </p>
     );
-  return content.blocks.map((block, index) => {
+  const words = (block: TextContent["blocks"][number]) => <Pieces pieces={block.children} widgetId={widget.id} named={named} />;
+  // The lines of a list one after another are one list.
+  const groups: { type: TextContent["blocks"][number]["type"]; blocks: TextContent["blocks"] }[] = [];
+  for (const block of content.blocks) {
+    const last = groups.at(-1);
+    if (last && last.type === block.type && (block.type === "bullet" || block.type === "number")) last.blocks.push(block);
+    else groups.push({ type: block.type, blocks: [block] });
+  }
+  return groups.map(({ type, blocks }, index) => {
+    if (type === "bullet" || type === "number") {
+      const List = type === "bullet" ? "ul" : "ol";
+      return (
+        <List
+          key={index}
+          className={cn("space-y-1 break-words", type === "bullet" ? "list-disc" : "list-decimal", look.align === "center" || look.align === "end" ? "list-inside" : "ps-[1.5em]", sectionTextClass(look))}
+          style={style}
+        >
+          {blocks.map((block, at) => (
+            <li key={at}>{words(block)}</li>
+          ))}
+        </List>
+      );
+    }
     // A heading is one step larger than the body (owner request 2026-12-14).
-    const heading = block.type === "heading";
+    const heading = type === "heading";
     return (
       <p
         key={index}
         className={cn("break-words whitespace-pre-line", sectionTextClass(look))}
         style={heading ? { ...style, fontSize: `${look.size + 2}px`, fontWeight: look.bold ? 700 : 600 } : style}
       >
-        <Pieces pieces={block.children} widgetId={widget.id} named={named} />
+        {words(blocks[0])}
       </p>
     );
   });
@@ -559,14 +576,21 @@ export function ElementTools({ widget, charts = true }: { widget: WidgetModel; c
 /** The words of a text, or of a text in a combined widget. */
 export function TextEditor({ widgetId, content, onSave }: { widgetId: string; content: TextContent; onSave: (next: TextContent) => void }) {
   const id = useId();
+  // What is typed stays as it is typed, such as a new line with nothing on it yet, until the text changes elsewhere.
+  const [typed, setTyped] = useState<{ words: string; saved: string } | null>(null);
+  const saved = wordsOf(content);
   return (
     <div className="grid gap-1.5">
       <Label htmlFor={id}>{m.text}</Label>
       <Textarea
         id={id}
         rows={7}
-        value={wordsOf(content)}
-        onChange={(event) => onSave(blocksOf(event.target.value, widgetId, content))}
+        value={typed?.saved === saved ? typed.words : saved}
+        onChange={(event) => {
+          const next = typedIn(event.target.value, widgetId, content);
+          setTyped({ words: event.target.value, saved: wordsOf(next) });
+          onSave(next);
+        }}
       />
       <p className="text-xs text-muted-foreground">{m.numbersHint}</p>
     </div>

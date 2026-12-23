@@ -12,7 +12,7 @@ import {
   failureText,
   messageOf,
 } from "@/development-dataworkbench/live/chat-live";
-import { LIVE as CANVAS_LIVE, openReport, useLive } from "@/development-dataworkbench/live/backend";
+import { LIVE as CANVAS_LIVE, cancelSwitch, openReport, switchReport, useLive } from "@/development-dataworkbench/live/backend";
 import {
   ApiError,
   addFromChat,
@@ -177,6 +177,12 @@ const tabChat: string | null = (() => {
   }
 })();
 
+/** The report a chat belongs to, by its id on the server. */
+function reportOfChat(chat: Chat): string | null {
+  const places = chat.messages.flatMap((m) => (m.role === "assistant" ? Object.values(m.added ?? {}).flat() : []));
+  return places.at(-1)?.reportId ?? chat.reportId ?? null;
+}
+
 /** The reply on its way from the API: its chat, the ids on the server, and how to stop its stream. */
 let streaming: { chatId: string; remoteId: string | null; messageId: string; close: () => void } | null = null;
 
@@ -192,7 +198,7 @@ export const useChatStore = create<ChatState>()((set, get) => {
     const { chats, activeId } = get();
     if (chats.some((c) => c.id === activeId && !c.archived)) return;
     const next = chats.find((c) => !c.archived);
-    if (next) set({ activeId: next.id });
+    if (next) get().select(next.id);
     else get().newChat(null);
   };
 
@@ -307,6 +313,19 @@ export const useChatStore = create<ChatState>()((set, get) => {
     } catch (error) {
       report(error, messages.chatPage.live.loadFailed);
     }
+  };
+
+  /** The canvas and the report view follow the chat (owner request 2026-12-23): the report its widgets last
+   *  went into, or the one it was started for. A chat with neither leaves the canvas as it is. */
+  const showReportOf = async (id: string) => {
+    if (!CANVAS_LIVE) return;
+    cancelSwitch();
+    await openMessages(id);
+    const { chats, activeId } = get();
+    const chat = chats.find((c) => c.id === id);
+    if (!chat || activeId !== id || chat.preparing) return;
+    const reportId = reportOfChat(chat);
+    if (reportId && !(await switchReport(reportId)) && get().activeId === id) set({ notice: messages.chatPage.live.reportGone });
   };
 
   /** The chat on the server, made on its first message. Beside the live canvas, it names that report. */
@@ -479,9 +498,10 @@ export const useChatStore = create<ChatState>()((set, get) => {
     setModel: (model) => set({ model }),
     select: (activeId) => {
       set({ activeId });
-      if (CHAT_LIVE) void openMessages(activeId);
+      if (CHAT_LIVE) void showReportOf(activeId);
     },
     newChat: (documentId) => {
+      cancelSwitch();
       // Reuse a chat only when it is known to be empty: a chat from the server has no messages
       // until they are read, and may well have some (live chat).
       const existing = get().chats.find(
@@ -543,6 +563,7 @@ export const useChatStore = create<ChatState>()((set, get) => {
       else reply(chat.id);
     },
     startReportChat: (request) => {
+      cancelSwitch();
       const id = newId();
       const at = Date.now();
       const chat: Chat = {
@@ -616,7 +637,7 @@ export const useChatStore = create<ChatState>()((set, get) => {
           label: messages.chatPage.deleted,
           run: () => {
             set((s) => ({ chats: s.chats.toSpliced(index, 0, chat) }));
-            if (!chat.archived) set({ activeId: chat.id });
+            if (!chat.archived) get().select(chat.id);
             if (CHAT_LIVE && chat.remoteId) void restoreChat(chat.remoteId).catch((error) => report(error));
           },
         },
@@ -652,6 +673,8 @@ export const useChatStore = create<ChatState>()((set, get) => {
           // A new report is a document, not only the widgets (owner request 2026-12-22).
           ...(reportId ? {} : { organize: true }),
         });
+        // A chat with no report yet belongs to this one from now on.
+        update(chatId, (c) => ({ ...c, reportId: c.reportId ?? result.report_id }));
         // The report goes on the canvas, or is read again there, so the new widgets show.
         if (CANVAS_LIVE) await openReport(result.report_id);
         // The API returns the new widgets in the order of widget_ids.
