@@ -8,7 +8,7 @@ import { ReportGeneratorLink } from "@/development-dataworkbench/features/shell/
 
 import { LandingFooter } from "./LandingFooter";
 import { LandingHero } from "./LandingHero";
-import { AskScreen, FilesScreen, PagesScreen, ProofScreen, WidgetsScreen } from "./LandingStory";
+import { AskScreen, CalculateScreen, FilesScreen, PagesScreen, ProofScreen, WidgetsScreen } from "./LandingStory";
 import { StatsBand } from "./StatsBand";
 import { SAMPLES_ALLOWED } from "@/development-dataworkbench/services/config";
 
@@ -39,6 +39,7 @@ export function LandingScreen() {
         <WidgetsScreen />
         <ProofScreen />
         <AskScreen />
+        <CalculateScreen />
         <PagesScreen />
         {/* Its figures are those of the sample report, which live mode does not have. */}
         {SAMPLES_ALLOWED ? <StatsBand /> : null}

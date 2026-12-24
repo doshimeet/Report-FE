@@ -5,11 +5,12 @@ import { useMsal } from "@azure/msal-react";
 
 import { ApiError, getMe } from "@/development-dataworkbench/services";
 import { useSessionStore } from "@/development-dataworkbench/state/session-store";
-import { isAuthBypassed } from "./auth-config";
+import { canDetectAccount } from "./auth-config";
 
 // Two jobs, both keeping session-store in step with sign-in:
-// 1. Mirror the MSAL account into the store once MSAL has one (skipped with the dev bypass). With no
-//    MSAL account the demo user stays: the UI has no Sign in or Sign out.
+// 1. Mirror the MSAL account into the store as the person shown (skipped with the dev bypass). With no
+//    MSAL account the demo user is shown: the UI has no Sign in or Sign out. It is kept apart from `user`,
+//    whose change checks the access again and closes the open report: the account can be found while someone works.
 // 2. Whenever there is a signed-in user, ask GET /me whether they are allowed in. 403 means not on
 //    the allow-list ("denied"); a backend that cannot be reached is "unavailable"; anything else
 //    that fails is "error". Both of those offer a retry.
@@ -20,9 +21,11 @@ export function SessionBridge() {
   const attempt = useSessionStore((state) => state.accessAttempt);
 
   useEffect(() => {
-    if (isAuthBypassed || !account) return; // keep the demo user
     useSessionStore.setState({
-      user: { id: account.localAccountId, name: account.name ?? account.username, email: account.username },
+      account:
+        canDetectAccount && account
+          ? { id: account.localAccountId, name: account.name || account.username, email: account.username }
+          : null,
     });
   }, [account]);
 

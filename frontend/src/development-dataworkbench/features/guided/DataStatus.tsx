@@ -1,4 +1,4 @@
-import { TriangleAlert } from "lucide-react";
+import { Clock, TriangleAlert } from "lucide-react";
 import { cn } from "cn";
 
 import type { IndicatorData } from "@/development-dataworkbench/domain/data-shape";
@@ -15,6 +15,7 @@ function wordsFor(one: IndicatorData) {
   if (one.status === "loading") return one.phase === "finding" ? d.finding : one.phase === "fetching" ? d.fetching : d.loading;
   if (one.status === "failed") return d.failed(one.reason);
   if (one.status === "skipped") return d.skipped;
+  if (one.status === "large") return one.most === null ? d.large(one.values, one.seconds) : d.tooLarge(one.values, one.most);
   const { values, economies, from, to } = one.shape;
   return values > 0 ? d.size(values, economies, from, to) : d.none;
 }
@@ -77,6 +78,8 @@ export function DataStatus({ state, onCheckAgain, onSkip, className }: DataStatu
                 <span aria-hidden className={cn("h-[22px] w-[72px] shrink-0 bg-surface-2", styles.making)} />
               ) : ready ? (
                 <Sparkline values={one.values} />
+              ) : one.status === "large" && one.most === null ? (
+                <Clock aria-hidden className="size-4 shrink-0 text-ink-muted" />
               ) : (
                 <TriangleAlert aria-hidden className="size-4 shrink-0 text-warning" />
               )}

@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useId, useMemo, useRef, useState } from "react";
-import { Check, CircleAlert, Clock, ImagePlus, X } from "lucide-react";
+import { CircleAlert, Clock, CloudOff, ImagePlus, X } from "lucide-react";
 import { cn } from "cn";
 import { Segmented } from "@/development-dataworkbench/features/editor/property-ui";
 
@@ -33,17 +33,19 @@ import {
   type TextContent,
 } from "@/development-dataworkbench/services";
 import { useEvidenceStore } from "@/development-dataworkbench/state/evidence-store";
+import { VerifiedMark } from "@/components/ui/claim-value";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 
-import { LIVE, change, evidenceOf, marksOf, openClaim, savedMarks, useLive } from "./backend";
+import { LIVE, change, evidenceOf, marksOf, openClaim, saveNow, savedMarks, useLive } from "./backend";
 import { ElementDrop } from "./ElementDrop";
 import { useElementFocus } from "./element-focus";
+import { elementWidget } from "@/development-dataworkbench/domain/statistics";
+import { usePlaced } from "@/development-dataworkbench/state/statistics-store";
 import { isCrowded } from "@/development-dataworkbench/domain/ranked-series";
 import { rowsOf } from "@/development-dataworkbench/domain/element-rows";
 import { designedWidget, figureViewOf, useFigureViews, type FigureView } from "./designs";
-import { ReportContents } from "./ReportContents";
 import { blocksOf, textStyleOf, wordsOf } from "./text-content";
 import { inNames, isMark, piecesOf, textOf, typedNumbers } from "./text";
 
@@ -65,22 +67,9 @@ function Unchecked({ children }: { children: string }) {
 function Figure({ mark, widgetId }: { mark: Mark; widgetId: string }) {
   if (!mark.verified) return <Unchecked>{mark.display}</Unchecked>;
   return (
-    <span className="inline-flex items-center gap-1 whitespace-nowrap tabular-nums">
+    <span className="whitespace-nowrap tabular-nums">
       {mark.display}
-      <button
-        type="button"
-        aria-label={m.openClaim(mark.display)}
-        onClick={(event) => {
-          event.stopPropagation();
-          openClaim(mark.claim, widgetId);
-        }}
-        className={cn(
-          "nodrag inline-grid size-[1.0625rem] shrink-0 cursor-pointer place-items-center rounded-full bg-success text-card outline-none",
-          FOCUS
-        )}
-      >
-        <Check aria-hidden className="size-2.5" strokeWidth={3} />
-      </button>
+      <VerifiedMark label={m.openClaim(mark.display)} onOpen={() => openClaim(mark.claim, widgetId)} className="nodrag" />
     </span>
   );
 }
@@ -315,7 +304,6 @@ function LiveText({
   const look = textStyleOf(widget, content);
   const style = sectionTextStyle("content", look);
   const section = sectionOf(widget);
-  if (section?.id === "contents") return <ReportContents />;
   if (editing) {
     return (
       <InlineText
@@ -385,7 +373,7 @@ function LiveElement({
   widget,
   api,
   named,
-  part = false,
+  part,
   editing = false,
   bare = false,
   onSave,
@@ -394,8 +382,8 @@ function LiveElement({
   widget: WidgetModel;
   api: ApiWidget;
   named: ReadonlySet<string>;
-  /** Part of a combined widget: it takes the height it needs, and has no statistics of its own. */
-  part?: boolean;
+  /** Its place in a combined widget, where it takes the height it needs. Absent for a widget of one element. */
+  part?: number;
   /** Its text is typed in place. */
   editing?: boolean;
   /** Alone on the page: its controls are in its menu (ElementTools). */
@@ -407,6 +395,9 @@ function LiveElement({
   const figures = figureViewOf(api, views);
   const designed = designedWidget(widget, api, figures);
   const Designed = designed ? DESIGNED[designed.content.kind] : undefined;
+  // Each chart and table of a combined widget has a calculation of its own (owner request 2026-12-24).
+  const counted = useMemo(() => (part === undefined ? widget : elementWidget(widget, part)), [widget, part]);
+  const calculated = usePlaced(counted.id).view !== "values";
   return (
     <>
       {api.type === "narrative" ? (
@@ -421,23 +412,19 @@ function LiveElement({
         />
       ) : null}
       {!bare && (api.type === "chart" || api.type === "table") ? (
-        <div className="flex flex-wrap items-start justify-between gap-1">
+        <div className="flex flex-wrap items-start justify-between gap-1 empty:hidden">
           {/* A chart's style is changed in Properties only (owner request 2026-12-20). */}
-          {part ? null : <StatisticsControls widget={widget} />}
+          <StatisticsControls widget={counted} />
         </div>
       ) : null}
       {api.type === "kpi" && !bare ? <FigureViews api={api} view={figures} onSave={onSave} /> : null}
       {Designed && designed ? (
         // Each part keeps the room it needs, so nothing is drawn over the part below: a chart at least
         // its chart's height. A widget too small scrolls (the frame's content area) instead.
-        <div className={cn("min-w-0", api.type === "chart" ? cn("flex-1", isCrowded((api.content as ChartContent).series) ? "min-h-72" : "min-h-48") : api.type === "kpi" && !part && "flex-1")}>
-          {part ? (
+        <div className={cn("min-w-0", api.type === "chart" ? cn("flex-1", isCrowded((api.content as ChartContent).series) ? "min-h-72" : "min-h-48") : api.type === "kpi" && part === undefined && "flex-1", calculated && "min-h-fit")}>
+          <StatisticsBody widget={counted}>
             <Designed widget={designed} />
-          ) : (
-            <StatisticsBody widget={widget}>
-              <Designed widget={designed} />
-            </StatisticsBody>
-          )}
+          </StatisticsBody>
         </div>
       ) : null}
       {api.type === "map" ? <LiveMap widget={widget} content={api.content as MapContent} /> : null}
@@ -516,7 +503,7 @@ export function LiveWidgetBody({
                   widget={widget}
                   api={{ ...api, type: element.type, content: element.content }}
                   named={named}
-                  part
+                  part={index}
                   editing={editing}
                   onDone={onDone}
                   onSave={(next) => change(api.id, { content: withElement(combined, index, next) })}
@@ -704,6 +691,7 @@ export function useLiveEvidence(widget: WidgetModel | undefined): EvidenceRecord
 export function LiveNotice() {
   const notice = useLive((state) => state.notice);
   const waiting = useLive((state) => state.waiting);
+  const unsaved = useLive((state) => state.unsaved);
   if (!LIVE) return null;
   return (
     <div
@@ -717,6 +705,15 @@ export function LiveNotice() {
             <Clock aria-hidden className="mt-0.5 size-4 shrink-0" />
             {m.waiting}
           </p>
+        ) : null}
+        {unsaved ? (
+          <div className="pointer-events-auto flex items-center gap-3 rounded-lg border border-border bg-card py-2 ps-4 pe-2 text-sm shadow-md">
+            <CloudOff aria-hidden className="size-4 shrink-0" />
+            {m.unsaved}
+            <Button type="button" variant="outline" size="sm" className={FOCUS} onClick={saveNow}>
+              {m.saveNow}
+            </Button>
+          </div>
         ) : null}
       </div>
       {notice ? (

@@ -94,6 +94,7 @@ export function messageOf(api: ApiChatMessage): ChatMessage {
     steps: api.steps ?? [],
     changes: api.changes ?? [],
     suggestions: api.suggestions ?? [],
+    closing: api.closing ?? undefined,
     status: api.status === "failed" ? "stopped" : api.status,
   };
 }

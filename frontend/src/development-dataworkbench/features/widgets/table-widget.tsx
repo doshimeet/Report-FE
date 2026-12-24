@@ -1,12 +1,21 @@
+import { useState } from "react";
+
 import type { WidgetModel } from "@/development-dataworkbench/domain/widget";
 import { messages } from "@/development-dataworkbench/platform/messages";
+import { Button } from "@/components/ui/button";
 import { ClaimValue } from "@/components/ui/claim-value";
 import { claimProps } from "@/development-dataworkbench/live/claim-props";
 
+/** Rows drawn at a time. PROPOSED (R-35). */
+const ROWS = 100;
+
 // A visible table of label and value rows. Each value cell goes through ClaimValue (R-01). The body
-// scrolls inside the widget when the rows do not fit.
+// scrolls inside the widget when the rows do not fit. A long table is drawn a part at a time, or thousands of
+// rows would hold up the whole report (owner request 2026-12-24). A download has all of them.
 export function TableWidgetBody({ widget }: { widget: WidgetModel }) {
+  const [most, setMost] = useState(ROWS);
   if (widget.content.kind !== "datatable") return null;
+  const rows = widget.content.data;
   const label = widget.title || messages.widget.untitled;
   return (
     <div className="h-full overflow-auto">
@@ -29,7 +38,7 @@ export function TableWidgetBody({ widget }: { widget: WidgetModel }) {
           </tr>
         </thead>
         <tbody>
-          {widget.content.data.map((row, index) => (
+          {rows.slice(0, most).map((row, index) => (
             <tr key={index} className="border-b border-border last:border-0">
               <th
                 scope="row"
@@ -44,6 +53,16 @@ export function TableWidgetBody({ widget }: { widget: WidgetModel }) {
           ))}
         </tbody>
       </table>
+      {rows.length > most ? (
+        <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2">
+          <p role="status" className="text-xs text-ink-muted tabular-nums">
+            {messages.charts.rowsShown(most, rows.length)}
+          </p>
+          <Button type="button" variant="outline" size="xs" className="pointer-coarse:min-h-11" onClick={() => setMost(most + ROWS)}>
+            {messages.charts.moreRows}
+          </Button>
+        </div>
+      ) : null}
     </div>
   );
 }

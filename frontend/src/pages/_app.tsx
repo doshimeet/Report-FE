@@ -7,6 +7,7 @@ import { useThemeHydration } from "@/development-dataworkbench/state/theme-store
 import { REDIRECT_PATH } from "@/development-dataworkbench/features/auth/auth-config";
 import { AuthProvider } from "@/development-dataworkbench/features/auth/AuthProvider";
 import { ToastRegion } from "@/development-dataworkbench/features/shell/ToastRegion";
+import { CrashGuard } from "@/development-dataworkbench/features/shell/CrashGuard";
 import { RouteProgress } from "@/development-dataworkbench/features/shell/RouteProgress";
 import "@/styles/globals.css";
 
@@ -19,10 +20,14 @@ export default function App({ Component, pageProps }: AppProps) {
   // The popup return page must not start a second MSAL instance, so it renders outside the provider.
   if (pathname === REDIRECT_PATH) return <Component {...pageProps} />;
   return (
-    <AuthProvider>
-      <RouteProgress />
-      <Component {...pageProps} />
-      <ToastRegion />
-    </AuthProvider>
+    <CrashGuard page>
+      <AuthProvider>
+        <RouteProgress />
+        <CrashGuard page resetKey={pathname}>
+          <Component {...pageProps} />
+        </CrashGuard>
+        <ToastRegion />
+      </AuthProvider>
+    </CrashGuard>
   );
 }

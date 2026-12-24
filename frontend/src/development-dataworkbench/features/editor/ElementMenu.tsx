@@ -1,9 +1,10 @@
-import { ArrowDown, ArrowUp, Eye, EyeOff, FileSearch, Maximize2, PenLine, Sparkles, Trash2, type LucideIcon, SlidersHorizontal } from "lucide-react";
+import { ArrowDown, ArrowUp, Calculator, Eye, EyeOff, FileSearch, Maximize2, PenLine, Sparkles, Trash2, type LucideIcon, SlidersHorizontal } from "lucide-react";
 import { cn } from "cn";
 
 import { WIDGET_SIZES, type WidgetModel } from "@/development-dataworkbench/domain/widget";
 import type { WidgetActions } from "@/development-dataworkbench/features/widget-shell/WidgetShell";
-import { StatisticsProperties } from "@/development-dataworkbench/features/widgets/widget-statistics";
+import { valueGroups } from "@/development-dataworkbench/domain/statistics";
+import { useCalculations } from "@/development-dataworkbench/state/statistics-store";
 import { AddElement } from "@/development-dataworkbench/live/ElementDrop";
 import { ElementTools } from "@/development-dataworkbench/live/LiveWidget";
 import { messages } from "@/development-dataworkbench/platform/messages";
@@ -64,7 +65,6 @@ export function ElementMenu({
   return (
     <>
       {ready ? <ElementTools widget={widget} charts={false} /> : null}
-      {ready ? <StatisticsProperties widget={widget} /> : null}
       {ready ? <AddElement widget={widget} /> : null}
       {/* The visual is changed in Properties only (owner request 2026-12-20). */}
       <div role="group" aria-label={messages.properties.fieldSize} className="grid grid-cols-3 gap-1">
@@ -90,6 +90,16 @@ export function ElementMenu({
       <ul className="-mx-1 grid border-t border-line pt-2">
         {onEditText ? <Action icon={PenLine} label={messages.element.editText} onSelect={onEditText} /> : null}
         <Action icon={SlidersHorizontal} label={messages.properties.title} onSelect={onProperties} />
+        {ready && valueGroups(widget.content).length > 0 ? (
+          <Action
+            icon={Calculator}
+            label={messages.statistics.calculate}
+            onSelect={() => {
+              useCalculations.getState().ask(widget.id);
+              onProperties();
+            }}
+          />
+        ) : null}
         <Action icon={Maximize2} label={a.expand} onSelect={actions.onExpand} />
         <Action icon={Sparkles} label={actions.hasPendingProposal ? a.reviewProposal : actions.refineNot ? a.refineNot(actions.refineNot) : a.refine} disabled={!ready || actions.refineNot !== undefined} onSelect={actions.onRefine} />
         {onOpenEvidence ? <Action icon={FileSearch} label={a.evidence} onSelect={onOpenEvidence} /> : null}

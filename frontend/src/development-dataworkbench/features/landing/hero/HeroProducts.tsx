@@ -62,20 +62,6 @@ function Report() {
   );
 }
 
-function SlideDeck() {
-  return (
-    <>
-      <Sheet x={30} y={2} w={200} h={118} r={5} />
-      <Sheet x={19} y={10} w={200} h={118} r={5} />
-      <Sheet x={8} y={18} w={200} h={118} r={5} />
-      <text x={22} y={50} className={styles.figure} fontSize={25}>{latest}</text>
-      <Checked x={98} y={37} scale={1.1} />
-      <text x={22} y={66} className={styles.quiet} fontSize={9.5}>{m.sampleClaim}</text>
-      <Trend x={8.5} y={76} w={199} h={59.5} />
-    </>
-  );
-}
-
 function Dashboard() {
   return (
     <>
@@ -94,18 +80,6 @@ function Dashboard() {
           <rect x={66} width={(158 * value) / 100} height={8} rx={4} fill={BLUE} />
         </g>
       ))}
-    </>
-  );
-}
-
-function Widget() {
-  return (
-    <>
-      <Sheet x={43} y={4} w={152} h={134} r={12} />
-      <text x={58} y={42} className={styles.figure} fontSize={27}>{latest}</text>
-      <Checked x={139} y={27} scale={1.2} />
-      <text x={58} y={59} className={styles.quiet} fontSize={8.5}>{m.sampleClaim}</text>
-      <Trend x={58} y={72} w={122} h={50} />
     </>
   );
 }
@@ -131,35 +105,10 @@ function Template() {
   );
 }
 
-const BRANCHES = [
-  { x: 16, y: 6, w: 132, fill: BLUE },
-  { x: 48, y: 38, w: 112, fill: TINT },
-  { x: 48, y: 64, w: 112, fill: TINT },
-  { x: 80, y: 90, w: 112, fill: LINE },
-  { x: 48, y: 116, w: 112, fill: TINT },
-] as const;
-
-function Structure() {
-  return (
-    <>
-      <path d="M30 24V126M30 48H48M30 74H48M30 126H48M62 84V100H80" fill="none" stroke="var(--hero-quiet)" />
-      {BRANCHES.map(({ x, y, w, fill }, i) => (
-        <g key={m.structure[i]}>
-          <rect x={x} y={y} width={w} height={20} rx={5} fill={fill} />
-          <text x={x + 9} y={y + 13.5} fontSize={9} fontWeight={500} fill={i === 0 ? "var(--hero-card)" : "var(--hero-ink)"}>{m.structure[i]}</text>
-        </g>
-      ))}
-    </>
-  );
-}
-
 const PRODUCTS: readonly { name: string; drawing: ReactNode }[] = [
-  { name: m.products.report, drawing: <Report /> },
-  { name: m.products.slides, drawing: <SlideDeck /> },
-  { name: m.products.dashboard, drawing: <Dashboard /> },
-  { name: m.products.widget, drawing: <Widget /> },
   { name: m.products.template, drawing: <Template /> },
-  { name: m.products.structure, drawing: <Structure /> },
+  { name: m.products.report, drawing: <Report /> },
+  { name: m.products.dashboard, drawing: <Dashboard /> },
 ];
 
 // One card that shows each kind of product in turn. With less motion asked for, it stays on the report.

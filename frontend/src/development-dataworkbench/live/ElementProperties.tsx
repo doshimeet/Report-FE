@@ -2,7 +2,9 @@ import { ArrowDown, ArrowLeft, ArrowUp, Trash2 } from "lucide-react";
 import { useEffect, useId } from "react";
 import { cn } from "cn";
 
+import { elementWidget } from "@/development-dataworkbench/domain/statistics";
 import type { WidgetModel } from "@/development-dataworkbench/domain/widget";
+import { StatisticsProperties } from "@/development-dataworkbench/features/widgets/widget-statistics";
 import { ELEMENT_KINDS } from "@/development-dataworkbench/domain/widget-structure";
 import { messages } from "@/development-dataworkbench/platform/messages";
 import type { ApiElement, ChartContent, CombinedContent, ElementContent, ImageContent, TextContent } from "@/development-dataworkbench/services";
@@ -107,6 +109,8 @@ export function ElementProperties({ widget, at }: { widget: WidgetModel; at: num
           {element.type === "image" ? <AltEditor content={element.content as ImageContent} onSave={(next) => save(next)} /> : null}
         </PropSection>
       ) : null}
+
+      <StatisticsProperties key={`${api.id}-${at}`} widget={elementWidget(widget, at)} />
 
       <PropSection title={e.place}>
         <div role="group" aria-label={e.place} className="flex gap-0.5 rounded-[10px] bg-surface-2 p-0.5">

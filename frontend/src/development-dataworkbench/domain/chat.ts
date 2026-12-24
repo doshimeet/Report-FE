@@ -52,6 +52,8 @@ export type ChatMessage =
       changes?: ApiChange[];
       /** Messages ready to send. */
       suggestions?: string[];
+      /** The last paragraph of the text, when it closes the reply. */
+      closing?: string;
       status: "streaming" | "done" | "stopped";
     };
 

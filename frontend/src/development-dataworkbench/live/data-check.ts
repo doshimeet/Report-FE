@@ -4,7 +4,7 @@
 
 import { shapeOf, type IndicatorData } from "@/development-dataworkbench/domain/data-shape";
 import { parseIndicators, type RequestFields } from "@/development-dataworkbench/domain/request";
-import { queryData } from "@/development-dataworkbench/services";
+import { estimateData, queryData } from "@/development-dataworkbench/services";
 
 import { intakeOf, reasonOf } from "./backend";
 
@@ -28,8 +28,29 @@ export async function loadData(fields: RequestFields, onChange: (data: Indicator
     wanted.some(([name]) => name === one.indicator) ? [{ indicator: one.indicator, status: "loading", phase: "fetching" }] : []
   );
   onChange(data);
+  // A large indicator is not waited for: the report reads it while it is built (owner request 2026-12-24). An API that
+  // cannot say how large they are changes nothing: every indicator is then fetched.
+  const large = await estimateData(
+    { indicators: wanted.map(([, ref]) => ({ database_id: ref.database, indicator_id: ref.id })), economies: intake.economies, period: intake.period },
+    signal
+  ).then(
+    ({ indicators, most_values }) =>
+      new Map(
+        indicators.flatMap(({ database_id, indicator_id, values, seconds, background, too_large }) =>
+          background ? [[`${database_id}/${indicator_id}`, { values, seconds, most: too_large ? most_values : null }] as const] : []
+        )
+      ),
+    () => new Map<string, never>()
+  );
+  signal.throwIfAborted();
+  const sizeOf = (ref: { database: string; id: string }) => large.get(`${ref.database}/${ref.id}`);
+  data = data.map((one): IndicatorData => {
+    const size = wanted.flatMap(([name, ref]) => (name === one.indicator ? [sizeOf(ref)] : []))[0];
+    return size ? { indicator: one.indicator, status: "large", ...size } : one;
+  });
+  onChange(data);
   await Promise.all(
-    wanted.map(async ([indicator, ref]) => {
+    wanted.filter(([, ref]) => !sizeOf(ref)).map(async ([indicator, ref]) => {
       const settled = await queryData(
         { indicators: [{ database_id: ref.database, indicator_id: ref.id }], economies: intake.economies, period: intake.period },
         signal

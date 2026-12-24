@@ -1,5 +1,5 @@
 import { buildQuestions, resolveEconomies } from "@/development-dataworkbench/demo/clarify";
-import { apiFetch } from "./http";
+import { LONG_CALL_MS, apiFetch } from "./http";
 import { seg, serve } from "./serve";
 import type {
   ApiReport,
@@ -27,7 +27,7 @@ export function clarifyReport(reportId: string, input: CreateReportInput): Promi
   return serve(
     "intake",
     "clarifyReport",
-    () => apiFetch(`/reports/${seg(reportId)}/clarify`, { method: "POST", body: input }),
+    () => apiFetch(`/reports/${seg(reportId)}/clarify`, { limitMs: LONG_CALL_MS, method: "POST", body: input }),
     () => ({
       questions: buildQuestions(input.fields),
       resolved: resolveEconomies(input.fields.economies).map((item) => ({
@@ -57,30 +57,30 @@ export interface CorrectedTexts {
 
 /** Has the AI model correct the spelling of typed texts, and say whether the request is one for a data report. */
 export function correctTexts(texts: Record<string, string>, signal?: AbortSignal): Promise<CorrectedTexts> {
-  return serve("intake", "correctTexts", () => apiFetch("/requests/correct", { method: "POST", body: { texts }, signal }));
+  return serve("intake", "correctTexts", () => apiFetch("/requests/correct", { limitMs: LONG_CALL_MS, method: "POST", body: { texts }, signal }));
 }
 
 /** Changes the widgets and the scope of the guided report as the person asks in words. Nothing is stored. */
 export function changeWidgets(input: FormPlan & { text: string; request: string }, signal?: AbortSignal): Promise<FormChange> {
-  return serve("intake", "changeWidgets", () => apiFetch("/requests/widgets", { method: "POST", body: input, signal }));
+  return serve("intake", "changeWidgets", () => apiFetch("/requests/widgets", { limitMs: LONG_CALL_MS, method: "POST", body: input, signal }));
 }
 
 /** Has the AI model suggest widgets for the guided report. Nothing is stored. */
 export function suggestFormWidgets(input: SuggestInput, signal?: AbortSignal): Promise<FormSuggestions> {
-  return serve("intake", "suggestFormWidgets", () => apiFetch("/requests/suggestions", { method: "POST", body: input, signal }));
+  return serve("intake", "suggestFormWidgets", () => apiFetch("/requests/suggestions", { limitMs: LONG_CALL_MS, method: "POST", body: input, signal }));
 }
 
 /** The ten best matches for one economy name, each with its code. One name per call. */
 export function resolveEconomyNames(name: string): Promise<EconomyMatch[]> {
   return serve("intake", "resolveEconomyNames", () =>
-    apiFetch("/lookup/economies", { method: "GET", query: { q: name } })
+    apiFetch("/lookup/economies", { limitMs: LONG_CALL_MS, method: "GET", query: { q: name } })
   );
 }
 
 /** The ten best matches for one indicator name. With an economy, each says if it has values there. */
 export function resolveIndicatorNames(name: string, economy?: string): Promise<IndicatorMatch[]> {
   return serve("intake", "resolveIndicatorNames", () =>
-    apiFetch("/lookup/indicators", { method: "GET", query: { q: name, economy } })
+    apiFetch("/lookup/indicators", { limitMs: LONG_CALL_MS, method: "GET", query: { q: name, economy } })
   );
 }
 
@@ -90,5 +90,5 @@ export function resolveIndicatorNames(name: string, economy?: string): Promise<I
  * once it is live.
  */
 export function parseRequest(input: ParseInput): Promise<ParseResult> {
-  return serve("intake", "parseRequest", () => apiFetch("/requests/parse", { method: "POST", body: input }));
+  return serve("intake", "parseRequest", () => apiFetch("/requests/parse", { limitMs: LONG_CALL_MS, method: "POST", body: input }));
 }

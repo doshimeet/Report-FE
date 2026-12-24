@@ -7,8 +7,14 @@
 
 import type { WidgetModel } from "./widget";
 
-export const REPORT_SECTION_IDS = ["contents", "introduction", "overview", "comparison", "conclusion", "sources"] as const;
+export const REPORT_SECTION_IDS = ["introduction", "overview", "comparison", "conclusion", "sources"] as const;
 export type ReportSectionId = (typeof REPORT_SECTION_IDS)[number];
+
+/** The table of contents is not a section any more (owner request 2026-12-24): only the downloaded files have one, which
+ *  they make themselves. A report or a request from before then can still hold it. */
+const CONTENTS = "contents";
+export const isContents = (section: { id: string } | null | undefined) => section?.id === CONTENTS;
+export const withoutContents = (sections: readonly ReportSection[]) => sections.filter((section) => !isContents(section));
 
 /** The place of the widgets among the sections. */
 export const FINDINGS = "findings";
@@ -28,7 +34,7 @@ export interface ReportSection {
 }
 
 /** The usual order of a report. */
-const ORDER: readonly string[] = ["contents", "introduction", "overview", FINDINGS, "comparison", "conclusion", "sources"];
+const ORDER: readonly string[] = ["introduction", "overview", FINDINGS, "comparison", "conclusion", "sources"];
 
 export const isOwnSection = (id: string) => id.startsWith(OWN);
 export const isReportSectionId = (id: string): id is ReportSectionId => (REPORT_SECTION_IDS as readonly string[]).includes(id);
@@ -93,28 +99,4 @@ export function sectionsAreOlder(widgets: readonly WidgetModel[]): boolean {
     const from = sectionOf(widget)?.from;
     return from ? from.length !== shown.length || from.some((id) => !shown.includes(id)) : false;
   });
-}
-
-export interface ContentsEntry {
-  title: string;
-  /** 1-based, as the pages are numbered. */
-  page: number;
-}
-
-/**
- * The table of contents: each section, and each page of widgets by its title, once where several in a row share one.
- * `pageOf` gives the page a widget is on, and `titleOf` the title of the report page that holds it.
- */
-export function contentsOf(widgets: readonly WidgetModel[], pageOf: (id: string) => number | null, titleOf: (id: string) => string): ContentsEntry[] {
-  const out: ContentsEntry[] = [];
-  let last: string | null = null;
-  for (const widget of widgets) {
-    const page = pageOf(widget.id);
-    const section = sectionOf(widget);
-    if (widget.hidden || page === null || section?.id === "contents") continue;
-    const title = section ? widget.title : titleOf(widget.id);
-    if (section || title !== last) out.push({ title, page });
-    last = section ? null : title;
-  }
-  return out;
 }

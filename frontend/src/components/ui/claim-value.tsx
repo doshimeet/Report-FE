@@ -30,6 +30,35 @@ export interface ClaimEvidence {
   onOpen: (trigger: HTMLButtonElement) => void
 }
 
+/** The green check of a verified number, which opens its evidence. Small and low, like a subscript (owner request
+ *  2026-12-24); the area that takes the click stays 24px. */
+export function VerifiedMark({
+  label,
+  onOpen,
+  className,
+}: {
+  label: string
+  onOpen: (trigger: HTMLButtonElement) => void
+  className?: string
+}) {
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      onClick={(event) => {
+        event.stopPropagation()
+        onOpen(event.currentTarget)
+      }}
+      className={cn(
+        "relative ms-0.5 inline-grid size-3 shrink-0 cursor-pointer place-items-center rounded-full bg-success align-sub text-card outline-none transition-colors after:absolute after:-inset-1.5 after:content-[''] hover:bg-success/85 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-ring",
+        className
+      )}
+    >
+      <Check aria-hidden className="size-2" strokeWidth={3.5} />
+    </button>
+  )
+}
+
 export function ClaimValue({
   value,
   format = "number",
@@ -69,23 +98,13 @@ export function ClaimValue({
       data-claim-verdict={verdict}
       className={cn(
         "tabular-nums",
-        showBadge && "inline-flex items-center gap-1 whitespace-nowrap",
+        showBadge && "whitespace-nowrap",
         className
       )}
     >
       {text}
       {showBadge ? (
-        <button
-          type="button"
-          aria-label={evidence.getLabel(text)}
-          onClick={(event) => {
-            event.stopPropagation()
-            evidence.onOpen(event.currentTarget)
-          }}
-          className="inline-grid size-[1.0625rem] shrink-0 cursor-pointer place-items-center rounded-full bg-success text-card outline-none transition-colors hover:bg-success/85 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-ring"
-        >
-          <Check aria-hidden className="size-2.5" strokeWidth={3} />
-        </button>
+        <VerifiedMark label={evidence.getLabel(text)} onOpen={evidence.onOpen} />
       ) : null}
     </span>
   )

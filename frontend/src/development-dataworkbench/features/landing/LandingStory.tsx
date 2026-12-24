@@ -1,16 +1,19 @@
 import dynamic from "next/dynamic";
 import Link from "next/link";
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 
-import { ACCESS_2024 } from "@/development-dataworkbench/domain/electricity-access";
 import { ChatGraphs } from "@/development-dataworkbench/features/chat/ChatGraphs";
-import { PageThumbnail, WidgetDrawing, type ThumbnailSlot } from "@/development-dataworkbench/features/editor/PageThumbnail";
+import { WidgetDrawing, type ThumbnailSlot } from "@/development-dataworkbench/features/editor/PageThumbnail";
 import { AccentText } from "@/development-dataworkbench/features/shell/AccentText";
 import { Reveal } from "@/development-dataworkbench/features/shell/Reveal";
 import { messages } from "@/development-dataworkbench/platform/messages";
 import { ROUTES } from "@/development-dataworkbench/platform/routes";
 
-import { Checked } from "./hero/HeroProducts";
+import { CalculationMeter } from "./CalculationMeter";
+import { ChatSession } from "./ChatSession";
+import { ExportFiles } from "./ExportFiles";
+import { ProductPool, type Layout } from "./ProductPool";
+import { ProofTrace } from "./ProofTrace";
 import styles from "./landing-story.module.css";
 
 const m = messages.landing;
@@ -18,21 +21,21 @@ const m = messages.landing;
 // The screens under the hero (owner request 2026-12-15: a longer page, at least five screens, that
 // talks about widgets). Each makes one point with one picture, at least as high as the window on a
 // computer. They follow the order of the work: the world on
-// a map, the evidence, the chat, pages, files. Every
-// figure is a World Bank figure (domain/electricity-access.ts).
+// a map, the evidence, the chat, calculations, pages, files. Every figure is a World
+// Bank figure (domain/electricity-access.ts and domain/income-groups.ts).
 function Screen({ id, text, className, backdrop, children }: {
   id: string;
-  text: { title: string; accent: string; body?: string };
+  text: { title: ReactNode; accent?: string; body?: string };
   className: string;
   backdrop?: ReactNode;
   children: ReactNode;
 }) {
   return (
-    <section aria-labelledby={`landing-${id}`} className={`${styles.screen} ${className}`}>
+    <section id={`section-${id}`} aria-labelledby={`landing-${id}`} className={`${styles.screen} ${className}`}>
       {backdrop}
       <div className={styles.inner}>
         <Reveal className={styles.copy}>
-          <h2 id={`landing-${id}`} className={styles.title}><AccentText text={text.title} accent={text.accent} /></h2>
+          <h2 id={`landing-${id}`} className={styles.title}>{typeof text.title === "string" && text.accent ? <AccentText text={text.title} accent={text.accent} /> : text.title}</h2>
           {text.body ? <p className={styles.body}>{text.body}</p> : null}
         </Reveal>
         {children}
@@ -66,26 +69,10 @@ export function WidgetsScreen() {
 }
 
 export function ProofScreen() {
-  const [before, after] = m.proof.claim;
   return (
     <Screen id="proof" text={m.proof} className={styles.proof}>
-      <Reveal from="right" className={styles.evidence}>
-        <figure aria-label={m.proof.example}>
-          <div className={`${styles.card} ${styles.claimCard}`}>
-            <p className={styles.claim}>
-              {before} <span className={styles.number}>{ACCESS_2024[0].value}%<svg aria-hidden viewBox="0 0 16 12"><Checked x={0} y={0} color="currentColor" /></svg></span> {after}
-            </p>
-            <WideDrawing kind="area" w={330} h={150} />
-          </div>
-          <dl className={styles.panel}>
-            {m.proof.fields.map(([name, value]) => (
-              <div key={name}>
-                <dt>{name}</dt>
-                <dd>{value}</dd>
-              </div>
-            ))}
-          </dl>
-        </figure>
+      <Reveal from="right">
+        <ProofTrace drawing={<WideDrawing kind="area" w={250} h={165} />} />
       </Reveal>
     </Screen>
   );
@@ -94,55 +81,46 @@ export function ProofScreen() {
 export function AskScreen() {
   return (
     <Screen id="ask" text={m.ask} className={styles.ask} backdrop={<ChatGraphs busy={false} talking={false} />}>
-      <figure aria-label={m.ask.example} className={styles.talk}>
-        <Reveal><p className={styles.question}>{m.ask.question}</p></Reveal>
-        <Reveal delay={0.25}><p className={styles.answer}>{m.ask.answer}</p></Reveal>
-        <Reveal delay={0.45} className={styles.card}><WideDrawing kind="line" w={400} h={170} /></Reveal>
-      </figure>
+      <Reveal>
+        <ChatSession products={[<WideDrawing key="trend" kind="line" w={400} h={130} />, <WideDrawing key="groups" kind="bar" w={400} h={130} />]} />
+      </Reveal>
     </Screen>
   );
 }
 
-const slot = (kind: ThumbnailSlot["kind"], size: ThumbnailSlot["size"]): ThumbnailSlot => ({ kind, size });
-const PAGES: readonly (readonly (readonly ThumbnailSlot[])[])[] = [
-  [[slot("text", "full")], [slot("bar", "half"), slot("pie", "half")]],
-  [[slot("stat", "third"), slot("stat", "third"), slot("stat", "third")], [slot("area", "full")]],
-  [[slot("scatter", "half"), slot("line", "half")], [slot("datatable", "full")]],
-];
-
-export function PagesScreen() {
+export function CalculateScreen() {
   return (
-    <Screen id="pages" text={m.pages} className={styles.pages}>
-      <div aria-hidden className={styles.sheets}>
-        {PAGES.map((rows, i) => (
-          <Reveal key={i} delay={i * 0.12} className={styles.sheet}><PageThumbnail rows={rows} /></Reveal>
-        ))}
-      </div>
+    <Screen id="calculate" text={m.calculate} className={styles.calculate}>
+      <Reveal><CalculationMeter /></Reveal>
     </Screen>
   );
 }
 
-const FILES: readonly { format: keyof typeof m.files.formats; shape: string; kind: ThumbnailSlot["kind"]; w: number; h: number }[] = [
-  { format: "pdf", shape: styles.paper, kind: "bar", w: 130, h: 80 },
-  { format: "word", shape: styles.paper, kind: "line", w: 130, h: 80 },
-  { format: "slides", shape: styles.slide, kind: "pie", w: 150, h: 72 },
-  { format: "web", shape: styles.browser, kind: "stat", w: 150, h: 72 },
-];
+// The end of the headline follows the layout in the picture. Read aloud, it is one fixed sentence.
+export function PagesScreen() {
+  const [layout, setLayout] = useState<Layout>("pages");
+  const title = (
+    <>
+      <span className="sr-only">{m.pages.title}</span>
+      <span aria-hidden>
+        {m.pages.start}
+        <span className={styles.endings}>
+          {Object.entries(m.pages.endings).map(([one, words]) => <span key={one} data-on={one === layout || undefined}>{words}</span>)}
+        </span>
+      </span>
+    </>
+  );
+  return (
+    <Screen id="pages" text={{ title, body: m.pages.body }} className={styles.pages}>
+      <Reveal><ProductPool onLayout={setLayout} /></Reveal>
+    </Screen>
+  );
+}
 
 export function FilesScreen() {
   return (
     <Screen id="files" text={m.files} className={styles.files}>
-      <ul className={styles.formats}>
-        {FILES.map(({ format, shape, kind, w, h }, i) => (
-          <Reveal as="li" key={format} delay={i * 0.08}>
-            <div aria-hidden className={`${styles.file} ${shape}`}>
-              <WidgetDrawing kind={kind} w={w} h={h} className={styles.drawing} />
-              <i /><i /><i />
-            </div>
-            <p>{m.files.formats[format]}</p>
-          </Reveal>
-        ))}
-      </ul>
+      <ExportFiles className={styles.formats} />
       <Link href={ROUTES.chat} className={styles.cta}>{m.heroOpen}</Link>
     </Screen>
   );

@@ -1,5 +1,5 @@
 import { useId, useRef, useState, type KeyboardEvent } from "react";
-import { ArrowDown, ArrowUp, Pencil, Plus, X } from "lucide-react";
+import { ArrowDown, ArrowUp, Pencil, Plus, Trash2 } from "lucide-react";
 import { cn } from "cn";
 
 import {
@@ -164,8 +164,8 @@ export function SectionChooser({
                   >
                     <ArrowDown aria-hidden className="size-4" />
                   </button>
-                  <button type="button" data-section-remove={section.id} aria-label={s.remove(title)} title={s.remove(title)} onClick={() => remove(section)} className={ICON}>
-                    <X aria-hidden className="size-4" />
+                  <button type="button" data-section-remove={section.id} aria-label={s.remove(title)} title={s.remove(title)} onClick={() => remove(section)} className={cn(ICON, "hover:text-destructive")}>
+                    <Trash2 aria-hidden className="size-4" />
                   </button>
                 </span>
               )}

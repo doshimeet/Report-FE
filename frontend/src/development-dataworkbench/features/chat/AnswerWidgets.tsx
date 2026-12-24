@@ -1,6 +1,7 @@
-import { ArrowRight, Pencil, Plus } from "lucide-react";
+import { ArrowRight, Check, Pencil, Plus, X } from "lucide-react";
 import { useRouter } from "next/router";
 import { memo, useEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 
 import type { RequestFields } from "@/development-dataworkbench/domain/request";
 import { cardToneFor, widgetHeight, type WidgetKind, type WidgetModel } from "@/development-dataworkbench/domain/widget";
@@ -66,43 +67,55 @@ const placesIn = (report: ReportEntry, widgets: readonly WidgetModel[], added: A
     (added[widget.id] ?? []).filter((place) => place.reportId === report.id && report.widgetIds.includes(place.widgetId)).slice(-1)
   );
 
-/** Add to report, for one widget or all of an answer's. With several reports it asks which one; once
- *  added, it says where and offers View report. */
-function AddToReport({
+/** A button that adds widgets to a report. With several reports it asks which one. */
+function AddButton({
   widgets,
   label,
   name,
+  icon = false,
+  variant = "outline",
   added,
-  compact,
   focused,
   onAdd,
 }: {
   widgets: WidgetModel[];
   label: string;
   /** What is added, for the button's accessible name. */
-  name: string;
+  name?: string;
+  icon?: boolean;
+  variant?: "default" | "outline" | "ghost";
   added: Added;
-  compact: boolean;
-  /** Just added: View report takes the focus once it is there. */
+  /** The focus goes elsewhere once the widgets are added, not back to this button. */
   focused: boolean;
   onAdd: (reportId: string | null) => void;
 }) {
   const reports = useReportList();
-  const viewButton = useRef<HTMLButtonElement>(null);
   const holding = reports.filter((report) => placesIn(report, widgets, added).length === widgets.length);
-  const shown = holding.find((report) => report.open) ?? holding[0];
   // A finalised report takes no more widgets, so it is not offered; with no other report, a new one is made.
   const closed = useLive((state) => state.report?.status === "finalised");
   const free = reports.filter((report) => !holding.includes(report) && !(closed && report.open));
+  const none = widgets.length === 0;
+  // The only report has them already: a second one is made only when the person says so.
+  const ask = !none && (reports.length > 1 || holding.length > 0);
 
-  // Add to report turns into View report, so focus goes to the button that takes its place.
-  useEffect(() => {
-    if (focused && shown) viewButton.current?.focus();
-  }, [focused, shown]);
-
-  const choice = (trigger: React.ReactNode) => (
+  const button = (
+    <Button
+      type="button"
+      size="sm"
+      variant={variant}
+      aria-label={name}
+      disabled={none}
+      className={`rounded-full font-semibold ${variant === "outline" ? "bg-card" : ""} ${FOCUS}`}
+      onClick={ask ? undefined : () => onAdd(free[0]?.id ?? null)}
+    >
+      {icon ? <Plus aria-hidden /> : null}
+      {label}
+    </Button>
+  );
+  if (!ask) return button;
+  return (
     <DropdownMenu modal={false}>
-      <DropdownMenuTrigger asChild>{trigger}</DropdownMenuTrigger>
+      <DropdownMenuTrigger asChild>{button}</DropdownMenuTrigger>
       <DropdownMenuContent align="start" className="max-w-80" onCloseAutoFocus={(event) => focused && event.preventDefault()}>
         <DropdownMenuLabel>{r.choose}</DropdownMenuLabel>
         {free.map((report) => (
@@ -118,44 +131,27 @@ function AddToReport({
       </DropdownMenuContent>
     </DropdownMenu>
   );
+}
 
-  if (shown) {
-    return (
-      <div className="flex min-w-0 flex-wrap items-center gap-2">
-        <span className="min-w-0 truncate text-sm text-ink-muted">{r.added(shown.title)}</span>
-        <Button
-          ref={viewButton}
-          type="button"
-          size="sm"
-          aria-label={r.viewOf(name)}
-          className={`rounded-full font-bold ${FOCUS}`}
-          onClick={() => void showReport(shown.id, placesIn(shown, widgets, added)[0]?.widgetId ?? null, compact)}
-        >
-          {r.view}
-          <ArrowRight aria-hidden className="rtl:rotate-180" />
-        </Button>
-        {choice(
-          <Button type="button" size="sm" variant="ghost" className={`rounded-full ${FOCUS}`}>
-            {r.addAnother}
-          </Button>
-        )}
-      </div>
-    );
-  }
-  const button = (onClick?: () => void) => (
-    <Button
+/** Lies over a widget while widgets are selected, so a press anywhere on it selects it, as in a photo library. */
+function SelectCover({ title, on, onToggle }: { title: string; on: boolean; onToggle: () => void }) {
+  return (
+    <button
       type="button"
-      size="sm"
-      variant="outline"
-      aria-label={r.addLabel(name)}
-      className={`self-start rounded-full bg-card font-semibold ${FOCUS}`}
-      onClick={onClick}
+      role="checkbox"
+      aria-checked={on}
+      aria-label={title}
+      data-select-widget
+      onClick={onToggle}
+      className={`absolute inset-0 z-10 cursor-pointer rounded-xl transition-colors ${on ? "bg-primary/8 ring-3 ring-primary" : "ring-1 ring-line hover:bg-primary/4 hover:ring-2 hover:ring-primary/50"} ${FOCUS}`}
     >
-      <Plus aria-hidden />
-      {label}
-    </Button>
+      <span
+        className={`absolute end-3 top-3 grid size-7 place-items-center rounded-full border-2 shadow-sm transition-colors ${on ? "border-primary bg-primary text-primary-foreground" : "border-ink-muted bg-card"}`}
+      >
+        {on ? <Check aria-hidden className="size-4" strokeWidth={3} /> : null}
+      </span>
+    </button>
   );
-  return reports.length > 1 ? choice(button()) : button(() => onAdd(free[0]?.id ?? null));
 }
 
 /** One widget of an answer. It is drawn again only when it changes, not with each word of a reply that streams. */
@@ -169,7 +165,8 @@ const AnswerCard = memo(function AnswerCard({ widget, query }: { widget: WidgetM
   );
 });
 
-/** The data of a chat answer as widgets, drawn as they will be in the report. */
+/** The data of a chat answer as widgets, drawn as they will be in the report. Under them are two buttons (owner
+ *  request 2026-12-24): Add to report, which lets the person select widgets first, and Add all. */
 export function AnswerWidgets({
   chatId,
   messageId,
@@ -186,11 +183,36 @@ export function AnswerWidgets({
   compact: boolean;
 }) {
   const reports = useReportList();
-  // What was added last: one widget, by its id, or the whole answer.
-  const [justAdded, setJustAdded] = useState<string | null>(null);
-  // Once a report has the whole answer, that is said once, under it, and not again under each widget (owner
-  // request 2026-12-22).
-  const whole = widgets.length > 1 && reports.some((report) => placesIn(report, widgets, added).length === widgets.length);
+  // The ids of the selected widgets; null when nothing is being selected.
+  const [selected, setSelected] = useState<string[] | null>(null);
+  const [justAdded, setJustAdded] = useState(false);
+  const root = useRef<HTMLDivElement>(null);
+  const addButton = useRef<HTMLButtonElement>(null);
+  const viewButton = useRef<HTMLButtonElement>(null);
+  const selecting = selected !== null;
+  const chosen = widgets.filter((widget) => selected?.includes(widget.id));
+
+  // The report that has the most of this answer; of equals, the open one.
+  const holding = reports
+    .map((report) => ({ report, places: placesIn(report, widgets, added) }))
+    .filter(({ places }) => places.length > 0)
+    .sort((a, b) => b.places.length - a.places.length || Number(b.report.open) - Number(a.report.open))[0];
+  const whole = holding?.places.length === widgets.length;
+
+  // The buttons change places, so the focus moves to the one that takes over.
+  useEffect(() => {
+    if (justAdded && holding && !selecting) viewButton.current?.focus({ preventScroll: true });
+  }, [justAdded, holding?.report.id, holding?.places.length, selecting]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  function select() {
+    flushSync(() => setSelected([]));
+    root.current?.querySelector<HTMLElement>("[data-select-widget]")?.focus({ preventScroll: true });
+  }
+
+  function cancel() {
+    flushSync(() => setSelected(null));
+    addButton.current?.focus({ preventScroll: true });
+  }
 
   /** The pop-up that says what was added, and where, with a way to it. */
   function tell(count: number, title: string, reportId: string, widgetId: string | null) {
@@ -200,17 +222,21 @@ export function AnswerWidgets({
     });
   }
 
+  /** Those a report does not have yet, so that none is added to it twice. */
+  function notIn(reportId: string | null, chosen: WidgetModel[]) {
+    const report = reports.find((one) => one.id === reportId);
+    return report ? chosen.filter((widget) => placesIn(report, [widget], added).length === 0) : chosen;
+  }
+
   // `reportId` null: a new report, made from the request behind this answer.
   function add(chosen: WidgetModel[], reportId: string | null) {
-    setJustAdded(chosen.length === 1 ? chosen[0].id : "all");
+    setJustAdded(true);
+    setSelected(null);
     // Chat and canvas live: the API copies the widgets into the report (H10) and the canvas shows it.
     if (CHAT_LIVE && CANVAS_LIVE) return void addLive(chosen, reportId);
     if (reportId === null) startEmptyReport(fields);
     const target = reportId ?? useRequestStore.getState().reportId;
-    const there = new Set(reports.find((report) => report.id === target)?.widgetIds);
-    const missing = chosen.filter(
-      (widget) => !(added[widget.id] ?? []).some((place) => place.reportId === target && there.has(place.widgetId))
-    );
+    const missing = notIn(target, chosen);
     const ids = addToReport(target, missing);
     useChatStore.getState().markAdded(
       chatId,
@@ -226,16 +252,24 @@ export function AnswerWidgets({
     // A finalised report takes no more widgets, so they go into a new one.
     const canvas = useLive.getState().report;
     const target = canvas?.id === reportId && canvas?.status === "finalised" ? null : reportId;
-    const done = await useChatStore.getState().addLive(chatId, messageId, chosen.map((widget) => widget.id), target);
+    const missing = notIn(target, chosen);
+    const done = await useChatStore.getState().addLive(chatId, messageId, missing.map((widget) => widget.id), target);
     if (!done) return;
     const here = done.reportId;
     useChatStore.getState().markAdded(chatId, messageId, here, done.ids);
     const title = useLive.getState().report?.title ?? fields.request;
-    tell(chosen.length, title, here, done.ids[chosen[0].id] ?? null);
+    tell(missing.length, title, here, done.ids[missing[0].id] ?? null);
   }
 
+  const everything = chosen.length === widgets.length;
   return (
-    <div className="@container mt-2 flex flex-col gap-3">
+    <div
+      ref={root}
+      className="@container mt-2 flex flex-col gap-3"
+      onKeyDown={(event) => {
+        if (selecting && event.key === "Escape" && !event.defaultPrevented) cancel();
+      }}
+    >
       <ul aria-label={m.answer.listLabel} className="grid grid-cols-1 gap-4 @2xl:grid-cols-2">
         {widgets.map((widget) => {
           const { kind } = widget.content;
@@ -243,37 +277,84 @@ export function AnswerWidgets({
             <li
               key={widget.id}
               data-answer-widget={kind}
-              className={`flex min-w-0 flex-col gap-2 ${kind === "map" || kind === "live-map" || kind === "live-combined" ? "@2xl:col-span-2" : "@2xl:odd:last:col-span-2"}`}
+              className={`relative min-w-0 ${kind === "map" || kind === "live-map" || kind === "live-combined" ? "@2xl:col-span-2" : "@2xl:odd:last:col-span-2"}`}
             >
-              <AnswerCard widget={widget} query={fields.request} />
-              {whole ? null : (
-                <AddToReport
-                  widgets={[widget]}
-                  label={r.add}
-                  name={widget.title}
-                  added={added}
-                  compact={compact}
-                  focused={justAdded === widget.id}
-                  onAdd={(reportId) => add([widget], reportId)}
+              <div inert={selecting}><AnswerCard widget={widget} query={fields.request} /></div>
+              {selecting ? (
+                <SelectCover
+                  title={widget.title}
+                  on={selected.includes(widget.id)}
+                  onToggle={() => setSelected(selected.includes(widget.id) ? selected.filter((id) => id !== widget.id) : [...selected, widget.id])}
                 />
-              )}
+              ) : null}
             </li>
           );
         })}
       </ul>
-      {widgets.length > 1 ? (
-        <div className="border-t border-border pt-3">
-          <AddToReport
-            widgets={widgets}
-            label={r.addAll}
-            name={messages.layout.widgets(widgets.length)}
-            added={added}
-            compact={compact}
-            focused={whole && justAdded !== null}
-            onAdd={(reportId) => add(widgets, reportId)}
-          />
+      {selecting ? (
+        // Stays in sight while the person goes through the widgets.
+        <div
+          role="group"
+          aria-label={r.selectLabel}
+          className="sticky bottom-0 z-20 flex flex-wrap items-center gap-x-2 gap-y-1 rounded-2xl border border-line bg-card p-2 shadow-md"
+        >
+          <Button type="button" size="icon-sm" variant="ghost" aria-label={r.cancel} title={r.cancel} className={`rounded-full ${FOCUS}`} onClick={cancel}>
+            <X aria-hidden />
+          </Button>
+          <p role="status" className="me-auto text-sm font-semibold text-ink-heading">{chosen.length ? r.selected(chosen.length) : r.selectHint}</p>
+          <Button
+            type="button"
+            size="sm"
+            variant="ghost"
+            className={`rounded-full ${FOCUS}`}
+            onClick={() => setSelected(everything ? [] : widgets.map((widget) => widget.id))}
+          >
+            {everything ? r.deselectAll : r.selectAll}
+          </Button>
+          <AddButton widgets={chosen} label={r.add} variant="default" added={added} focused={justAdded} onAdd={(reportId) => add(chosen, reportId)} />
         </div>
-      ) : null}
+      ) : (
+        <div className="flex flex-wrap items-center gap-2">
+          {holding ? (
+            <>
+              <span className="min-w-0 truncate text-sm text-ink-muted">
+                {whole ? r.added(holding.report.title) : r.addedSome(holding.places.length, widgets.length, holding.report.title)}
+              </span>
+              <Button
+                ref={viewButton}
+                type="button"
+                size="sm"
+                className={`rounded-full font-bold ${FOCUS}`}
+                onClick={() => void showReport(holding.report.id, holding.places[0].widgetId, compact)}
+              >
+                {r.view}
+                <ArrowRight aria-hidden className="rtl:rotate-180" />
+              </Button>
+            </>
+          ) : null}
+          {whole ? (
+            <AddButton widgets={widgets} label={r.addAnother} variant="ghost" added={added} focused={justAdded} onAdd={(reportId) => add(widgets, reportId)} />
+          ) : widgets.length === 1 ? (
+            // One widget: there is nothing to select.
+            <AddButton widgets={widgets} label={r.add} icon added={added} focused={justAdded} onAdd={(reportId) => add(widgets, reportId)} />
+          ) : (
+            <>
+              <Button ref={addButton} type="button" size="sm" variant="outline" className={`rounded-full bg-card font-semibold ${FOCUS}`} onClick={select}>
+                <Plus aria-hidden />
+                {r.add}
+              </Button>
+              <AddButton
+                widgets={widgets}
+                label={r.addAll}
+                name={r.addAllLabel(messages.layout.widgets(widgets.length))}
+                added={added}
+                focused={justAdded}
+                onAdd={(reportId) => add(widgets, reportId)}
+              />
+            </>
+          )}
+        </div>
+      )}
     </div>
   );
 }

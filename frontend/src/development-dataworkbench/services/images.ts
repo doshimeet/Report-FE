@@ -1,7 +1,7 @@
 // Pictures of image widgets (POST /images, GET /images/{id}). No fixtures: the sample image widget
 // keeps its picture in the browser.
 
-import { apiFetch, apiFetchBlob } from "./http";
+import { LONG_CALL_MS, apiFetch, apiFetchBlob } from "./http";
 import { seg, serve } from "./serve";
 import type { ApiImage, Id } from "./types";
 
@@ -9,7 +9,7 @@ import type { ApiImage, Id } from "./types";
 export function uploadImage(file: File): Promise<ApiImage> {
   const form = new FormData();
   form.append("file", file);
-  return serve("widgets", "uploadImage", () => apiFetch("/images", { method: "POST", form }));
+  return serve("widgets", "uploadImage", () => apiFetch("/images", { limitMs: LONG_CALL_MS, method: "POST", form }));
 }
 
 /** The picture itself. Fetched rather than linked, so it goes with the same sign-in as every call. */

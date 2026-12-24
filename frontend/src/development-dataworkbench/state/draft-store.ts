@@ -19,7 +19,8 @@ import { useSessionStore } from "@/development-dataworkbench/state/session-store
 // the browser until the server mints widget versions. It also gets its readable id in the report;
 // `taken` are the widgets already there.
 function stamp(widgets: WidgetModel[], taken: readonly WidgetModel[] = []): WidgetModel[] {
-  const user = useSessionStore.getState().user;
+  const { account, user: demo } = useSessionStore.getState();
+  const user = account ?? demo;
   const createdBy = user ? { id: user.id, name: user.name } : null;
   const now = new Date().toISOString();
   return withInstanceIds(widgets, taken).map((w) => withAnatomy(w, createdBy, now, crypto.randomUUID()));

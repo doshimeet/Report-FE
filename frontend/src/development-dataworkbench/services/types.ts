@@ -589,6 +589,11 @@ export interface DataQuery {
   /** The last year with a value, per economy (stat cards). */
   latest_only?: boolean;
 }
+/** About how much a data query reads, before it is made. */
+export interface DataEstimate {
+  indicators: (IndicatorKey & { values: number; seconds: number; background: boolean; too_large: boolean })[];
+  most_values: number;
+}
 export interface DataPoint {
   year: number;
   /** As the source has it: 2023, 2023-Q4 or 2023-12. */
@@ -691,6 +696,8 @@ export type ApiChatMessage =
       changes?: ApiChange[];
       /** Messages ready to send. */
       suggestions?: string[];
+      /** The last paragraph of `text`, when it closes a reply with data. */
+      closing?: string | null;
       /** Set when the reply failed. */
       error?: { code: string } | null;
     };

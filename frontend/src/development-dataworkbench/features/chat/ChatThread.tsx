@@ -1,6 +1,7 @@
 import { ArrowUp, BadgeCheck, Square } from "lucide-react";
-import { useEffect, useLayoutEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
+import { nextFor, replyParts } from "@/development-dataworkbench/domain/reply-parts";
 import type { Chat, ChatMessage } from "@/development-dataworkbench/domain/chat";
 import { AccentText } from "@/development-dataworkbench/features/shell/AccentText";
 import { CHAT_LIVE } from "@/development-dataworkbench/live/chat-live";
@@ -68,13 +69,16 @@ function modelOf({ model, modelNote }: Reply): string | undefined {
   return `${m.models[model] ?? shortModelName(model)}${why ? `: ${why}` : ""}`;
 }
 
+/** What stands above and under the widgets of a reply. */
+const partsOf = ({ text, widgets, fields, status, closing }: Reply) => replyParts(text, widgets, fields, status !== "streaming", closing);
+
 /** The most requests offered after a reply. PROPOSED (R-35). */
 const MAX_NEXT = 4;
 
 /** What can be asked next: what the assistant suggests, then other views of the data it answered with. */
-function nextRequests({ status, suggestions = [], widgets }: Reply): string[] {
+function nextRequests({ status, suggestions = [], widgets, fields }: Reply): string[] {
   if (status !== "done") return [];
-  return [...new Set([...suggestions, ...(widgets ? m.answer.prompts : [])])].slice(0, MAX_NEXT);
+  return [...new Set([...suggestions, ...(widgets ? nextFor(widgets, fields) : [])])].slice(0, MAX_NEXT);
 }
 
 interface Props {
@@ -124,6 +128,17 @@ export function ChatThread({
       : box.scrollHeight;
   }, [chat.id, chat.messages.length, last?.text, answered]);
 
+  // The conversation's scrollbar takes room that the message box does not lose. The box leaves the same room,
+  // so that the two line up (owner request 2026-12-24).
+  const [scrollbar, setScrollbar] = useState(0);
+  useEffect(() => {
+    const box = list.current;
+    if (!box) return;
+    const observer = new ResizeObserver(() => setScrollbar(box.offsetWidth - box.clientWidth));
+    observer.observe(box);
+    return () => observer.disconnect();
+  }, []);
+
   // The box glides to its new place, for people who have not asked for less motion.
   const form = useRef<HTMLFormElement>(null);
   const place = useRef<{ chat: string; centred: boolean; top: number } | null>(null);
@@ -146,10 +161,11 @@ export function ChatThread({
   }
 
   function copy(message: Reply) {
+    const { intro, explanation, closing } = partsOf(message);
     const text = [
-      message.text.replaceAll("**", ""),
+      ...[intro, explanation, closing].filter(Boolean).map((part) => part.replaceAll("**", "")),
       ...message.quotes.map((q) => `"${q.text}" (${q.source})`),
-    ].join("\n");
+    ].join("\n\n");
     navigator.clipboard.writeText(text).then(
       () => onNotice(m.copied),
       () => onNotice(m.copyFailed),
@@ -166,7 +182,7 @@ export function ChatThread({
       >
         <div
           ref={list}
-          className={`relative ${centred ? "flex-none" : "min-h-0 flex-1 overflow-y-auto"} ${compact ? "px-3 py-4" : centred ? "px-4 pb-8" : "px-4 pt-6 pb-6"}`}
+          className={`relative ${centred ? "flex-none" : "min-h-0 flex-1 overflow-y-auto [scrollbar-gutter:stable]"} ${compact ? "px-3 py-4" : centred ? "px-4 pb-8" : "px-4 pt-6 pb-6"}`}
         >
           {/* 60rem wide, up from 48rem (reviewer feedback 2026-12-12, PROPOSED R-35). */}
           <div
@@ -249,7 +265,7 @@ export function ChatThread({
                     aside={`${time.format(message.at)}${message.status === "stopped" ? ` · ${m.stoppedNote}` : ""}`}
                     model={message.status === "streaming" ? undefined : modelOf(message)}
                   />
-                  {message.text ? <ReplyText text={message.text} /> : null}
+                  {partsOf(message).intro ? <ReplyText text={partsOf(message).intro} /> : null}
                   {message.status === "done"
                     ? message.quotes.map((quote) => (
                         <blockquote
@@ -277,6 +293,17 @@ export function ChatThread({
                       added={message.added}
                       compact={compact}
                     />
+                  ) : null}
+                  {partsOf(message).explanation ? (
+                    <div className="mt-3 flex flex-col gap-1.5">
+                      <h3 className="font-bold text-ink-heading">{m.answer.explanation}</h3>
+                      <ReplyText text={partsOf(message).explanation} />
+                    </div>
+                  ) : null}
+                  {partsOf(message).closing ? (
+                    <div className="mt-1">
+                      <ReplyText text={partsOf(message).closing} />
+                    </div>
                   ) : null}
                   {message.status === "done" && message.changes?.length ? (
                     <ProposedChanges changes={message.changes} reportId={chat.reportId ?? null} compact={compact} />
@@ -314,76 +341,78 @@ export function ChatThread({
             : ""}
         </p>
 
-        <form
-          ref={form}
-          className={`mx-auto w-full shrink-0 ${compact ? "max-w-[62rem] px-3 pb-3" : centred ? "max-w-[47rem] px-4" : "max-w-[62rem] px-4 pb-3"}`}
-          onSubmit={(e) => {
-            e.preventDefault();
-            post();
-          }}
-        >
-          {/* On the chat page the message has the box's full width, with the hint and Send under it
-              (layout B); the narrow sidebar keeps them on one line. */}
-          <div
-            className={`flex border bg-card focus-within:border-primary focus-within:ring-3 focus-within:ring-ring/30 ${compact ? "items-end gap-2 rounded-[22px] border-border p-1.5 shadow-sm" : "chat-shadow flex-col rounded-2xl border-line p-2"}`}
+        <div className="shrink-0" style={{ paddingInlineEnd: centred ? 0 : scrollbar }}>
+          <form
+            ref={form}
+            className={`mx-auto w-full ${compact ? "max-w-[62rem] px-3 pb-3" : centred ? "max-w-[47rem] px-4" : "max-w-[62rem] px-4 pb-3"}`}
+            onSubmit={(e) => {
+              e.preventDefault();
+              post();
+            }}
           >
-            <Textarea
-              ref={input}
-              data-chat-input
-              aria-label={m.inputLabel}
-              aria-describedby="chat-hint"
-              placeholder={m.inputPlaceholder}
-              className={`max-h-48 min-h-11 border-0 bg-transparent shadow-none focus-visible:ring-0 dark:bg-transparent ${compact ? "" : `resize-none text-base md:text-base ${centred ? "min-h-16" : ""}`}`}
-              value={chat.draft}
-              onChange={(e) => setDraft(e.target.value)}
-              onKeyDown={(e) => {
-                if (
-                  e.key !== "Enter" ||
-                  e.shiftKey ||
-                  e.nativeEvent.isComposing
-                )
-                  return;
-                e.preventDefault();
-                post();
-              }}
-            />
-            <div className={compact ? "contents" : "flex items-center justify-between gap-3 ps-2.5"}>
-              {compact ? null : <span aria-hidden className="text-xs text-ink-muted">{m.inputHint}</span>}
-              {streaming ? (
-                // Keys keep React from turning Stop into a submit button during the click.
-                <Button
-                  key="stop"
-                  type="button"
-                  variant="outline"
-                  size="icon-lg"
-                  aria-label={m.stop}
-                  title={m.stop}
-                  className={`rounded-full ${FOCUS}`}
-                  onClick={stop}
-                >
-                  <Square aria-hidden />
-                </Button>
-              ) : (
-                <Button
-                  key="send"
-                  type="submit"
-                  size="icon-lg"
-                  aria-label={m.send}
-                  title={m.send}
-                  className={`rounded-full ${FOCUS}`}
-                  disabled={!chat.draft.trim() || busyChatId !== null || chat.preparing}
-                >
-                  <ArrowUp aria-hidden />
-                </Button>
-              )}
+            {/* On the chat page the message has the box's full width, with the hint and Send under it
+                (layout B); the narrow sidebar keeps them on one line. */}
+            <div
+              className={`flex border bg-card focus-within:border-primary focus-within:ring-3 focus-within:ring-ring/30 ${compact ? "items-end gap-2 rounded-[22px] border-border p-1.5 shadow-sm" : "chat-shadow flex-col rounded-2xl border-line p-2"}`}
+            >
+              <Textarea
+                ref={input}
+                data-chat-input
+                aria-label={m.inputLabel}
+                aria-describedby="chat-hint"
+                placeholder={m.inputPlaceholder}
+                className={`max-h-48 min-h-11 border-0 bg-transparent shadow-none focus-visible:ring-0 dark:bg-transparent ${compact ? "" : `resize-none text-base md:text-base ${centred ? "min-h-16" : ""}`}`}
+                value={chat.draft}
+                onChange={(e) => setDraft(e.target.value)}
+                onKeyDown={(e) => {
+                  if (
+                    e.key !== "Enter" ||
+                    e.shiftKey ||
+                    e.nativeEvent.isComposing
+                  )
+                    return;
+                  e.preventDefault();
+                  post();
+                }}
+              />
+              <div className={compact ? "contents" : "flex items-center justify-between gap-3 ps-2.5"}>
+                {compact ? null : <span aria-hidden className="text-xs text-ink-muted">{m.inputHint}</span>}
+                {streaming ? (
+                  // Keys keep React from turning Stop into a submit button during the click.
+                  <Button
+                    key="stop"
+                    type="button"
+                    variant="outline"
+                    size="icon-lg"
+                    aria-label={m.stop}
+                    title={m.stop}
+                    className={`rounded-full ${FOCUS}`}
+                    onClick={stop}
+                  >
+                    <Square aria-hidden />
+                  </Button>
+                ) : (
+                  <Button
+                    key="send"
+                    type="submit"
+                    size="icon-lg"
+                    aria-label={m.send}
+                    title={m.send}
+                    className={`rounded-full ${FOCUS}`}
+                    disabled={!chat.draft.trim() || busyChatId !== null || chat.preparing}
+                  >
+                    <ArrowUp aria-hidden />
+                  </Button>
+                )}
+              </div>
             </div>
-          </div>
-          {/* The document picker under the message box is left out for now (owner request 2026-12-14). */}
-          <p id="chat-hint" className={centred ? "sr-only" : `mt-1.5 px-2 text-xs text-ink-muted ${compact ? "" : "text-center"}`}>
-            <span className="sr-only">{m.inputHint} </span>
-            {chat.preparing ? m.makingHint : note}
-          </p>
-        </form>
+            {/* The document picker under the message box is left out for now (owner request 2026-12-14). */}
+            <p id="chat-hint" className={centred ? "sr-only" : `mt-1.5 px-2 text-xs text-ink-muted ${compact ? "" : "text-center"}`}>
+              <span className="sr-only">{m.inputHint} </span>
+              {chat.preparing ? m.makingHint : note}
+            </p>
+          </form>
+        </div>
 
         {centred ? (
           <div aria-hidden={waiting || undefined} className={`flex shrink-0 flex-col items-center gap-5 px-4 pt-4 ${waiting ? "invisible" : ""}`}>

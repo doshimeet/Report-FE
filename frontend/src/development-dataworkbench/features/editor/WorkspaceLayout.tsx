@@ -6,6 +6,7 @@ import {
   type SidebarView,
 } from "@/development-dataworkbench/features/chat/WorkspaceSidebar";
 import { messages } from "@/development-dataworkbench/platform/messages";
+import { CrashGuard } from "@/development-dataworkbench/features/shell/CrashGuard";
 import { useViewStore } from "@/development-dataworkbench/state/view-store";
 
 import { PropertiesSidebar, PropertiesTab, type SelectionContext } from "./PropertiesSidebar";
@@ -40,32 +41,37 @@ export function WorkspaceLayout({
   const [closed, setClosed] = useState<string | null>(null);
   return (
     <div className="relative flex min-h-0 flex-1">
-      <WorkspaceSidebar
-        collapsed={collapsed}
-        onToggle={toggle}
-        tools={tools}
-        view={sidebarView}
-        onView={onSidebarView}
-        onGuided={onGuided}
-      />
+      {/* Each part has a guard of its own, so one that cannot be drawn leaves the others at work. */}
+      <CrashGuard resetKey={sidebarView}>
+        <WorkspaceSidebar
+          collapsed={collapsed}
+          onToggle={toggle}
+          tools={tools}
+          view={sidebarView}
+          onView={onSidebarView}
+          onGuided={onGuided}
+        />
+      </CrashGuard>
       <main
         id="main"
         tabIndex={-1}
         aria-label={messages.depth.sections.reportBuilder.label}
         className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden outline-none"
       >
-        {builder}
+        <CrashGuard>{builder}</CrashGuard>
       </main>
       {!context ? null : open ? (
-        <PropertiesSidebar
-          context={{
-            ...context,
-            onClose: () => {
-              setClosed(context.key);
-              context.onClose();
-            },
-          }}
-        />
+        <CrashGuard resetKey={context.key}>
+          <PropertiesSidebar
+            context={{
+              ...context,
+              onClose: () => {
+                setClosed(context.key);
+                context.onClose();
+              },
+            }}
+          />
+        </CrashGuard>
       ) : (
         <PropertiesTab title={context.title} onOpen={() => setOpen(true)} focused={closed === context.key} />
       )}

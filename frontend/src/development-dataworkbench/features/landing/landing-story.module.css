@@ -1,7 +1,7 @@
 /* The screens under the landing hero. Light headlines as in the hero, colours from docs/design.md
    through the app's tokens, so the themes and dark mode follow. */
-.screen { position: relative; isolation: isolate; overflow: hidden; background: var(--bg); color: var(--ink); }
-.ask { --bg: var(--card); }
+.screen { scroll-margin-top: -1rem; position: relative; isolation: isolate; overflow: hidden; background: var(--bg); color: var(--ink); }
+.ask, .calculate { --bg: var(--card); }
 .proof, .pages { --bg: var(--page); }
 .files { --bg: var(--card); }
 
@@ -10,7 +10,12 @@
 .body { max-width: 32rem; margin-top: 1.25rem; color: var(--ink-muted); font-size: 1.0625rem; line-height: 1.55; }
 .copy { margin-bottom: 2.5rem; }
 
-.card { display: flex; flex-direction: column; min-width: 0; padding: 1.25rem; border: 1px solid var(--line); border-radius: 1rem; background: var(--card); }
+/* The endings of a headline share one place, so the text under it does not move when they change. */
+.endings { display: grid; color: var(--primary); }
+.endings > span { grid-area: 1 / 1; opacity: 0; transform: translateY(0.3em); transition: opacity 0.25s ease, transform 0.25s ease; }
+.endings > span[data-on] { opacity: 1; transform: none; transition-duration: 0.5s; transition-delay: 0.2s; }
+@media (prefers-reduced-motion: reduce) { .endings > span { transition: none; } }
+
 .drawing { display: block; width: 100%; height: auto; }
 .roomy { display: none; }
 
@@ -49,34 +54,7 @@
 .bands b { color: var(--ink-heading); font-size: 0.9375rem; font-weight: 500; }
 .bands span { color: var(--ink-muted); font-size: 0.8125rem; }
 
-/* Where a number came from */
-.claimCard { padding: 1.5rem; }
-.claim { margin-bottom: 1.5rem; color: var(--ink-heading); font-size: 1.375rem; line-height: 1.4; letter-spacing: -0.02em; text-wrap: pretty; }
-.number { display: inline-flex; align-items: center; gap: 0.35em; margin-inline: 0.15em; padding: 0 0.4em; border-radius: 0.375rem; outline: 2px solid var(--primary); background: var(--tint); color: var(--primary); font-weight: 600; white-space: nowrap; }
-.number svg { width: 0.9em; height: 0.7em; }
-.panel { position: relative; display: grid; gap: 0.75rem; margin: -1.5rem 0 0 1.5rem; padding: 1.25rem 1.5rem; border: 1px solid var(--line); border-radius: 1rem; background: var(--card); box-shadow: 0 18px 40px -16px color-mix(in srgb, var(--navy) 28%, transparent); }
-.panel dt { color: var(--ink-muted); font-size: 0.8125rem; line-height: 1.25rem; }
-.panel dd { margin: 0; color: var(--ink-heading); font-weight: 500; line-height: 1.4; overflow-wrap: anywhere; }
-
-/* Chat */
-.talk { display: grid; gap: 1.25rem; }
-.question { width: fit-content; max-width: 85%; margin-left: auto; padding: 0.75rem 1.125rem; border-radius: 1.25rem 1.25rem 0.25rem; background: var(--tint); color: var(--ink-heading); }
-.answer { font-size: 1.125rem; line-height: 1.55; }
-
-/* Pages */
-.sheets { display: grid; gap: 1.25rem; }
-.sheet { padding: 0.5rem; border: 1px solid var(--line); border-radius: 1rem; background: var(--card); box-shadow: 0 24px 48px -24px color-mix(in srgb, var(--navy) 26%, transparent); }
-
 /* Files */
-.formats { display: grid; grid-template-columns: 1fr 1fr; align-items: end; gap: 2rem 1.25rem; }
-.formats p { margin-top: 0.875rem; color: var(--ink-heading); font-weight: 500; text-align: center; }
-.file { display: flex; flex-direction: column; gap: 0.5rem; margin-inline: auto; padding: 10%; border: 1px solid var(--line); border-radius: 0.5rem; background: var(--card); box-shadow: 0 18px 36px -20px color-mix(in srgb, var(--navy) 30%, transparent); }
-.file i { height: 0.25rem; border-radius: 1rem; background: var(--line); }
-.file i:last-child { width: 60%; }
-.paper { width: 82%; aspect-ratio: 1 / 1.3; }
-.slide, .browser { width: 100%; aspect-ratio: 16 / 10; justify-content: center; }
-.slide i, .browser i { display: none; }
-.browser { border-top: 0.875rem solid var(--surface-2); }
 .cta { display: flex; align-items: center; width: fit-content; min-height: 2.875rem; margin: 3rem auto 0; padding-inline: 1.5rem; border-radius: 999px; background: var(--primary); color: var(--primary-foreground); font-size: 0.9375rem; font-weight: 500; }
 .cta:hover { background: var(--primary-hover); }
 .cta:focus-visible { outline: 2px solid var(--ring); outline-offset: 3px; }
@@ -84,11 +62,8 @@
 @media (min-width: 40rem) {
   .roomy { display: block; }
   .narrow { display: none; }
-  .sheets { grid-template-columns: repeat(3, 1fr); align-items: start; gap: 1rem; }
   .bands { grid-template-columns: repeat(5, 1fr); gap: 0.5rem; }
   .bands button { grid-template-columns: 1fr; align-content: start; gap: 0.25rem; }
-  .formats { grid-template-columns: repeat(4, 1fr); }
-  .talk { width: 100%; max-width: 44rem; margin-inline: auto; }
 }
 
 @media (min-width: 60rem) {
@@ -97,8 +72,8 @@
   .title { font-size: clamp(2.75rem, 4.4vw, 4rem); }
   .body { font-size: 1.1875rem; }
 
-  .widgets .copy, .pages .copy { display: grid; grid-template-columns: 1.25fr 1fr; align-items: end; gap: 3rem; }
-  .widgets .body, .pages .body { margin: 0; }
+  .widgets .copy, .proof .copy { display: grid; grid-template-columns: 1.25fr 1fr; align-items: end; gap: 3rem; }
+  .widgets .body, .proof .body { margin: 0; }
   .widgets .inner { padding-block: 3rem; }
   .widgets .copy { margin-bottom: 2rem; }
   /* The map fills the whole screen; the text and the legend lie over it, where it fades out. */
@@ -109,18 +84,21 @@
   .mapStage { --map-mask: linear-gradient(transparent 14%, #000 42%, #000 68%, transparent 92%); }
   .key { margin: 0; }
 
-  .proof .inner { display: grid; grid-template-columns: 1fr 1.35fr; align-items: center; gap: clamp(2rem, 5vw, 5rem); }
-  .proof .copy { margin: 0; }
-  .claimCard { margin-right: 22%; padding: 2rem; }
-  .claim { font-size: 1.75rem; }
-  .panel { width: 54%; margin: -7rem 0 0 auto; }
+  /* Text on the left, 40%, and figures on the right, 60% (owner request 2026-12-24). */
+  :is(.ask, .calculate, .pages) .inner { display: grid; grid-template-columns: 2fr 3fr; align-items: center; gap: clamp(2rem, 4vw, 4rem); }
+  :is(.ask, .calculate, .pages) .copy { margin: 0; }
 
-  .ask .copy { display: flex; flex-direction: column; align-items: center; text-align: center; }
+  /* The button belongs to the text, so it stands under it; the four files are two by two beside them. */
+  .files .inner { display: grid; grid-template-columns: 2fr 3fr; grid-template-rows: 1fr 1fr; column-gap: clamp(2rem, 4vw, 4rem); }
+  .files .copy { align-self: end; margin: 0; }
+  .files .cta { grid-area: 2 / 1; align-self: start; margin: 2rem 0 0; }
+  .formats { grid-area: 1 / 2 / 3 / 3; align-self: center; justify-self: center; max-width: calc((100svh - var(--bar-height) - 13rem) * 1.42); }
+}
 
-  .sheets { gap: 1.5rem; }
-  .sheet:nth-child(2) { margin-top: 3rem; }
-  .sheet:nth-child(3) { margin-top: 6rem; }
-
-  .files .copy { text-align: center; }
-  .formats { width: 100%; max-width: 64rem; margin-inline: auto; gap: 2.5rem; }
+/* The product and its source need this much room to stand side by side next to the text; on a narrower
+   window the text is above them. */
+@media (min-width: 70rem) {
+  .proof .inner { display: grid; grid-template-columns: 2fr 3fr; align-items: center; gap: clamp(2rem, 4vw, 4rem); }
+  .proof .copy { display: block; margin: 0; }
+  .proof .body { margin-top: 1.25rem; }
 }

@@ -19,15 +19,14 @@ function initials(name: string): string {
 }
 
 // The account avatar shown in every app bar. There is no Sign in or Sign out: the person is the demo
-// user until MSAL verifies the real account in the background (SessionBridge mirrors it into the
-// session store). The initials open a small menu with the name, the email and a link to the reports.
+// user until the Microsoft account of the device is detected in the background (AuthProvider). The
+// initials open a small menu with the name, the email, which of the two it is, and a link to the reports.
 // `onDark` is for the navy app bar.
 export function UserAvatar({ onDark = false }: { onDark?: boolean }) {
   const [ref, { open, toggle, setOpen }] = usePopover();
   const user = useSessionStore((state) => state.user);
-  const me = useSessionStore((state) => state.me);
-  const name = me?.displayName ?? user?.name ?? "";
-  const email = me?.email ?? user?.email ?? "";
+  const account = useSessionStore((state) => state.account);
+  const { name, email } = account ?? user ?? { name: "", email: "" };
 
   return (
     <div ref={ref} className="relative">
@@ -55,8 +54,9 @@ export function UserAvatar({ onDark = false }: { onDark?: boolean }) {
           className="chrome-reset absolute end-0 top-full z-50 mt-2 w-56 rounded-xl border border-border bg-popover py-1.5 text-sm text-ink shadow-xl"
         >
           <div className="border-b border-border px-3.5 py-2">
-            <p className="font-semibold text-ink-heading">{name}</p>
-            {email ? <p className="text-xs text-ink-muted">{email}</p> : null}
+            <p className="font-semibold break-words text-ink-heading">{name}</p>
+            {email && email !== name ? <p className="text-xs break-words text-ink-muted">{email}</p> : null}
+            <p className="mt-1 text-xs text-ink-muted">{account ? messages.auth.microsoft : messages.auth.demo}</p>
           </div>
           <Link
             href={ROUTES.reports}

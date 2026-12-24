@@ -1,20 +1,16 @@
 // The one place that talks HTTP. Adds the bearer token, an Idempotency-Key on mutations, parses
-// problem details into ApiError, and reports 401 once so the app can end the session.
+// problem details into ApiError. A call refused for want of a sign-in (401) fails like any other: nobody is signed
+// out or sent away for it, as the app works without a sign-in (owner request 2026-12-24).
 
 import { API_BASE_URL } from "./config";
 import { ApiError, kindForStatus, type ProblemDetails } from "./errors";
 
 type TokenProvider = () => Promise<string | null>;
 let tokenProvider: TokenProvider = async () => null;
-let unauthorizedHandler: () => void = () => {};
 
 /** Registered by AuthProvider once MSAL is ready. Returns null when there is no signed-in user. */
 export function setAccessTokenProvider(provider: TokenProvider) {
   tokenProvider = provider;
-}
-/** Registered by AuthProvider. Called when the API answers 401 after a token refresh. */
-export function setUnauthorizedHandler(handler: () => void) {
-  unauthorizedHandler = handler;
 }
 
 export interface RequestOptions {
@@ -28,7 +24,15 @@ export interface RequestOptions {
   /** Reuse the same key when retrying a mutation, so it is never applied twice. */
   idempotencyKey?: string;
   signal?: AbortSignal;
+  /** How long the whole call may take. LONG_CALL_MS for one that waits for Data360, the AI model or a file. */
+  limitMs?: number;
 }
+
+/** No call waits for ever: one that hung kept the app busy until the page was loaded again. PROPOSED (R-35). */
+const CALL_MS = 60_000;
+export const LONG_CALL_MS = 180_000;
+/** The API sends a comment every 15 seconds on a quiet stream, so a longer silence is a lost connection. */
+const SILENT_STREAM_MS = 60_000;
 
 function buildUrl(path: string, query?: RequestOptions["query"]): string {
   const url = `${API_BASE_URL}${path}`;
@@ -39,6 +43,31 @@ function buildUrl(path: string, query?: RequestOptions["query"]): string {
   }
   const text = params.toString();
   return text ? `${url}?${text}` : url;
+}
+
+/** Makes one call and reads its answer, both within its time limit. */
+async function call<T>(path: string, options: RequestOptions, read: (response: Response) => Promise<T>): Promise<T> {
+  const controller = new AbortController();
+  const { signal } = options;
+  const stop = () => controller.abort(signal?.reason);
+  if (signal?.aborted) stop();
+  signal?.addEventListener("abort", stop);
+  const timer = setTimeout(() => controller.abort(new DOMException("The call took too long", "TimeoutError")), options.limitMs ?? CALL_MS);
+  try {
+    const response = await send(path, { ...options, signal: controller.signal });
+    return await read(response);
+  } catch (error) {
+    if (error instanceof ApiError) throw error;
+    if (error instanceof DOMException && error.name === "AbortError") throw error;
+    // Out of time, or cut off while the answer was read.
+    if (controller.signal.aborted || error instanceof TypeError) throw new ApiError("unavailable", 0, null, null);
+    // An answer that is not JSON, as a page of a proxy.
+    if (error instanceof SyntaxError) throw new ApiError("unexpected", 0, null, null);
+    throw error;
+  } finally {
+    clearTimeout(timer);
+    signal?.removeEventListener("abort", stop);
+  }
 }
 
 async function send(path: string, options: RequestOptions): Promise<Response> {
@@ -70,7 +99,6 @@ async function send(path: string, options: RequestOptions): Promise<Response> {
   } catch {
     // Not JSON: keep the status only.
   }
-  if (response.status === 401) unauthorizedHandler();
   throw new ApiError(
     kindForStatus(response.status, problem),
     response.status,
@@ -82,15 +110,12 @@ async function send(path: string, options: RequestOptions): Promise<Response> {
 
 /** JSON in, JSON out. A 204 resolves to undefined. */
 export async function apiFetch<T>(path: string, options: RequestOptions = {}): Promise<T> {
-  const response = await send(path, options);
-  if (response.status === 204) return undefined as T;
-  return (await response.json()) as T;
+  return call(path, options, async (response) => (response.status === 204 ? undefined : await response.json()) as T);
 }
 
-/** For file downloads (PDF). */
+/** For file downloads (PDF), which may be large. */
 export async function apiFetchBlob(path: string, options: RequestOptions = {}): Promise<Blob> {
-  const response = await send(path, { ...options, method: options.method ?? "GET" });
-  return response.blob();
+  return call(path, { limitMs: LONG_CALL_MS, ...options, method: options.method ?? "GET" }, (response) => response.blob());
 }
 
 /**
@@ -103,8 +128,19 @@ export function apiStream(
   onClose: (error: ApiError | null) => void
 ): () => void {
   const controller = new AbortController();
+  // Silence for too long closes the stream as a lost connection, which the caller opens again or reports.
+  let silent = false;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const heard = () => {
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+      silent = true;
+      controller.abort();
+    }, SILENT_STREAM_MS);
+  };
   void (async () => {
     try {
+      heard();
       const token = await tokenProvider();
       const response = await fetch(buildUrl(path), {
         headers: { Accept: "text/event-stream", ...(token ? { Authorization: `Bearer ${token}` } : {}) },
@@ -119,6 +155,7 @@ export function apiStream(
       for (;;) {
         const { value, done } = await reader.read();
         if (done) break;
+        heard();
         buffer += value;
         let split: number;
         while ((split = buffer.indexOf("\n\n")) >= 0) {
@@ -137,8 +174,10 @@ export function apiStream(
       }
       onClose(null);
     } catch (error) {
-      if (controller.signal.aborted) return;
+      if (controller.signal.aborted && !silent) return;
       onClose(error instanceof ApiError ? error : new ApiError("unavailable", 0, null, null));
+    } finally {
+      clearTimeout(timer);
     }
   })();
   return () => controller.abort();

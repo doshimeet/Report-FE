@@ -1,5 +1,6 @@
 import { UserAvatar } from "@/development-dataworkbench/features/auth/UserAvatar";
 import { AppShell } from "@/development-dataworkbench/features/shell/AppShell";
+import { CrashGuard } from "@/development-dataworkbench/features/shell/CrashGuard";
 import { messages } from "@/development-dataworkbench/platform/messages";
 
 import { GuidedFlow } from "./GuidedFlow";
@@ -13,7 +14,9 @@ export function GuidedScreen() {
       <main id="main" className="relative min-h-0 flex-1 overflow-y-auto px-4 py-6 sm:px-6 sm:py-8">
         <div className="mx-auto w-full max-w-6xl">
           <p className="sr-only">{messages.guidedFlow.eyebrow}</p>
-          <GuidedFlow variant="page" />
+          <CrashGuard>
+            <GuidedFlow variant="page" />
+          </CrashGuard>
         </div>
       </main>
     </AppShell>

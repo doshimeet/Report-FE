@@ -27,6 +27,8 @@ export type AccessStatus = "idle" | "checking" | "granted" | "denied" | "unavail
 
 interface SessionState {
   user: SessionUser | null;
+  /** The Microsoft account detected in this browser, or null. Who is shown, and not yet who the backend knows. Not stored. */
+  account: SessionUser | null;
   /** True once the stored session has been read (client only). Guards wait for it. */
   ready: boolean;
   /** Current user from GET /me (display name, role, kill switch). Not stored across reloads. */
@@ -45,6 +47,7 @@ export const useSessionStore = create<SessionState>()(
   persist(
     (set) => ({
       user: MOCK_USER,
+      account: null,
       ready: false,
       me: null,
       access: "idle",

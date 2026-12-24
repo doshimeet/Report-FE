@@ -7,7 +7,7 @@ import { arrangementCount, getArrangement, type PageArrangementId } from "@/deve
 import { plannedPages } from "@/development-dataworkbench/domain/page-plan";
 import { hasOwnSize, withoutOwnSize } from "@/development-dataworkbench/domain/structure-layout";
 import { kindsOf, structureProblem, type WidgetStructure } from "@/development-dataworkbench/domain/widget-structure";
-import { hasSections, suggestedSections } from "@/development-dataworkbench/domain/report-sections";
+import { hasSections, suggestedSections, withoutContents } from "@/development-dataworkbench/domain/report-sections";
 import type { PageTemplateId } from "@/development-dataworkbench/domain/page-template";
 import { suggestTemplates } from "@/development-dataworkbench/domain/report-plan";
 import {
@@ -126,7 +126,7 @@ export function useGuidedFlow(variant: "page" | "embedded") {
   const chosenSections = useRequestStore((state) => state.sections);
   const setSections = useRequestStore((state) => state.setSections);
   // They follow the economies until the person changes them: one economy has no comparison.
-  const sections = useMemo(() => chosenSections ?? suggestedSections(parseEconomies(values.economies).length), [chosenSections, values.economies]);
+  const sections = useMemo(() => (chosenSections ? withoutContents(chosenSections) : null) ?? suggestedSections(parseEconomies(values.economies).length), [chosenSections, values.economies]);
   const editing = useRequestStore((state) => state.editing);
   const saved = useSavedWidgets((state) => state.saved);
   const saveWidget = useSavedWidgets((state) => state.save);

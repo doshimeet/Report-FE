@@ -10,7 +10,7 @@ import { SOURCES, formatEconomies, formatIndicators, formatMonths, monthsIn, typ
 import { DEFAULT_ARRANGEMENT, getArrangement, type PageArrangementId } from "@/development-dataworkbench/domain/page-layout";
 import { layoutFrom, placedSize, structurePages } from "@/development-dataworkbench/domain/structure-layout";
 import type { PagePlan } from "@/development-dataworkbench/state/request-store";
-import { FINDINGS, hasSections, sectionOf, sectionsOf, type ReportSection } from "@/development-dataworkbench/domain/report-sections";
+import { FINDINGS, hasSections, isContents, sectionOf, sectionsOf, type ReportSection } from "@/development-dataworkbench/domain/report-sections";
 import { usualTitle } from "@/development-dataworkbench/features/sections/usual-title";
 import type { PageTemplateId } from "@/development-dataworkbench/domain/page-template";
 import { parseEconomies, parseIndicators } from "@/development-dataworkbench/domain/request";
@@ -81,6 +81,7 @@ import type {
   ElementSlot,
 } from "@/development-dataworkbench/services";
 import { useDraftStore } from "@/development-dataworkbench/state/draft-store";
+import { useCalculations } from "@/development-dataworkbench/state/statistics-store";
 import { useEvidenceStore } from "@/development-dataworkbench/state/evidence-store";
 import { useGenerationStore } from "@/development-dataworkbench/state/generation-store";
 import { dropParked, openReport as openLocalReport, setAsideFor } from "@/development-dataworkbench/state/reports-store";
@@ -130,6 +131,8 @@ interface LiveState {
   /** The claim whose evidence is open. Null opens the first number of the widget. */
   claimId: string | null;
   busy: boolean;
+  /** The API could not be reached to save the last edits. They stay on the canvas and are sent again. */
+  unsaved: boolean;
   /** A guided report on its way: its plan, and whether the API is planning it or fetching its data. */
   building: { plan: PagePlan; phase: "planning" | "generating"; steps: ApiStep[] } | null;
   /** The widget whose Refine dialog is open. */
@@ -145,6 +148,7 @@ export const useLive = create<LiveState>()(() => ({
   waiting: false,
   claimId: null,
   busy: false,
+  unsaved: false,
   building: null,
   refiningId: null,
   suggested: null,
@@ -177,13 +181,70 @@ function inTurn<T>(call: () => Promise<T>): Promise<T> {
   return next;
 }
 
-/** Resolves once no write waits or runs and the canvas has no edit left to send. */
+// Saves the API could not be reached for go out again by themselves, each time after a longer wait, and at once
+// when the browser is back online (owner request 2026-12-23: no edit is lost). Times PROPOSED (R-35).
+const FIRST_WAIT_MS = 2000;
+const LONGEST_WAIT_MS = 30000;
+let wait = FIRST_WAIT_MS;
+let later: ReturnType<typeof setTimeout> | null = null;
+// How often in a row the save of a widget met a newer copy on the API.
+const met = new Map<string, number>();
+const MOST_MEETINGS = 3;
+
+/** True when the API did not take a call for a reason that passes: it was away, too busy, or the sign-in ended. */
+function passes(error: unknown): boolean {
+  return error instanceof ApiError && (error.kind === "unavailable" || error.status === 401 || error.status === 408 || error.status === 429 || error.status >= 500);
+}
+
+const isStale = (error: unknown) =>
+  error instanceof ApiError && error.status === 409 && (error.problem?.type?.endsWith("/stale-write") || error.code === "stale-write");
+
+function saveLater() {
+  useLive.setState({ unsaved: true });
+  if (later) return;
+  later = setTimeout(saveNow, wait);
+  wait = Math.min(wait * 2, LONGEST_WAIT_MS);
+}
+
+/** Sends the edits that wait for the API to be back. */
+export function saveNow() {
+  if (later) clearTimeout(later);
+  later = null;
+  for (const id of [...pending]) push(id);
+  arrange();
+  // Undone in the meantime: nothing is left to send.
+  if (sending.size === 0 && !arranging) saveWorked();
+}
+
+function saveWorked() {
+  wait = FIRST_WAIT_MS;
+  if (!later && useLive.getState().unsaved) useLive.setState({ unsaved: false });
+}
+
+function forgetSaves() {
+  if (later) clearTimeout(later);
+  later = null;
+  wait = FIRST_WAIT_MS;
+  met.clear();
+  pending.clear();
+  useLive.setState({ unsaved: false });
+}
+
+/** Resolves once no write waits or runs and the canvas has no edit left to send. Edits the API could not be
+ *  reached for are tried once more: when they still fail, what would go on without them is refused. */
 async function settled() {
+  let tried = false;
   for (;;) {
     const last = writes;
     await last;
     if (last !== writes) continue;
-    if (sending.size === 0 && !arranging) return;
+    if (sending.size === 0 && !arranging) {
+      if (!later) return;
+      if (tried) throw new Refusal(m.notSaved);
+      tried = true;
+      saveNow();
+      continue;
+    }
     await new Promise((done) => setTimeout(done, 100));
   }
 }
@@ -253,7 +314,8 @@ function show(report: ApiReport, job?: ApiJob) {
   const open = again && report.status !== "finalised";
   const before = new Map(known);
   known.clear();
-  for (const page of report.pages) for (const widget of page.widgets) known.set(widget.id, widget);
+  // A report made before 2026-12-24 can hold a table of contents. It is not drawn, and it stays as the API has it.
+  for (const page of report.pages) for (const widget of page.widgets) if (!isContents(widget.section)) known.set(widget.id, widget);
   const steps = new Map(job?.widgets.map((entry) => [entry.widget_id, entry.stage]));
   // Before Generate there is no run, so a planned widget shows its plan and no progress.
   const planned = report.status === "intake" || report.status === "planning" || report.status === "outline";
@@ -272,7 +334,7 @@ function show(report: ApiReport, job?: ApiJob) {
   let models = report.pages
     .flatMap((page) =>
       page.widgets
-        .filter((widget) => !off(widget))
+        .filter((widget) => !off(widget) && !isContents(widget.section))
         .map((widget) => ({ widget, template: templates[holdsWidgets.indexOf(page)] }))
     )
     .map(({ widget, template }, index) => {
@@ -430,7 +492,10 @@ function follow(jobId: string, quiet = false): Promise<void> {
         (error) => {
           if (over || !ongoing(last)) return;
           if (!error) {
-            open();
+            // Closed as planned, after its longest time. A pause, so a server that closes at once is not asked in a loop.
+            setTimeout(() => {
+              if (!over) open();
+            }, 1000);
           } else if (tries < 3) {
             tries += 1;
             setTimeout(() => {
@@ -763,7 +828,7 @@ export function createReport(fields: RequestFields, plan?: PagePlan): Promise<bo
     const report = await inTurn(() => storeReport({ intake: { ...intake, pages, ...(plan?.sections && hasSections(plan.sections) ? { sections: plan.sections } : {}) } }));
     keep(report.id);
     removed.clear();
-    pending.clear();
+    forgetSaves();
     useLive.setState({ report });
     if (plan?.freeform) freeformReports.add(report.id);
     const { job_id } = await inTurn(() => planReport(report.id));
@@ -809,9 +874,15 @@ export async function openReport(id: string): Promise<boolean> {
     await reload();
     return true;
   }
-  await settled();
+  try {
+    await settled();
+  } catch (error) {
+    // The report with edits that are not saved stays open.
+    useLive.setState({ notice: reasonOf(error) });
+    return false;
+  }
   removed.clear();
-  pending.clear();
+  forgetSaves();
   keep(id);
   return open(id);
 }
@@ -1032,6 +1103,7 @@ export function addElement(widgetId: string, kind: ElementKind, at: number, side
 async function reshape(reportId: string, server: ApiWidget, next: ElementSlot[], height?: number) {
   const made = await inTurn(async () => {
     const changed = await changeWidgetElements(server.id, next, server.row_version);
+    useCalculations.getState().follow(server.id, next.map((slot) => slot.index), server.type !== "combined");
     if (height !== undefined && changed.widget.layout?.height_px !== height) await setWidgetLayout(server.id, { height_px: height });
     await redraw(reportId);
     return changed;
@@ -1168,7 +1240,7 @@ export async function organize(sections: ReportSection[], rewrite: boolean): Pro
 export function refineRefusal(widget: WidgetModel): string | null {
   if (useLive.getState().report?.status !== "draft") return m.refineDraftOnly;
   if (!("api" in widget.content) || !widget.content.api.content) return m.refineNoData;
-  if (["contents", "sources"].includes(sectionOf(widget)?.id ?? "")) return m.refineNoText;
+  if (sectionOf(widget)?.id === "sources") return m.refineNoText;
   const { type } = widget.content.api;
   return type === "map" || type === "image" ? m.refineNoText : null;
 }
@@ -1473,6 +1545,7 @@ function remove(id: string) {
     try {
       if (page) await deleteWidget(page.id, id);
     } catch (error) {
+      if (passes(error)) throw error;
       useLive.setState({ notice: reasonOf(error) });
     }
     const now = await getReport(reportId);
@@ -1480,12 +1553,18 @@ function remove(id: string) {
     removed.delete(id);
     pending.delete(id);
     if (useLive.getState().report?.id === reportId) show(now);
-  })
-    .catch(() => {})
-    .finally(() => {
+  }).then(
+    () => {
       sending.delete(id);
       pending.delete(id);
-    });
+      saveWorked();
+    },
+    (error) => {
+      sending.delete(id);
+      if (passes(error) && useLive.getState().report?.id === reportId) saveLater();
+      else pending.delete(id);
+    }
+  );
 }
 
 /** Sends the edit of one widget. One call per widget at a time: what is typed meanwhile goes next. */
@@ -1504,7 +1583,8 @@ function push(id: string) {
     return;
   }
   if (report.status === "draft" && !widget && server.state === "failed") {
-    remove(id);
+    pending.add(id);
+    if (!later) remove(id);
     return;
   }
   if (report.status === "draft" && widget?.hidden && server.state === "failed") {
@@ -1514,6 +1594,8 @@ function push(id: string) {
     return;
   }
   pending.add(id);
+  // It goes out with the others once the API is back.
+  if (later) return;
   // The API takes an edit of a filled widget in a draft. Any other edit waits until then.
   const takes = (now: ApiWidget) => now.state === "draft" || now.state === "hidden";
   if (report.status !== "draft" || !takes(server)) return;
@@ -1526,13 +1608,43 @@ function push(id: string) {
   })
     .then((saved) => {
       sending.delete(id);
+      met.delete(id);
       if (saved) {
+        saveWorked();
         known.set(id, saved);
         if (drawn(id) && Object.keys(editOf(drawn(id), saved)).length === 0) change(id, saved);
       }
       push(id);
     })
     .catch(async (error) => {
+      // Another report is on the canvas by now, with its own edits.
+      if (useLive.getState().report?.id !== report.id) {
+        sending.delete(id);
+        return;
+      }
+      if (passes(error)) {
+        sending.delete(id);
+        saveLater();
+        return;
+      }
+      // Changed elsewhere, as in another tab: the newer copy is read, what the author changed here stays on it,
+      // and it is sent again.
+      const meetings = (met.get(id) ?? 0) + 1;
+      if (isStale(error) && meetings <= MOST_MEETINGS) {
+        met.set(id, meetings);
+        const read = await reload().then(
+          () => true,
+          () => false
+        );
+        sending.delete(id);
+        if (!read) return saveLater();
+        // The save had arrived though its answer was lost: nothing differs, so there is nothing to say.
+        const now = known.get(id);
+        if (now && Object.keys(editOf(drawn(id), now)).length > 0) useLive.setState({ notice: m.changedElsewhere });
+        push(id);
+        return;
+      }
+      met.delete(id);
       // Refused: the canvas goes back to what the API holds.
       pending.delete(id);
       useLive.setState({ notice: reasonOf(error) });
@@ -1687,6 +1799,7 @@ function arrange() {
   }
   // The change stays on the canvas until it is saved, also while the report generates and takes no layout.
   keepLayout = true;
+  if (later) return;
   if (report.status !== "outline" && report.status !== "draft") return;
   arranging = true;
   let saved = false;
@@ -1726,9 +1839,15 @@ function arrange() {
       () => {
         arranging = false;
         keepLayout = false;
+        if (saved) saveWorked();
         arrange();
       },
       async (error: unknown) => {
+        if (passes(error) && useLive.getState().report?.id === report.id) {
+          arranging = false;
+          saveLater();
+          return;
+        }
         // Refused: the canvas goes back to what the API holds.
         keepLayout = false;
         useLive.setState({ notice: reasonOf(error) });
@@ -1742,7 +1861,8 @@ function arrange() {
 export async function closeReport(id: string): Promise<void> {
   dropParked(id);
   if (useLive.getState().report?.id !== id && kept() !== id) return;
-  await settled();
+  // The report is deleted, so an edit that cannot be saved no longer counts.
+  await settled().catch(() => {});
   forget();
 }
 
@@ -1751,7 +1871,7 @@ function forget() {
   known.clear();
   removed.clear();
   sending.clear();
-  pending.clear();
+  forgetSaves();
   shownId = null;
   keep(null);
   useLive.setState(useLive.getInitialState());
@@ -1760,6 +1880,16 @@ function forget() {
   useViewStore.setState({ editingId: null, selectedId: null, selectedPage: null });
   useGenerationStore.getState().clear();
   useEvidenceStore.getState().close();
+}
+
+if (LIVE && typeof window !== "undefined") {
+  window.addEventListener("online", () => {
+    if (later) saveNow();
+  });
+  // Closing or reloading the page asks first while an edit is not saved.
+  window.addEventListener("beforeunload", (event) => {
+    if (later || sending.size > 0 || arranging) event.preventDefault();
+  });
 }
 
 if (LIVE) {

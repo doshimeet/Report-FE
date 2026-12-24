@@ -252,6 +252,32 @@ function Canvas({
     return () => window.clearTimeout(timer);
   }, [revealId, revealTick, fitView, getZoom]);
 
+  // What each widget shows, kept apart from where it is: a drag moves the nodes many times a second, and with the
+  // same content React draws no widget again (owner request 2026-12-23).
+  const widgetData = useMemo<WidgetFlowNode["data"][]>(
+    () =>
+      widgets.map((widget) => ({
+        content: renderWidget(widget, widget.id === selectedId),
+        preview: null,
+        resize:
+          onResize && sizeLabels && (canResize?.(widget) ?? true)
+            ? {
+                widgetId: widget.id,
+                width: widgetWidth(widget),
+                height: widgetHeight(widget),
+                lowest: minWidgetHeight(widget),
+                widthOnly: fitsContent(widget),
+                active: widget.id === selectedId,
+                labels: sizeLabels,
+                onPreview: setPreview,
+                onCommit: onResize,
+                limits: resizeLimits,
+              }
+            : undefined,
+      })),
+    [widgets, selectedId, renderWidget, onResize, sizeLabels, canResize, setPreview, resizeLimits]
+  );
+
   const baseNodes = useMemo<FlowNode[]>(() => {
     const pageNodes: PageFlowNode[] = shownPages.map((page) => ({
       id: page.id,
@@ -296,30 +322,12 @@ function Canvas({
         domAttributes: { "aria-hidden": true },
       };
     });
-    const widgetNodes: WidgetFlowNode[] = widgets.map((widget) => ({
+    const widgetNodes: WidgetFlowNode[] = widgets.map((widget, at) => ({
       id: widget.id,
       type: "widget",
       position:
         drag?.id === widget.id ? drag.position : (positions?.[widget.id] ?? widget.position),
-      data: {
-        content: renderWidget(widget, widget.id === selectedId),
-        preview: null,
-        resize:
-          onResize && sizeLabels && (canResize?.(widget) ?? true)
-            ? {
-                widgetId: widget.id,
-                width: widgetWidth(widget),
-                height: widgetHeight(widget),
-                lowest: minWidgetHeight(widget),
-                widthOnly: fitsContent(widget),
-                active: widget.id === selectedId,
-                labels: sizeLabels,
-                onPreview: setPreview,
-                onCommit: onResize,
-                limits: resizeLimits,
-              }
-            : undefined,
-      },
+      data: widgetData[at],
       selected: widget.id === selectedId,
       style: { width: widgetWidth(widget), height: widgetHeight(widget) },
       measured: measured[widget.id],
@@ -335,16 +343,11 @@ function Canvas({
     placeholders,
     renderPlaceholder,
     widgets,
+    widgetData,
     positions,
     selectedId,
-    renderWidget,
     measured,
-    onResize,
-    resizeLimits,
-    canResize,
-    sizeLabels,
     drag,
-    setPreview,
   ]);
 
   // While dragging, only the dragged node changes: its width and height follow the pointer.

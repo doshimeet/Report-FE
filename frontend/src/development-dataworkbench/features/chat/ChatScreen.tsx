@@ -3,6 +3,7 @@ import { useState } from "react";
 
 import { UserAvatar } from "@/development-dataworkbench/features/auth/UserAvatar";
 import { AppShell } from "@/development-dataworkbench/features/shell/AppShell";
+import { CrashGuard } from "@/development-dataworkbench/features/shell/CrashGuard";
 import { messages } from "@/development-dataworkbench/platform/messages";
 import { useChatStore } from "@/development-dataworkbench/state/chat-store";
 import { useReportList } from "@/development-dataworkbench/state/reports-store";
@@ -57,16 +58,18 @@ export function ChatScreen() {
           aria-label={m.panelLabel}
           className={`${panelOpen && !showReport ? "flex" : "hidden lg:flex"} min-h-0 flex-1 flex-col border-e border-line bg-card lg:flex-none`}
         >
-          <ChatPanel
-            chat={chat}
-            tab={tab}
-            shown={shown}
-            onShown={setShown}
-            sourceId={sourceId}
-            onTab={setTab}
-            onOpen={() => setPanelOpen(false)}
-            onNotice={setNotice}
-          />
+          <CrashGuard>
+            <ChatPanel
+              chat={chat}
+              tab={tab}
+              shown={shown}
+              onShown={setShown}
+              sourceId={sourceId}
+              onTab={setTab}
+              onOpen={() => setPanelOpen(false)}
+              onNotice={setNotice}
+            />
+          </CrashGuard>
         </aside>
         <section
           className={`${panelOpen || showReport ? "hidden lg:flex" : "flex"} relative isolate min-h-0 min-w-0 flex-1 flex-col overflow-hidden`}
@@ -88,16 +91,18 @@ export function ChatScreen() {
               </Button>
             ) : null}
           </div>
-          <ChatThread
-            chat={chat}
-            onNotice={setNotice}
-            onShowSources={(id) => {
-              setSourceId(id);
-              setTab("sources");
-              setShown(true);
-              setPanelOpen(true);
-            }}
-          />
+          <CrashGuard resetKey={chat.id}>
+            <ChatThread
+              chat={chat}
+              onNotice={setNotice}
+              onShowSources={(id) => {
+                setSourceId(id);
+                setTab("sources");
+                setShown(true);
+                setPanelOpen(true);
+              }}
+            />
+          </CrashGuard>
           <div className={undo || notice || liveNotice ? "border-t border-border px-3 py-2 text-sm" : undefined}>
             <p role="status">{undo?.label ?? (notice || liveNotice)}</p>
             {undo || notice || liveNotice ? (
@@ -129,7 +134,11 @@ export function ChatScreen() {
             ) : null}
           </div>
         </section>
-        {showReport ? <ReportPane onClose={() => setReportOpen(false)} /> : null}
+        {showReport ? (
+          <CrashGuard>
+            <ReportPane onClose={() => setReportOpen(false)} />
+          </CrashGuard>
+        ) : null}
       </main>
     </AppShell>
   );

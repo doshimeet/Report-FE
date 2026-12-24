@@ -16,7 +16,15 @@ const facts = () => workbench.page.getByRole("list").filter({ has: workbench.pag
 const answer = () => workbench.page.getByRole("list", { name: "Widgets in this response" }).last();
 const cards = () => answer().locator("[data-answer-widget]");
 const card = (kind: string) => answer().locator(`[data-answer-widget="${kind}"]`);
-const add = (kind: string) => card(kind).getByRole("button", { name: /^Add to report/ });
+/** The buttons under the last answer. */
+const under = () => workbench.page.locator("div", { has: answer() }).last();
+const adding = () => under().getByRole("button", { name: "Add to report", exact: true });
+/** Selects one widget of the last answer and adds it. */
+async function add(kind: string) {
+  await adding().click();
+  await card(kind).getByRole("checkbox").click();
+  await adding().click();
+}
 const pane = () => workbench.page.getByRole("region", { name: "Report", exact: true });
 
 test.describe("the questions", () => {
@@ -126,20 +134,19 @@ test.describe("the questions", () => {
 test.describe("add to report", () => {
   test("C10 the first widget starts a report, and View report takes its place", async ({ page }) => {
     await workbench.say(COMPLETE);
-    await add("bar").click();
-    await expect(card("bar")).toContainText(`Added to “${COMPLETE}”`);
-    const view = card("bar").getByRole("button", { name: /^View report/ });
+    await add("bar");
+    await expect(under()).toContainText(`1 of 3 added to “${COMPLETE}”`);
+    const view = under().getByRole("button", { name: "View report" });
     await expect(view).toBeFocused();
-    await expect(add("bar")).toHaveCount(0);
-    await expect(add("stats")).toBeVisible();
+    await expect(adding()).toBeVisible();
     await expect(page.getByRole("status").filter({ hasText: "1 widget added" })).toBeVisible();
     await expect(pane()).toHaveCount(0);
   });
 
   test("C11 View report opens the report beside the chat, which goes on", async ({ page }) => {
     await workbench.say(COMPLETE);
-    await add("bar").click();
-    await card("bar").getByRole("button", { name: /^View report/ }).click();
+    await add("bar");
+    await under().getByRole("button", { name: "View report" }).click();
     await expect(pane().locator("[data-report-widget]")).toHaveCount(1);
     await expect(pane()).toContainText("Inflation");
     // Chat on the left, report on the right, neither over the other.
@@ -148,10 +155,10 @@ test.describe("add to report", () => {
     expect(chat.x + chat.width).toBeLessThanOrEqual(report.x);
     expect(report.width).toBeGreaterThan(400);
     // A widget added from the chat shows in the report at once.
-    await add("datatable").click();
+    await add("datatable");
     await expect(pane().locator("[data-report-widget]")).toHaveCount(2);
     await workbench.say("Use 2018 to 2022 instead");
-    await add("bar").click();
+    await add("bar");
     await expect(pane().locator("[data-report-widget]")).toHaveCount(3);
     await page.getByRole("button", { name: "Close the report" }).click();
     await expect(pane()).toHaveCount(0);
@@ -160,25 +167,25 @@ test.describe("add to report", () => {
 
   test("C12 all widgets of an answer can be added at once, each only once", async () => {
     await workbench.say(COMPLETE);
-    await add("stats").click();
-    await workbench.button("Add to report: 3 widgets").click();
-    await workbench.button("View report with 3 widgets").click();
+    await add("stats");
+    await workbench.button("Add all to report: 3 widgets").click();
+    await under().getByRole("button", { name: "View report" }).click();
     await expect(pane().locator("[data-report-widget]")).toHaveCount(3);
-    for (const kind of ["bar", "stats", "datatable"]) await expect(add(kind)).toHaveCount(0);
+    await expect(adding()).toHaveCount(0);
   });
 
   test("C13 with several reports the person is asked which one", async ({ page }) => {
     await workbench.say(COMPLETE);
-    await add("bar").click();
-    await card("bar").getByRole("button", { name: "Add to another report" }).click();
+    await add("bar");
+    await add("bar");
     await page.getByRole("menuitem", { name: "New report" }).click();
     // Two reports now: the next widget has to say where it goes.
-    await add("stats").click();
+    await add("stats");
     const menu = page.getByRole("menu");
     await expect(menu).toContainText("Select a report");
     await expect(menu.getByRole("menuitem")).toHaveCount(3);
     await menu.getByRole("menuitem").nth(1).click();
-    await card("stats").getByRole("button", { name: /^View report/ }).click();
+    await under().getByRole("button", { name: "View report" }).click();
     await expect(pane().locator("[data-report-widget]")).toHaveCount(2);
     // The other report holds one, and can be shown from here.
     const picker = pane().getByRole("combobox", { name: "Report shown" });
@@ -192,7 +199,7 @@ test.describe("add to report", () => {
     await expect(page.getByText("No report is available.", { exact: false })).toBeVisible();
     await expect(pane()).toHaveCount(0);
     await workbench.say(COMPLETE);
-    await add("bar").click();
+    await add("bar");
     await workbench.say("Can you take me to my report?");
     await expect(pane().locator("[data-report-widget]")).toHaveCount(1);
     await expect(page.getByText("Your report is open beside this chat.", { exact: false })).toBeVisible();
@@ -203,8 +210,8 @@ test.describe("add to report", () => {
 
   test("C15 the report opens in the workspace with the same chat beside it", async ({ page }) => {
     await workbench.say(COMPLETE);
-    await workbench.button("Add to report: 3 widgets").click();
-    await workbench.button("View report with 3 widgets").click();
+    await workbench.button("Add all to report: 3 widgets").click();
+    await under().getByRole("button", { name: "View report" }).click();
     await pane().getByRole("button", { name: "Edit in the workspace" }).click();
     await expect(page).toHaveURL(/\/workspace\?chat=open$/);
     await expect(workbench.cards).toHaveCount(3);
@@ -217,25 +224,25 @@ test.describe("add to report", () => {
     expect(bar.data.map((d) => d.label)).toEqual(["Kenya", "Uganda"]);
     // Still chatting, and still adding.
     await workbench.say("Display the data on a map");
-    await add("map").click();
+    await add("map");
     await expect(workbench.cards).toHaveCount(4);
   });
 
   test("C16 a widget deleted from the report can be added again", async ({ page }) => {
     await workbench.say(COMPLETE);
-    await add("bar").click();
+    await add("bar");
     await workbench.say("Edit my report in the workspace");
     await workbench.button("Edit in the workspace").click();
     await expect(workbench.cards).toHaveCount(1);
     await workbench.menu(workbench.cards.first(), "Delete (undoable)");
     await expect(workbench.cards).toHaveCount(0);
-    await expect(page.locator('[data-answer-widget="bar"]').getByRole("button", { name: /^Add to report/ })).toBeVisible();
+    await expect(page.getByText(/added to “/)).toHaveCount(0);
   });
 
   test("C17 reports are kept over a refresh and listed", async ({ page }) => {
     await workbench.say(COMPLETE);
-    await add("bar").click();
-    await card("bar").getByRole("button", { name: "Add to another report" }).click();
+    await add("bar");
+    await add("bar");
     await page.getByRole("menuitem", { name: "New report" }).click();
     await page.goto("/reports");
     await expect(page.getByRole("heading", { name: "Other reports in progress" })).toBeVisible();
@@ -247,8 +254,8 @@ test.describe("add to report", () => {
   test("C18 on a narrow screen the report takes the chat's place and gives it back", async ({ page }) => {
     await page.setViewportSize({ width: 600, height: 900 });
     await workbench.say(COMPLETE);
-    await add("bar").click();
-    await card("bar").getByRole("button", { name: /^View report/ }).click();
+    await add("bar");
+    await under().getByRole("button", { name: "View report" }).click();
     await expect(pane()).toBeVisible();
     await expect(workbench.message).toBeHidden();
     await workbench.button("Back to the chat").click();
@@ -258,8 +265,8 @@ test.describe("add to report", () => {
 
 test("C21 the chat with the report beside it has no serious accessibility problem", async ({ page }) => {
   await workbench.say(COMPLETE);
-  await workbench.button("Add to report: 3 widgets").click();
-  await workbench.button("View report with 3 widgets").click();
+  await workbench.button("Add all to report: 3 widgets").click();
+  await under().getByRole("button", { name: "View report" }).click();
   await expect(pane().locator("[data-report-widget]")).toHaveCount(3);
   await page.waitForTimeout(1000);
   const { violations } = await new AxeBuilder({ page })
@@ -320,14 +327,14 @@ test.describe("a guided report and the chat", () => {
     await page.getByRole("button", { name: "New chat" }).first().click();
     await workbench.say("Show life expectancy");
     await expect(page.getByText(/The economies and period of the report beside this chat were used/)).toBeVisible();
-    await add("stats").click();
+    await add("stats");
     await expect(workbench.cards).toHaveCount(before + 1);
     expect((await workbench.json()).query).toBe(fields);
   });
 
   test("C20 another guided report keeps the first one", async ({ page }) => {
     await workbench.say(OTHER);
-    await add("line").click();
+    await add("line");
     await expect(card("line")).toContainText("Added to");
     await workbench.buildGuided();
     await page.goto("/reports");

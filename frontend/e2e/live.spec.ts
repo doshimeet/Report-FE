@@ -156,17 +156,32 @@ test("L12 Add to report starts a new report when the open one is finalised", asy
   await expect(page.getByText("Response ready.")).toBeAttached();
 
   const sent = () => page.waitForResponse((response) => response.url().endsWith("/widgets/from-chat"));
+  // Add to report lets the person select widgets, then adds them.
+  const add = page.getByRole("button", { name: "Add to report", exact: true });
+  const bar = page.getByRole("checkbox", { name: /bar chart/ });
+  await add.click();
+  await expect(add).toBeDisabled();
+  await bar.press("Escape");
+  await expect(bar).toHaveCount(0);
+  await add.click();
+  await bar.click();
+  await expect(bar).toBeChecked();
+  await expect(page.getByText("1 selected")).toBeVisible();
+  if (process.env.SHOT_SELECT) await page.screenshot({ path: process.env.SHOT_SELECT });
   const first = sent();
-  await page.getByRole("button", { name: /^Add to report.*bar chart/ }).click();
+  await add.click();
   const made = await first;
   expect(made.url()).toContain("/reports/new/");
   expect(made.status()).toBe(201);
-  await expect(page.getByRole("button", { name: /^View report.*bar chart/ })).toBeVisible();
+  await expect(page.getByText(/^1 of 2 added to “/)).toBeVisible();
+  await expect(page.getByRole("button", { name: "View report" }).first()).toBeVisible();
   if (process.env.SHOT_ADD) await page.screenshot({ path: process.env.SHOT_ADD });
 
   // The new report is a draft and open now, so the next widget can go into it.
   const second = sent();
-  await page.getByRole("button", { name: /^Add to report.*line chart/ }).click();
+  await add.click();
+  await page.getByRole("checkbox", { name: /line chart/ }).click();
+  await add.click();
   const choice = page.getByRole("menuitem").first();
   if (await choice.isVisible().catch(() => false)) await choice.click();
   const into = await second;
@@ -334,40 +349,34 @@ test("L7 the eleven designs are offered and drawn from the API's data", async ({
   await expect(styles.getByRole("button", { name: "Pie" })).toHaveAttribute("aria-pressed", "true");
   await expect(page.locator(".recharts-pie").first()).toBeAttached();
   await page.getByRole("button", { name: "Close the properties" }).click();
-  await openMenu();
 
-  // The same widget shows statistics of its values: 7.6, 4.8 and 5.7 in the mock API.
-  const calculation = menu.getByRole("region", { name: "Calculate" }).getByRole("combobox", { name: "Calculation" });
+  // Calculate in the menu opens the statistics of its values in Properties: 7.6, 4.8 and 5.7 in the mock API.
+  await openMenu();
+  await menu.getByRole("button", { name: "Calculate", exact: true }).click();
+  const calculate = page.locator("[data-properties]").getByRole("region", { name: "Calculate" });
+  const calculation = calculate.getByRole("combobox", { name: "Calculation" });
+  await expect(calculation).toBeFocused();
   await calculation.selectOption("Summary");
-  const summary = page.getByRole("table", { name: /^Statistics for/ }).first();
+  const summary = calculate.getByRole("table", { name: /^Statistics for/ });
   await expect(summary.getByRole("row", { name: /^Mean/ })).toContainText("6.03");
   await expect(summary.getByRole("row", { name: /^Median/ })).toContainText("5.7");
   await expect(summary.getByRole("row", { name: /^Standard deviation/ })).toContainText("1.43");
   await expect(summary.getByRole("row", { name: /^Minimum/ })).toContainText("4.8 (2022)");
   await expect(summary.getByRole("row", { name: /^Trend per year/ })).toContainText("-0.95");
-  await expect(page.getByText("These figures are not verified against the source.").first()).toBeVisible();
-  await calculation.selectOption("Box plot");
-  await expect(page.getByText(/^Too few values for a box plot/).first()).toBeVisible();
-  await calculation.selectOption("None");
-  await expect(summary).toHaveCount(0);
-  await page.keyboard.press("Escape");
-
-  // The same choice is in the widget's properties, and each follows the other.
-  const chart = page.locator(".react-flow__node").filter({ has: page.locator(".recharts-wrapper") }).first();
-  await chart.locator("[data-widget-content]").click({ position: { x: 4, y: 4 } });
-  await expect(page.locator("[data-properties]")).toHaveCount(0);
-  await openProperties(page);
-  const inProperties = page.locator("[data-properties]").getByRole("region", { name: "Calculate" }).getByRole("combobox", { name: "Calculation" });
-  await expect(inProperties).toHaveValue("values");
-  await inProperties.selectOption("Summary");
-  await expect(summary.getByRole("row", { name: /^Mean/ })).toContainText("6.03");
+  await expect(calculate.getByText("These figures are not verified against the source.")).toBeVisible();
   if (process.env.SHOT_DEV) await page.screenshot({ path: `${process.env.SHOT_DEV}-calculate.png` });
-  await openMenu();
-  await expect(calculation).toHaveValue("summary");
+  await calculation.selectOption("Box plot");
+  await expect(calculate.getByText(/^Too few values for a box plot/)).toBeVisible();
+
+  // The widget shows a result only once it is put there.
+  await calculation.selectOption("Summary");
+  const onCanvas = page.locator(".react-flow__node").getByRole("table", { name: /^Statistics for/ });
+  await expect(onCanvas).toHaveCount(0);
+  await calculate.getByRole("button", { name: "Show in the widget" }).click();
+  await expect(onCanvas).toHaveCount(1);
+  await calculate.getByRole("button", { name: "Remove from the widget" }).click();
+  await expect(onCanvas).toHaveCount(0);
   await calculation.selectOption("None");
-  await page.keyboard.press("Escape");
-  await expect(inProperties).toHaveValue("values");
-  await expect(summary).toHaveCount(0);
 
   const add = async (name: string) => {
     await page.getByRole("button", { name: "Add widget" }).click();
@@ -621,6 +630,40 @@ test("L15 a widget of several elements is one widget on the canvas, and a saved 
   await expect(card.locator(".recharts-bar-rectangle").first()).toBeAttached();
   await expect.poll(async () => (await combined())[0].content.elements.map((one) => one.content.chart_type ?? one.type)).toEqual(["kpi", "bar", "table"]);
   if (process.env.SHOT_DEV) await page.screenshot({ path: `${process.env.SHOT_DEV}-combined.png` });
+
+  // Each chart and table in it has a calculation of its own, whose result copies as a table.
+  await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+  const table = card.locator('[data-element="table"]');
+  await expect(card.getByRole("button", { name: "Calculate" })).toHaveCount(2);
+  await table.getByRole("button", { name: "Calculate" }).click();
+  // The settings and the result are in Properties. The widget keeps its table until the result is put there.
+  const calculate = page.locator("[data-properties]").getByRole("region", { name: "Calculate" });
+  await calculate.getByRole("combobox", { name: "Calculation" }).selectOption("Summary");
+  await expect(calculate.getByRole("row", { name: /^Lower quartile/ })).toContainText("5.25");
+  const summary = card.getByRole("table", { name: /^Statistics for/ });
+  await expect(summary).toHaveCount(0);
+  await calculate.getByRole("button", { name: "Copy table" }).click();
+  await expect(calculate.getByText("Copied")).toBeVisible();
+  const copied = await page.evaluate(() => navigator.clipboard.readText());
+  expect(copied.split("\n").slice(0, 3)).toEqual(["Statistic\tKenya", "Number of values\t3", "Mean\t6.03333333333"]);
+  if (process.env.SHOT_DEV) await page.screenshot({ path: `${process.env.SHOT_DEV}-combined-calculate.png` });
+  await calculate.getByRole("button", { name: "Show in the widget" }).click();
+  await expect(summary).toHaveCount(1);
+  await expect(card.locator(".recharts-bar-rectangle").first()).toBeAttached();
+  // Another choice changes the widget only when it is updated.
+  await calculate.getByRole("combobox", { name: "Calculation" }).selectOption("Average");
+  await expect(calculate.getByRole("button", { name: "Update the widget" })).toBeVisible();
+  await expect(summary).toHaveCount(1);
+  await calculate.getByRole("combobox", { name: "Calculation" }).selectOption("Summary");
+  // Its element is the one in Properties, and the calculation follows it when it is moved up.
+  const picked = page.locator("[data-properties]").getByRole("region", { name: "Calculate" }).getByRole("combobox", { name: "Calculation" });
+  await expect(picked).toHaveValue("summary");
+  await page.locator("[data-properties]").getByRole("button", { name: "Move up" }).click();
+  await expect.poll(async () => (await combined())[0].content.elements.map((one) => one.type)).toEqual(["kpi", "table", "chart"]);
+  await expect(table.getByRole("table", { name: /^Statistics for/ })).toHaveCount(1);
+  await expect(card.locator('[data-element="chart"]').getByRole("table", { name: /^Statistics for/ })).toHaveCount(0);
+  await calculate.getByRole("button", { name: "Remove from the widget" }).click();
+  await expect(summary).toHaveCount(0);
 
   // A widget saved in the Widgets panel is added to the report as one widget.
   const sidebar = page.getByRole("complementary", { name: "Workspace sidebar" });
@@ -935,8 +978,11 @@ test("L18 every indicator of the request has its own data, and one widget can mi
   const preview = page.getByRole("region", { name: "Preview" });
   await expect(preview.locator(".recharts-wrapper")).toHaveCount(1);
   await expect(preview.getByText("Inflation", { exact: true }).first()).toBeVisible();
+  // The report is sent after the view changes, so the request is waited for before it is read.
+  const posted = page.waitForResponse((response) => response.request().method() === "POST" && new URL(response.url()).pathname.endsWith("/reports"));
   await page.getByRole("button", { name: "Build the report" }).click();
   await expect(page.getByText("Preparing your report")).toBeVisible();
+  await posted;
   const intake = (await (await request.get(`${API}/__sent`)).json()).at(-1);
   const [{ widgets: [sent] }] = intake.pages;
   expect(sent.indicator.id).toBe("WB_WDI_GDP_growth");
@@ -1221,12 +1267,24 @@ test("L32 a whole answer added to a report says so once, with a pop-up that open
   await box.fill("Inflation in Kenya and Uganda, 2019 to 2021");
   await box.press("Enter");
   await expect(page.getByText("Response ready.")).toBeAttached();
-  expect(await page.getByRole("button", { name: /^Add to report/ }).count()).toBeGreaterThan(1);
-  await page.getByRole("button", { name: "Add to report: 2 widgets" }).click();
+  // An overview, the widgets, what the data show, a closing paragraph, then what to ask next.
+  await expect(page.getByText("Here is an overview of Inflation, consumer prices (annual %) in Kenya and Uganda, from 2019 to 2021.")).toBeVisible();
+  await expect(page.getByText("It is presented in 2 widgets: Inflation: bar chart and Inflation: line chart.")).toBeVisible();
+  const order = [
+    page.locator("[data-answer-widget]").last(),
+    page.getByRole("heading", { name: "What the data show" }),
+    page.getByText("Inflation in Kenya rose from 5.2 percent", { exact: false }),
+    page.getByText("Prices rose in both economies over the period."),
+    page.getByRole("button", { name: "Compare inflation in Kenya and Tanzania from 2015 to 2021" }),
+  ];
+  const tops = await Promise.all(order.map(async (one) => (await one.boundingBox())!.y));
+  expect(tops).toEqual([...tops].sort((a, b) => a - b));
+  // One Add to report and one Add all, however many widgets there are.
+  await expect(page.getByRole("button", { name: "Add to report", exact: true })).toHaveCount(1);
+  await page.getByRole("button", { name: "Add all to report: 2 widgets" }).click();
   const notice = page.getByRole("status").filter({ hasText: /^2 widgets added to “/ });
   await expect(notice).toBeVisible();
   await expect(page.getByText(/^Added to “/)).toHaveCount(1);
-  await expect(page.getByRole("button", { name: /^View report with/ })).toHaveCount(1);
   if (process.env.SHOT_DEV) await page.screenshot({ path: `${process.env.SHOT_DEV}-added.png` });
   await notice.getByRole("button", { name: "View report" }).click();
   await expect(notice).toHaveCount(0);
@@ -1333,8 +1391,8 @@ test("L35 a guided report is a document: its sections are chosen, ordered and wr
   // The sections are in a drop-down.
   await page.locator("[data-sections-toggle]").click();
   // One economy has nothing to be compared with, so no comparison is suggested.
-  await expect.poll(() => sectionRows(page)).toEqual(["contents", "introduction", "overview", "findings", "conclusion"]);
-  await expect(page.getByText("1 widget on 2 pages, with 4 sections")).toBeVisible();
+  await expect.poll(() => sectionRows(page)).toEqual(["introduction", "overview", "findings", "conclusion"]);
+  await expect(page.getByText("1 widget on 1 page, with 3 sections")).toBeVisible();
   // The widgets' own row can be neither moved nor removed.
   await expect(page.locator('[data-section-row="findings"] button')).toHaveCount(0);
 
@@ -1351,10 +1409,10 @@ test("L35 a guided report is a document: its sections are chosen, ordered and wr
   await page.getByRole("textbox", { name: "Section title" }).fill("Policy context");
   await page.getByRole("textbox", { name: "Section title" }).press("Enter");
   await expect(page).toHaveURL(/step=layout/);
-  await expect.poll(() => sectionRows(page)).toEqual(["contents", "introduction", "findings", "own-1", "conclusion", "sources"]);
+  await expect.poll(() => sectionRows(page)).toEqual(["introduction", "findings", "own-1", "conclusion", "sources"]);
   await page.getByRole("button", { name: "Move Policy context down" }).press("Enter");
   await expect(page.getByRole("button", { name: "Move Policy context down" })).toBeFocused();
-  await expect.poll(() => sectionRows(page)).toEqual(["contents", "introduction", "findings", "conclusion", "own-1", "sources"]);
+  await expect.poll(() => sectionRows(page)).toEqual(["introduction", "findings", "conclusion", "own-1", "sources"]);
   if (process.env.SHOT_DEV) await page.screenshot({ path: `${process.env.SHOT_DEV}-sections.png`, fullPage: true });
 
   await page.getByRole("button", { name: "Build the report" }).click();
@@ -1362,15 +1420,12 @@ test("L35 a guided report is a document: its sections are chosen, ordered and wr
   await expect(page.getByText("Preparing your report")).toHaveCount(0, { timeout: 20_000 });
   const intake = (await (await request.get(`${API}/__sent`)).json()).at(-1);
   expect(intake.sections).toEqual([
-    { id: "contents" }, { id: "introduction" }, { id: "findings" }, { id: "conclusion" },
+    { id: "introduction" }, { id: "findings" }, { id: "conclusion" },
     { id: "own-1", title: "Policy context", about: "What growth means for the budget." }, { id: "sources" },
   ]);
   const canvas = page.locator("#canvas-main");
-  await expect(canvas.locator("[data-section-heading]")).toHaveCount(5);
-  await expect.poll(() => sectionHeadings(page)).toEqual(["Table of contents", "Introduction", "Conclusion", "Policy context", "Data and sources"]);
-  // The contents name each part with its page. The parts run on, and these are short enough for one page.
-  const contents = canvas.locator("article").filter({ has: page.locator('[data-section-heading="contents"]') });
-  await expect(contents.getByRole("listitem")).toHaveText([/^Introduction\s*page 1$/, /^GDP growth\s*page 1$/, /^Conclusion\s*page 1$/, /^Policy context\s*page 1$/, /^Data and sources\s*page 1$/]);
+  await expect(canvas.locator("[data-section-heading]")).toHaveCount(4);
+  await expect.poll(() => sectionHeadings(page)).toEqual(["Introduction", "Conclusion", "Policy context", "Data and sources"]);
   await expect(canvas.getByText("This section has no text yet.", { exact: false })).toBeVisible();
   if (process.env.SHOT_DEV) await page.screenshot({ path: `${process.env.SHOT_DEV}-document.png` });
 
@@ -1378,9 +1433,9 @@ test("L35 a guided report is a document: its sections are chosen, ordered and wr
   await page.getByRole("button", { name: /^Request:/ }).click();
   await page.getByRole("button", { name: "Edit the request" }).click();
   await page.goto("/guided?step=layout");
-  await expect(page.getByText(/^1 widget on 2 pages, with 5 sections/)).toBeVisible();
+  await expect(page.getByText(/^1 widget on 2 pages, with 4 sections/)).toBeVisible();
   await page.locator("[data-sections-toggle]").click();
-  await expect.poll(() => sectionRows(page)).toEqual(["contents", "introduction", "findings", "conclusion", "own-1", "sources"]);
+  await expect.poll(() => sectionRows(page)).toEqual(["introduction", "findings", "conclusion", "own-1", "sources"]);
 });
 
 test("L36 the sections of a draft are changed in the workspace, and a widget added goes before the closing ones", async ({ page, request }) => {
@@ -1388,7 +1443,7 @@ test("L36 the sections of a draft are changed in the workspace, and a widget add
   await composeWidget(page, [{ kind: "Line chart" }, { kind: "Text" }]);
   await page.getByRole("button", { name: "Continue" }).click();
   await page.locator("[data-sections-toggle]").click();
-  for (const name of ["Table of contents", "Introduction", "Overview", "Conclusion"]) await page.getByRole("button", { name: `Remove ${name}` }).click();
+  for (const name of ["Introduction", "Overview", "Conclusion"]) await page.getByRole("button", { name: `Remove ${name}` }).click();
   await page.getByRole("button", { name: "Build the report" }).click();
   await expect(page.getByText("Preparing your report")).toBeVisible();
   await expect(page.getByText("Preparing your report")).toHaveCount(0, { timeout: 20_000 });
@@ -1398,10 +1453,10 @@ test("L36 the sections of a draft are changed in the workspace, and a widget add
   const dock = page.getByRole("button", { name: "Organize the report into sections" });
   await dock.click();
   const dialog = page.getByRole("dialog", { name: "Organize the report" });
-  await expect.poll(() => sectionRows(page)).toEqual(["contents", "introduction", "overview", "findings", "conclusion"]);
+  await expect.poll(() => sectionRows(page)).toEqual(["introduction", "overview", "findings", "conclusion"]);
   if (process.env.SHOT_DEV) await page.screenshot({ path: `${process.env.SHOT_DEV}-organize.png` });
   await dialog.getByRole("button", { name: "Organize the report" }).click();
-  await expect(canvas.locator("[data-section-heading]")).toHaveCount(4);
+  await expect(canvas.locator("[data-section-heading]")).toHaveCount(3);
   await expect(canvas.getByText(/^Introduction: growth in Kenya reached/)).toBeVisible();
 
   // A new widget goes after the widgets, and the sections are then older than the report.
@@ -1413,7 +1468,7 @@ test("L36 the sections of a draft are changed in the workspace, and a widget add
     const report = await (await request.get(`${API}/reports/${sent}`)).json();
     return report.pages.map((one: { widgets: { type: string; section?: { id: string } }[] }) => one.widgets.map((w) => w.section?.id ?? w.type));
   };
-  expect(await pages()).toEqual([["contents", "introduction", "overview"], ["combined", "table"], ["conclusion"]]);
+  expect(await pages()).toEqual([["introduction", "overview"], ["combined", "table"], ["conclusion"]]);
   await page.getByRole("button", { name: /The widgets have changed since the sections were written/ }).click();
   await expect(dialog.getByRole("checkbox", { name: /Write all sections again/ })).toBeChecked();
   await dialog.getByRole("button", { name: "Save the sections" }).click();
@@ -1438,20 +1493,20 @@ test("L37 the report being made is drawn in squares that join, and the reply end
     await page.setViewportSize({ width: 1440, height: 900 });
   }
   await page.getByRole("button", { name: "Build the report" }).click();
-  // Only the pages there will be are drawn: the opening sections with the widget under them, and the closing one.
+  // Only the pages there will be are drawn: the opening sections with the widget under them, and the closing one, which fit one page.
   const pages = page.getByRole("list", { name: "The widgets of the report, page by page" });
-  await expect(pages.locator("canvas")).toHaveCount(2);
+  await expect(pages.locator("canvas")).toHaveCount(1);
   await expect(pages).toContainText("Introduction");
   await expect(pages).toContainText("Conclusion");
   if (process.env.SHOT_DEV) await page.waitForTimeout(350);
   if (process.env.SHOT_DEV) await page.screenshot({ path: `${process.env.SHOT_DEV}-building.png` });
   await expect(page.getByRole("heading", { name: "Your report is ready" })).toBeVisible({ timeout: 20_000 });
-  await expect(pages.locator('canvas[data-page-squares="joining"]')).toHaveCount(2);
+  await expect(pages.locator('canvas[data-page-squares="joining"]')).toHaveCount(1);
   if (process.env.SHOT_DEV) await page.screenshot({ path: `${process.env.SHOT_DEV}-joining.png` });
   if (process.env.SHOT_DEV) await page.waitForTimeout(200);
   if (process.env.SHOT_DEV) await page.screenshot({ path: `${process.env.SHOT_DEV}-joined.png` });
   await expect(pages).toHaveCount(0);
-  await expect(page.locator("#canvas-main [data-section-heading]")).toHaveCount(4);
+  await expect(page.locator("#canvas-main [data-section-heading]")).toHaveCount(3);
 
   await page.goto("/chat");
   const box = page.getByRole("textbox", { name: "Message" });
@@ -1481,20 +1536,53 @@ test("L38 what no longer fits a page runs on to the next, with the closing secti
   const stored = async () =>
     ((await (await request.get(`${API}/reports/${id}`)).json()) as Stored).pages.map((one) => one.widgets.map((w) => w.section?.id ?? w.type)).filter((one) => one.length > 0);
   // The parts of the report as the API keeps them. The pages on the canvas fill whatever part comes next.
-  const parts = [["contents", "introduction", "overview"], ["chart", "table", "kpi"], ["conclusion"]];
+  const parts = [["introduction", "overview"], ["chart", "table", "kpi"], ["conclusion"]];
   await expect.poll(stored).toEqual(parts);
-  const last = page.locator("#canvas-main article").filter({ has: page.locator('[data-section-heading="contents"]') }).getByRole("listitem").last();
-  await expect(last).toHaveText(/^Conclusion\s*page 1$/);
+  // The number of the page the conclusion stands on: the pages are side by side or one under the other, in order.
+  const conclusionOn = () =>
+    page.evaluate(() => {
+      const at = document.querySelector('#canvas-main [data-section-heading="conclusion"]')!.getBoundingClientRect();
+      const sheets = [...document.querySelectorAll("#canvas-main .react-flow__node-page")].map((one) => one.getBoundingClientRect());
+      return 1 + sheets.findIndex((one) => at.left >= one.left && at.left < one.right && at.top >= one.top && at.top < one.bottom);
+    });
+  await expect.poll(conclusionOn).toBe(1);
   const chart = page.locator(".react-flow__node").filter({ has: page.locator(".recharts-wrapper") });
   await chart.click({ position: { x: 30, y: 6 } });
   await openProperties(page);
   const height = page.getByLabel("Height", { exact: true });
   await height.fill("1188");
   await height.press("Enter");
-  // The chart and the table beside it fill page 2, and the contents follow.
-  await expect(last).toHaveText(/^Conclusion\s*page 3$/);
+  // The chart and the table beside it fill page 2.
+  await expect.poll(conclusionOn).toBe(3);
   await height.fill("380");
   await height.press("Enter");
-  await expect(last).toHaveText(/^Conclusion\s*page 1$/);
+  await expect.poll(conclusionOn).toBe(1);
   await expect.poll(stored).toEqual(parts);
+});
+
+test("L39 a large request says its size and is not waited for, and one a report cannot hold says what to do", async ({ page }) => {
+  const asked: string[] = [];
+  page.on("request", (one) => {
+    if (one.url().endsWith("/data/query")) asked.push(one.url());
+  });
+  let size = { values: 3250, seconds: 44, background: true, too_large: false };
+  await page.route("**/api/v1/data/estimate", (route) =>
+    route.fulfill({ json: { most_values: 5000, indicators: route.request().postDataJSON().indicators.map((one: object) => ({ ...one, ...size })) } })
+  );
+  await guidedAnswers(page);
+  await expect(dataStatus(page).getByText("About 3,250 values. They are read while the report is built, in about 40 seconds.")).toBeVisible();
+  // Nothing was fetched, and nothing keeps the person from going on.
+  expect(asked).toEqual([]);
+  await composeWidget(page, [{ kind: "Line chart" }]);
+  await page.getByRole("button", { name: "Continue" }).click();
+  await page.getByRole("button", { name: "Build the report" }).click();
+  await expect(page.locator("#canvas-main .recharts-wrapper")).toBeVisible({ timeout: 20_000 });
+
+  size = { values: 12_000, seconds: 157, background: true, too_large: true };
+  await page.evaluate(() => sessionStorage.clear());
+  await guidedAnswers(page);
+  await expect(
+    dataStatus(page).getByText("Up to 12,000 values, and a report holds 5,000 for each indicator. Please select fewer economies or years.")
+  ).toBeVisible();
+  expect(asked).toEqual([]);
 });

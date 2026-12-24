@@ -60,7 +60,9 @@ function reply(text) {
   return {
     ...base,
     status: "done",
-    text: "Here is the data you asked for: **Inflation** in **Kenya and Uganda**, 2019 to 2021, shown in 2 widgets.",
+    text: "Here is the data you asked for: **Inflation** in **Kenya and Uganda**, 2019 to 2021, shown in 2 widgets.\n\nInflation in Kenya rose from 5.2 percent in 2019 to 6.1 percent in 2021.\n\nPrices rose in both economies over the period.",
+    closing: "Prices rose in both economies over the period.",
+    suggestions: ["Compare inflation in Kenya and Tanzania from 2015 to 2021"],
     question: null,
     request: {
       economies: [{ code: "KEN", name: "Kenya" }, { code: "UGA", name: "Uganda" }],
@@ -410,6 +412,10 @@ const server = http.createServer(async (req, res) => {
     return send(res, 200, [{ id: "economist", version: 1, name: "Economist", audience: "Economists", tone: "Analytical", length: "Medium", outline: [] }]);
   if (req.method === "GET" && path === "/config/page-templates") return send(res, 200, TEMPLATES);
   // R6: how much data the request gets. Every year of the period has a value in every economy.
+  if (req.method === "POST" && path === "/data/estimate") {
+    const values = body.economies.length * (body.period.to - body.period.from + 1);
+    return send(res, 200, { most_values: 5000, indicators: body.indicators.map((one) => ({ ...one, values, seconds: Math.round(values / 75), background: values > 1900, too_large: values > 5000 })) });
+  }
   if (req.method === "POST" && path === "/data/query") {
     const { economies, indicators, period } = body;
     const points = Array.from({ length: period.to - period.from + 1 }, (_, at) => ({ year: period.from + at, value: 5.7 + at / 10, claim_id: `clm_q${at}` }));
@@ -438,7 +444,7 @@ const server = http.createServer(async (req, res) => {
     else {
       report = fromChat("Inflation, Kenya and Uganda", added);
       if (body.organize) {
-        placeSections(report, ["contents", "introduction", "overview", "findings", "comparison", "conclusion"].map((one) => ({ id: one })));
+        placeSections(report, ["introduction", "overview", "findings", "comparison", "conclusion"].map((one) => ({ id: one })));
         writeSections(report);
       }
       made.set(report.id, report);

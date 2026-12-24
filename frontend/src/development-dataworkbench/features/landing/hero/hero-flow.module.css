@@ -81,12 +81,12 @@
 
 /* Still by default: the report shows. Motion only where it is welcome. */
 .product { opacity: 0; }
-.product:first-child { opacity: 1; }
+.product:nth-child(2) { opacity: 1; }
 .glow { opacity: 0; }
 .pulse { stroke-dashoffset: 40; }
 
 @media (prefers-reduced-motion: no-preference) {
-  .product, .product:first-child { opacity: 0; animation: swap 13.2s infinite; }
+  .product, .product:nth-child(2) { opacity: 0; animation: swap 6.6s infinite; }
   .pulse { animation: run 2.2s linear infinite; }
   .tick { animation: check 2.2s infinite; }
   .glow { animation: glow 6.6s infinite; }
@@ -95,8 +95,8 @@
 
 @keyframes swap {
   0% { opacity: 0; transform: translateY(12px); }
-  2.6%, 16.2% { opacity: 1; transform: none; }
-  18.4%, 100% { opacity: 0; transform: translateY(-12px); }
+  5.2%, 32.4% { opacity: 1; transform: none; }
+  36.8%, 100% { opacity: 0; transform: translateY(-12px); }
 }
 @keyframes run { from { stroke-dashoffset: 100; } to { stroke-dashoffset: 0; } }
 @keyframes check { 0%, 8% { opacity: 0.18; } 22%, 88% { opacity: 1; } 100% { opacity: 0.18; } }

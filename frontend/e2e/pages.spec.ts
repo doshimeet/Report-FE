@@ -68,8 +68,8 @@ for (const theme of ["ocean", "forest", "plum"]) {
       const workbench = new Workbench(page);
       await workbench.openChat();
       await workbench.say("Compare inflation in Kenya and Uganda from 2015 to 2020");
-      await workbench.button("Add to report: 3 widgets").click();
-      await workbench.button("View report with 3 widgets").click();
+      await workbench.button("Add all to report: 3 widgets").click();
+      await workbench.button("View report").click();
       expect(await seriousProblems(page)).toEqual([]);
     });
   });

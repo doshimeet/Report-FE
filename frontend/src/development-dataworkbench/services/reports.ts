@@ -1,4 +1,4 @@
-import { apiFetch } from "./http";
+import { LONG_CALL_MS, apiFetch } from "./http";
 import { seg, serve } from "./serve";
 import type {
   ApiReport,
@@ -76,7 +76,7 @@ export function listVersions(kind: EntityKind, id: Id): Promise<VersionSummary[]
 
 /** C27 / E1: closes the report and returns its new version. 409 unless the report is a draft. */
 export function finalise(reportId: Id): Promise<ApiVersion> {
-  return serve("reports", "finalise", () => apiFetch(`/reports/${seg(reportId)}/finalise`, { method: "POST" }));
+  return serve("reports", "finalise", () => apiFetch(`/reports/${seg(reportId)}/finalise`, { limitMs: LONG_CALL_MS, method: "POST" }));
 }
 
 /** Start the plan job, which proposes the pages and widgets of the report. */
@@ -98,7 +98,7 @@ export function generateReport(reportId: Id): Promise<JobAccepted> {
 
 /** Puts the sections of a draft around its widgets, in order, and has the new ones written. 409 while a job runs on it. */
 export function saveSections(reportId: Id, input: SectionsInput): Promise<SectionsSaved> {
-  return serve("reports", "saveSections", () => apiFetch(`/reports/${seg(reportId)}/sections`, { method: "PUT", body: input }));
+  return serve("reports", "saveSections", () => apiFetch(`/reports/${seg(reportId)}/sections`, { limitMs: LONG_CALL_MS, method: "PUT", body: input }));
 }
 
 /** Asks the AI model which widgets are worth adding to a draft. The job ends with a list to read. */

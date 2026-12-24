@@ -207,11 +207,7 @@ export function useEditorScreen() {
   // The PDF is always the multi-page layout, whatever the editing mode is, and it holds the VISIBLE
   // widgets only: a hidden widget is excluded from outputs (R-11).
   // `outputWidgets` also carries a hidden widget's "start on a new page" onto the next visible one.
-  // The files have a table of contents of their own at the front, with their own page numbers.
-  const printWidgets = useMemo(
-    () => outputWidgets(widgets.map((widget) => (sectionOf(widget)?.id === "contents" ? { ...widget, hidden: true } : widget))),
-    [widgets]
-  );
+  const printWidgets = useMemo(() => outputWidgets(widgets), [widgets]);
   // The preset sets the rows per page, so the printed pages match the screen. No placeholders.
   const printLayout = useMemo(
     () => computeLayout(printWidgets, "multi", { preset, orientation }),
@@ -1068,7 +1064,7 @@ export function useEditorScreen() {
       const combined = api.type === "combined" ? (api.content as CombinedContent | null) : null;
       const at = combined && pickedElement?.widgetId === widget.id ? pickedElement.at : -1;
       const element = combined ? combined.elements[at] : api;
-      if (reportStatus !== "draft" || element?.type !== "narrative" || !element.content || sectionOf(widget)?.id === "contents") return null;
+      if (reportStatus !== "draft" || element?.type !== "narrative" || !element.content) return null;
       const text = element.content as TextContent;
       const save = (next: TextContent) => change(widget.id, { content: combined ? withElement(combined, at, next) : next });
       return {
@@ -1205,8 +1201,6 @@ export function useEditorScreen() {
         const typeable =
           TYPEABLE_KINDS.has(widget.content.kind) &&
           takesText &&
-          // The table of contents follows the report.
-          sectionOf(widget)?.id !== "contents" &&
           (stage === undefined || stage === "done") &&
           // A text the API writes has no words to change before it is generated.
           !(widget.proposed && widget.content.kind === "narrative");

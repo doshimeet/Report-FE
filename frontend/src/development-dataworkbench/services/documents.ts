@@ -2,7 +2,7 @@
 // are internal: they cannot feed a report marked for external publishing.
 // No fixtures: in fixture mode the browser reads the file itself and keeps it for the tab.
 
-import { apiFetch } from "./http";
+import { LONG_CALL_MS, apiFetch } from "./http";
 import { seg, serve } from "./serve";
 import type { ApiDocument, DocumentPassage, Id } from "./types";
 
@@ -10,7 +10,7 @@ import type { ApiDocument, DocumentPassage, Id } from "./types";
 export function uploadDocument(file: File): Promise<ApiDocument> {
   const form = new FormData();
   form.append("file", file);
-  return serve("documents", "uploadDocument", () => apiFetch("/documents", { method: "POST", form }));
+  return serve("documents", "uploadDocument", () => apiFetch("/documents", { limitMs: LONG_CALL_MS, method: "POST", form }));
 }
 
 /** F2 */
@@ -30,5 +30,5 @@ export function deleteDocument(documentId: Id): Promise<void> {
 
 /** F4: passages for a question, each checked word for word by the backend. */
 export function searchDocuments(input: { document_ids: Id[]; query: string; limit?: number }): Promise<DocumentPassage[]> {
-  return serve("documents", "searchDocuments", () => apiFetch("/documents/search", { method: "POST", body: input }));
+  return serve("documents", "searchDocuments", () => apiFetch("/documents/search", { limitMs: LONG_CALL_MS, method: "POST", body: input }));
 }

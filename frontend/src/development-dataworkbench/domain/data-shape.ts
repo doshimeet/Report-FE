@@ -57,6 +57,8 @@ export type IndicatorData = { indicator: string } & (
   | { status: "loading"; phase?: "finding" | "fetching" }
   | { status: "ready"; shape: IndicatorShape; values: IndicatorValues }
   | { status: "failed"; reason: string }
+  /** Too many values to wait for: they are read while the report is built. `most`: more than a report can hold. */
+  | { status: "large"; values: number; seconds: number; most: number | null }
   /** The person did not wait for it. */
   | { status: "skipped" }
 );

@@ -12,7 +12,7 @@ import { MAX_WIDGET_HEIGHT, PAGE_WIDTH, WIDGET_WIDTH, type WidgetSize } from "./
 import type { WidgetStructure } from "./widget-structure";
 
 /** The usual height of each section, its heading included. PROPOSED (R-35): measured on reports made so far. */
-const SECTION_HEIGHTS: Record<string, number> = { contents: 170, introduction: 170, overview: 210, comparison: 220, conclusion: 200, sources: 160 };
+const SECTION_HEIGHTS: Record<string, number> = { introduction: 170, overview: 210, comparison: 220, conclusion: 200, sources: 160 };
 const OWN_SECTION_HEIGHT = 180;
 
 export type PlannedPart = FitItem & ({ section: ReportSection } | { section?: undefined; widget: WidgetStructure; size: WidgetSize });
