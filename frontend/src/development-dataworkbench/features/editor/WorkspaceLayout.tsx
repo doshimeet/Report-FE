@@ -60,7 +60,7 @@ export function WorkspaceLayout({
       >
         <CrashGuard>{builder}</CrashGuard>
       </main>
-      {!context ? null : open ? (
+      {!context ? null : open && (context.devMode.on || !context.productOnly) ? (
         <CrashGuard resetKey={context.key}>
           <PropertiesSidebar
             context={{
@@ -73,7 +73,16 @@ export function WorkspaceLayout({
           />
         </CrashGuard>
       ) : (
-        <PropertiesTab title={context.title} onOpen={() => setOpen(true)} focused={closed === context.key} />
+        <PropertiesTab
+          key={context.productOnly ? "product" : "selection"}
+          title={context.title}
+          product={context.productOnly}
+          onOpen={() => {
+            if (context.productOnly && !context.devMode.on) context.devMode.onToggle();
+            setOpen(true);
+          }}
+          focused={closed === context.key}
+        />
       )}
     </div>
   );

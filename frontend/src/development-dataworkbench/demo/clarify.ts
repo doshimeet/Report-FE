@@ -23,7 +23,7 @@ export function resolveEconomies(economies: string): Resolution[] {
     .split(/,|\band\b/i)
     .map((name) => name.trim())
     .filter((name) => name !== "")
-    .map((name) => ({ kind: "economy" as const, name, code: ECONOMY_CODES[name.toLowerCase()] ?? "" }));
+    .map((name) => ({ type: "economy" as const, name, code: ECONOMY_CODES[name.toLowerCase()] ?? "" }));
 }
 
 export function buildQuestions(fields: RequestFields): ClarifyQuestion[] {

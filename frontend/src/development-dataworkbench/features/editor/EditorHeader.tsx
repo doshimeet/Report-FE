@@ -1,6 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
-import { ChevronDown } from "lucide-react";
+import { ChevronDown, Settings2 } from "lucide-react";
 
 import { messages } from "@/development-dataworkbench/platform/messages";
 import { Button } from "@/components/ui/button";
@@ -33,6 +33,7 @@ export function EditorHeader({
   canExport,
   onDownload,
   exportBusy,
+  onSettings,
 }: {
   /** A report exists: the title shows its request line. Otherwise it invites describing one. */
   created: boolean;
@@ -50,6 +51,8 @@ export function EditorHeader({
   onDownload: (format: ExportFormat) => void;
   /** The format being made, or null. */
   exportBusy: ExportFormat | null;
+  /** Opens the settings of the report as an application. Left out while there is no report. */
+  onSettings?: () => void;
 }) {
   const [docRef, doc] = usePopover();
   return (
@@ -169,6 +172,18 @@ export function EditorHeader({
       </nav>
 
       <div className="flex flex-1 shrink-0 items-center justify-end gap-2 sm:gap-2.5">
+        {onSettings ? (
+          <button
+            type="button"
+            aria-label={messages.appSettings.open}
+            title={messages.appSettings.open}
+            aria-haspopup="dialog"
+            onClick={onSettings}
+            className={`inline-flex size-9 items-center justify-center rounded-full text-ink-muted hover:bg-tint hover:text-primary pointer-coarse:size-11 ${FOCUS}`}
+          >
+            <Settings2 aria-hidden className="size-[18px]" />
+          </button>
+        ) : null}
         <DownloadMenu
           canExport={canExport}
           lockedHint={messages.print.needsFinal}

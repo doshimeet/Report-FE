@@ -8,7 +8,7 @@ const BAR = "block rounded-full bg-line-strong/20";
 // Presentational (R-27). An element at its real size and in its real form, with nothing in it yet: a text
 // is lines of a paragraph, a stats card its tiles, a chart its axes (owner request 2026-12-21). It never
 // shows a value (R-09), and is decorative: the words beside it say what it is (R-20).
-export function ElementShape({ kind, busy = false, className }: { kind: ElementKind; busy?: boolean; className?: string }) {
+export function ElementShape({ type: kind, busy = false, className }: { type: ElementKind; busy?: boolean; className?: string }) {
   const pulse = busy && "motion-safe:animate-pulse";
   if (kind === "text")
     return (
@@ -31,7 +31,7 @@ export function ElementShape({ kind, busy = false, className }: { kind: ElementK
     );
   return (
     <div aria-hidden className={cn("grid min-w-0 place-items-center", pulse, className)}>
-      <KindOutline kind={kind} className="h-full max-h-full w-full" />
+      <KindOutline type={kind} className="h-full max-h-full w-full" />
     </div>
   );
 }

@@ -63,12 +63,12 @@ class WidgetErrorBoundary extends Component<
 
 function Content(props: WidgetBodyProps & { query: string }) {
   const { query, ...body } = props;
-  const { Body, label } = getWidgetDefinition(body.widget.content.kind);
+  const { Body, label } = getWidgetDefinition(body.widget.content.type);
   if (hasNoData(body.widget.content)) {
     return <p className="text-sm text-ink-muted">{m.noData(query.trim(), label.toLowerCase())}</p>;
   }
   // An API widget places its statistics itself, beside its chart styles (LiveWidget).
-  if (!WITH_STATISTICS.has(body.widget.content.kind)) return <Body {...body} />;
+  if (!WITH_STATISTICS.has(body.widget.content.type)) return <Body {...body} />;
   return (
     <div className="flex h-full flex-col gap-3">
       {body.bare ? null : <StatisticsControls widget={body.widget} />}

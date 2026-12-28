@@ -6,7 +6,7 @@ import { messages } from "@/development-dataworkbench/platform/messages";
 export const elementNames = (elements: readonly ElementKind[]) => elements.map((kind) => messages.kinds[kind].label).join(", ");
 
 /** One element in words. A text among several says what it is about: "Text on the trend". */
-export const partName = ({ kind, topic }: Pick<WidgetPart, "kind" | "topic">) =>
+export const partName = ({ type: kind, topic }: Pick<WidgetPart, "type" | "topic">) =>
   kind === "text" && topic ? messages.widgetBuilder.topics[topic] : messages.kinds[kind].label;
 
 /** The elements of a widget in words. A name that comes back is counted: "Text on the findings × 3". */

@@ -20,7 +20,7 @@ const COLUMNS: Record<number, string> = {
 };
 
 export function StatsWidgetBody({ widget }: { widget: WidgetModel }) {
-  if (widget.content.kind !== "stats") return null;
+  if (widget.content.type !== "stats") return null;
   const rows = widget.content.data;
   const shown = rows.slice(0, STATS_SHOWN);
   const more = rows.length - shown.length;

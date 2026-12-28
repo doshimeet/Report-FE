@@ -33,7 +33,7 @@ const widget = (id: string, size: WidgetSize = "half", more: Partial<WidgetModel
   title: id,
   description: "",
   citation: "",
-  content: { kind: "bar", data: [] },
+  content: { type: "bar", data: [] },
   isSample: true,
   hidden: false,
   ...more,

@@ -12,13 +12,13 @@ export interface JsonWidget {
 }
 
 export interface ReportJson {
-  root_id: string;
+  id: string;
   entity_type: string;
   version: number;
   status: string;
   query: string;
   counts: { pages: number; widgets: number };
-  routes: { pages: { page_id: string; sections: { widgets: JsonWidget[] }[] }[] }[];
+  routes: { pages: { id: string; sections: { widgets: JsonWidget[] }[] }[] }[];
 }
 
 // Every test fails on an uncaught error or a console error, whatever it checks. A test that causes

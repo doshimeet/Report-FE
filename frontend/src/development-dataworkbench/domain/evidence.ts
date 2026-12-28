@@ -22,6 +22,8 @@ export interface EvidenceRecord {
   url: string;
   /** True while the record is a fixture (always, for now). */
   isFixture: boolean;
+  /** Only for a calculated figure: the claims it was worked out from. */
+  inputs?: string[];
 }
 
 // PROPOSED placeholder values for the fields the widget does not carry yet.
@@ -33,12 +35,12 @@ const FIXTURE_UNIT = "Sample units";
 // The headline value of a widget: the largest data point, or none for a text widget.
 function headline(widget: WidgetModel): string {
   const { content } = widget;
-  if (content.kind === "text" || content.kind === "richtext") return "Not applicable (narrative)";
-  if (content.kind === "image") return "Not applicable (image)";
+  if (content.type === "text" || content.type === "richtext") return "Not applicable (narrative)";
+  if (content.type === "image") return "Not applicable (image)";
   // A widget the API made shows its own claims (see development-dataworkbench/live).
   if ("api" in content) return "";
   const points =
-    content.kind === "scatter"
+    content.type === "scatter"
       ? content.data.map((d) => ({ label: d.label, value: d.y }))
       : content.data;
   if (points.length === 0) return "No data";

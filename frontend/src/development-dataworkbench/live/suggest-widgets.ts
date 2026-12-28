@@ -24,9 +24,9 @@ export async function suggestWithModel(fields: RequestFields, data: readonly Ind
   );
   if (!available) return null;
   const made = widgets.flatMap(({ theme, title, elements }): WidgetSuggestion[] => {
-    const parts = elements.map(({ topic, indicator, ...element }): WidgetPart => ({ kind: elementKindOf(element), indicator, ...(topic ? { topic } : {}) }));
+    const parts = elements.map(({ topic, indicator, ...element }): WidgetPart => ({ type: elementKindOf(element), indicator, ...(topic ? { topic } : {}) }));
     // Drawn only as the values allow: a share of a whole cannot be below zero.
-    const fits = parts.every(({ kind, indicator }) => {
+    const fits = parts.every(({ type: kind, indicator }) => {
       const values = ready.find((one) => one.indicator === indicator)?.values;
       return values !== undefined && kindProblem(kind, values) === null;
     });

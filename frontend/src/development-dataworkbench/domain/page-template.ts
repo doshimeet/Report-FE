@@ -30,7 +30,7 @@ export const TEMPLATE_CATEGORIES = ["text", "charts", "data"] as const;
 export type TemplateCategory = (typeof TEMPLATE_CATEGORIES)[number];
 
 export interface TemplateSlot {
-  kind: WidgetKind;
+  type: WidgetKind;
   size: WidgetSize;
 }
 
@@ -48,51 +48,51 @@ export const PAGE_TEMPLATES: readonly PageTemplate[] = [
     id: "header-charts",
     category: "charts",
     rows: [
-      [{ kind: "text", size: "full" }],
-      [{ kind: "bar", size: "half" }, { kind: "line", size: "half" }],
-      [{ kind: "text", size: "full" }],
+      [{ type: "text", size: "full" }],
+      [{ type: "bar", size: "half" }, { type: "line", size: "half" }],
+      [{ type: "text", size: "full" }],
     ],
   },
   {
     id: "key-figures",
     category: "data",
     rows: [
-      [{ kind: "text", size: "full" }],
-      [{ kind: "stat", size: "third" }, { kind: "stat", size: "third" }, { kind: "stat", size: "third" }],
-      [{ kind: "area", size: "full" }],
+      [{ type: "text", size: "full" }],
+      [{ type: "stat", size: "third" }, { type: "stat", size: "third" }, { type: "stat", size: "third" }],
+      [{ type: "area", size: "full" }],
     ],
   },
   {
     id: "data-table",
     category: "data",
     rows: [
-      [{ kind: "text", size: "full" }],
-      [{ kind: "datatable", size: "full" }],
-      [{ kind: "text", size: "half" }, { kind: "pie", size: "half" }],
+      [{ type: "text", size: "full" }],
+      [{ type: "datatable", size: "full" }],
+      [{ type: "text", size: "half" }, { type: "pie", size: "half" }],
     ],
   },
   {
     id: "text",
     category: "text",
-    rows: [[{ kind: "text", size: "full" }], [{ kind: "text", size: "half" }, { kind: "text", size: "half" }]],
+    rows: [[{ type: "text", size: "full" }], [{ type: "text", size: "half" }, { type: "text", size: "half" }]],
   },
   {
     id: "chart",
     category: "charts",
-    rows: [[{ kind: "bar", size: "full" }], [{ kind: "text", size: "half" }, { kind: "text", size: "half" }]],
+    rows: [[{ type: "bar", size: "full" }], [{ type: "text", size: "half" }, { type: "text", size: "half" }]],
   },
   {
     id: "text-chart",
     category: "charts",
     rows: [
-      [{ kind: "text", size: "half" }, { kind: "bar", size: "half" }],
-      [{ kind: "scatter", size: "half" }, { kind: "text", size: "half" }],
+      [{ type: "text", size: "half" }, { type: "bar", size: "half" }],
+      [{ type: "scatter", size: "half" }, { type: "text", size: "half" }],
     ],
   },
   {
     id: "text-diagram",
     category: "charts",
-    rows: [[{ kind: "text", size: "half" }, { kind: "pie", size: "half" }], [{ kind: "text", size: "full" }]],
+    rows: [[{ type: "text", size: "half" }, { type: "pie", size: "half" }], [{ type: "text", size: "full" }]],
   },
 ];
 

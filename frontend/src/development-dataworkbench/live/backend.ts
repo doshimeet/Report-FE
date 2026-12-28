@@ -49,6 +49,7 @@ import {
   saveOutline,
   saveSections,
   saveWidgetDraft,
+  setWidgetComputation,
   setWidgetLayout,
   startExport,
   startSuggestions,
@@ -79,7 +80,10 @@ import type {
   WidgetDraftInput,
   WidgetsPage,
   ElementSlot,
+  ComputeQuery,
+  WidgetComputation,
 } from "@/development-dataworkbench/services";
+import { queryOf, sameComputation } from "@/development-dataworkbench/domain/statistics";
 import { useDraftStore } from "@/development-dataworkbench/state/draft-store";
 import { useCalculations } from "@/development-dataworkbench/state/statistics-store";
 import { useEvidenceStore } from "@/development-dataworkbench/state/evidence-store";
@@ -130,6 +134,10 @@ interface LiveState {
   waiting: boolean;
   /** The claim whose evidence is open. Null opens the first number of the widget. */
   claimId: string | null;
+  /** The widget the figure was opened from. */
+  claimWidget: string | null;
+  /** The calculated figure whose source figure is open. */
+  claimFrom: string | null;
   busy: boolean;
   /** The API could not be reached to save the last edits. They stay on the canvas and are sent again. */
   unsaved: boolean;
@@ -147,6 +155,8 @@ export const useLive = create<LiveState>()(() => ({
   notice: null,
   waiting: false,
   claimId: null,
+  claimWidget: null,
+  claimFrom: null,
   busy: false,
   unsaved: false,
   building: null,
@@ -193,7 +203,7 @@ const MOST_MEETINGS = 3;
 
 /** True when the API did not take a call for a reason that passes: it was away, too busy, or the sign-in ended. */
 function passes(error: unknown): boolean {
-  return error instanceof ApiError && (error.kind === "unavailable" || error.status === 401 || error.status === 408 || error.status === 429 || error.status >= 500);
+  return error instanceof ApiError && (error.type === "unavailable" || error.status === 401 || error.status === 408 || error.status === 429 || error.status >= 500);
 }
 
 const isStale = (error: unknown) =>
@@ -260,7 +270,7 @@ export function reasonOf(error: unknown): string {
   if (!(error instanceof ApiError)) return m.errors.unexpected;
   const type = error.problem?.type?.split("/").pop();
   // Refused before any work started: this installation has no AI model at all. A model that did not answer fails a job.
-  const text = type === "model-unavailable" ? m.noModel : (type && problems[type]) || m.errors[error.kind];
+  const text = type === "model-unavailable" ? m.noModel : (type && problems[type]) || m.errors[error.type];
   return error.correlationId ? `${text} ${messages.auth.reference(error.correlationId)}` : text;
 }
 
@@ -373,11 +383,12 @@ function show(report: ApiReport, job?: ApiJob) {
         if (local.title !== old.title) kept.title = local.title;
         if (local.hidden !== (old.state === "hidden")) kept.hidden = local.hidden;
         kept.content = {
-          kind: LIVE_KIND_OF[widget.type],
+          type: LIVE_KIND_OF[widget.type],
           api: {
             ...widget,
             content: same(mine.content, old.content) ? widget.content : mine.content,
             insight: same(mine.insight?.children, old.insight?.children) ? widget.insight : mine.insight,
+            computations: placingOf(local, old) === null ? widget.computations : mine.computations,
           },
         };
       }
@@ -566,7 +577,7 @@ function withIndicators(widget: WidgetStructure, indicators: Map<string, Indicat
     indicator: own,
     elements: widget.elements.map((part) => {
       const ref = refOf(part.indicator);
-      return { ...apiElement(part.kind), ...(part.topic ? { topic: part.topic } : {}), ...(ref && own && (ref.id !== own.id || ref.database !== own.database) ? { indicator: ref } : {}) };
+      return { ...apiElement(part.type), ...(part.topic ? { topic: part.topic } : {}), ...(ref && own && (ref.id !== own.id || ref.database !== own.database) ? { indicator: ref } : {}) };
     }),
   };
 }
@@ -604,7 +615,7 @@ function plannedParts(api: ApiWidget, names: ReadonlyMap<string, string>): Widge
     const { type, content } = contents[at] ?? { type: plan.type, content: null };
     const shown = (content ?? {}) as { chart_type?: ApiElement["chart_type"]; figures?: ApiElement["figures"] };
     const kind = elementKindOf({ type: type as ApiElement["type"], chart_type: shown.chart_type ?? plan?.chart_type, figures: shown.figures ?? plan?.figures });
-    return { kind, indicator: kind === "image" ? null : (nameOf(plan?.indicator) ?? own), ...(kind === "text" && plan?.topic ? { topic: plan.topic } : {}) };
+    return { type: kind, indicator: kind === "image" ? null : (nameOf(plan?.indicator) ?? own), ...(kind === "text" && plan?.topic ? { topic: plan.topic } : {}) };
   });
 }
 
@@ -801,7 +812,7 @@ async function reading<T>(read: () => Promise<T>): Promise<T> {
   const list = (status: ApiStep["status"], ms: number | null) => {
     const { building } = useLive.getState();
     if (!building) return;
-    const step: ApiStep = { id: 0, kind: "understand", status, tool: null, subject: null, by: null, source: null, count: null, at: new Date().toISOString(), ms };
+    const step: ApiStep = { id: 0, type: "understand", status, tool: null, subject: null, by: null, source: null, count: null, at: new Date().toISOString(), ms };
     useLive.setState({ building: { ...building, steps: [step] } });
   };
   const from = performance.now();
@@ -1043,8 +1054,8 @@ export function rebuild(id: string): Promise<boolean> {
  * type and then draws it in its chart style or figure view.
  */
 export function addWidget(choice: LiveKind | LiveDesign): Promise<boolean> {
-  const source = isLiveDesign(choice) ? DESIGN_SOURCE[choice] : { kind: choice };
-  const type = apiTypeOf(source.kind);
+  const source = isLiveDesign(choice) ? DESIGN_SOURCE[choice] : { type: choice };
+  const type = apiTypeOf(source.type);
   return attempt(async () => {
     const report = useLive.getState().report;
     const page = report?.status === "draft" ? pageToAddTo(report) : undefined;
@@ -1094,7 +1105,7 @@ export function addElement(widgetId: string, kind: ElementKind, at: number, side
     const next: ElementSlot[] = placeAt<ElementSlot>(now, apiElement(kind), Math.min(at, now.length - 1), side);
     const local = drawn(widgetId);
     // A widget of several elements keeps a height the author gave it, and grows when it needs more.
-    const height = Math.max(server.type === "combined" && local ? widgetHeight(local) : 0, rowsHeight(next.map((slot) => ({ kind: elementKindOf(slot), beside: slot.beside ?? false }))));
+    const height = Math.max(server.type === "combined" && local ? widgetHeight(local) : 0, rowsHeight(next.map((slot) => ({ type: elementKindOf(slot), beside: slot.beside ?? false }))));
     await reshape(reportId, server, next, height);
   });
 }
@@ -1139,10 +1150,12 @@ export function replaceElement(widgetId: string, at: number, kind: ElementKind):
     const { reportId, server, now } = await elementsToChange(widgetId);
     const wanted = apiElement(kind);
     if (!now[at]) return;
-    if (now[at].type === wanted.type && (wanted.type === "chart" || wanted.type === "kpi")) {
-      const local = drawn(widgetId);
-      const api = local && "api" in local.content ? local.content.api : server;
-      const content = api.content as CombinedContent | ElementContent;
+    const local = drawn(widgetId);
+    const api = local && "api" in local.content ? local.content.api : server;
+    const content = api.content as CombinedContent | ElementContent;
+    // An element that was never filled has no data to keep, so it is made again below.
+    const filled = api.type !== "combined" || Boolean((content as CombinedContent).elements[at]?.content);
+    if (filled && now[at].type === wanted.type && (wanted.type === "chart" || wanted.type === "kpi")) {
       const patch = wanted.type === "chart" ? { chart_type: wanted.chart_type } : { figures: wanted.figures };
       change(widgetId, {
         content:
@@ -1395,9 +1408,9 @@ export function claimsSummary(
   // A key figure shows only its first row.
   // A stats card shows its first four.
   const shown =
-    content.kind === "stat"
+    content.type === "stat"
       ? 1
-      : content.kind === "stats"
+      : content.type === "stats"
         ? STATS_SHOWN
         : Infinity;
   const m = Math.min(shown, content.data.length);
@@ -1425,8 +1438,9 @@ export function generateOffered(report: ApiReport | null): boolean {
   );
 }
 
-export function openClaim(claimId: string, widgetId: string) {
-  useLive.setState({ claimId });
+/** from: the calculated figure it was opened from, so there is a way back to it. */
+export function openClaim(claimId: string, widgetId: string, from: string | null = null) {
+  useLive.setState({ claimId, claimWidget: widgetId, claimFrom: from });
   useEvidenceStore.getState().open(widgetId);
 }
 
@@ -1440,12 +1454,14 @@ export async function evidenceOf(claimId: string, widgetId: string, title: strin
     unit: claim.unit?.name ?? "",
     indicator: claim.indicator.name,
     economy: claim.economy.name,
-    period: claim.period,
-    source: m.source(claim.database.name, claim.source.name, claim.source.source_row_id),
+    // A calculated figure over several years has the first and the last.
+    period: claim.period.replace("/", ` ${messages.statistics.to} `),
+    source: claim.calculation ? `${claim.database.name}. ${claim.source.name}` : m.source(claim.database.name, claim.source.name, claim.source.source_row_id),
     retrievedAt: claim.retrieved_at,
     methodology: claim.methodology ?? "",
     url: claim.evidence_url ?? "",
     isFixture: false,
+    ...(claim.calculation ? { inputs: claim.calculation.inputs } : {}),
   };
 }
 
@@ -1507,6 +1523,25 @@ function editOf(widget: WidgetModel | undefined, server: ApiWidget): WidgetDraft
   if (!same(insight, server.insight?.children ?? [])) edit.insight = insight.length > 0 ? { children: insight } : null;
   return edit;
 }
+
+/** The next computation of a widget to save: one the author placed, changed or took out. Null when the API has them as they are. */
+function placingOf(widget: WidgetModel | undefined, server: ApiWidget): { element: string | null; computation: ComputeQuery | null } | null {
+  if (!widget || !("api" in widget.content)) return null;
+  const [local, held] = [widget.content.api.computations ?? [], server.computations ?? []];
+  if (server.type !== "combined") {
+    // The one element of a widget needs no name.
+    return sameComputation(local[0], held[0]) ? null : { element: null, computation: local[0] ? queryOf(local[0]) : null };
+  }
+  const of = (list: WidgetComputation[], id: string) => list.find((one) => one.element_id === id);
+  const element = [...local, ...held].map((one) => one.element_id).find((id) => !sameComputation(of(local, id), of(held, id)));
+  if (element === undefined) return null;
+  const now = of(local, element);
+  return { element, computation: now ? queryOf(now) : null };
+}
+
+/** True while the API holds a widget as the canvas has it. */
+const isSaved = (widget: WidgetModel | undefined, server: ApiWidget) =>
+  Object.keys(editOf(widget, server)).length === 0 && placingOf(widget, server) === null;
 
 const drawn = (id: string) => useDraftStore.getState().widgets.find((widget) => widget.id === id);
 
@@ -1573,7 +1608,7 @@ function push(id: string) {
   const report = useLive.getState().report;
   if (!server || !report || sending.has(id)) return;
   const widget = drawn(id);
-  if (Object.keys(editOf(widget, server)).length === 0) {
+  if (isSaved(widget, server)) {
     pending.delete(id);
     return;
   }
@@ -1603,8 +1638,11 @@ function push(id: string) {
   inTurn(() => {
     // The canvas is read when the turn comes, so the call carries the latest edit.
     const now = known.get(id);
-    const edit = now && takes(now) && useLive.getState().report?.status === "draft" ? editOf(drawn(id), now) : {};
-    return now && Object.keys(edit).length > 0 ? saveWidgetDraft(id, edit, now.row_version) : Promise.resolve(null);
+    if (!now || !takes(now) || useLive.getState().report?.status !== "draft") return Promise.resolve(null);
+    const edit = editOf(drawn(id), now);
+    if (Object.keys(edit).length > 0) return saveWidgetDraft(id, edit, now.row_version);
+    const placing = placingOf(drawn(id), now);
+    return placing ? setWidgetComputation(id, placing.element, placing.computation) : Promise.resolve(null);
   })
     .then((saved) => {
       sending.delete(id);
@@ -1612,7 +1650,8 @@ function push(id: string) {
       if (saved) {
         saveWorked();
         known.set(id, saved);
-        if (drawn(id) && Object.keys(editOf(drawn(id), saved)).length === 0) change(id, saved);
+        // Left out when the widget has none, so the one the canvas held goes.
+        if (drawn(id) && isSaved(drawn(id), saved)) change(id, { ...saved, computations: saved.computations });
       }
       push(id);
     })
@@ -1640,7 +1679,7 @@ function push(id: string) {
         if (!read) return saveLater();
         // The save had arrived though its answer was lost: nothing differs, so there is nothing to say.
         const now = known.get(id);
-        if (now && Object.keys(editOf(drawn(id), now)).length > 0) useLive.setState({ notice: m.changedElsewhere });
+        if (now && !isSaved(drawn(id), now)) useLive.setState({ notice: m.changedElsewhere });
         push(id);
         return;
       }
@@ -1903,7 +1942,7 @@ if (LIVE) {
     arrange();
   });
   useEvidenceStore.subscribe((state) => {
-    if (!state.openWidgetId && useLive.getState().claimId) useLive.setState({ claimId: null });
+    if (!state.openWidgetId && useLive.getState().claimId) useLive.setState({ claimId: null, claimFrom: null });
   });
   // Another person signing in on this tab starts afresh: the report on the canvas is not theirs.
   let person: string | null = null;

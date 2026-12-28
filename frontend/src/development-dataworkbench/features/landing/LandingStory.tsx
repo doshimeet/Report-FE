@@ -45,11 +45,11 @@ function Screen({ id, text, className, backdrop, children }: {
 }
 
 // A wide drawing, and a narrower one for phones, where the wide one's text would be too small to read.
-function WideDrawing({ kind, w, h }: { kind: ThumbnailSlot["kind"]; w: number; h: number }) {
+function WideDrawing({ type: kind, w, h }: { type: ThumbnailSlot["type"]; w: number; h: number }) {
   return (
     <>
-      <WidgetDrawing kind={kind} w={w} h={h} className={`${styles.drawing} ${styles.roomy}`} />
-      <WidgetDrawing kind={kind} w={190} h={Math.min(h, 120)} className={`${styles.drawing} ${styles.narrow}`} />
+      <WidgetDrawing type={kind} w={w} h={h} className={`${styles.drawing} ${styles.roomy}`} />
+      <WidgetDrawing type={kind} w={190} h={Math.min(h, 120)} className={`${styles.drawing} ${styles.narrow}`} />
     </>
   );
 }
@@ -72,7 +72,7 @@ export function ProofScreen() {
   return (
     <Screen id="proof" text={m.proof} className={styles.proof}>
       <Reveal from="right">
-        <ProofTrace drawing={<WideDrawing kind="area" w={250} h={165} />} />
+        <ProofTrace drawing={<WideDrawing type="area" w={250} h={165} />} />
       </Reveal>
     </Screen>
   );
@@ -82,7 +82,7 @@ export function AskScreen() {
   return (
     <Screen id="ask" text={m.ask} className={styles.ask} backdrop={<ChatGraphs busy={false} talking={false} />}>
       <Reveal>
-        <ChatSession products={[<WideDrawing key="trend" kind="line" w={400} h={130} />, <WideDrawing key="groups" kind="bar" w={400} h={130} />]} />
+        <ChatSession products={[<WideDrawing key="trend" type="line" w={400} h={130} />, <WideDrawing key="groups" type="bar" w={400} h={130} />]} />
       </Reveal>
     </Screen>
   );

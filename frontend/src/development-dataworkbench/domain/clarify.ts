@@ -17,7 +17,7 @@ export interface ClarifyQuestion {
 
 /** A name from the request and the source code it resolves to. */
 export interface Resolution {
-  kind: "economy" | "indicator";
+  type: "economy" | "indicator";
   name: string;
   code: string;
 }

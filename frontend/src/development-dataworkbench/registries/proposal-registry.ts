@@ -70,12 +70,12 @@ export function createPlannedPages(
         ...entry.draft,
         proposed: true,
       };
-      if (entry.draft.content.kind !== "text") {
+      if (entry.draft.content.type !== "text") {
         return indicators.length ? { ...widget, title: indicators[shown++ % indicators.length] } : widget;
       }
       const role = TEXT_ROLES[id][text++] ?? "notes";
       const copy = t[role](context, page === 0);
-      return { ...widget, title: copy.title, content: { kind: "text", body: copy.body } };
+      return { ...widget, title: copy.title, content: { type: "text", body: copy.body } };
     });
     const sized = applyArrangement(made, arrangement);
     // The freeform places: rows filled left to right at the final sizes.

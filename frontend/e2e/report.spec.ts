@@ -96,7 +96,7 @@ test("R04 the pages follow the order in which templates are picked", async ({ pa
   await workbench.continueTo("Select the page layout");
   await workbench.next.click();
   await workbench.waitForReport();
-  const pages = (await workbench.json()).routes[0].pages.map((p) => p.sections.flatMap((s) => s.widgets.map((w) => w.kind)));
+  const pages = (await workbench.json()).routes[0].pages.map((p) => p.sections.flatMap((s) => s.widgets.map((w) => w.type)));
   expect(pages).toHaveLength(2);
   expect(pages[0].some((kind) => kind !== "text")).toBe(true);
   expect(pages[1].every((kind) => kind === "text")).toBe(true);
@@ -265,13 +265,13 @@ test("R12 a new guided report is kept apart from the one that was open", async (
   const old = await workbench.json();
   await workbench.buildGuided();
   const made = await workbench.json();
-  expect(made.root_id).not.toBe(old.root_id);
+  expect(made.id).not.toBe(old.id);
   expect(made.counts.widgets).toBeGreaterThan(5);
   // The first one is still there, unchanged.
   await page.goto("/reports");
   await page.getByRole("button", { name: "Open Untitled report" }).click();
   await expect(workbench.card("Table")).toBeVisible();
-  expect((await workbench.json()).root_id).toBe(old.root_id);
+  expect((await workbench.json()).id).toBe(old.id);
   // Deleted from the list, the other one is gone.
   await page.goto("/reports");
   page.once("dialog", (dialog) => void dialog.accept());
@@ -337,7 +337,7 @@ test("R15 freeform and pages show the same widgets", async ({ page }) => {
 });
 
 // What changes on every run: generated ids and times.
-const VOLATILE = /^(root_id|id|version_id|created_at|updated_at|generated_at|at|retrieved_at)$/;
+const VOLATILE = /^(id|version_id|created_at|updated_at|generated_at|at|retrieved_at)$/;
 function stable(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(stable);
   if (value && typeof value === "object") {
@@ -424,7 +424,7 @@ test("R25 Dev mode shows the JSON of the selected page or widget in the properti
 test("R16 the JSON matches the approved copy", async () => {
   await workbench.buildGuided();
   const json = await workbench.json();
-  expect(json.root_id).toMatch(/^report-[0-9a-f]{8}$/);
+  expect(json.id).toMatch(/^report-[0-9a-f]{8}$/);
   expect(`${JSON.stringify(stable(json), null, 2)}\n`).toMatchSnapshot("guided-report.json");
 });
 

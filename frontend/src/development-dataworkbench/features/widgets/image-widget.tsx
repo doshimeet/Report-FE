@@ -22,7 +22,7 @@ function useImagePicker(widget: WidgetModel, onChange?: (patch: WidgetPatch) => 
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState("");
   const pick = async (file: File | undefined) => {
-    if (!file || !onChange || widget.content.kind !== "image") return;
+    if (!file || !onChange || widget.content.type !== "image") return;
     setBusy(true);
     setStatus(m.reading);
     const result = await readImageFile(file);
@@ -60,7 +60,7 @@ export function ImageWidgetBody({
   onChange?: (patch: WidgetPatch) => void;
 }) {
   const picker = useImagePicker(widget, onChange);
-  if (widget.content.kind !== "image") return null;
+  if (widget.content.type !== "image") return null;
   const { src, alt, fit } = widget.content;
   if (src) {
     return (
@@ -113,7 +113,7 @@ export function ImageWidgetEditor({
 }) {
   const id = useId();
   const picker = useImagePicker(widget, onChange);
-  if (widget.content.kind !== "image") return null;
+  if (widget.content.type !== "image") return null;
   const content = widget.content;
   return (
     <div className="grid gap-4">

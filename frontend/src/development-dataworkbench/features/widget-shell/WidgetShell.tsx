@@ -82,7 +82,7 @@ export interface WidgetActions {
   /** Sets a preset width (third, half, full) and drops any custom size. */
   onResize: (size: WidgetSize) => void;
   /** The visuals this widget's data can switch to, its own kind first. Empty when none. */
-  visuals: readonly { kind: WidgetKind; label: string }[];
+  visuals: readonly { type: WidgetKind; label: string }[];
   onChangeVisual: (kind: WidgetKind) => void;
   /** Asks the assistant to change this widget: a proposal to accept or reject (J1 step 6). With a
    *  proposal pending, it opens that proposal instead. */
@@ -314,7 +314,7 @@ export function WidgetShell({
             onRetry={onRetry ? () => onRetry(widget.id) : undefined}
           />
         ) : proposed && !(typing && typeableContent) ? (
-          <WidgetProposedBody kind={widget.content.kind} />
+          <WidgetProposedBody type={widget.content.type} />
         ) : (
           children
         )}

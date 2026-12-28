@@ -261,7 +261,7 @@ const SCATTER_COUNT = 10;
 
 /** Sample content for a data widget, built from the request context. Null for kinds it does not
  *  fill (text and the API's own types). */
-export function sampleContentFor(kind: WidgetContent["kind"], context: SampleContext): WidgetContent | null {
+export function sampleContentFor(kind: WidgetContent["type"], context: SampleContext): WidgetContent | null {
   const [first] = context.economies;
   const lastYear = context.years[context.years.length - 1];
   const several = context.economies.length > 1;
@@ -272,28 +272,28 @@ export function sampleContentFor(kind: WidgetContent["kind"], context: SampleCon
   switch (kind) {
     case "line":
     case "area":
-      return { kind, data: series() };
+      return { type: kind, data: series() };
     case "bar":
     case "datatable":
-      return { kind, data: several ? byEconomy(context.economies) : series() };
+      return { type: kind, data: several ? byEconomy(context.economies) : series() };
     case "pie":
-      return { kind, data: byEconomy(withNeighbours(context.economies, PIE_COUNT)) };
+      return { type: kind, data: byEconomy(withNeighbours(context.economies, PIE_COUNT)) };
     case "stat":
       return {
-        kind,
+        type: kind,
         data: [{ label: String(lastYear), value: latest(first.code, context) }],
       };
     case "stats":
       // Several economies: the latest value of each (up to four). One: its last four years.
       return {
-        kind,
+        type: kind,
         data: several
           ? byEconomy(context.economies.slice(0, STATS_COUNT))
           : series().slice(-STATS_COUNT),
       };
     case "map":
       return {
-        kind,
+        type: kind,
         data: withNeighbours(context.economies, MAP_COUNT, true).map((e) => ({
           label: e.code,
           value: latest(e.code, context),
@@ -304,7 +304,7 @@ export function sampleContentFor(kind: WidgetContent["kind"], context: SampleCon
         const s = sampleSeries(e.code, context.years, context.scale);
         return { label: e.name, x: s[0]?.value ?? 0, y: s[s.length - 1]?.value ?? 0 };
       });
-      return { kind, data };
+      return { type: kind, data };
     }
     default:
       return null;

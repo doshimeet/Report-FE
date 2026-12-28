@@ -4,7 +4,7 @@ import { ChartDataTable } from "@/components/ui/charts/chart-data-table";
 import { PieChartView } from "@/components/ui/charts/pie-chart";
 
 export function PieWidgetBody({ widget }: { widget: WidgetModel }) {
-  if (widget.content.kind !== "pie") return null;
+  if (widget.content.type !== "pie") return null;
   const { data } = widget.content;
   const label = widget.title || messages.widget.untitled;
   return (

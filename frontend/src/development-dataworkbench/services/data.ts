@@ -4,7 +4,7 @@
 
 import { LONG_CALL_MS, apiFetch } from "./http";
 import { seg, serve } from "./serve";
-import type { Coverage, DataEstimate, DataQuery, DataResult, IndicatorDetail, IndicatorKey } from "./types";
+import type { Computation, ComputeQuery, Coverage, DataEstimate, DataQuery, DataResult, IndicatorDetail, IndicatorKey } from "./types";
 
 /**
  * D1: the one data call. Every chart, table, stat card and map is filled from it. No data at all is
@@ -17,6 +17,11 @@ export function queryData(query: DataQuery, signal?: AbortSignal): Promise<DataR
 /** About how many values a query reads and how long it takes. Quick: nothing is read yet. */
 export function estimateData(query: DataQuery, signal?: AbortSignal): Promise<DataEstimate> {
   return serve("data", "estimateData", () => apiFetch("/data/estimate", { method: "POST", body: query, signal }));
+}
+
+/** New figures worked out from the figures a report holds. An API that is not updated yet answers 404. */
+export function computeData(query: ComputeQuery): Promise<Computation> {
+  return serve("data", "computeData", () => apiFetch("/data/compute", { method: "POST", body: query }));
 }
 
 /** L3: the indicator's metadata, for the evidence panel and the widget's citation. */

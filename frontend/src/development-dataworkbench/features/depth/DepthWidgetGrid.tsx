@@ -41,12 +41,12 @@ export function DepthWidgetGrid({
       <div className="grid min-h-0 flex-1 auto-rows-fr gap-5 lg:grid-cols-2">
         {widgets.map((widget) => {
           const data = model(widget);
-          const { Body } = getWidgetDefinition(data.content.kind);
+          const { Body } = getWidgetDefinition(data.content.type);
           return (
             <article
               key={widget.id}
               aria-label={widget.title}
-              data-tone={cardToneFor(data.content.kind)}
+              data-tone={cardToneFor(data.content.type)}
               className={cn("widget-card flex min-h-0 flex-col gap-3 p-5", widget.wide && "lg:col-span-2")}
             >
               <div className="flex items-start justify-between gap-3">

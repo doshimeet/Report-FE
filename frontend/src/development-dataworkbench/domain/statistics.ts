@@ -1,13 +1,14 @@
 // Descriptive statistics of the values a chart or table widget already holds. They are calculated in
 // the browser and have no claim behind them, so they are never shown as verified.
 
-import type { ChartContent, CombinedContent, TableContent } from "@/development-dataworkbench/services";
+import type { ChartContent, CombinedContent, Computation, ComputeQuery, TableContent, WidgetComputation } from "@/development-dataworkbench/services";
 import type { WidgetContent, WidgetModel } from "./widget";
 
 /** The values of one series, such as one economy, in the order the widget shows them. */
 export interface ValueGroup {
   name: string;
-  values: { label: string; value: number }[];
+  /** claim: the claim of a figure from the API. The API can only calculate from those. */
+  values: { label: string; value: number; claim?: string }[];
 }
 
 export interface Summary {
@@ -43,7 +44,7 @@ const parsed = (display: string) => (display.trim() ? Number(display.replace(/,/
 
 /** The values to calculate from, one group per series. Empty for a widget with none to calculate. */
 export function valueGroups(content: WidgetContent): ValueGroup[] {
-  switch (content.kind) {
+  switch (content.type) {
     case "bar":
     case "line":
     case "area":
@@ -61,7 +62,7 @@ export function valueGroups(content: WidgetContent): ValueGroup[] {
       return finite(
         (chart?.series ?? []).map((one) => ({
           name: one.name,
-          values: one.points.map((point) => ({ label: point.x, value: point.y })),
+          values: one.points.map((point) => ({ label: point.x, value: point.y, claim: point.claim })),
         }))
       );
     }
@@ -72,7 +73,7 @@ export function valueGroups(content: WidgetContent): ValueGroup[] {
         if (typeof row.value !== "object") continue;
         const name = String(row.economy ?? "");
         const group = groups.get(name) ?? { name, values: [] };
-        group.values.push({ label: String(row.period ?? ""), value: parsed(row.value.display) });
+        group.values.push({ label: String(row.period ?? ""), value: parsed(row.value.display), claim: row.value.claim });
         groups.set(name, group);
       }
       return finite([...groups.values()]);
@@ -84,8 +85,8 @@ export function valueGroups(content: WidgetContent): ValueGroup[] {
 
 /** The unit of an API chart or table, such as "% of GDP". Empty when none is given. */
 export function unitOf(content: WidgetContent): string {
-  if (content.kind === "chart") return (content.api.content as ChartContent | null)?.y?.unit ?? "";
-  if (content.kind !== "table") return "";
+  if (content.type === "chart") return (content.api.content as ChartContent | null)?.y?.unit ?? "";
+  if (content.type !== "table") return "";
   return (content.api.content as TableContent | null)?.columns?.find((column) => column.key === "value")?.unit ?? "";
 }
 
@@ -96,8 +97,8 @@ export function arePercentages({ title, content }: WidgetModel): boolean {
   // A widget of one indicator can have a title of its own, so the plan is read as well.
   const plan = "api" in content ? content.api.plan : null;
   const planned = plan && !plan.elements?.some((one) => one.indicator) ? (plan.indicator.name ?? "") : "";
-  const axis = content.kind === "chart" ? ((content.api.content as ChartContent | null)?.y?.title ?? "") : "";
-  const column = content.kind === "table" ? ((content.api.content as TableContent | null)?.columns?.find((one) => one.key === "value")?.label ?? "") : "";
+  const axis = content.type === "chart" ? ((content.api.content as ChartContent | null)?.y?.title ?? "") : "";
+  const column = content.type === "table" ? ((content.api.content as TableContent | null)?.columns?.find((one) => one.key === "value")?.label ?? "") : "";
   return isPercent(`${title} ${planned} ${unitOf(content)} ${axis} ${column}`);
 }
 
@@ -122,7 +123,10 @@ export function elementWidget(widget: WidgetModel, at: number): WidgetModel {
     ...widget,
     id: elementKey(widget.id, at),
     title: about ?? widget.title,
-    content: { kind: element.type, api: { ...api, type: element.type, content: element.content } },
+    content: {
+      type: element.type,
+      api: { ...api, type: element.type, content: element.content, computations: api.computations?.filter((one) => one.element_id === element.id) },
+    },
   };
 }
 
@@ -240,8 +244,11 @@ export function summarise({ values }: ValueGroup, percentages = false): Summary 
 
 export const OPERATIONS = ["add", "subtract", "average", "minimum", "maximum"] as const;
 export type Operation = (typeof OPERATIONS)[number];
+/** Only the API works these out, each result with its claim (owner request 2026-12-24). */
+export const API_OPERATIONS = ["growth", "share", "rank"] as const;
+export type ApiOperation = (typeof API_OPERATIONS)[number];
 /** What the widget shows: its own values, the result of an operation, or a description of the values. */
-export const CALCULATION_VIEWS = ["values", ...OPERATIONS, "summary", "boxplot", "correlation"] as const;
+export const CALCULATION_VIEWS = ["values", ...OPERATIONS, ...API_OPERATIONS, "summary", "boxplot", "correlation"] as const;
 export type CalculationView = (typeof CALCULATION_VIEWS)[number];
 /** One result for each label (year), across the series; or for each series (economy), across its labels. */
 export type ResultPer = "label" | "series";
@@ -255,6 +262,10 @@ export interface Calculation {
   first?: string;
   second?: string;
   chart?: ResultChart;
+  /** Growth: from the year before, or from the first year to the last. */
+  over?: "year" | "whole";
+  /** Rank: what comes first. */
+  order?: "highest" | "lowest";
   /** Correlation: of the values, or of their yearly changes. */
   basis?: Basis;
   /** The series (economies) left out. Kept as those out, so one added to the widget later counts. */
@@ -266,6 +277,10 @@ export interface Calculation {
 
 export function isOperation(view: CalculationView): view is Operation {
   return (OPERATIONS as readonly string[]).includes(view);
+}
+
+export function isApiOperation(view: CalculationView): view is ApiOperation {
+  return (API_OPERATIONS as readonly string[]).includes(view);
 }
 
 const isYear = (label: string) => /^\d{4}$/.test(label);
@@ -307,15 +322,18 @@ export function resolve(groups: ValueGroup[], chosen: Calculation) {
   const names = groups.map((group) => group.name);
   // A result per label needs two series to work across, and a result per series two labels.
   const pers: ResultPer[] = [...(names.length > 1 ? (["label"] as const) : []), ...(labels.length > 1 ? (["series"] as const) : [])];
-  const per = chosen.per && pers.includes(chosen.per) ? chosen.per : (pers[0] ?? "series");
+  // Growth is of each economy over its years. A share and a rank are among the economies of a year.
+  const fixed = chosen.view === "growth" ? "series" : chosen.view === "share" || chosen.view === "rank" ? "label" : undefined;
+  const per = fixed ?? (chosen.per && pers.includes(chosen.per) ? chosen.per : (pers[0] ?? "series"));
   const operands = per === "label" ? names : labels;
   const known = (name: string | undefined) => (name !== undefined && operands.includes(name) ? name : undefined);
   // By default the first series less the second, or the last year less the first.
   const first = known(chosen.first) ?? operands[per === "label" ? 0 : operands.length - 1];
   const second = known(chosen.second) ?? operands.find((one) => one !== first) ?? first;
   // A line joins results in order, which economies do not have.
-  const charts: ResultChart[] = per === "label" ? ["bar", "line", "table"] : ["bar", "table"];
-  const chart = chosen.chart && charts.includes(chosen.chart) ? chosen.chart : per === "label" && labels.every(isYear) ? "line" : "bar";
+  const overYears = per === "label" || (chosen.view === "growth" && chosen.over !== "whole");
+  const charts: ResultChart[] = overYears ? ["bar", "line", "table"] : ["bar", "table"];
+  const chart = chosen.chart && charts.includes(chosen.chart) ? chosen.chart : chosen.view === "rank" ? "table" : overYears && !fixed && labels.every(isYear) ? "line" : "bar";
   return { per, pers, operands, first, second, chart, charts };
 }
 
@@ -371,4 +389,73 @@ export function calculate(groups: ValueGroup[], operation: Operation, chosen: Ca
     }
   }
   return result;
+}
+
+/** The calculation as the API takes it, or null when it is not one of its operations or a value has no claim. */
+export function computeQuery(groups: ValueGroup[], chosen: Calculation): ComputeQuery | null {
+  const { view } = chosen;
+  if (!isOperation(view) && !isApiOperation(view)) return null;
+  const claims = groups.flatMap((group) => group.values.map((one) => one.claim));
+  if (claims.length === 0 || claims.some((claim) => !claim)) return null;
+  const { per, first, second, chart } = resolve(groups, chosen);
+  // An economy is named by one of its figures: its code is not in a chart.
+  const operand = (name: string) => (per === "series" ? name : (groups.find((group) => group.name === name)?.values[0]?.claim ?? null));
+  return {
+    operation: view,
+    claim_ids: claims as string[],
+    across: per === "label" ? "series" : "periods",
+    over: view === "growth" ? (chosen.over ?? "year") : null,
+    order: view === "rank" ? (chosen.order ?? "highest") : null,
+    first: view === "subtract" ? operand(first) : null,
+    second: view === "subtract" ? operand(second) : null,
+    chart,
+  };
+}
+
+/** A computation the API gave, as it takes it. */
+export const queryOf = (one: Computation): ComputeQuery => ({
+  operation: one.operation,
+  claim_ids: one.inputs,
+  across: one.across,
+  over: one.over,
+  order: one.order,
+  first: one.first?.id ?? null,
+  second: one.second?.id ?? null,
+  chart: one.chart,
+});
+
+/** Two computations that ask for the same thing. Their IDs differ when one of them is in no report yet. */
+export function sameComputation(a: Computation | undefined, b: Computation | undefined): boolean {
+  const said = (one: Computation) => JSON.stringify({ ...queryOf(one), claim_ids: [...one.inputs].sort() });
+  return a === b || (a !== undefined && b !== undefined && said(a) === said(b));
+}
+
+/** What a chart or table of the API shows in place of its own figures. Undefined for its own figures. */
+export function computationOf({ content }: WidgetModel): WidgetComputation | undefined {
+  return content.type === "chart" || content.type === "table" ? content.api.computations?.[0] : undefined;
+}
+
+/** The author's choices behind a computation, for a browser that does not have them. */
+export function choicesOf(one: Computation, groups: ValueGroup[]): Calculation {
+  const used = new Set(one.inputs);
+  const without = groups.filter((group) => !group.values.some(({ claim }) => claim && used.has(claim))).map((group) => group.name);
+  return {
+    view: one.operation,
+    per: one.across === "series" ? "label" : "series",
+    ...(one.first && one.second ? { first: one.first.name, second: one.second.name } : {}),
+    ...(one.chart ? { chart: one.chart } : {}),
+    ...(one.over ? { over: one.over } : {}),
+    ...(one.order ? { order: one.order } : {}),
+    ...(without.length > 0 ? { without } : {}),
+    from: one.periods[0],
+    to: one.periods[one.periods.length - 1],
+  };
+}
+
+/** The results as series to draw: over the years, or with one result each, over the economies. */
+export function computedSeries({ series }: Computation, all: string) {
+  const single = series.every((one) => one.points.length === 1 && one.points[0].period.includes("/"));
+  const mark = ({ claim, display, verified }: Computation["series"][number]["points"][number]) => ({ claim, display, verified });
+  if (single) return [{ name: "", data: series.map((one) => ({ label: one.name ?? all, value: one.points[0].value, mark: mark(one.points[0]) })) }];
+  return series.map((one) => ({ name: one.name ?? "", data: one.points.map((point) => ({ label: point.period, value: point.value, mark: mark(point) })) }));
 }

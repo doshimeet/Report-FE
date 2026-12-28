@@ -6,6 +6,7 @@
 // applied. What the canvas does not let a person change is refused here too. Above all the numbers of an
 // API widget: each stands for a claim, so it is never typed (R-03).
 
+import { asType } from "./as-type";
 import { PAGE_ORIENTATIONS, LAYOUT_MODES, type LayoutMode, type PageOrientation } from "./layout";
 import {
   BLOCK_TYPES,
@@ -67,6 +68,15 @@ export interface TreeChange {
 }
 
 export type TreeEditResult = { ok: true; change: TreeChange } | { ok: false; issues: TreeIssue[] };
+
+/** Reads report JSON copied before each node had an `id` (schema 3), when a page had a `page_id` instead. */
+function fromOlder(key: string, value: unknown): unknown {
+  const node = asType(key, value);
+  if (!isRecord(node) || !("entity_type" in node) || "id" in node) return node;
+  const { root_id, page_id, section_id, ...rest } = node;
+  const id = root_id ?? page_id ?? section_id;
+  return id === undefined ? node : { id, ...rest };
+}
 
 type Json = Record<string, unknown>;
 const isRecord = (value: unknown): value is Json =>
@@ -175,22 +185,22 @@ function richBlocks(value: unknown, path: string): TextBlock[] {
 function ownContent(kind: WidgetKind, value: Json, before: Json, path: string): WidgetContent {
   switch (kind) {
     case "text":
-      record(value, path, ["kind", "body"]);
-      return { kind, body: string(value.body, `${path}.body`) };
+      record(value, path, ["type", "body"]);
+      return { type: kind, body: string(value.body, `${path}.body`) };
     case "richtext":
-      record(value, path, ["kind", "blocks"]);
-      return { kind, blocks: richBlocks(value.blocks, `${path}.blocks`) };
+      record(value, path, ["type", "blocks"]);
+      return { type: kind, blocks: richBlocks(value.blocks, `${path}.blocks`) };
     case "image": {
-      record(value, path, ["kind", "src", "alt", "fit"]);
+      record(value, path, ["type", "src", "alt", "fit"]);
       const src = string(value.src, `${path}.src`);
       // Only a picture held in the report: never an address that would be fetched.
       if (src !== "" && !src.startsWith("data:image/")) refuse("expected", `${path}.src`, '"data:image/…"');
-      return { kind, src, alt: string(value.alt, `${path}.alt`), fit: oneOf(value.fit, `${path}.fit`, ["contain", "cover"]) };
+      return { type: kind, src, alt: string(value.alt, `${path}.alt`), fit: oneOf(value.fit, `${path}.fit`, ["contain", "cover"]) };
     }
     case "scatter":
-      record(value, path, ["kind", "data"]);
+      record(value, path, ["type", "data"]);
       return {
-        kind,
+        type: kind,
         data: list(value.data, `${path}.data`).map((item, i) => {
           if (Array.isArray(before.data) && before.data.some((row) => same(row, item))) {
             return item as { label: string; x: number; y: number };
@@ -203,9 +213,9 @@ function ownContent(kind: WidgetKind, value: Json, before: Json, path: string): 
     default: {
       if (!isCategoryKind(kind)) return refuse("readOnly", path);
       const lines = kind === "bar" || kind === "line" || kind === "area";
-      record(value, path, lines ? ["kind", "data", "series"] : ["kind", "data"]);
+      record(value, path, lines ? ["type", "data", "series"] : ["type", "data"]);
       const data = rows(value.data, `${path}.data`, before.data);
-      if (!("series" in value)) return { kind, data };
+      if (!("series" in value)) return { type: kind, data };
       const old = Array.isArray(before.series) ? before.series : [];
       const series = list(value.series, `${path}.series`).map((item, i) => {
         const at = `${path}.series[${i}]`;
@@ -215,7 +225,7 @@ function ownContent(kind: WidgetKind, value: Json, before: Json, path: string): 
           data: rows(line.data, `${at}.data`, old.flatMap((one) => (isRecord(one) && Array.isArray(one.data) ? one.data : []))),
         };
       });
-      return { kind, data, series } as WidgetContent;
+      return { type: kind, data, series } as WidgetContent;
     }
   }
 }
@@ -248,7 +258,7 @@ function pieces(value: unknown, path: string, marks: Json[]): Pieces {
 /** The edit of an API widget's content, put on the widget as it is now. The API takes a text's words, a
  *  chart's type, a picture's text and fit, and the insight. Everything else is the data itself. */
 function apiContent(now: ApiContent, value: Json, before: Json, path: string): ApiContent {
-  record(value, path, ["kind", "api"]);
+  record(value, path, ["type", "api"]);
   const at = `${path}.api`;
   const edited = record(value.api, at);
   const old = record(before.api, at);
@@ -332,7 +342,7 @@ function sectionsOf(value: unknown, path: string): WidgetSections | undefined {
 }
 
 const WIDGET_FIELDS = [
-  "entity_type", "widget_id", "widget_instance_id", "kind", "title", "description", "citation", "size",
+  "id", "entity_type", "widget_id", "widget_instance_id", "type", "title", "description", "citation", "size",
   "frame", "hidden", "is_sample", "proposed", "content", "anatomy", "sections", "visual", "template", "legend",
 ];
 
@@ -356,8 +366,8 @@ function editWidget(now: WidgetModel, node: Json, old: Json, freeform: boolean, 
     if (!WIDGET_FIELDS.includes(key)) issues.push({ code: "unknownField", path: `${name}.${key}` });
   }
   // visual, template and legend are read from the content and the page (ui-tree.ts), so they follow
-  // it: the visual changes with kind, or chart_type for a widget of the API.
-  for (const key of ["entity_type", "widget_id", "is_sample", "proposed", "anatomy", "visual", "template", "legend"]) {
+  // it: the visual changes with type, or chart_type for a widget of the API.
+  for (const key of ["id", "entity_type", "widget_id", "is_sample", "proposed", "anatomy", "visual", "template", "legend"]) {
     if (changed(key)) issues.push({ code: "readOnly", path: `${name}.${key}` });
   }
   if (changed("title")) {
@@ -381,21 +391,21 @@ function editWidget(now: WidgetModel, node: Json, old: Json, freeform: boolean, 
       patch.sections = sectionsOf(node.sections, `${name}.sections`);
     });
   }
-  if (changed("content") || changed("kind")) {
+  if (changed("content") || changed("type")) {
     attempt(() => {
       const path = `${name}.content`;
       const value = record(node.content ?? old.content, path);
       const before = record(old.content, path);
       // The kind is written twice, on the widget and in its content. The one that was changed counts.
-      const kind = changed("kind") ? node.kind : value.kind;
+      const kind = changed("type") ? node.type : value.type;
       if ("api" in now.content) {
-        if (kind !== old.kind) refuse("readOnly", `${name}.kind`);
+        if (kind !== old.type) refuse("readOnly", `${name}.kind`);
         patch.content = apiContent(now.content, value, before, path);
         return;
       }
       if (!isWidgetKind(kind)) return refuse("expected", `${name}.kind`, VISUAL_KINDS.join(", "));
       // As Change visual: the same rows drawn another way.
-      if (kind !== now.content.kind && !(isVisualKind(kind) && isVisualKind(now.content.kind))) {
+      if (kind !== now.content.type && !(isVisualKind(kind) && isVisualKind(now.content.type))) {
         refuse("readOnly", `${name}.kind`);
       }
       patch.content = ownContent(kind, value, before, path);
@@ -452,7 +462,7 @@ interface Rows {
 
 /** The widgets of a tree by page and row. Titles and numbers of pages and rows are worked out from the
  *  report, so a changed title is refused, and counts and indexes simply follow. */
-function readPages(tree: Json, issues: TreeIssue[], titles?: Map<unknown, unknown>): Rows {
+function readPages(tree: Json, issues: TreeIssue[], titles?: Map<unknown, unknown>, paths?: Map<unknown, unknown>): Rows {
   const pages: string[][][] = [];
   const nodes = new Map<string, Json>();
   const titled = (node: Json, id: unknown, path: string) => {
@@ -460,17 +470,19 @@ function readPages(tree: Json, issues: TreeIssue[], titles?: Map<unknown, unknow
   };
   try {
     list(tree.routes, "routes").forEach((item, r) => {
-      const route = record(item, `routes[${r}]`, ["entity_type", "path", "title", "pages"]);
-      titled(route, route.path, `routes[${r}]`);
+      const route = record(item, `routes[${r}]`, ["id", "entity_type", "path", "title", "pages"]);
+      titled(route, route.id, `routes[${r}]`);
       list(route.pages, `routes[${r}].pages`).forEach((entry, p) => {
         const path = `pages[${p}]`;
-        const page = record(entry, path, ["entity_type", "page_id", "index", "title", "sections"]);
-        titled(page, page.page_id, path);
+        const page = record(entry, path, ["id", "entity_type", "index", "path", "title", "sections"]);
+        titled(page, page.id, path);
+        // It has a field of its own in the properties of the page.
+        if (paths?.has(page.id) && "path" in page && page.path !== paths.get(page.id)) refuse("readOnly", `${path}.path`);
         pages.push(
           list(page.sections ?? [], `${path}.sections`).map((part, s) => {
             const at = `${path}.sections[${s}]`;
-            const section = record(part, at, ["entity_type", "section_id", "index", "title", "widgets"]);
-            titled(section, section.section_id, at);
+            const section = record(part, at, ["id", "entity_type", "index", "title", "widgets"]);
+            titled(section, section.id, at);
             return list(section.widgets ?? [], `${at}.widgets`).map((one, w) => {
               const node = record(one, `${at}.widgets[${w}]`);
               const id = string(node.widget_instance_id, `${at}.widgets[${w}].widget_instance_id`);
@@ -492,16 +504,16 @@ function readPages(tree: Json, issues: TreeIssue[], titles?: Map<unknown, unknow
 function titlesOf(tree: UiTree): Map<unknown, unknown> {
   return new Map<unknown, unknown>(
     tree.routes.flatMap((route) => [
-      [route.path, route.title] as const,
+      [route.id, route.title] as const,
       ...route.pages.flatMap((page) => [
-        [page.page_id, page.title] as const,
-        ...page.sections.map((section) => [section.section_id, section.title] as const),
+        [page.id, page.title] as const,
+        ...page.sections.map((section) => [section.id, section.title] as const),
       ]),
     ])
   );
 }
 
-const ROOT_FIXED = ["schema", "root_id", "entity_type", "version", "status", "query", "title"];
+const ROOT_FIXED = ["schema", "id", "entity_type", "version", "status", "query", "title", "settings"];
 const ROOT_FIELDS = [...ROOT_FIXED, "layout_mode", "orientation", "counts", "routes"];
 
 /** Applies an edit of one page's or one widget's JSON. The rest of the report is taken as `base` has it. */
@@ -513,7 +525,7 @@ export function applyScopedTree(
 ): TreeEditResult {
   let part: unknown;
   try {
-    part = JSON.parse(text);
+    part = JSON.parse(text, fromOlder);
   } catch (error) {
     // Read here, so the line is the one in the text the person sees.
     return { ok: false, issues: [{ code: "syntax", path: "", detail: errorLine(error, text) }] };
@@ -525,7 +537,7 @@ export function applyScopedTree(
 export function applyUiTree(text: string, base: UiTree, current: Omit<TreeChange, "removed">): TreeEditResult {
   let edited: unknown;
   try {
-    edited = JSON.parse(text);
+    edited = JSON.parse(text, fromOlder);
   } catch (error) {
     return { ok: false, issues: [{ code: "syntax", path: "", detail: errorLine(error, text) }] };
   }
@@ -552,7 +564,7 @@ export function applyUiTree(text: string, base: UiTree, current: Omit<TreeChange
   }
 
   const before = readPages(start, []);
-  const after = readPages(edited, issues, titlesOf(base));
+  const after = readPages(edited, issues, titlesOf(base), new Map(base.routes.flatMap((route) => route.pages.map((page) => [page.id, page.path] as const))));
   if (issues.some((issue) => issue.code === "expected" || issue.code === "duplicateWidget")) return { ok: false, issues };
   for (const id of after.nodes.keys()) if (!before.nodes.has(id)) issues.push({ code: "unknownWidget", path: id });
 

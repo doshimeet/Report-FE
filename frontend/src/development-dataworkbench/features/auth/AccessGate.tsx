@@ -14,7 +14,7 @@ import { AccessScreen } from "./AccessScreen";
 // the app at once, as before.
 export function AccessGate({ children }: { children: ReactNode }) {
   const access = useSessionStore((state) => state.access);
-  if (access === "denied" || access === "unavailable" || access === "error") return <AccessScreen kind={access} />;
+  if (access === "denied" || access === "unavailable" || access === "error") return <AccessScreen type={access} />;
   if (!SAMPLES_ALLOWED && access !== "granted") {
     return (
       <main id="main" className="flex min-h-screen items-center justify-center px-4">

@@ -1,6 +1,7 @@
 // Chats (docs/api/data360-integration.md, section 8, H1 to H10). A chat belongs to the signed-in user.
 // No fixtures: in fixture mode the chat store keeps its own simulation (state/chat-store.ts).
 
+import { asType } from "@/development-dataworkbench/domain/as-type";
 import { apiFetch, apiFetchBlob, apiStream } from "./http";
 import { seg, serve } from "./serve";
 import type { ApiError } from "./errors";
@@ -69,7 +70,7 @@ export function subscribeReply(
     `/chats/${seg(chatId)}/messages/${seg(messageId)}/events`,
     (raw) => {
       try {
-        onEvent({ event: raw.event, data: JSON.parse(raw.data) } as ChatEvent);
+        onEvent({ event: raw.event, data: JSON.parse(raw.data, asType) } as ChatEvent);
       } catch {
         // Not JSON: an event this client does not know. Skipped.
       }

@@ -38,7 +38,7 @@ export function TextWidgetBody({
   const wrapper = useRef<HTMLDivElement>(null);
   const [over, setOver] = useState(false);
   const [full, setFull] = useState(false);
-  const body = widget.content.kind === "text" ? widget.content.body : "";
+  const body = widget.content.type === "text" ? widget.content.body : "";
 
   // Measured on every size change of the box or the text. The print copy never shows the note.
   useLayoutEffect(() => {
@@ -62,7 +62,7 @@ export function TextWidgetBody({
   }, []);
   useLayoutEffect(() => () => window.clearTimeout(timer.current), []);
 
-  if (widget.content.kind !== "text") return null;
+  if (widget.content.type !== "text") return null;
   // The body takes the content section's formatting from the format bar (owner request 2026-12-11).
   const look = resolvedSectionStyle(widget.sections, "content");
   const canType = editing && onChange !== undefined;
@@ -78,7 +78,7 @@ export function TextWidgetBody({
         onFull={onFull}
         label={messages.sections.bodyLabel}
         placeholder={messages.sections.bodyLabel}
-        onCommit={(next) => onChange?.({ content: { kind: "text", body: next } })}
+        onCommit={(next) => onChange?.({ content: { type: "text", body: next } })}
         onDone={onDone}
         className={cn(
           "whitespace-pre-wrap",
@@ -114,7 +114,7 @@ export function TextWidgetEditor({
   onChange: (patch: WidgetPatch) => void;
 }) {
   const id = useId();
-  if (widget.content.kind !== "text") return null;
+  if (widget.content.type !== "text") return null;
   return (
     <div className="grid gap-2">
       <Label htmlFor={id}>{messages.properties.fieldBody}</Label>
@@ -124,7 +124,7 @@ export function TextWidgetEditor({
         aria-describedby={`${id}-hint`}
         value={widget.content.body}
         onChange={(event) =>
-          onChange({ content: { kind: "text", body: event.target.value } })
+          onChange({ content: { type: "text", body: event.target.value } })
         }
       />
       <p id={`${id}-hint`} className="text-xs text-ink-muted">

@@ -152,7 +152,7 @@ function RefineRequest({
 function changeText(change: WidgetProposal["changes"][number]): string {
   switch (change.type) {
     case "visual":
-      return m.changes.visual(messages.kinds[change.kind].label.toLowerCase());
+      return m.changes.visual(messages.kinds[change.to].label.toLowerCase());
     case "title":
       return m.changes.title;
     case "shorter":
@@ -242,7 +242,7 @@ function ProposalReview({
 
 /** One side of the comparison: the widget's title, description and body, read only. */
 function Side({ label, widget, highlight = false }: { label: string; widget: WidgetModel; highlight?: boolean }) {
-  const { Body } = getWidgetDefinition(widget.content.kind);
+  const { Body } = getWidgetDefinition(widget.content.type);
   return (
     <section
       aria-label={label}

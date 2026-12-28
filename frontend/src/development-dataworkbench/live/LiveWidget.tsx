@@ -41,7 +41,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { LIVE, change, evidenceOf, marksOf, openClaim, saveNow, savedMarks, useLive } from "./backend";
 import { ElementDrop } from "./ElementDrop";
 import { useElementFocus } from "./element-focus";
-import { elementWidget } from "@/development-dataworkbench/domain/statistics";
+import { computationOf, elementWidget } from "@/development-dataworkbench/domain/statistics";
 import { usePlaced } from "@/development-dataworkbench/state/statistics-store";
 import { isCrowded } from "@/development-dataworkbench/domain/ranked-series";
 import { rowsOf } from "@/development-dataworkbench/domain/element-rows";
@@ -159,7 +159,7 @@ const LISTED = 12;
 function LiveMap({ widget, content }: { widget: WidgetModel; content: MapContent }) {
   const drawn: WidgetModel = {
     ...widget,
-    content: { kind: "map", data: content.values.map((row) => ({ label: row.economy, value: row.value })) },
+    content: { type: "map", data: content.values.map((row) => ({ label: row.economy, value: row.value })) },
   };
   return (
     <div className="flex flex-1 flex-col gap-2">
@@ -394,10 +394,18 @@ function LiveElement({
   const views = useFigureViews((state) => state.views);
   const figures = figureViewOf(api, views);
   const designed = designedWidget(widget, api, figures);
-  const Designed = designed ? DESIGNED[designed.content.kind] : undefined;
+  const Designed = designed ? DESIGNED[designed.content.type] : undefined;
   // Each chart and table of a combined widget has a calculation of its own (owner request 2026-12-24).
   const counted = useMemo(() => (part === undefined ? widget : elementWidget(widget, part)), [widget, part]);
-  const calculated = usePlaced(counted.id).view !== "values";
+  const placed = usePlaced(counted.id).view !== "values";
+  const calculated = placed || computationOf(counted) !== undefined;
+  // An element just added to a combined widget has no content until its job fills it, or when that job fails.
+  if (!api.content)
+    return (
+      <p className="grid min-h-16 flex-1 place-items-center rounded-md border border-dashed border-line px-3 py-2 text-center text-sm text-ink-muted">
+        {messages.element.noData}
+      </p>
+    );
   return (
     <>
       {api.type === "narrative" ? (
@@ -627,9 +635,9 @@ export function LiveWidgetEditor({
   onChange: (patch: WidgetPatch) => void;
 }) {
   if (!("api" in widget.content)) return null;
-  const { kind, api } = widget.content;
+  const { type: kind, api } = widget.content;
   if (!api.content) return null;
-  const set = (next: Partial<ApiWidget>) => onChange({ content: { kind, api: { ...api, ...next } } });
+  const set = (next: Partial<ApiWidget>) => onChange({ content: { type: kind, api: { ...api, ...next } } });
   if (api.type === "narrative") {
     return <TextEditor widgetId={api.id} content={api.content as TextContent} onSave={(content) => set({ content })} />;
   }
@@ -661,7 +669,8 @@ export function useLiveEvidence(widget: WidgetModel | undefined): EvidenceRecord
   const api = widget && "api" in widget.content ? widget.content.api : undefined;
   // A number pressed in another widget is not this widget's evidence.
   const own = api ? marksOf([api.content, api.insight]) : [];
-  const claimId = pressed && own.some((mark) => mark.claim === pressed) ? pressed : own[0]?.claim;
+  const from = useLive((state) => state.claimWidget);
+  const claimId = pressed && from === widget?.id ? pressed : own[0]?.claim;
   const widgetId = widget?.id;
   const title = widget?.title ?? "";
   useEffect(() => {

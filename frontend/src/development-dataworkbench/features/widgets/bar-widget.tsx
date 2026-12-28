@@ -10,7 +10,7 @@ import { tableRows } from "./series-table";
 const EACH = 5;
 
 export function BarWidgetBody({ widget }: { widget: WidgetModel }) {
-  if (widget.content.kind !== "bar") return null;
+  if (widget.content.type !== "bar") return null;
   const { data, series } = widget.content;
   const many = series && series.length > 1 ? series : null;
   const label = widget.title || messages.widget.untitled;

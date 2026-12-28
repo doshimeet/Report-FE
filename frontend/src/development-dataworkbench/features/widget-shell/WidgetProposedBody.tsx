@@ -125,7 +125,7 @@ const DRAWINGS: Record<Outline, ReactNode> = {
 };
 
 /** The still outline of a kind on its own, decorative: the words beside it say what it is. */
-export function KindOutline({ kind, className }: { kind: WidgetKind; className?: string }) {
+export function KindOutline({ type: kind, className }: { type: WidgetKind; className?: string }) {
   return (
     <svg aria-hidden viewBox="0 0 160 90" className={className}>
       {DRAWINGS[OUTLINE_OF[kind]]}
@@ -133,10 +133,10 @@ export function KindOutline({ kind, className }: { kind: WidgetKind; className?:
   );
 }
 
-export function WidgetProposedBody({ kind }: { kind: WidgetKind }) {
+export function WidgetProposedBody({ type: kind }: { type: WidgetKind }) {
   return (
     <div className="flex h-full min-h-0 flex-col items-center justify-center gap-2 p-2 text-center">
-      <KindOutline kind={kind} className="max-h-40 min-h-0 w-full max-w-72 flex-1" />
+      <KindOutline type={kind} className="max-h-40 min-h-0 w-full max-w-72 flex-1" />
       {/* One short line (owner request 2026-12-10). The kind stays for screen readers, and the
           footer's Proposed pill still marks the widget (R-37). */}
       <p className="shrink-0 text-xs font-medium text-ink-muted">

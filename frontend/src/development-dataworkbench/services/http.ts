@@ -2,6 +2,7 @@
 // problem details into ApiError. A call refused for want of a sign-in (401) fails like any other: nobody is signed
 // out or sent away for it, as the app works without a sign-in (owner request 2026-12-24).
 
+import { asType } from "@/development-dataworkbench/domain/as-type";
 import { API_BASE_URL } from "./config";
 import { ApiError, kindForStatus, type ProblemDetails } from "./errors";
 
@@ -110,7 +111,7 @@ async function send(path: string, options: RequestOptions): Promise<Response> {
 
 /** JSON in, JSON out. A 204 resolves to undefined. */
 export async function apiFetch<T>(path: string, options: RequestOptions = {}): Promise<T> {
-  return call(path, options, async (response) => (response.status === 204 ? undefined : await response.json()) as T);
+  return call(path, options, async (response) => (response.status === 204 ? undefined : JSON.parse(await response.text(), asType)) as T);
 }
 
 /** For file downloads (PDF), which may be large. */

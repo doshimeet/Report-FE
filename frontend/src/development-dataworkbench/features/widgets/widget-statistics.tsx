@@ -12,8 +12,13 @@ import {
   keyOf,
   CALCULATION_VIEWS,
   calculate,
+  choicesOf,
+  computationOf,
+  computedSeries,
   hasYears,
+  isApiOperation,
   isOperation,
+  sameComputation,
   labelsOf,
   resolve,
   selected,
@@ -24,10 +29,14 @@ import {
   type Operation,
   type ValueGroup,
 } from "@/development-dataworkbench/domain/statistics";
-import { correlationTable, forClipboard, operationTable, summaryTable, type ResultTable } from "@/development-dataworkbench/domain/statistics-table";
+import { computedTable, correlationTable, forClipboard, operationTable, summaryTable, type ResultTable } from "@/development-dataworkbench/domain/statistics-table";
 import type { WidgetModel } from "@/development-dataworkbench/domain/widget";
 import { messages } from "@/development-dataworkbench/platform/messages";
+import { openClaim } from "@/development-dataworkbench/live/backend";
+import { claimProps } from "@/development-dataworkbench/live/claim-props";
+import { showComputation, useAnswers, useComputed } from "@/development-dataworkbench/live/compute";
 import { useElementFocus } from "@/development-dataworkbench/live/element-focus";
+import type { Computation } from "@/development-dataworkbench/services";
 import { useDraftStore } from "@/development-dataworkbench/state/draft-store";
 import { useCalculation, useCalculations, usePlaced } from "@/development-dataworkbench/state/statistics-store";
 import { useViewStore } from "@/development-dataworkbench/state/view-store";
@@ -168,14 +177,15 @@ const NO_CHOICE: Calculation = { view: "values" };
 const perNames = (groups: ValueGroup[]) => ({ label: hasYears(groups) ? m.eachYear : m.eachCategory, series: m.eachEconomy });
 
 /** The settings of a widget's calculation: in its properties. */
-function StatisticsSettings({ widget, all }: { widget: WidgetModel; all: ValueGroup[] }) {
-  const chosen = useCalculation(widget.id);
+function StatisticsSettings({ widget, all, chosen }: { widget: WidgetModel; all: ValueGroup[]; chosen: Calculation }) {
+  const absent = useAnswers((state) => state.absent);
   const set = useCalculations((state) => state.set);
   const { groups, years, from, to } = selected(all, chosen);
   const names = all.map((group) => group.name);
   const { view } = chosen;
   const now = resolve(groups, chosen);
-  const change = (patch: Partial<Calculation>) => set(widget.id, patch);
+  // All of them, as those shown can come from the widget and not from this browser.
+  const change = (patch: Partial<Calculation>) => set(widget.id, { ...chosen, ...patch });
   // Picking the value the other side has swaps the two.
   const pick = (side: "first" | "second", one: string) => {
     const other = side === "first" ? "second" : "first";
@@ -183,10 +193,16 @@ function StatisticsSettings({ widget, all }: { widget: WidgetModel; all: ValueGr
   };
   // One value has nothing to be added to or taken from.
   // One series has nothing to correlate with.
+  // Growth, shares and ranks are worked out by the API only, from figures that have a claim.
+  const traced = !absent && all.every((group) => group.values.every((one) => one.claim));
   const views = CALCULATION_VIEWS.filter((one) =>
-    isOperation(one) ? resolve(all, NO_CHOICE).pers.length > 0 : one !== "correlation" || all.length > 1
+    isApiOperation(one)
+      ? traced && (one === "growth" ? hasYears(all) && labelsOf(all).length > 1 : all.length > 1)
+      : isOperation(one)
+        ? resolve(all, NO_CHOICE).pers.length > 0
+        : one !== "correlation" || all.length > 1
   );
-  const several = now.per === "label" ? labelsOf(groups).length > 1 : groups.length > 1;
+  const several = isApiOperation(view) || (now.per === "label" ? labelsOf(groups).length > 1 : groups.length > 1);
   return (
     <>
       <Pick label={m.calculation} options={views} names={m.views} value={view} onPick={(one) => change({ view: one })} />
@@ -202,9 +218,15 @@ function StatisticsSettings({ widget, all }: { widget: WidgetModel; all: ValueGr
       {view === "correlation" && years.length > 1 ? (
         <Choices label={m.basis} options={BASES} names={m.bases} value={chosen.basis ?? "values"} onChoose={(basis) => change({ basis })} />
       ) : null}
-      {isOperation(view) ? (
+      {view === "growth" ? (
+        <Choices label={m.growthFrom} options={["year", "whole"] as const} names={m.growthOver} value={chosen.over ?? "year"} onChoose={(over) => change({ over, chart: undefined })} />
+      ) : null}
+      {view === "rank" ? (
+        <Choices label={m.rankFirst} options={["highest", "lowest"] as const} names={m.rankOrder} value={chosen.order ?? "highest"} onChoose={(order) => change({ order })} />
+      ) : null}
+      {isOperation(view) || isApiOperation(view) ? (
         <>
-          {now.pers.length > 1 ? (
+          {isOperation(view) && now.pers.length > 1 ? (
             // The two sides of a subtraction are economies in one case and years in the other.
             <Choices
               label={m.resultFor}
@@ -233,7 +255,20 @@ function StatisticsSettings({ widget, all }: { widget: WidgetModel; all: ValueGr
  *  chart or table until the author puts the result there (owner request 2026-12-24). Nothing for a widget with no values. */
 export function StatisticsProperties({ widget }: { widget: WidgetModel }) {
   const all = useMemo(() => valueGroups(widget.content), [widget.content]);
-  const { placed, ...chosen } = useCalculation(widget.id);
+  const kept = useCalculation(widget.id);
+  const local = kept.placed;
+  const touched = useCalculations((state) => state.byWidget[widget.id] !== undefined);
+  // What the report holds, also when it was placed in another browser.
+  const held = computationOf(widget);
+  const chosen = useMemo((): Calculation => {
+    if (held && !touched) return choicesOf(held, all);
+    const own: Calculation & { placed?: Calculation } = { ...kept };
+    delete own.placed;
+    return own;
+  }, [held, touched, all, kept]);
+  const { groups } = useMemo(() => selected(all, chosen), [all, chosen]);
+  const computed = useComputed(groups, chosen);
+  const result = computed?.answer.status === "done" ? computed.answer.result : null;
   const place = useCalculations((state) => state.place);
   const asked = useCalculations((state) => state.asked === widget.id);
   const section = useRef<HTMLElement>(null);
@@ -245,15 +280,26 @@ export function StatisticsProperties({ widget }: { widget: WidgetModel }) {
     useCalculations.getState().ask(null);
   }, [asked]);
   if (all.length === 0) return null;
-  const same = placed !== undefined && JSON.stringify(placed) === JSON.stringify(chosen);
+  const placed = held?.operation ?? local?.view;
+  const same = held ? result !== null && sameComputation(held, result) : local !== undefined && !computed && JSON.stringify(local) === JSON.stringify(chosen);
   const some = chosen.view !== "values";
+  // A result of the API is placed once it is there. One of the browser is there at once.
+  const ready = computed ? result !== null && result.series.length > 0 : !isApiOperation(chosen.view);
+  const put = () => {
+    showComputation(widget, result);
+    place(widget.id, result === null);
+  };
+  const takeOut = () => {
+    showComputation(widget, null);
+    place(widget.id, false);
+  };
   return (
     <section ref={section} aria-label={m.calculate} className="grid gap-3 border-t border-line px-4 py-4">
       <h3 className="flex items-center gap-1.5 text-[0.9375rem] font-semibold text-ink-heading">
         <Calculator aria-hidden className="size-4 shrink-0" />
         {m.calculate}
       </h3>
-      <StatisticsSettings widget={widget} all={all} />
+      <StatisticsSettings widget={widget} all={all} chosen={chosen} />
       {some ? (
         <div role="group" aria-label={m.result} className="min-w-0 rounded-lg border border-line bg-card p-3">
           <Calculated widget={widget} all={all} chosen={chosen} fixed />
@@ -262,19 +308,19 @@ export function StatisticsProperties({ widget }: { widget: WidgetModel }) {
       {some || placed ? (
         <div className="grid gap-1.5">
           <div className="flex flex-wrap gap-1.5">
-            {some && !same ? (
-              <Button type="button" size="sm" onClick={() => place(widget.id, true)}>
+            {some && !same && ready ? (
+              <Button type="button" size="sm" onClick={put}>
                 {placed ? m.update : m.place}
               </Button>
             ) : null}
             {placed ? (
-              <Button type="button" size="sm" variant="outline" onClick={() => place(widget.id, false)}>
+              <Button type="button" size="sm" variant="outline" onClick={takeOut}>
                 {m.takeOut}
               </Button>
             ) : null}
           </div>
           <p role="status" className="text-xs text-ink-muted">
-            {same ? m.placed : placed ? m.placedOther(m.views[placed.view]) : m.notPlaced}
+            {same ? m.placed : placed ? m.placedOther(m.views[placed]) : m.notPlaced}
           </p>
         </div>
       ) : null}
@@ -285,7 +331,8 @@ export function StatisticsProperties({ widget }: { widget: WidgetModel }) {
 /** The Calculate button of a chart or table on the canvas. It opens the settings in Properties. Not in the print copy,
  *  nor where there is no Properties, as in a chat reply. */
 export function StatisticsControls({ widget }: { widget: WidgetModel }) {
-  const { view } = usePlaced(widget.id);
+  const local = usePlaced(widget.id).view;
+  const view = computationOf(widget)?.operation ?? local;
   const { widgetId, at } = keyOf(widget.id);
   const onCanvas = useDraftStore((state) => state.widgets.some((one) => one.id === widgetId));
   // Not useChartAnimation: that turns false once a chart has grown in, which took the button away.
@@ -337,7 +384,7 @@ function Result({ widget, groups, operation, chosen, fixed }: { widget: WidgetMo
   const drawn: WidgetModel = {
     ...widget,
     title: text,
-    content: { kind: chart === "table" ? "datatable" : chart, data },
+    content: { type: chart === "table" ? "datatable" : chart, data },
   };
   return (
     <>
@@ -525,10 +572,7 @@ function tableOf(widget: WidgetModel, groups: ValueGroup[], chosen: Calculation)
 
 /** Copies the result as a table, alone or with its source. Not in the print copy. */
 function CopyResult({ widget, groups, chosen, used }: { widget: WidgetModel; groups: ValueGroup[]; chosen: Calculation; used: string | null }) {
-  const [said, setSaid] = useState<"copied" | "copyFailed" | null>(null);
   const table = useMemo(() => tableOf(widget, groups, chosen), [widget, groups, chosen]);
-  const onScreen = !useContext(StaticChartsContext);
-  if (!table || !onScreen) return null;
   const unit = unitOf(widget.content);
   const notes = [
     unit && chosen.view !== "correlation" ? m.unit(unit) : "",
@@ -537,6 +581,13 @@ function CopyResult({ widget, groups, chosen, used }: { widget: WidgetModel; gro
     widget.citation,
     m.note,
   ].filter(Boolean);
+  return <CopyTable table={table} notes={notes} />;
+}
+
+function CopyTable({ table, notes }: { table: ResultTable | null; notes: string[] }) {
+  const [said, setSaid] = useState<"copied" | "copyFailed" | null>(null);
+  const onScreen = !useContext(StaticChartsContext);
+  if (!table || !onScreen) return null;
   const copy = async (withSource: boolean) => {
     const { text, html } = forClipboard(table, withSource ? notes : undefined);
     try {
@@ -584,7 +635,107 @@ function CopyResult({ widget, groups, chosen, used }: { widget: WidgetModel; gro
 export function StatisticsBody({ widget, children }: { widget: WidgetModel; children: ReactNode }) {
   const placed = usePlaced(widget.id);
   const all = useMemo(() => valueGroups(widget.content), [widget.content]);
+  const held = computationOf(widget);
+  if (held) return <ComputedResult widget={widget} result={held} held />;
   return placed.view === "values" || all.length === 0 ? children : <Calculated widget={widget} all={all} chosen={placed} />;
+}
+
+/** What the API calculated, in words: "Growth from the year before, for each economy". */
+function computedWords(result: Computation): string {
+  const { operation, across, over, order, first, second, of, periods, unit } = result;
+  const first5 = of.slice(0, 5).map((one) => one.name).join(", ");
+  const names = of.length > 5 ? m.andMore(first5, of.length - 5) : first5;
+  const years = m.range(periods[0], periods[periods.length - 1]);
+  const perYear = periods.every((period) => /^\d{4}$/.test(period)) ? m.eachYear : m.eachCategory;
+  if (operation === "growth") {
+    const words = unit.code === "PP" ? m.changeOf : m.growthOf;
+    const what = over === "whole" ? words.whole(years) : words.year;
+    return of.length === 1 ? m.forOne(what, names) : m.forEach(what, m.eachEconomy);
+  }
+  if (operation === "share") return m.forEach(m.shareOf(names), perYear);
+  if (operation === "rank") return m.forEach(m.rankOf[order ?? "highest"], perYear);
+  const what = operation === "subtract" ? m.minus(first?.name ?? "", second?.name ?? "") : m.of[operation](across === "series" ? names : years);
+  if (across === "series") return m.forEach(what, perYear);
+  return of.length === 1 ? m.forOne(what, names) : m.forEach(what, m.eachEconomy);
+}
+
+/** A result of the API: every figure in it has a claim, which names the figures it was worked out from. */
+function ComputedResult({ widget, result, fixed = false, held = false }: { widget: WidgetModel; result: Computation; fixed?: boolean; held?: boolean }) {
+  const onScreen = !useContext(StaticChartsContext);
+  const series = computedSeries(result, m.allTogether);
+  const points = series.flatMap((one) => one.data);
+  const words = computedWords(result);
+  const own = ["growth", "share", "rank"].includes(result.operation) ? result.unit.name : unitOf(widget.content) || result.unit.name;
+  const text = m.withUnit(words, own);
+  const { widgetId } = keyOf(widget.id);
+  const chart = result.chart ?? "table";
+  const several = series.length > 1;
+  const left = (reason: Computation["missing"][number]["reason"]) => result.missing.filter((one) => one.reason === reason);
+  // "Uganda, 2022": what is missing. A series that is only shorter is named once.
+  const places = (some: Computation["missing"]) =>
+    [...new Set(some.flatMap((one) => (one.series.length > 0 ? one.series.map((name) => `${name}, ${one.period.replace("/", ` ${m.to} `)}`) : [one.period])))].join("; ");
+  const shorter = [...new Set(left("covers-less").flatMap((one) => one.series))];
+  const remarks = [
+    left("no-value").length > 0 ? m.missing(places(left("no-value"))) : "",
+    left("base-not-positive").length > 0 ? m.notPositive(places(left("base-not-positive"))) : "",
+    shorter.length > 0 ? m.partial(shorter.join(", ")) : "",
+    ...result.notes.map((one) => (one.code === "rates-added" ? m.addedPercentages : m.includesGroup)),
+  ].filter(Boolean);
+  const per = result.series.every((one) => one.points[0]?.period.includes("/")) ? m.series : m.year;
+  const table = useMemo(
+    () => (result.series.length > 0 ? computedTable(`${widget.title || messages.widget.untitled}: ${words}`, per, result, m.allTogether, m) : null),
+    [widget.title, words, per, result]
+  );
+  const note = held ? m.computedNote(result.inputs.length) : m.computedPreview(result.inputs.length);
+  const rows = several ? series.flatMap((one) => one.data.map((point) => ({ ...point, label: `${one.name}, ${point.label}` }))) : points;
+  // A rank has no digits after the point. The claim keeps the figure as the API shows it.
+  const shown = result.operation === "rank" ? rows.map((row) => ({ ...row, mark: row.mark && { ...row.mark, display: String(row.value) } })) : rows;
+  const drawn: WidgetModel = {
+    ...widget,
+    id: widgetId,
+    title: words,
+    content: chart === "table" ? { type: "datatable", data: shown } : { type: chart, data: series[0]?.data ?? [], ...(several ? { series } : {}) },
+  };
+  return (
+    <div className={cn("flex min-w-0 flex-col gap-2", !fixed && "h-full")}>
+      <CopyTable table={table} notes={[m.unit(own), result.method, ...remarks, result.citation, note]} />
+      <p className="text-sm font-semibold text-ink">{text}</p>
+      {points.length === 0 ? (
+        <p className="text-sm text-ink-muted">{m.noResult}</p>
+      ) : points.length === 1 ? (
+        <p className="text-3xl font-semibold text-ink-heading">
+          <ClaimValue value={points[0].value} {...claimProps(shown[0].mark, widgetId)} />
+        </p>
+      ) : chart === "table" ? (
+        <div className="shrink-0">
+          <TableWidgetBody widget={drawn} />
+        </div>
+      ) : (
+        <div className={fixed ? "h-52" : "min-h-48 flex-1"}>{chart === "bar" ? <BarWidgetBody widget={drawn} /> : <LineWidgetBody widget={drawn} />}</div>
+      )}
+      {remarks.map((one) => (
+        <p key={one} className="text-xs text-ink-muted">
+          {one}
+        </p>
+      ))}
+      <p className="text-xs text-ink-muted">
+        {note}{" "}
+        {onScreen && points[0]?.mark ? (
+          <button
+            type="button"
+            data-print-hide
+            onClick={(event) => {
+              event.stopPropagation();
+              openClaim(points[0].mark!.claim, widgetId);
+            }}
+            className={cn("nodrag rounded-sm font-semibold text-primary underline-offset-2 hover:underline", FOCUS)}
+          >
+            {m.trace}
+          </button>
+        ) : null}
+      </p>
+    </div>
+  );
 }
 
 /** What is calculated from the values of a widget. */
@@ -604,6 +755,21 @@ function Calculated({
   const { view } = chosen;
   const title = widget.title || messages.widget.untitled;
   const percentages = arePercentages(widget);
+  const computed = useComputed(groups, chosen);
+  if (computed) {
+    const { answer } = computed;
+    if (answer.status === "done") return <ComputedResult widget={widget} result={answer.result} fixed={fixed} />;
+    if (answer.status === "loading") return <p role="status" className="text-sm text-ink-muted">{m.working}</p>;
+    if (answer.status === "refused") return <p role="status" className="text-sm text-ink-muted">{m.refused[answer.reason] ?? m.refusedOther}</p>;
+    return (
+      <div className="grid justify-items-start gap-2">
+        <p role="status" className="text-sm text-ink-muted">{m.failedNow}</p>
+        <Button type="button" size="sm" variant="outline" onClick={computed.retry}>
+          {m.retry}
+        </Button>
+      </div>
+    );
+  }
   return (
     <div className={cn("flex min-w-0 flex-col gap-2", !fixed && "h-full")}>
       {/* First, so a small widget shows it without scrolling. */}

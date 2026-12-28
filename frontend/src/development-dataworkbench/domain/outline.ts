@@ -11,7 +11,7 @@ export interface OutlineItem {
   id: string;
   /** The raw title. It may be empty: the view supplies the "untitled" text from the catalogue. */
   title: string;
-  kind: WidgetKind;
+  type: WidgetKind;
   hidden: boolean;
   /** Overall reading position, 1-based. It is the draft array order, the same order that the
    *  report modes lay widgets out in. */
@@ -40,7 +40,7 @@ export function buildOutline(
     byId.set(widget.id, {
       id: widget.id,
       title: widget.title,
-      kind: widget.content.kind,
+      type: widget.content.type,
       hidden: widget.hidden,
       position: index + 1,
       total,

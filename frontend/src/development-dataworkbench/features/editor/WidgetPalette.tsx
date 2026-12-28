@@ -37,7 +37,7 @@ export function WidgetPalette({
         {locked ? messages.editorShell.addWidgetLocked : messages.palette.hint}
       </p>
       <ul aria-label={title} className="grid grid-cols-2 gap-2">
-        {items.map(({ kind, label, icon: Icon }) => (
+        {items.map(({ type: kind, label, icon: Icon }) => (
           <li
             key={kind}
             draggable={!locked}

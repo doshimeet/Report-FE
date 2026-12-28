@@ -36,7 +36,7 @@ export function MapWidgetBody({
   stack?: boolean;
 }) {
   const { content } = widget;
-  const data = content.kind === "map" ? content.data : null;
+  const data = content.type === "map" ? content.data : null;
   const label = widget.title || messages.widget.untitled;
   const [world, setWorld] = useState(false);
 

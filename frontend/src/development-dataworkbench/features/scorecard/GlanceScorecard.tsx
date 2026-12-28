@@ -14,7 +14,7 @@ const m = messages.scorecard;
 const SCREEN = "min-h-[calc(100dvh-3rem)] snap-start";
 
 // Chart kinds need a fixed height to draw in; figure and text kinds take their own height.
-const SLOT_HEIGHT: Partial<Record<WidgetModel["content"]["kind"], string>> = {
+const SLOT_HEIGHT: Partial<Record<WidgetModel["content"]["type"], string>> = {
   bar: "h-80 lg:h-96",
   line: "h-80 lg:h-96",
   area: "h-80 lg:h-96",
@@ -121,7 +121,7 @@ export function GlanceScorecard({
       {story.cards.map((card, index) => {
         const { id } = card;
         const widget = slotWidget(card);
-        const { Body } = getWidgetDefinition(widget.content.kind);
+        const { Body } = getWidgetDefinition(widget.content.type);
         const tinted = index % 2 === 1;
         // The sample note closes the page: under the last card, or under the indicators when shown.
         const last = indicatorsYear === undefined && index === story.cards.length - 1;
@@ -151,8 +151,8 @@ export function GlanceScorecard({
                   "min-w-0 rounded-3xl p-5",
                   tinted ? "bg-card shadow-[var(--widget-shadow)]" : "bg-tint",
                   // Stats tiles are pale blue themselves: on white they sit on white.
-                  !tinted && cardToneFor(widget.content.kind) === "plain" && "bg-card p-0",
-                  SLOT_HEIGHT[widget.content.kind]
+                  !tinted && cardToneFor(widget.content.type) === "plain" && "bg-card p-0",
+                  SLOT_HEIGHT[widget.content.type]
                 )}
               >
                 <Body widget={widget} />

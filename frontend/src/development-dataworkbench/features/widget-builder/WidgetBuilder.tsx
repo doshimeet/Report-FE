@@ -73,7 +73,7 @@ export function WidgetBuilder({
           {elements.length > 0 ? (
             <ol aria-labelledby={`${id}-elements`} className="flex flex-col gap-1.5">
               {elements.map((part, at) => {
-                const { label, icon: Icon } = getWidgetDefinition(part.kind);
+                const { label, icon: Icon } = getWidgetDefinition(part.type);
                 return (
                   <li key={at} className="flex items-start gap-2 rounded-[6px] border border-line bg-card py-1.5 ps-3 pe-1">
                     <Icon aria-hidden className="mt-2 size-4 shrink-0 text-ink-muted" />
@@ -82,10 +82,10 @@ export function WidgetBuilder({
                         size="sm"
                         aria-label={b.composer.showAs(at + 1)}
                         className="min-w-0 flex-1 basis-32"
-                        value={part.kind}
+                        value={part.type}
                         onChange={(event) => {
                           const kind = event.target.value as ElementKind;
-                          setPart(at, { kind, indicator: kind === "image" ? null : (part.indicator ?? indicatorFor(kind)) });
+                          setPart(at, { type: kind, indicator: kind === "image" ? null : (part.indicator ?? indicatorFor(kind)) });
                         }}
                       >
                         {ELEMENT_KINDS.map((kind) => (
@@ -94,7 +94,7 @@ export function WidgetBuilder({
                           </NativeSelectOption>
                         ))}
                       </NativeSelect>
-                      {indicators.length > 0 && part.kind !== "image" ? (
+                      {indicators.length > 0 && part.type !== "image" ? (
                         <NativeSelect
                           size="sm"
                           aria-label={b.composer.indicatorOf(at + 1)}
@@ -141,7 +141,7 @@ export function WidgetBuilder({
                   size="sm"
                   disabled={full}
                   aria-label={messages.palette.addLabel(messages.kinds[kind].label)}
-                  onClick={() => setElements([...elements, { kind, indicator: indicatorFor(kind) }])}
+                  onClick={() => setElements([...elements, { type: kind, indicator: indicatorFor(kind) }])}
                   className="pointer-coarse:min-h-11"
                 >
                   <Plus aria-hidden />

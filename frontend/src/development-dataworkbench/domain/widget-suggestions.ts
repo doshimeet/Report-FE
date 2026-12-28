@@ -39,9 +39,9 @@ const MOST_MAPS = 3;
 
 /** The id of a suggestion is what it shows, so one that was added is known again when the list is made anew. */
 export const suggestionId = (elements: readonly WidgetPart[]) =>
-  `suggested:${elements.map(({ kind, indicator, topic }) => [kind, topic ?? "", indicator ?? ""].join("|")).join("+")}`;
+  `suggested:${elements.map(({ type: kind, indicator, topic }) => [kind, topic ?? "", indicator ?? ""].join("|")).join("+")}`;
 
-const partsOf = (indicator: string, kinds: readonly ElementKind[]): WidgetPart[] => kinds.map((kind) => ({ kind, indicator }));
+const partsOf = (indicator: string, kinds: readonly ElementKind[]): WidgetPart[] => kinds.map((kind) => ({ type: kind, indicator }));
 
 function figuresFor({ indicator, economies, years }: IndicatorShape): NamedByPurpose[] {
   const made = (purpose: SuggestionPurpose, kinds: ElementKind[]): NamedByPurpose => ({ theme: "figures", purpose, indicators: [indicator], elements: partsOf(indicator, kinds) });
@@ -57,7 +57,7 @@ function topicsFor({ economies, years }: IndicatorShape): TextTopic[] {
 
 function textsFor(shapes: readonly IndicatorShape[]): NamedByPurpose[] {
   const analysis = (indicators: string[], elements: WidgetPart[]): NamedByPurpose => ({ theme: "text", purpose: "analysis", indicators, elements });
-  const text = (indicator: string, topic: TextTopic): WidgetPart => ({ kind: "text", indicator, topic });
+  const text = (indicator: string, topic: TextTopic): WidgetPart => ({ type: "text", indicator, topic });
   const [first] = shapes;
   if (!first) return [];
   const own = topicsFor(first).map((topic) => text(first.indicator, topic));
@@ -92,7 +92,7 @@ export function suggestByRules(data: readonly IndicatorData[], toneLength: strin
             theme: "figures",
             purpose: "glance",
             indicators: shapes.map((one) => one.indicator),
-            elements: shapes.slice(0, MAX_ELEMENTS).map((one) => ({ kind: one.economies > 1 ? "stats" : "stat", indicator: one.indicator })),
+            elements: shapes.slice(0, MAX_ELEMENTS).map((one) => ({ type: one.economies > 1 ? "stats" : "stat", indicator: one.indicator })),
           },
         ]
       : [];
@@ -106,8 +106,8 @@ export function suggestByRules(data: readonly IndicatorData[], toneLength: strin
 
 /** What tells one suggestion from another: its charts and maps, or its elements when it has neither. */
 function mainOf({ widget: { elements } }: WidgetSuggestion): string[] {
-  const names = (parts: readonly WidgetPart[]) => parts.map(({ kind, indicator, topic }) => [kind, topic ?? "", indicator ?? ""].join("|"));
-  const drawn = names(elements.filter(({ kind }) => !["text", "stat", "stats", "datatable"].includes(kind)));
+  const names = (parts: readonly WidgetPart[]) => parts.map(({ type: kind, indicator, topic }) => [kind, topic ?? "", indicator ?? ""].join("|"));
+  const drawn = names(elements.filter(({ type: kind }) => !["text", "stat", "stats", "datatable"].includes(kind)));
   return drawn.length > 0 ? drawn : names(elements);
 }
 

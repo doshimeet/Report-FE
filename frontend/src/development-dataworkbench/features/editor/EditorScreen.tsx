@@ -52,6 +52,11 @@ import type { SelectionContext } from "./PropertiesSidebar";
 import { WidgetExpandDialog } from "./WidgetExpandDialog";
 import { useEditorScreen } from "./use-editor-screen";
 import { JsonPanel } from "./JsonPanel";
+import { AppSettingsSheet } from "./AppSettingsSheet";
+import { PageAddress } from "./PageAddress";
+import { useAppSettings } from "./use-app-settings";
+import type { AppSettings } from "@/development-dataworkbench/domain/app-settings";
+import { isKept, usePlaces } from "./use-places";
 import { useUiTree } from "./use-ui-tree";
 import { useEnteringOnce } from "@/development-dataworkbench/features/shell/use-reveal";
 import { WidgetPalette } from "./WidgetPalette";
@@ -70,16 +75,24 @@ export function EditorScreen() {
   // Dev mode: the selected widget, or else the selected page, as live JSON that can be edited.
   const reportId = useRequestStore((state) => state.reportId);
   const { versions, version: currentVersion, exportReady } = screen.flow.finalise;
+  const places = usePlaces(screen.widgets, screen.layout);
+  const appSettings = useAppSettings(places.pages);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  // A theme being tried in the settings shows on the pages at once; it is kept only when saved (owner request 2026-12-24).
+  const [triedLook, setTriedLook] = useState<AppSettings["theme"]>(null);
+  const look = (settingsOpen ? triedLook : null) ?? appSettings.chosen.theme ?? null;
   const uiTree = useUiTree(
     screen.widgets,
     screen.layout,
+    places,
+    appSettings.settled,
     exportReady
       ? { number: currentVersion?.revision ?? 1, status: "final" }
       : { number: lastRevision(versions, reportId) + 1, status: "draft" },
     screen.selectedWidget
-      ? { kind: "widget", instanceId: screen.selectedWidget.instanceId ?? screen.selectedWidget.id }
+      ? { type: "widget", instanceId: screen.selectedWidget.instanceId ?? screen.selectedWidget.id }
       : screen.selectedPage !== null
-        ? { kind: "page", pageId: `page-${screen.selectedPage + 1}` }
+        ? { type: "page", pageId: places.pages[screen.selectedPage]?.id ?? "" }
         : null,
     {
       // With the API on, a finalised report takes no more edits.
@@ -112,7 +125,8 @@ export function EditorScreen() {
   const selectedPage = screen.selectedPage;
   const hasSelection = selectedId !== null || selectedPage !== null;
   const setPropertiesOpen = useViewStore((state) => state.setPropertiesOpen);
-  const panelOpen = useViewStore((state) => state.propertiesOpen) && hasSelection;
+  // With nothing selected the panel holds the whole product, in Dev mode only (owner request 2026-12-24).
+  const panelOpen = useViewStore((state) => state.propertiesOpen) && (hasSelection || (uiTree.open && screen.widgets.length > 0));
   // An element picked inside a widget is let go when another widget is selected, also while the properties are closed.
   usePickedElement(screen.selectedWidget);
   const openWidgets = () => {
@@ -194,7 +208,7 @@ export function EditorScreen() {
       .length,
   );
   const reviewCost = formatUsd(
-    reviewWidgets.reduce((sum, w) => sum + widgetCostUsd(w.content.kind), 0),
+    reviewWidgets.reduce((sum, w) => sum + widgetCostUsd(w.content.type), 0),
   );
   const confirmReview = () => {
     setReviewOpen(false);
@@ -231,19 +245,33 @@ export function EditorScreen() {
 
   // Properties of the selection, on the right of the canvas (reviewer feedback 2026-12-12). A widget
   // shows its properties; a page its pages, widgets, orientation and outline.
+  const addressed = places.pages.map(({ id }, index) => ({ id, number: index + 1, path: places.paths[id] }));
+  const addressedPage = selectedPage === null ? undefined : addressed[selectedPage];
+  const devMode = {
+    on: uiTree.open,
+    onToggle: () => uiTree.setOpen(!uiTree.open),
+    content: <JsonPanel state={uiTree} />,
+  };
   const selectionContext: SelectionContext | null = !hasSelection
-    ? null
+    ? hasWidgets
+      ? {
+          title: messages.uiTree.levels.product,
+          key: "product",
+          onClose: () => setPropertiesOpen(false),
+          devMode,
+          content: null,
+          productOnly: true,
+        }
+      : null
     : {
-        title: screen.selectedWidget
+        title: uiTree.open && uiTree.level === "product"
+          ? messages.uiTree.levels.product
+          : screen.selectedWidget
           ? screen.selectedWidget.title || messages.widget.untitled
           : messages.uiTree.page((selectedPage ?? 0) + 1),
         key: `${selectedId ?? ""}|${selectedPage ?? ""}`,
         onClose: () => setPropertiesOpen(false),
-        devMode: {
-          on: uiTree.open,
-          onToggle: () => uiTree.setOpen(!uiTree.open),
-          content: <JsonPanel state={uiTree} />,
-        },
+        devMode,
         content:
           screen.pageContext && !screen.selectedWidget ? (
             <PagePanel
@@ -258,6 +286,17 @@ export function EditorScreen() {
                   orientation={screen.orientation}
                   onOrientationChange={screen.changeOrientation}
                 />
+              }
+              address={
+                screen.layoutMode === "multi" && addressedPage ? (
+                  <PageAddress
+                    key={addressedPage.id}
+                    path={isKept(addressedPage.id) ? addressedPage.path : null}
+                    others={addressed.filter((page) => page !== addressedPage)}
+                    locked={screen.addLocked || (LIVE && exportReady)}
+                    onChange={(path) => places.setPath(addressedPage.id, path)}
+                  />
+                ) : undefined
               }
               outline={outlinePanel}
               onAddHere={openWidgets}
@@ -348,6 +387,26 @@ export function EditorScreen() {
           canExport={flow.finalise.exportReady}
           onDownload={screen.reportExport.download}
           exportBusy={screen.reportExport.busy}
+          onSettings={hasWidgets ? () => setSettingsOpen(true) : undefined}
+        />
+        <AppSettingsSheet
+          open={settingsOpen}
+          onOpenChange={(open) => {
+            setTriedLook(null);
+            setSettingsOpen(open);
+          }}
+          onTryTheme={setTriedLook}
+          chosen={appSettings.chosen}
+          settled={appSettings.settled}
+          pages={addressed.filter((page) => isKept(page.id))}
+          locked={LIVE && exportReady}
+          onSave={appSettings.save}
+          onView={() => {
+            uiTree.openProduct();
+            setPropertiesOpen(true);
+          }}
+          onCopy={uiTree.application.copy}
+          onDownload={uiTree.application.download}
         />
         {/* The workspace is the left sidebar and the canvas only (owner request 2026-12-10). */}
         <WorkspaceLayout
@@ -483,31 +542,39 @@ export function EditorScreen() {
                           />
                         </SheetContent>
                       </Sheet>
-                      <ReactFlowCanvas
-                        widgets={screen.canvasWidgets}
-                        selectedId={screen.selectedId}
-                        ariaLabel={messages.canvas.label}
-                        renderWidget={screen.renderWidget}
-                        onSelect={screen.select}
-                        onMove={screen.moveWidget}
-                        onDropWidget={screen.dropWidget}
-                        onReorder={screen.reorderDrop}
-                        onResize={screen.resizeWidget}
-                        onResizePreview={screen.resizePreview}
-                        resizeLimits={screen.resizeLimits}
-                        canResize={screen.canResize}
-                        sizeLabels={messages.properties.sizes}
-                        mode={screen.layoutMode}
-                        positions={screen.canvasLayout.positions}
-                        pages={screen.canvasLayout.pages}
-                        renderPage={screen.renderPage}
-                        selectedPage={screen.selectedPage}
-                        onSelectPage={screen.togglePage}
-                        placeholders={screen.canvasLayout.placeholders}
-                        renderPlaceholder={screen.renderPlaceholder}
-                        reveal={screen.revealRequest}
-                        refitKey={`${panes.key}${sidebarCollapsed ? 1 : sidebarView === "chat" ? 2 : 0}${screen.layout.pages.length}${reportId}`}
-                      />
+                      {/* The pages in the report's own theme and appearance, once chosen in Application settings. Until
+                    then they follow the workbench. No box of its own. */}
+                      <div
+                        data-look={look?.name}
+                        data-look-mode={look?.mode}
+                        className={look?.mode === "dark" ? "dark contents" : "contents"}
+                      >
+                        <ReactFlowCanvas
+                          widgets={screen.canvasWidgets}
+                          selectedId={screen.selectedId}
+                          ariaLabel={messages.canvas.label}
+                          renderWidget={screen.renderWidget}
+                          onSelect={screen.select}
+                          onMove={screen.moveWidget}
+                          onDropWidget={screen.dropWidget}
+                          onReorder={screen.reorderDrop}
+                          onResize={screen.resizeWidget}
+                          onResizePreview={screen.resizePreview}
+                          resizeLimits={screen.resizeLimits}
+                          canResize={screen.canResize}
+                          sizeLabels={messages.properties.sizes}
+                          mode={screen.layoutMode}
+                          positions={screen.canvasLayout.positions}
+                          pages={screen.canvasLayout.pages}
+                          renderPage={screen.renderPage}
+                          selectedPage={screen.selectedPage}
+                          onSelectPage={screen.togglePage}
+                          placeholders={screen.canvasLayout.placeholders}
+                          renderPlaceholder={screen.renderPlaceholder}
+                          reveal={screen.revealRequest}
+                          refitKey={`${panes.key}${sidebarCollapsed ? 1 : sidebarView === "chat" ? 2 : 0}${screen.layout.pages.length}${reportId}`}
+                        />
+                      </div>
                     </div>
 
                     {/* Why Clear does nothing, and why Generate is inactive: read out with the buttons. */}

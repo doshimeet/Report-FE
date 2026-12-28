@@ -131,7 +131,7 @@ export function ElementShell({
                 onRetry={onRetry ? () => onRetry(widget.id) : undefined}
               />
             ) : proposed ? (
-              <WidgetProposedBody kind={widget.content.kind} />
+              <WidgetProposedBody type={widget.content.type} />
             ) : (
               children
             )}

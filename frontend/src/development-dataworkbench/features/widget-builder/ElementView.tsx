@@ -28,12 +28,12 @@ const HEIGHT: Partial<Record<ElementKind, string>> = {
 // never with a made-up one (R-09): a text is written only with the report, and values can be on their way
 // or out of reach.
 export function ElementView({
-  kind,
+  type: kind,
   data,
   label,
   fill = false,
 }: {
-  kind: ElementKind;
+  type: ElementKind;
   data: IndicatorData | null;
   label: string;
   /** Takes the height there is, in place of its own. */
@@ -46,7 +46,7 @@ export function ElementView({
   }, [kind, values, label]);
   if (!widget) {
     // Its form alone. Where the page shows it, one line says when the values come.
-    const shape = <ElementShape kind={kind} busy={data?.status === "loading" && kind !== "text"} className={fill ? "min-h-0 flex-1" : "h-40"} />;
+    const shape = <ElementShape type={kind} busy={data?.status === "loading" && kind !== "text"} className={fill ? "min-h-0 flex-1" : "h-40"} />;
     if (!values || kind === "text" || kind === "image") return shape;
     return (
       <div className={cn("flex min-w-0 flex-col gap-2", fill && "min-h-0 flex-1")}>
@@ -55,7 +55,7 @@ export function ElementView({
       </div>
     );
   }
-  const { Body } = getWidgetDefinition(widget.content.kind);
+  const { Body } = getWidgetDefinition(widget.content.type);
   return (
     <StaticChartsContext.Provider value={true}>
       <div className={cn("min-w-0", fill && HEIGHT[kind] ? "min-h-0 flex-1 overflow-hidden" : HEIGHT[kind])}>

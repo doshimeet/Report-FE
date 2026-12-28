@@ -138,7 +138,7 @@ export function applyPresetSizes(
   return widgets.map((widget, index) => {
     const size = sizeForSlot(preset, index);
     // An element keeps its height, which is its own and not the default of a widget.
-    const height = isElement(widget.content.kind) ? widget.height : undefined;
+    const height = isElement(widget.content.type) ? widget.height : undefined;
     const custom = widget.width !== undefined || widget.height !== height;
     return widget.size === size && !custom
       ? widget

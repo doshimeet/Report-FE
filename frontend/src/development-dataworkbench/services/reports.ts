@@ -1,4 +1,5 @@
 import { LONG_CALL_MS, apiFetch } from "./http";
+import type { AppSettings } from "@/development-dataworkbench/domain/app-settings";
 import { seg, serve } from "./serve";
 import type {
   ApiReport,
@@ -56,6 +57,20 @@ export function listReports(cursor?: string): Promise<Page<ReportListItem>> {
 /** D5, optional */
 export function deleteReport(reportId: Id): Promise<void> {
   return serve("reports", "deleteReport", () => apiFetch(`/reports/${seg(reportId)}`, { method: "DELETE" }));
+}
+
+/** The settings of the application the report is published as, all of them at once. */
+export function putSettings(reportId: Id, settings: AppSettings): Promise<AppSettings> {
+  return serve("reports", "putSettings", () => apiFetch(`/reports/${seg(reportId)}/settings`, { method: "PUT", body: settings }));
+}
+
+/** The IDs of the pages and the sections of the canvas, by widget, and the address of each page. It makes no new
+ *  version of the report. */
+export function putPlaces(
+  reportId: Id,
+  input: { places: NonNullable<ApiReport["places"]>; page_paths?: NonNullable<ApiReport["page_paths"]> }
+): Promise<void> {
+  return serve("reports", "putPlaces", () => apiFetch(`/reports/${seg(reportId)}/places`, { method: "PUT", body: input }));
 }
 
 /** C6: reorder pages, or move a widget between pages, in one atomic call. */

@@ -3,6 +3,7 @@ import { seg, serve } from "./serve";
 import type {
   ApiWidget,
   ApiWidgetLayout,
+  ComputeQuery,
   ElementSlot,
   ElementsChanged,
   Id,
@@ -69,6 +70,13 @@ export function rejectProposal(proposalId: Id): Promise<Proposal> {
 export function changeWidgetElements(widgetId: Id, elements: ElementSlot[], rowVersion: number): Promise<ElementsChanged> {
   return serve("widgets", "changeWidgetElements", () =>
     apiFetch(`/widgets/${seg(widgetId)}/elements`, { method: "PUT", body: { row_version: rowVersion, elements } })
+  );
+}
+
+/** What a widget shows in place of the figures of an element, or null for its own figures again. It makes no new version of the widget. */
+export function setWidgetComputation(widgetId: Id, elementId: Id | null, computation: ComputeQuery | null): Promise<ApiWidget> {
+  return serve("widgets", "setWidgetComputation", () =>
+    apiFetch(`/widgets/${seg(widgetId)}/computation`, { method: "PUT", body: { element_id: elementId, computation } })
   );
 }
 

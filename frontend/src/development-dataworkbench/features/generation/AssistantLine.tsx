@@ -22,7 +22,7 @@ function useWord(steps: readonly ApiStep[], working: boolean): string {
     const timer = setInterval(() => setTurn((now) => now + 1), WORD_MS);
     return () => clearInterval(timer);
   }, [working]);
-  const words = a.words[currentStep(steps)?.kind ?? "understand"];
+  const words = a.words[currentStep(steps)?.type ?? "understand"];
   return words[turn % words.length];
 }
 
@@ -47,7 +47,7 @@ export function AssistantLine({
   const id = useId();
   const [open, setOpen] = useState(false);
   const word = useWord(steps, working);
-  const calls = steps.filter((step) => step.kind === "source").length;
+  const calls = steps.filter((step) => step.type === "source").length;
   const has = steps.length > 0 || Boolean(model);
   return (
     <div className="min-w-0">

@@ -110,7 +110,7 @@ export function CanvasDock({
   }, [drawerOpen, drawerId, closeDrawer]);
 
   const groups = [
-    { id: "elements" as const, entries: elements.map(({ kind, label, icon }) => ({ key: kind as string, label, Icon: icon, add: () => onAdd(kind) })) },
+    { id: "elements" as const, entries: elements.map(({ type: kind, label, icon }) => ({ key: kind as string, label, Icon: icon, add: () => onAdd(kind) })) },
     { id: "widgets" as const, entries: saved.map((one) => ({ key: one.id, label: structureName(one), Icon: Blocks, add: () => onAddSaved(one) })) },
   ].filter(({ entries }) => entries.length > 0);
 

@@ -40,7 +40,7 @@ const r = m.report;
 const HEIGHTS: Partial<Record<WidgetKind, number>> = { map: 440, "live-map": 440, stats: 260, datatable: 260 };
 const HEIGHT = 340;
 /** A widget of several elements is as high as they need, as on the canvas. */
-const heightOf = (widget: WidgetModel) => (widget.content.kind === "live-combined" ? widgetHeight(widget) : (HEIGHTS[widget.content.kind] ?? HEIGHT));
+const heightOf = (widget: WidgetModel) => (widget.content.type === "live-combined" ? widgetHeight(widget) : (HEIGHTS[widget.content.type] ?? HEIGHT));
 
 /** Opens a report where the person is: on the canvas in the workspace, beside the chat elsewhere. */
 async function showReport(reportId: string, widgetId: string | null, compact: boolean) {
@@ -158,7 +158,7 @@ function SelectCover({ title, on, onToggle }: { title: string; on: boolean; onTo
 const AnswerCard = memo(function AnswerCard({ widget, query }: { widget: WidgetModel; query: string }) {
   return (
     <div style={{ blockSize: heightOf(widget) }}>
-      <WidgetShell widget={widget} selected={false} tone={cardToneFor(widget.content.kind)}>
+      <WidgetShell widget={widget} selected={false} tone={cardToneFor(widget.content.type)}>
         <WidgetBody widget={widget} query={query} />
       </WidgetShell>
     </div>
@@ -272,7 +272,7 @@ export function AnswerWidgets({
     >
       <ul aria-label={m.answer.listLabel} className="grid grid-cols-1 gap-4 @2xl:grid-cols-2">
         {widgets.map((widget) => {
-          const { kind } = widget.content;
+          const { type: kind } = widget.content;
           return (
             <li
               key={widget.id}

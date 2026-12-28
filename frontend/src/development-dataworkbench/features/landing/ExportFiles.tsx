@@ -23,8 +23,8 @@ const at = (x: number, y: number, w: number, h: number): CSSProperties => ({
 
 type Area = readonly [x: number, y: number, w: number, h: number];
 
-function Chart({ kind, area }: { kind: ThumbnailSlot["kind"]; area: Area }) {
-  return <div style={at(...area)}><WidgetDrawing kind={kind} w={area[2]} h={area[3]} className={styles.drawing} /></div>;
+function Chart({ type: kind, area }: { type: ThumbnailSlot["type"]; area: Area }) {
+  return <div style={at(...area)}><WidgetDrawing type={kind} w={area[2]} h={area[3]} className={styles.drawing} /></div>;
 }
 
 function Words({ x, y, size, children, tone = "var(--ink-heading)", weight = 700 }: { x: number; y: number; size: number; children: string; tone?: string; weight?: number }) {
@@ -39,12 +39,12 @@ function Pdf() {
   return (
     <>
       <div className={styles.sheet} style={at(112, 22, 104, 170)} />
-      <Chart kind="pie" area={[147, 32, 60, 66]} />
+      <Chart type="pie" area={[147, 32, 60, 66]} />
       <Lines x={147} y={106} widths={[60, 60, 38]} />
       <div className={styles.sheet} style={at(24, 14, 116, 178)} />
       <Words x={35} y={25} size={9.5}>{m.product}</Words>
       <Lines x={35} y={42} widths={[94, 70]} />
-      <Chart kind="area" area={[35, 60, 94, 62]} />
+      <Chart type="area" area={[35, 60, 94, 62]} />
       <Lines x={35} y={132} widths={[94, 94, 94, 52]} />
     </>
   );
@@ -59,7 +59,7 @@ function Word() {
       <Words x={44} y={46} size={11}>{m.product}</Words>
       <Lines x={44} y={68} widths={[66, 66, 66, 66, 66, 42]} />
       <i className={styles.caret} style={at(89, 101, 1.2, 8)} />
-      <Chart kind="line" area={[120, 66, 78, 54]} />
+      <Chart type="line" area={[120, 66, 78, 54]} />
       <Lines x={44} y={130} widths={[154, 154, 154, 154, 90]} />
     </>
   );
@@ -77,7 +77,7 @@ function PowerPoint() {
       <div className={styles.sheet} style={at(70, 22, 158, 104)} />
       <Words x={82} y={32} size={24} tone="var(--primary)">{LATEST}</Words>
       <Words x={82} y={63} size={7} tone="var(--ink-muted)" weight={400}>{m.claim}</Words>
-      <Chart kind="pie" area={[156, 28, 64, 84]} />
+      <Chart type="pie" area={[156, 28, 64, 84]} />
       <Lines x={82} y={84} widths={[62, 62, 40]} />
       <Lines x={70} y={142} widths={[158, 120]} />
     </>
@@ -94,8 +94,8 @@ function Html() {
       <div className={styles.banner} style={at(0, 22, 240, 50)} />
       <Words x={16} y={33} size={13} tone="#ffffff">{m.product}</Words>
       <Words x={16} y={52} size={7.5} tone="#dce8f3" weight={400}>{`${LATEST} ${m.claim}`}</Words>
-      <Chart kind="area" area={[16, 84, 122, 82]} />
-      <Chart kind="bar" area={[152, 84, 74, 82]} />
+      <Chart type="area" area={[16, 84, 122, 82]} />
+      <Chart type="bar" area={[152, 84, 74, 82]} />
     </>
   );
 }

@@ -28,9 +28,9 @@ export type ScorecardCardId = (typeof SCORECARD_CARDS)[number];
  *  scorecard's fiscal year so the figures and the title agree. */
 export function scorecardWidgets(year: number): Record<ScorecardCardId, WidgetContent> {
   return {
-    northStar: { kind: "stat", data: [{ label: `FY${year}`, value: 2138 }] },
+    northStar: { type: "stat", data: [{ label: `FY${year}`, value: 2138 }] },
     whereWeAre: {
-      kind: "stats",
+      type: "stats",
       data: [
         { label: "Infrastructure, M people", value: 312 },
         { label: "Policy reforms", value: 486 },
@@ -38,14 +38,14 @@ export function scorecardWidgets(year: number): Record<ScorecardCardId, WidgetCo
       ],
     },
     behindNumbers: {
-      kind: "text",
+      type: "text",
       body:
         "Kenya: 1.2 million more farmers sell to formal markets.\n" +
         "Bangladesh: 400,000 women join the garment workforce with childcare support.\n" +
         "Peru: small firms cut the time to register from 30 days to 2.",
     },
     whoBenefits: {
-      kind: "stats",
+      type: "stats",
       data: [
         { label: "Women and girls, %", value: 55 },
         { label: "Young people, %", value: 18 },
@@ -54,7 +54,7 @@ export function scorecardWidgets(year: number): Record<ScorecardCardId, WidgetCo
     },
     // Extreme poverty in fragile and conflict-affected economies, the last five fiscal years.
     progress: {
-      kind: "bar",
+      type: "bar",
       data: [48, 45, 43, 41, 39].map((value, index) => ({ label: `FY${year - 4 + index}`, value })),
     },
   };
@@ -64,9 +64,9 @@ export function scorecardWidgets(year: number): Record<ScorecardCardId, WidgetCo
  *  come from the scorecard sample above; every other figure is invented sample data. */
 export function jobsWidgets(year: number, sectorLabels: Record<JobsSector, string>): Record<JobsCardId, WidgetContent> {
   return {
-    northStar: { kind: "stat", data: [{ label: `FY${year}`, value: 2138 }] },
+    northStar: { type: "stat", data: [{ label: `FY${year}`, value: 2138 }] },
     foundations: {
-      kind: "stats",
+      type: "stats",
       data: [
         { label: "People with health services, M", value: 214 },
         { label: "Students supported, M", value: 96 },
@@ -74,7 +74,7 @@ export function jobsWidgets(year: number, sectorLabels: Record<JobsSector, strin
       ],
     },
     enabling: {
-      kind: "stats",
+      type: "stats",
       data: [
         { label: "Policy reforms", value: 486 },
         { label: "Firms supported, thousands", value: 61 },
@@ -82,7 +82,7 @@ export function jobsWidgets(year: number, sectorLabels: Record<JobsSector, strin
       ],
     },
     capital: {
-      kind: "stats",
+      type: "stats",
       data: [
         { label: "Private capital, US$ bn", value: 42 },
         { label: "Mobilised per US$1, US$", value: 2.1 },
@@ -90,7 +90,7 @@ export function jobsWidgets(year: number, sectorLabels: Record<JobsSector, strin
       ],
     },
     sectors: {
-      kind: "bar",
+      type: "bar",
       data: JOBS_SECTORS.map((id, index) => ({ label: sectorLabels[id], value: [34, 27, 22, 18, 29][index] ?? 0 })),
     },
   };

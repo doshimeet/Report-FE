@@ -9,7 +9,15 @@
 // Reviewer feedback 2026-12-12: the root carries its id, the query and the version; every node names
 // itself with `entity_type`; a widget has the catalogue widget it is made from (`widget_id`) and its
 // own readable id (`widget_instance_id`). Keys are snake_case throughout.
+// Owner request 2026-12-24: every node has an `id` that says nothing about its place, and `type` in place of
+// `kind`. The report, the widgets, their elements and series have theirs from the API. Those of the pages and
+// the rows are worked out in place-ids.ts.
+// Owner request 2026-12-24: the JSON is all another product needs to show the report. It carries the settings of
+// the application (app-settings.ts), and each page its own address in it (page-paths.ts).
 
+import type { SettledSettings } from "./app-settings";
+import type { PagePaths } from "./page-paths";
+import type { SettledPlaces } from "./place-ids";
 import { PAGE_HEADER_HEIGHT, PAGE_PADDING, type LayoutMode, type LayoutResult } from "./layout";
 import { visualTemplateOf } from "./widget-anatomy";
 import {
@@ -21,17 +29,19 @@ import {
   type WidgetSize,
 } from "./widget";
 
-/** Bump when the shape changes, so readers can tell formats apart. The report's own revision is
- *  `version`. */
-export const UI_TREE_SCHEMA = "dataworkbench.ui-tree/3";
+/** The JSON is a Data Workbench product: settings, pages, widgets, data and calculations in one file (owner request
+ *  2026-12-24). It was called ui-tree/5 before. Raise the second number when something is added, and the first when a
+ *  reader of the older format could no longer read it. The report's own revision is `version`. */
+export const UI_TREE_SCHEMA = "dataworkbench.product/1.0";
 
 export interface UiTreeWidget {
+  id: string;
   entity_type: "widget";
   /** The catalogue widget this one is made from, for example "bar-chart". */
   widget_id: string;
   /** This widget in this report, for example "bar-chart-01". */
   widget_instance_id: string;
-  kind: WidgetContent["kind"];
+  type: WidgetContent["type"];
   /** How the data are drawn: "bar", "line", "area", "pie", "scatter", "stat", "datatable", "map",
    *  "image", "kpi", "table" and so on; "text" for a text. Read from the content. */
   visual: string;
@@ -59,8 +69,8 @@ export interface UiTreeWidget {
 }
 
 export interface UiTreeSection {
+  id: string;
   entity_type: "section";
-  section_id: string;
   /** One-based, in reading order. */
   index: number;
   title: string;
@@ -68,15 +78,18 @@ export interface UiTreeSection {
 }
 
 export interface UiTreePage {
+  id: string;
   entity_type: "page";
-  page_id: string;
   /** One-based. */
   index: number;
+  /** Its address in the application, relative to where the application is: "/gdp-per-capita". */
+  path: string;
   title: string;
   sections: UiTreeSection[];
 }
 
 export interface UiTreeRoute {
+  id: string;
   entity_type: "route";
   path: string;
   title: string;
@@ -91,8 +104,8 @@ export interface UiTreeVersion {
 
 export interface UiTree {
   schema: typeof UI_TREE_SCHEMA;
-  root_id: string;
-  entity_type: "report";
+  id: string;
+  entity_type: "product";
   version: number;
   status: UiTreeVersion["status"];
   /** The person's request, in their own words. */
@@ -100,12 +113,13 @@ export interface UiTree {
   title: string;
   layout_mode: LayoutMode;
   orientation: string;
+  /** The settings of the application, with every default filled in. */
+  settings: SettledSettings;
   counts: { routes: number; pages: number; sections: number; widgets: number };
   routes: UiTreeRoute[];
 }
 
 export interface UiTreeLabels {
-  routeTitle: string;
   page: (n: number) => string;
   canvas: string;
   row: (n: number) => string;
@@ -158,7 +172,7 @@ function contentOrigin(origin: { x: number; y: number }): { x: number; y: number
  *  slices. Null for a widget that has no legend. */
 export function legendOf(widget: WidgetModel): string[] | null {
   const { content } = widget;
-  switch (content.kind) {
+  switch (content.type) {
     case "bar":
     case "line":
     case "area":
@@ -179,11 +193,12 @@ export function legendOf(widget: WidgetModel): string[] | null {
 function widgetNode(placed: Placed, origin: { x: number; y: number }): UiTreeWidget {
   const w = placed.widget;
   return {
+    id: w.id,
     entity_type: "widget",
-    widget_id: WIDGET_TYPE_IDS[w.content.kind],
+    widget_id: WIDGET_TYPE_IDS[w.content.type],
     // Widgets of the API are not numbered here: they keep the id the API gave them.
     widget_instance_id: w.instanceId ?? w.id,
-    kind: w.content.kind,
+    type: w.content.type,
     visual: visualTemplateOf(w) ?? "text",
     template: w.template ?? null,
     legend: legendOf(w),
@@ -207,44 +222,26 @@ function widgetNode(placed: Placed, origin: { x: number; y: number }): UiTreeWid
 }
 
 function pageNode(
-  id: string,
+  ids: SettledPlaces["pages"][number],
   index: number,
+  path: string,
   title: string,
   placed: Placed[],
   origin: { x: number; y: number },
   labels: UiTreeLabels
 ): UiTreePage {
   const sections = groupRows(placed).map((row, i) => ({
+    id: ids.sections[i],
     entity_type: "section" as const,
-    section_id: `${id}-section-${i + 1}`,
     index: i + 1,
     title: labels.row(i + 1),
     widgets: row.map((p) => widgetNode(p, origin)),
   }));
-  return { entity_type: "page", page_id: id, index, title, sections };
+  return { id: ids.id, entity_type: "page", index, path, title, sections };
 }
 
-export function buildUiTree({
-  rootId,
-  query,
-  version,
-  path,
-  reportTitle,
-  widgets,
-  layout,
-  labels,
-}: {
-  rootId: string;
-  query: string;
-  version: UiTreeVersion;
-  path: string;
-  reportTitle: string;
-  /** Every widget in the draft, hidden ones included: they are on the canvas, drawn dimmed. */
-  widgets: WidgetModel[];
-  /** The layout the canvas draws for those widgets. */
-  layout: LayoutResult;
-  labels: UiTreeLabels;
-}): UiTree {
+/** The widgets the layout has a place for, by page. The freeform canvas is one page. */
+function placedPages(widgets: WidgetModel[], layout: LayoutResult): Placed[][] {
   const byId = new Map(widgets.map((w) => [w.id, w]));
   const place = (id: string): Placed[] => {
     const widget = byId.get(id);
@@ -252,34 +249,68 @@ export function buildUiTree({
     if (!widget || !at) return [];
     return [{ widget, x: at.x, y: at.y, width: widgetWidth(widget), height: widgetHeight(widget) }];
   };
+  if (layout.mode === "freeform") return widgets.length ? [widgets.flatMap((w) => place(w.id))] : [];
+  return layout.pages.map((page) => page.widgetIds.flatMap(place));
+}
 
-  const pages: UiTreePage[] =
+/** The widget IDs of each section of each page, as the tree has them. */
+export function sectionsByPage(widgets: WidgetModel[], layout: LayoutResult): string[][][] {
+  return placedPages(widgets, layout).map((placed) => groupRows(placed).map((row) => row.map((p) => p.widget.id)));
+}
+
+export function buildUiTree({
+  rootId,
+  query,
+  version,
+  settings,
+  reportTitle,
+  widgets,
+  layout,
+  places,
+  paths,
+  labels,
+}: {
+  rootId: string;
+  query: string;
+  version: UiTreeVersion;
+  settings: SettledSettings;
+  reportTitle: string;
+  /** Every widget in the draft, hidden ones included: they are on the canvas, drawn dimmed. */
+  widgets: WidgetModel[];
+  /** The layout the canvas draws for those widgets. */
+  layout: LayoutResult;
+  /** The IDs of the pages and the sections, settled for this layout. */
+  places: SettledPlaces["pages"];
+  paths: PagePaths;
+  labels: UiTreeLabels;
+}): UiTree {
+  const pages: UiTreePage[] = placedPages(widgets, layout).map((placed, at) =>
     layout.mode === "freeform"
-      ? widgets.length
-        ? [pageNode("page-1", 1, labels.canvas, widgets.flatMap((w) => place(w.id)), { x: 0, y: 0 }, labels)]
-        : []
-      : layout.pages.map((page) =>
-          pageNode(`page-${page.index + 1}`, page.index + 1, labels.page(page.index + 1), page.widgetIds.flatMap(place), contentOrigin(page.origin), labels)
-        );
+      ? pageNode(places[at], 1, paths[places[at].id], labels.canvas, placed, { x: 0, y: 0 }, labels)
+      : pageNode(places[at], at + 1, paths[places[at].id], labels.page(at + 1), placed, contentOrigin(layout.pages[at].origin), labels)
+  );
 
   const sections = pages.reduce((n, p) => n + p.sections.length, 0);
   const placedWidgets = pages.reduce((n, p) => n + p.sections.reduce((m, s) => m + s.widgets.length, 0), 0);
   return {
     schema: UI_TREE_SCHEMA,
-    root_id: rootId,
-    entity_type: "report",
+    id: rootId,
+    entity_type: "product",
     version: version.number,
     status: version.status,
     query: query.trim(),
     title: reportTitle.trim() || labels.untitledReport,
     layout_mode: layout.mode,
     orientation: layout.orientation,
+    settings,
     counts: { routes: 1, pages: pages.length, sections, widgets: placedWidgets },
     routes: [
       {
+        id: `rte_${rootId.replace(/^[a-z]+_/, "")}`,
         entity_type: "route",
-        path,
-        title: labels.routeTitle,
+        // The application itself: the product that shows it decides where it lives.
+        path: "/",
+        title: reportTitle.trim() || labels.untitledReport,
         pages,
       },
     ],
@@ -287,14 +318,26 @@ export function buildUiTree({
 }
 
 /** The part of the report Dev mode shows: the page or the widget selected on the canvas. */
-export type UiTreeScope = { kind: "page"; pageId: string } | { kind: "widget"; instanceId: string };
+export type UiTreeScope = { type: "page"; pageId: string } | { type: "widget"; instanceId: string };
+
+/** What Dev mode can show: the whole product, or one page or widget of it (owner request 2026-12-24). */
+export type UiTreeLevel = "product" | "page" | "widget";
+
+/** The page a widget is on, or null when the widget is not in the tree. */
+export function pageIdOf(tree: UiTree, instanceId: string): string | null {
+  for (const { pages } of tree.routes) {
+    const page = pages.find(({ sections }) => sections.some(({ widgets }) => widgets.some((widget) => widget.widget_instance_id === instanceId)));
+    if (page) return page.id;
+  }
+  return null;
+}
 
 /** Where the scope sits in a tree: the list that holds it and its place there. Null when it is not there.
  *  Read by entity, so it works on the parsed JSON of a tree too. */
 function placeOf(tree: Pick<UiTree, "routes">, scope: UiTreeScope): { list: (UiTreePage | UiTreeWidget)[]; index: number } | null {
   for (const { pages } of tree.routes) {
-    if (scope.kind === "page") {
-      const index = pages.findIndex((page) => page.page_id === scope.pageId);
+    if (scope.type === "page") {
+      const index = pages.findIndex((page) => page.id === scope.pageId);
       if (index >= 0) return { list: pages, index };
       continue;
     }

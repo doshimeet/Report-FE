@@ -8,7 +8,7 @@ import type { ApiStep } from "@/development-dataworkbench/services";
 export const PHASES = ["read", "plan", "data", "build", "write", "check"] as const;
 export type PhaseId = (typeof PHASES)[number];
 
-const PHASE_OF: Record<ApiStep["kind"], PhaseId> = {
+const PHASE_OF: Record<ApiStep["type"], PhaseId> = {
   understand: "read",
   plan: "plan",
   source: "data",
@@ -26,7 +26,7 @@ export interface Phase {
 /** The phases of a report on its way, from the steps so far. Fetching, building and writing go on side by
  *  side, widget by widget, so they end together, when the check starts. */
 export function phasesOf(steps: readonly ApiStep[]): Phase[] {
-  const held = PHASES.map((id) => ({ id, steps: steps.filter((step) => PHASE_OF[step.kind] === id) }));
+  const held = PHASES.map((id) => ({ id, steps: steps.filter((step) => PHASE_OF[step.type] === id) }));
   const checking = held[5].steps.length > 0;
   const making = held[3].steps.length > 0 || held[4].steps.length > 0;
   const planned = held[1].steps.length > 0;

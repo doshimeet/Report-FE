@@ -84,7 +84,7 @@ export function placeAt<T extends Placed>(items: readonly T[], item: T, at: numb
 }
 
 /** The height a widget needs for its rows: each row as high as its highest element, under its title. */
-export function rowsHeight(items: readonly (Placed & { kind: ElementKind })[]): number {
-  const wanted = 130 + rowsOf(items).reduce((sum, row) => sum + Math.max(...row.map(({ item }) => elementRoom(item.kind))), 0);
+export function rowsHeight(items: readonly (Placed & { type: ElementKind })[]): number {
+  const wanted = 130 + rowsOf(items).reduce((sum, row) => sum + Math.max(...row.map(({ item }) => elementRoom(item.type))), 0);
   return Math.min(MAX_WIDGET_HEIGHT, Math.max(WIDGET_HEIGHT, wanted));
 }

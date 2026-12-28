@@ -28,7 +28,7 @@ export interface SharedLayout {
 
 /** True when the widget is a text or a figure alone, which is always as high as what is in it. */
 export const heightFollowsContent = ({ elements }: Pick<WidgetStructure, "elements">) =>
-  elements.length === 1 && ["text", "stat", "stats"].includes(elements[0].kind);
+  elements.length === 1 && ["text", "stat", "stats"].includes(elements[0].type);
 
 /** True when the widget has a width or a height of its own. */
 export const hasOwnSize = ({ size, height }: WidgetStructure) => size !== undefined || height !== undefined;

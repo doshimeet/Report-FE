@@ -14,7 +14,7 @@ const ROWS = 100;
 // rows would hold up the whole report (owner request 2026-12-24). A download has all of them.
 export function TableWidgetBody({ widget }: { widget: WidgetModel }) {
   const [most, setMost] = useState(ROWS);
-  if (widget.content.kind !== "datatable") return null;
+  if (widget.content.type !== "datatable") return null;
   const rows = widget.content.data;
   const label = widget.title || messages.widget.untitled;
   return (

@@ -52,7 +52,7 @@ export function WidgetTemplates({
               aria-haspopup="dialog"
               onClick={() => {
                 setChosen(id);
-                setDraft({ title: "", elements: elements.map((kind) => ({ kind, indicator: indicators[0] ?? null })) });
+                setDraft({ title: "", elements: elements.map((kind) => ({ type: kind, indicator: indicators[0] ?? null })) });
               }}
               className={`flex h-full w-full cursor-pointer flex-col gap-2 rounded-xl border border-line bg-card p-2 text-start hover:border-chosen hover:bg-tint ${FOCUS}`}
             >

@@ -87,7 +87,7 @@ export interface FormatTarget {
   style: ResolvedSectionStyle;
   apply: (patch: SectionStyle) => void;
   /** Bullets and numbering, for a text that takes them: the kind it is now, and the switch. */
-  list?: { kind: ListKind | null; toggle: (kind: ListKind) => void };
+  list?: { type: ListKind | null; toggle: (kind: ListKind) => void };
 }
 
 // Presentational (R-27). The Canva-style text bar (owner request 2026-12-11): it floats at the top
@@ -190,10 +190,10 @@ function FormatTools({ target }: { target: FormatTarget }) {
       {target.list ? (
         <>
           <Divider />
-          <Tool label={t.bullets} pressed={target.list.kind === "bullet"} onClick={() => target.list?.toggle("bullet")}>
+          <Tool label={t.bullets} pressed={target.list.type === "bullet"} onClick={() => target.list?.toggle("bullet")}>
             <List aria-hidden className="size-4" />
           </Tool>
-          <Tool label={t.numbering} pressed={target.list.kind === "number"} onClick={() => target.list?.toggle("number")}>
+          <Tool label={t.numbering} pressed={target.list.type === "number"} onClick={() => target.list?.toggle("number")}>
             <ListOrdered aria-hidden className="size-4" />
           </Tool>
         </>

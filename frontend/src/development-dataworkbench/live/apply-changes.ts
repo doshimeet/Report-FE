@@ -22,7 +22,7 @@ function chartOf(change: Extract<ApiChange, { action: "chart_type" }>): ChartCon
   const { type, content } = widget.content.api;
   if (change.element === null) return type === "chart" ? (content as ChartContent | null) : null;
   const element = type === "combined" ? (content as CombinedContent | null)?.elements[change.element] : undefined;
-  return element?.type === "chart" ? (element.content as ChartContent) : null;
+  return element?.type === "chart" ? (element.content as ChartContent | null) : null;
 }
 
 /** True when the report on the canvas is as the change would make it. */

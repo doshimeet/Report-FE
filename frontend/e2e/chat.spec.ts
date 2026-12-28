@@ -220,7 +220,7 @@ test.describe("add to report", () => {
     const json = await workbench.json();
     expect(json.query).toBe(COMPLETE);
     expect(widgetsOf(json).every((w) => !w.proposed)).toBe(true);
-    const bar = widgetsOf(json).find((w) => w.kind === "bar")!.content as { data: { label: string }[] };
+    const bar = widgetsOf(json).find((w) => w.type === "bar")!.content as { data: { label: string }[] };
     expect(bar.data.map((d) => d.label)).toEqual(["Kenya", "Uganda"]);
     // Still chatting, and still adding.
     await workbench.say("Display the data on a map");

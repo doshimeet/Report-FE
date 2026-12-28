@@ -1,3 +1,4 @@
+import { asType } from "@/development-dataworkbench/domain/as-type";
 import { apiFetch, apiStream } from "./http";
 import { seg, serve } from "./serve";
 import type { ApiError } from "./errors";
@@ -32,7 +33,7 @@ export function subscribeJobEvents(
     (raw) => {
       let data: unknown = raw.data;
       try {
-        data = JSON.parse(raw.data);
+        data = JSON.parse(raw.data, asType);
       } catch {
         // keep the raw text
       }

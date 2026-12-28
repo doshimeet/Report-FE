@@ -26,18 +26,18 @@ export type FigureView = "one" | "all";
 type ElementLiveKind = "narrative" | "kpi" | "chart" | "table" | "live-map" | "live-image";
 
 /** What the API makes for each design: its widget type, and the chart style or figure view it is drawn in. */
-export const DESIGN_SOURCE: Record<LiveDesign, { kind: ElementLiveKind; chart?: ChartType; figures?: FigureView }> = {
-  text: { kind: "narrative" },
-  stat: { kind: "kpi", figures: "one" },
-  stats: { kind: "kpi", figures: "all" },
-  bar: { kind: "chart", chart: "bar" },
-  line: { kind: "chart", chart: "line" },
-  area: { kind: "chart", chart: "area" },
-  scatter: { kind: "chart", chart: "scatter" },
-  pie: { kind: "chart", chart: "pie" },
-  datatable: { kind: "table" },
-  map: { kind: "live-map" },
-  image: { kind: "live-image" },
+export const DESIGN_SOURCE: Record<LiveDesign, { type: ElementLiveKind; chart?: ChartType; figures?: FigureView }> = {
+  text: { type: "narrative" },
+  stat: { type: "kpi", figures: "one" },
+  stats: { type: "kpi", figures: "all" },
+  bar: { type: "chart", chart: "bar" },
+  line: { type: "chart", chart: "line" },
+  area: { type: "chart", chart: "area" },
+  scatter: { type: "chart", chart: "scatter" },
+  pie: { type: "chart", chart: "pie" },
+  datatable: { type: "table" },
+  map: { type: "live-map" },
+  image: { type: "live-image" },
 };
 
 const TYPE_OF = {
@@ -51,7 +51,7 @@ const TYPE_OF = {
 
 /** An element as the API takes it. */
 export function apiElement(kind: ElementKind): ApiElement {
-  const { kind: live, chart, figures } = DESIGN_SOURCE[kind];
+  const { type: live, chart, figures } = DESIGN_SOURCE[kind];
   return { type: TYPE_OF[live], ...(chart ? { chart_type: chart } : {}), ...(figures ? { figures } : {}) };
 }
 
@@ -61,7 +61,7 @@ export function elementKindOf({ type, chart_type, figures }: ApiElement): Elemen
     LIVE_DESIGNS.find((kind) => {
       const source = DESIGN_SOURCE[kind];
       return (
-        TYPE_OF[source.kind] === type &&
+        TYPE_OF[source.type] === type &&
         (type !== "chart" || source.chart === (chart_type ?? "line")) &&
         (type !== "kpi" || source.figures === (figures ?? "all"))
       );
@@ -112,11 +112,11 @@ function chartContent(content: ChartContent): WidgetContent {
   switch (content.chart_type) {
     case "pie":
       // No pie can be read with this many slices: the bars rank them.
-      if (isCrowded(series)) return { kind: "bar", data, series };
-      return { kind: "pie", data: slicesOf(content) };
+      if (isCrowded(series)) return { type: "bar", data, series };
+      return { type: "pie", data: slicesOf(content) };
     case "scatter":
       return {
-        kind: "scatter",
+        type: "scatter",
         data: content.series.flatMap((one) =>
           one.points.map((point) => ({
             label: content.series.length > 1 ? `${one.name}, ${point.x}` : point.x,
@@ -129,7 +129,7 @@ function chartContent(content: ChartContent): WidgetContent {
     case "bar":
     case "area":
     case "line":
-      return { kind: content.chart_type, data, series: series.length > 1 ? series : undefined };
+      return { type: content.chart_type, data, series: series.length > 1 ? series : undefined };
   }
 }
 
@@ -142,13 +142,13 @@ function figuresContent(content: KpiContent, view: FigureView): WidgetContent {
   }));
   // One figure of several economies names its own, or it would read as the figure of them all.
   const caption = content.items.length > 1 ? content.items[0].label : undefined;
-  return view === "one" ? { kind: "stat", data: rows.slice(0, 1), caption } : { kind: "stats", data: rows };
+  return view === "one" ? { type: "stat", data: rows.slice(0, 1), caption } : { type: "stats", data: rows };
 }
 
 function tableContent(content: TableContent): WidgetContent {
   const economies = new Set(content.rows.map((row) => row.economy));
   return {
-    kind: "datatable",
+    type: "datatable",
     data: content.rows.flatMap((row) => {
       const value = row.value;
       if (typeof value !== "object") return [];

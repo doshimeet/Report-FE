@@ -15,7 +15,7 @@ const COLUMNS: Record<WidgetSize, number> = { third: 2, half: 3, full: 6 };
 const INSET = 9;
 
 export interface ThumbnailSlot {
-  kind: WidgetKind;
+  type: WidgetKind;
   size: WidgetSize;
 }
 
@@ -205,7 +205,7 @@ function Table({ w, h }: Box) {
   );
 }
 
-function Drawing({ kind, ...box }: Box & { kind: WidgetKind }) {
+function Drawing({ type: kind, ...box }: Box & { type: WidgetKind }) {
   switch (kind) {
     case "bar":
       return <Bars {...box} />;
@@ -227,10 +227,10 @@ function Drawing({ kind, ...box }: Box & { kind: WidgetKind }) {
 }
 
 /** One widget drawn by itself, for the landing page. Decorative, like the pages below. */
-export function WidgetDrawing({ kind, w, h, nth = 0, className }: { kind: WidgetKind; w: number; h: number; nth?: number; className?: string }) {
+export function WidgetDrawing({ type: kind, w, h, nth = 0, className }: { type: WidgetKind; w: number; h: number; nth?: number; className?: string }) {
   return (
     <svg aria-hidden viewBox={`-3 -3 ${w + 6} ${h + 6}`} preserveAspectRatio="xMinYMid meet" className={className}>
-      <Drawing kind={kind} w={w} h={h} nth={nth} />
+      <Drawing type={kind} w={w} h={h} nth={nth} />
     </svg>
   );
 }
@@ -245,13 +245,13 @@ export function PageThumbnail({ rows }: { rows: readonly (readonly ThumbnailSlot
   const seen = new Map<WidgetKind, number>();
   const slots = rows.flatMap((row, r) => {
     let start = 0;
-    return row.map(({ kind, size }) => {
+    return row.map(({ type: kind, size }) => {
       const x = pad + start * (column + gap);
       const span = COLUMNS[size];
       start += span;
       const nth = seen.get(kind) ?? 0;
       seen.set(kind, nth + 1);
-      return { kind, nth, x, y: pad + r * (tall + gap), w: span * column + (span - 1) * gap };
+      return { type: kind, nth, x, y: pad + r * (tall + gap), w: span * column + (span - 1) * gap };
     });
   });
   return (
@@ -260,7 +260,7 @@ export function PageThumbnail({ rows }: { rows: readonly (readonly ThumbnailSlot
         <g key={`${slot.x},${slot.y}`} transform={`translate(${slot.x} ${slot.y})`}>
           <rect width={slot.w} height={tall} rx={7} fill="var(--card)" stroke={GRID} strokeWidth={0.75} />
           <g transform={`translate(${INSET} ${INSET})`}>
-            <Drawing kind={slot.kind} nth={slot.nth} w={slot.w - 2 * INSET} h={tall - 2 * INSET} />
+            <Drawing type={slot.type} nth={slot.nth} w={slot.w - 2 * INSET} h={tall - 2 * INSET} />
           </g>
         </g>
       ))}

@@ -22,6 +22,6 @@ export function isVisualKind(kind: WidgetKind): kind is VisualKind {
 
 /** The same rows drawn as another visual, or null when the content cannot switch. */
 export function switchVisualContent(content: WidgetContent, kind: WidgetKind): WidgetContent | null {
-  if (!isVisualKind(kind) || !isVisualKind(content.kind) || !("data" in content)) return null;
-  return { kind, data: content.data.map((d) => ({ ...d })) } as WidgetContent;
+  if (!isVisualKind(kind) || !isVisualKind(content.type) || !("data" in content)) return null;
+  return { type: kind, data: content.data.map((d) => ({ ...d })) } as WidgetContent;
 }

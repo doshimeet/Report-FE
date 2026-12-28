@@ -69,12 +69,15 @@ export function AddTarget({
 export function PagePanel({
   page,
   facts,
+  address,
   outline,
   onAddHere,
   onDelete,
 }: {
   page: PageContextModel;
   facts: ReactNode;
+  /** Its address in the published application. Left out on the freeform canvas. */
+  address?: ReactNode;
   outline: ReactNode;
   onAddHere: () => void;
   onDelete: () => void;
@@ -91,6 +94,8 @@ export function PagePanel({
       </div>
 
       {facts}
+
+      {address}
 
       <div className="-mx-3.5">{outline}</div>
 

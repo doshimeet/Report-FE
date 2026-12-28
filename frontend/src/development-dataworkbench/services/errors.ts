@@ -19,6 +19,8 @@ export interface ProblemDetails {
   /** Machine-readable code, e.g. "not_finalised". OPEN: the exact field name is not agreed. */
   code?: string;
   correlationId?: string;
+  /** Why figures cannot be calculated the way they were asked for, such as "mixed-units". */
+  reason?: string;
   /** Present on 409: the server's current content, so the UI can offer a merge. */
   current?: unknown;
   errors?: Record<string, string[]>;
@@ -26,13 +28,13 @@ export interface ProblemDetails {
 
 export class ApiError extends Error {
   constructor(
-    readonly kind: ErrorKind,
+    readonly type: ErrorKind,
     readonly status: number,
     readonly code: string | null,
     readonly correlationId: string | null,
     readonly problem: ProblemDetails | null = null
   ) {
-    super(`API ${status} ${kind}${code ? ` (${code})` : ""}`);
+    super(`API ${status} ${type}${code ? ` (${code})` : ""}`);
     this.name = "ApiError";
   }
 }

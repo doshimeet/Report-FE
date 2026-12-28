@@ -45,7 +45,7 @@ export function ClarifyStep({
   const resolutions: Resolution[] = [
     ...economies,
     ...(indicator?.code
-      ? [{ kind: "indicator" as const, name: indicator.label, code: indicator.code }]
+      ? [{ type: "indicator" as const, name: indicator.label, code: indicator.code }]
       : []),
   ];
 
@@ -121,10 +121,10 @@ export function ClarifyStep({
           <ul className="flex flex-wrap gap-2">
             {resolutions.map((r) => (
               <li
-                key={`${r.kind}-${r.name}`}
+                key={`${r.type}-${r.name}`}
                 className="inline-flex items-center gap-1.5 rounded-sm border border-line bg-card px-2 py-1 text-xs"
               >
-                <span className="text-ink-muted">{r.kind === "economy" ? m.economy : m.indicator}</span>
+                <span className="text-ink-muted">{r.type === "economy" ? m.economy : m.indicator}</span>
                 <span className="font-medium">{r.name}</span>
                 <span aria-hidden>→</span>
                 <span className="font-mono font-semibold">{r.code || m.unresolved}</span>

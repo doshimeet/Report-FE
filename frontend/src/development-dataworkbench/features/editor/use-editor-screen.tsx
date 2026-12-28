@@ -113,11 +113,11 @@ function isLiveEntry(kind: WidgetKind): kind is LiveKind | LiveDesign {
   return isApiType(kind) || (LIVE && isLiveDesign(kind));
 }
 
-function visualsFor(widget: WidgetModel): { kind: WidgetKind; label: string }[] {
-  if (!isVisualKind(widget.content.kind) || isApiType(widget.content.kind)) return [];
-  const own = widget.content.kind;
+function visualsFor(widget: WidgetModel): { type: WidgetKind; label: string }[] {
+  if (!isVisualKind(widget.content.type) || isApiType(widget.content.type)) return [];
+  const own = widget.content.type;
   return [own, ...VISUAL_KINDS.filter((k) => k !== own)].map((kind) => ({
-    kind,
+    type: kind,
     label: messages.kinds[kind].label,
   }));
 }
@@ -133,7 +133,7 @@ const TYPEABLE_KINDS: ReadonlySet<WidgetKind> = new Set<WidgetKind>(["text", "ri
 // Each is an element: a widget is one or more of them, which the person builds (owner request 2026-12-20).
 const ADD_ELEMENTS = LIVE
   ? LIVE_DESIGNS.map((kind) => getWidgetDefinition(kind))
-  : widgetRegistry.filter((entry) => !isApiType(entry.kind));
+  : widgetRegistry.filter((entry) => !isApiType(entry.type));
 
 export function useEditorScreen() {
   const openEvidence = useEvidenceStore((state) => state.open);
@@ -279,7 +279,7 @@ export function useEditorScreen() {
       widgets: frame.widgetIds.flatMap((id) => {
         const widget = widgets.find((w) => w.id === id);
         return widget
-          ? [{ id, title: widget.title || messages.widget.untitled, icon: getWidgetDefinition(widget.content.kind).icon }]
+          ? [{ id, title: widget.title || messages.widget.untitled, icon: getWidgetDefinition(widget.content.type).icon }]
           : [];
       }),
       room: room ? messages.properties.sizes[room] : null,
@@ -317,7 +317,7 @@ export function useEditorScreen() {
       else select(widget.id);
       // A data widget fills itself straight away from the request (sample data, R-37).
       // Rich text has its starter sections and needs no run either.
-      if ((widget.isSample && "data" in widget.content) || widget.content.kind === "richtext") {
+      if ((widget.isSample && "data" in widget.content) || widget.content.type === "richtext") {
         generateOne(widget.id);
       }
       return widget;
@@ -495,7 +495,7 @@ export function useEditorScreen() {
         size: entry.size,
         ...entry.draft,
         template: id,
-        proposed: getWidgetDefinition(entry.draft.content.kind).ownContent ? undefined : true,
+        proposed: getWidgetDefinition(entry.draft.content.type).ownContent ? undefined : true,
         ...(index === 0 && blank && widgets.length > 0 ? { pageBreakBefore: true } : {}),
       }));
       addPageWidgets(created);
@@ -653,7 +653,7 @@ export function useEditorScreen() {
         // A size patch carries the new width and height (absent means the preset width / default height).
         const width = patch.width ?? WIDGET_WIDTH[patch.size ?? widget.size];
         // A single element has no default height: a new width alone leaves it as high as it was.
-        const keeps = !("height" in patch) && isElement(widget.content.kind);
+        const keeps = !("height" in patch) && isElement(widget.content.type);
         const height = patch.height ?? (keeps ? widgetHeight(widget) : WIDGET_HEIGHT);
         // The other fields of the patch go with the widget's own change.
         const rest: WidgetPatch = { ...patch };
@@ -874,7 +874,7 @@ export function useEditorScreen() {
       const view = useViewStore.getState();
       const widget = useDraftStore.getState().widgets.find((w) => w.id === id);
       // A single element has no title to type into.
-      if (widget && isElement(widget.content.kind)) selectSection("content");
+      if (widget && isElement(widget.content.type)) selectSection("content");
       else if (view.selectedSection === null) selectSection("title");
       announceOutline(messages.widget.announceEditing(widget?.title || messages.widget.untitled));
     },
@@ -909,7 +909,7 @@ export function useEditorScreen() {
   useEffect(() => {
     if (selectedSection !== "content" || selectedId === null) return;
     const widget = useDraftStore.getState().widgets.find((w) => w.id === selectedId);
-    if (!widget || TYPEABLE_KINDS.has(widget.content.kind)) return;
+    if (!widget || TYPEABLE_KINDS.has(widget.content.type)) return;
     const timer = window.setTimeout(() => {
       document
         .getElementById("widget-content-editor")
@@ -1072,7 +1072,7 @@ export function useEditorScreen() {
         style: textStyleOf(widget, text),
         apply: (patch) => save({ ...text, style: { ...textStyleOf(widget, text), ...patch } }),
         list: {
-          kind: listOfText(text),
+          type: listOfText(text),
           // While it is typed, the lines of the selection. Otherwise the whole text.
           toggle: (kind) => {
             const field = typedFieldOf(widget.id);
@@ -1082,7 +1082,7 @@ export function useEditorScreen() {
         },
       };
     }
-    if (isPlainText(widget) && widget.content.kind !== "richtext") {
+    if (isPlainText(widget) && widget.content.type !== "richtext") {
       return {
         label: messages.sections.bodyLabel,
         style: resolvedSectionStyle(widget.sections, "content"),
@@ -1092,7 +1092,7 @@ export function useEditorScreen() {
     if (selectedSection === null) return null;
     if (!visibleSections(widget.sections).includes(selectedSection)) return null;
     // Of the other single elements, only rich text has parts to pick for the bar.
-    if (isElement(widget.content.kind) && (widget.content.kind !== "richtext" || selectedSection !== "content")) return null;
+    if (isElement(widget.content.type) && (widget.content.type !== "richtext" || selectedSection !== "content")) return null;
     if (selectedSection !== "content") {
       return {
         label: messages.sections.names[selectedSection],
@@ -1100,7 +1100,7 @@ export function useEditorScreen() {
         apply: (patch) => styleSectionOf(widget.id, selectedSection, patch),
       };
     }
-    if (widget.content.kind === "richtext") {
+    if (widget.content.type === "richtext") {
       const blocks = widget.content.blocks;
       const index = blocks.findIndex((b) => b.id === selectedBlockId);
       if (index < 0) return null;
@@ -1118,7 +1118,7 @@ export function useEditorScreen() {
         apply: (patch) =>
           updateWidget(widget.id, {
             content: {
-              kind: "richtext",
+              type: "richtext",
               blocks: blocks.map((b) => (b.id === block.id ? withStyle(b, patch) : b)),
             },
           }),
@@ -1138,7 +1138,7 @@ export function useEditorScreen() {
         onResize: (size) => {
           updateWidgetById(
             widget.id,
-            isElement(widget.content.kind) ? { size, width: undefined } : { size, width: undefined, height: undefined }
+            isElement(widget.content.type) ? { size, width: undefined } : { size, width: undefined, height: undefined }
           );
           announceOutline(messages.widget.actions.announceResized(title, messages.properties.sizes[size]));
         },
@@ -1185,7 +1185,7 @@ export function useEditorScreen() {
   // Stable identity: the canvas memoises its nodes on this.
   const renderWidget = useCallback(
     (widget: WidgetModel, selected: boolean): ReactNode => {
-      const definition = getWidgetDefinition(widget.content.kind);
+      const definition = getWidgetDefinition(widget.content.type);
       const editing = editingId === widget.id;
       const index = widgets.findIndex((w) => w.id === widget.id);
       const stage = flow.stages[widget.id];
@@ -1197,13 +1197,13 @@ export function useEditorScreen() {
         atEnd: index === widgets.length - 1,
       };
       const actions = widgetActions(widget);
-      if (isElement(widget.content.kind)) {
+      if (isElement(widget.content.type)) {
         const typeable =
-          TYPEABLE_KINDS.has(widget.content.kind) &&
+          TYPEABLE_KINDS.has(widget.content.type) &&
           takesText &&
           (stage === undefined || stage === "done") &&
           // A text the API writes has no words to change before it is generated.
-          !(widget.proposed && widget.content.kind === "narrative");
+          !(widget.proposed && widget.content.type === "narrative");
         const ready = !widget.proposed && (stage === undefined || stage === "done");
         return (
           <ElementShell
@@ -1249,7 +1249,7 @@ export function useEditorScreen() {
       }
       return (
         <WidgetShell
-          tone={cardToneFor(widget.content.kind)}
+          tone={cardToneFor(widget.content.type)}
           hue={WIDGET_HUE}
           icon={definition.icon}
           widget={widget}
@@ -1257,7 +1257,7 @@ export function useEditorScreen() {
           editing={editing}
           editLocked={editingId !== null}
           apiText={definition.apiText === true}
-          typeableContent={TYPEABLE_KINDS.has(widget.content.kind)}
+          typeableContent={TYPEABLE_KINDS.has(widget.content.type)}
           onStartEdit={startEdit}
           onDoneEdit={doneEdit}
           onEditText={editText}
@@ -1312,7 +1312,7 @@ export function useEditorScreen() {
 
   // The print copy has no controls.
   const renderPrintWidget = useCallback((widget: WidgetModel, selected: boolean): ReactNode => {
-    const bare = isElement(widget.content.kind);
+    const bare = isElement(widget.content.type);
     const body = <WidgetBody widget={widget} query={query} bare={bare} />;
     return bare ? (
       <ElementShell widget={widget} selected={selected} caption={elementCaption(widget)}>

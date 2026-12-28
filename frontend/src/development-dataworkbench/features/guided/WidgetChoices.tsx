@@ -121,7 +121,7 @@ export function WidgetChoices({
     if (opened < 0) return;
     const widget = widgets[opened];
     const last = widget.elements.findLast((part) => part.indicator !== null)?.indicator;
-    onChange(widgets.map((one) => (one === widget ? { ...one, elements: [...one.elements, { kind, indicator: indicatorFor(kind, last) }] } : one)));
+    onChange(widgets.map((one) => (one === widget ? { ...one, elements: [...one.elements, { type: kind, indicator: indicatorFor(kind, last) }] } : one)));
     setNote(b.composer.placed(messages.kinds[kind].label, opened + 1));
   };
   const remove = (id: string) => {
@@ -238,7 +238,7 @@ export function WidgetChoices({
                   size="sm"
                   className="max-w-full pointer-coarse:min-h-11"
                   disabled={full || indicators.length === 0}
-                  onClick={() => create(one.title, one.elements.map((kind) => ({ kind, indicator: kind === "image" ? null : (indicatorFor(kind) ?? indicators[0]) })))}
+                  onClick={() => create(one.title, one.elements.map((kind) => ({ type: kind, indicator: kind === "image" ? null : (indicatorFor(kind) ?? indicators[0]) })))}
                 >
                   <span className="truncate">{structureName(one)}</span>
                 </Button>

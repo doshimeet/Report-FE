@@ -5,6 +5,8 @@ import { useEffect } from "react";
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 
+import { asType } from "@/development-dataworkbench/domain/as-type";
+
 import type { RequestFields } from "@/development-dataworkbench/domain/request";
 import type { Reviewer, ReviewRequest } from "@/development-dataworkbench/domain/review";
 import type { WidgetModel } from "@/development-dataworkbench/domain/widget";
@@ -94,7 +96,7 @@ export const useFinaliseStore = create<FinaliseState>()(
 }),
     {
       name: "atlas.finalised",
-      storage: createJSONStorage(() => sessionStorage),
+      storage: createJSONStorage(() => sessionStorage, { reviver: asType }),
       partialize: (state) => ({ version: state.version, versions: state.versions, count: state.count }),
       // Read after mount, so the server and first client render match.
       skipHydration: true,

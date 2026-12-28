@@ -75,7 +75,7 @@ export const initialWidgets: WidgetModel[] = [
     title: "Sample bar chart",
     description: "Invented values, used to try out the editor.",
     citation: SAMPLE_CITATION,
-    content: { kind: "bar", data: sampleBarData },
+    content: { type: "bar", data: sampleBarData },
     isSample: true,
     hidden: false,
   },
@@ -87,7 +87,7 @@ export const initialWidgets: WidgetModel[] = [
     description: "",
     citation: SAMPLE_CITATION,
     content: {
-      kind: "text",
+      type: "text",
       body: "Select a widget to edit its title, description, citation and size.",
     },
     isSample: true,

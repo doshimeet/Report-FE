@@ -492,7 +492,7 @@ export function useGuidedFlow(variant: "page" | "embedded") {
     return messages.guidedFlow.summary(
       messages.layout.pages(pageCount),
       messages.layout.widgets(widgets.length),
-      formatUsd(widgets.reduce((sum, w) => sum + widgetCostUsd(w.content.kind), 0))
+      formatUsd(widgets.reduce((sum, w) => sum + widgetCostUsd(w.content.type), 0))
     );
   }, [step, templates, structures, sections, freeform, layout, values]);
 

@@ -3,6 +3,7 @@
 // only this file (and the service files that import it) changes. The shapes used by the calls the
 // editor makes are already the API's own (snake_case, as its openapi.json gives them).
 
+import type { AppSettings } from "@/development-dataworkbench/domain/app-settings";
 import type { ClarifyQuestion } from "@/development-dataworkbench/domain/clarify";
 import type { RequestFields } from "@/development-dataworkbench/domain/request";
 import type { RunStage } from "@/development-dataworkbench/domain/generation";
@@ -165,7 +166,7 @@ export interface ClarifyResponse {
   resolved: ResolvedName[];
 }
 export interface ResolvedName {
-  kind: "economy" | "indicator";
+  type: "economy" | "indicator";
   name: string;
   code: string | null;
 }
@@ -195,7 +196,7 @@ export interface IndicatorMatch {
 // --- Report, pages, widgets (canvas C1 to C13)
 export interface WidgetSummary {
   id: Id;
-  kind: WidgetKind;
+  type: WidgetKind;
   title: string;
   size: WidgetSize;
   stage: RunStage;
@@ -290,7 +291,8 @@ export interface ChartContent {
   chart_type: ChartType;
   allowed_chart_types: ChartType[];
   y: { title: string; unit?: string };
-  series: { name: string; points: (Mark & { x: string; y: number })[] }[];
+  /** id: the same when the data are read again. Not from an API that is not updated yet. */
+  series: { id?: Id; name: string; points: (Mark & { x: string; y: number })[] }[];
 }
 /** The latest value of each economy, for a map. */
 export interface MapContent {
@@ -311,8 +313,8 @@ export interface TableContent {
 }
 export type ElementContent = TextContent | KpiContent | ChartContent | TableContent | MapContent | ImageContent;
 export interface CombinedContent {
-  /** beside: in the same row as the element before it. */
-  elements: { type: ElementType; content: ElementContent; beside?: boolean }[];
+  /** beside: in the same row as the element before it. content is null for a new element until its job fills it. */
+  elements: { id?: Id; type: ElementType; content: ElementContent | null; beside?: boolean }[];
 }
 /** PUT /widgets/{id}/elements: the elements as they should be. index names one the widget has now; without it, a new one. */
 export interface ElementSlot extends ApiElement {
@@ -322,6 +324,52 @@ export interface ElementsChanged {
   widget: ApiWidget;
   /** The job that fills a new element with data, or null. */
   job_id: string | null;
+}
+/** The operations of a computation query: a fixed list, and never a formula (owner request 2026-12-24). */
+export type ComputeOperation = "add" | "subtract" | "average" | "minimum" | "maximum" | "growth" | "share" | "rank";
+/** POST /data/compute */
+export interface ComputeQuery {
+  operation: ComputeOperation;
+  claim_ids: Id[];
+  /** series: one result for each period, across the economies. periods: one for each economy, across its years. */
+  across: "series" | "periods";
+  over: "year" | "whole" | null;
+  order: "highest" | "lowest" | null;
+  /** Subtract: a period, or a series by one of its claims. */
+  first: string | null;
+  second: string | null;
+  chart: "bar" | "line" | "table" | null;
+}
+export interface ComputedPoint extends Mark {
+  year: number;
+  /** A result over several periods has the first and the last: 2019/2023. */
+  period: string;
+  value: number;
+}
+/** Figures worked out from other figures. Every result has a claim, which names the claims it came from. */
+export interface Computation {
+  id: Id;
+  type: "computation";
+  operation: ComputeOperation;
+  across: ComputeQuery["across"];
+  over: ComputeQuery["over"];
+  order: ComputeQuery["order"];
+  first: { id: string; name: string } | null;
+  second: { id: string; name: string } | null;
+  chart: ComputeQuery["chart"];
+  unit: { code: string; name: string };
+  method: string;
+  of: { id: string; name: string }[];
+  periods: string[];
+  series: { id: Id; name: string | null; economy: { code: string; name: string } | null; points: ComputedPoint[] }[];
+  missing: { period: string; series: string[]; reason: "no-value" | "covers-less" | "base-not-positive" }[];
+  notes: { code: "rates-added" | "includes-group"; text: string }[];
+  inputs: Id[];
+  citation: string;
+}
+/** element_id is empty until the API has answered, for a widget of one element. */
+export interface WidgetComputation extends Computation {
+  element_id: Id;
 }
 export interface ApiWidget {
   id: Id;
@@ -337,6 +385,8 @@ export interface ApiWidget {
   plan: { indicator: { name?: string; id: Id }; economies: string[]; period: { from: number; to: number }; elements?: ApiElement[] } | null;
   content: ElementContent | CombinedContent | null;
   insight: { children: Piece[] } | null;
+  /** What it shows in place of the figures of an element. Left out for a widget without one, and by an older API. */
+  computations?: WidgetComputation[];
   layout?: ApiWidgetLayout | null;
   /** Which section of the report this text is. Left out for any other widget. `from`: the widgets on show when it was written. */
   section?: SectionChoice & { title: string; from?: Id[] | null };
@@ -367,6 +417,12 @@ export interface ApiReport {
   /** Each claim in short, by its ID. indicator is the name of its indicator. */
   claims: Record<string, { indicator: string }>;
   pages: ApiPage[];
+  /** The page and the section of the canvas each widget is on. Null until they were kept (domain/place-ids.ts). */
+  places?: Record<Id, { page_id: Id; section_id: Id }> | null;
+  /** The address of each page of the canvas, by its ID (domain/page-paths.ts). */
+  page_paths?: Record<Id, string> | null;
+  /** What the author chose for the published application. Left out by an API that is not updated yet. */
+  settings?: AppSettings | null;
 }
 /** PUT /reports/{id}/outline: one page, with its widgets in order. */
 export interface OutlinePage {
@@ -505,7 +561,7 @@ export interface ApiJob {
 /** One thing the API really did: a call to Data360, or what it made of the answers. */
 export interface ApiStep {
   id: number;
-  kind: "understand" | "source" | "plan" | "build" | "write" | "check";
+  type: "understand" | "source" | "plan" | "build" | "write" | "check";
   status: "running" | "done" | "failed";
   /** The tool of the data source that was called. */
   tool: string | null;
@@ -534,6 +590,8 @@ export interface ClaimEvidence {
   retrieved_at: string;
   evidence_url: string | null;
   methodology: string | null;
+  /** Only on a figure that was calculated: the claims it was worked out from. */
+  calculation?: { computation_id: Id; operation: ComputeOperation; inputs: Id[] };
 }
 export interface ClaimsSummary {
   verified: number;
@@ -644,7 +702,7 @@ export type ParseResult =
       assumed: RequestTopic[];
       from_report: RequestTopic[];
       limited: boolean;
-      unresolved: { kind: "economy" | "indicator"; name: string }[];
+      unresolved: { type: "economy" | "indicator"; name: string }[];
     };
 
 /** H1, H2, H3 */

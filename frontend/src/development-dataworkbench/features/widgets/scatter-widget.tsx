@@ -4,7 +4,7 @@ import { ChartDataTable } from "@/components/ui/charts/chart-data-table";
 import { ScatterChartView } from "@/components/ui/charts/scatter-chart";
 
 export function ScatterWidgetBody({ widget }: { widget: WidgetModel }) {
-  if (widget.content.kind !== "scatter") return null;
+  if (widget.content.type !== "scatter") return null;
   const { data } = widget.content;
   const label = widget.title || messages.widget.untitled;
   return (

@@ -189,7 +189,7 @@ export function useFlow(widgets: WidgetModel[]) {
       // Only a widget that has no data yet is filled, so a later run never replaces numbers the user
       // has edited (R-13: never overwrite silently).
       const content =
-        widget.isSample && widget.proposed ? sampleContentFor(widget.content.kind, context) : null;
+        widget.isSample && widget.proposed ? sampleContentFor(widget.content.type, context) : null;
       if (!content) {
         updateWidget(id, { proposed: false });
         return;
@@ -277,10 +277,10 @@ export function useFlow(widgets: WidgetModel[]) {
     begin(covered.map((w) => w.id));
     // The simulated failure never lands on a widget whose content is the person's own (an image):
     // there is nothing to fetch for it (owner request 2026-12-13).
-    const fetched = covered.filter((w) => getWidgetDefinition(w.content.kind).ownContent !== true);
-    const failId = fetched[failingIndex(fetched.map((w) => w.content.kind === "text"))]?.id;
+    const fetched = covered.filter((w) => getWidgetDefinition(w.content.type).ownContent !== true);
+    const failId = fetched[failingIndex(fetched.map((w) => w.content.type === "text"))]?.id;
     covered.forEach((w, index) => {
-      play(w.id, widgetSchedule(index, w.content.kind === "text", w.id === failId));
+      play(w.id, widgetSchedule(index, w.content.type === "text", w.id === failId));
     });
   }, [killed, widgets, begin, clearTimers, play]);
 
@@ -304,7 +304,7 @@ export function useFlow(widgets: WidgetModel[]) {
       if (killed) return;
       made.forEach((w, index) => {
         track(w.id);
-        play(w.id, widgetSchedule(index, w.content.kind === "text", false));
+        play(w.id, widgetSchedule(index, w.content.type === "text", false));
       });
     };
   }, [killed, clearRun, track, play]);
@@ -313,7 +313,7 @@ export function useFlow(widgets: WidgetModel[]) {
     (id: string) => {
       const widget = widgets.find((w) => w.id === id);
       if (!widget) return;
-      play(id, retrySchedule(widget.content.kind === "text"));
+      play(id, retrySchedule(widget.content.type === "text"));
     },
     [widgets, play]
   );
@@ -336,7 +336,7 @@ export function useFlow(widgets: WidgetModel[]) {
       request: fields,
       verified: counts.done,
       total: visible.length,
-      costUsd: visible.reduce((sum, w) => sum + widgetCostUsd(w.content.kind), 0),
+      costUsd: visible.reduce((sum, w) => sum + widgetCostUsd(w.content.type), 0),
       checks: visible.map((w) => ({
         id: w.id,
         title: w.title || messages.widget.untitled,

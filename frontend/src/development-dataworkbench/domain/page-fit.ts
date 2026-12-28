@@ -101,7 +101,7 @@ export function fitPages<T extends FitItem>(items: readonly T[], capacity: numbe
 }
 
 const giveOf = (widget: WidgetModel): Give =>
-  sectionOf(widget) || fitsContent(widget) ? NO_GIVE : isElement(widget.content.kind) ? CHART_GIVE : CARD_GIVE;
+  sectionOf(widget) || fitsContent(widget) ? NO_GIVE : isElement(widget.content.type) ? CHART_GIVE : CARD_GIVE;
 
 /**
  * Gives the widgets that are cut off the height they are short of, as far as their page has it free (owner request

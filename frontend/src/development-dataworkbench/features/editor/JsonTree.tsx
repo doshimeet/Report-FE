@@ -1,4 +1,4 @@
-import { useMemo, type ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 
 import { messages } from "@/development-dataworkbench/platform/messages";
 
@@ -16,7 +16,9 @@ function preview(value: Json): string {
   if (!isObject(value)) return "";
   const type = typeof value.entity_type === "string" ? value.entity_type : null;
   const name = [value.title, value.widget_instance_id, value.path].find((item) => typeof item === "string" && item !== "");
-  if (type) return name ? `${type} “${name}”` : type;
+  // A page says its address too, so the pages of a product can be read while folded.
+  const path = type === "page" && typeof value.path === "string" ? ` ${value.path}` : "";
+  if (type) return name ? `${type} “${name}”${path}` : type;
   const keys = Object.keys(value);
   return keys.length === 0 ? "{}" : `{${keys.slice(0, 3).join(", ")}${keys.length > 3 ? ", …" : ""}}`;
 }
@@ -43,6 +45,9 @@ function Node({
   open: boolean | null;
   openDepth: number;
 }) {
+  const starts = open ?? depth < openDepth;
+  // What is inside is drawn the first time it is opened: a whole product has thousands of lines.
+  const [drawn, setDrawn] = useState(starts);
   const entries: [string, Json][] = Array.isArray(value)
     ? value.map((item, index) => [String(index), item])
     : isObject(value)
@@ -59,16 +64,24 @@ function Node({
     );
   }
   return (
-    <details open={open ?? depth < openDepth} className="json-node">
+    <details
+      open={starts}
+      className="json-node"
+      onToggle={(event) => {
+        if (event.currentTarget.open) setDrawn(true);
+      }}
+    >
       <summary className="json-row">
         {label}
         {label ? <span className="json-quiet">: </span> : null}
         <span className="json-preview">{preview(value)}</span>
       </summary>
       <div className="json-children">
-        {entries.map(([key, item]) => (
-          <Node key={key} name={key} value={item} depth={depth + 1} open={open} openDepth={openDepth} />
-        ))}
+        {drawn
+          ? entries.map(([key, item]) => (
+              <Node key={key} name={key} value={item} depth={depth + 1} open={open} openDepth={openDepth} />
+            ))
+          : null}
       </div>
     </details>
   );

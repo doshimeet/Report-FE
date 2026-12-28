@@ -12,7 +12,7 @@ const m = messages.live;
 export function heightOf(api: ApiWidget): number {
   const kind = LIVE_KIND_OF[api.type];
   if (api.layout?.height_px) return api.layout.height_px;
-  const comment = api.insight && api.type !== "combined" && !fitsContent({ content: { kind, api } }) ? 70 : 0;
+  const comment = api.insight && api.type !== "combined" && !fitsContent({ content: { type: kind, api } }) ? 70 : 0;
   return startHeight(kind) + comment;
 }
 
@@ -37,7 +37,7 @@ export function toModel(api: ApiWidget, index: number, startsPage: boolean, temp
           )
         : "",
     citation: api.source_line ?? "",
-    content: { kind: LIVE_KIND_OF[api.type], api },
+    content: { type: LIVE_KIND_OF[api.type], api },
     isSample: false,
     hidden: api.state === "hidden",
     // No data yet: the editor shows it as a proposed widget.

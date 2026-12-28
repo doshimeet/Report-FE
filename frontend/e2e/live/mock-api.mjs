@@ -14,12 +14,58 @@ let reports = [];
 let n = 0;
 const id = (p) => `${p}_${++n}`;
 // What the API records of its work: the pages planned, the values fetched, the check.
-const step = (id, kind, more) => ({ id, kind, status: "done", at: "2026-12-21T00:00:00Z", tool: null, subject: null, by: null, source: null, count: null, ms: null, ...more });
+const step = (id, kind, more) => ({ id, type: kind, status: "done", at: "2026-12-21T00:00:00Z", tool: null, subject: null, by: null, source: null, count: null, ms: null, ...more });
 const STEPS = [
   step(1, "plan", { by: "rules", count: 1 }),
   step(2, "source", { tool: "data360_get_data", subject: "GDP growth (annual %)", source: "live", count: 3, ms: 900 }),
   step(3, "check", { count: 3 }),
 ];
+// As the real API: an operation on the figures of a widget, each result with a claim that names its inputs. A figure is
+// looked up by its claim in every report.
+const computed = new Map(); // claim id -> its evidence
+function figures() {
+  const found = new Map();
+  const read = (content, about) => {
+    for (const one of content?.series ?? []) for (const p of one.points) found.set(p.claim, { economy: one.name, period: p.x, value: p.y });
+    for (const row of content?.rows ?? []) if (row.value?.claim) found.set(row.value.claim, { economy: row.economy, period: row.period, value: Number(row.value.display) });
+    for (const one of content?.elements ?? []) read(one.content, about);
+  };
+  for (const report of made.values()) for (const w of report.pages.flatMap((p) => p.widgets)) read(w.content);
+  return found;
+}
+function compute({ operation, claim_ids, across, over, order, first, second, chart }) {
+  const all = figures();
+  const of = claim_ids.map((claim) => ({ claim, ...all.get(claim) }));
+  const series = [...new Set(of.map((one) => one.economy))];
+  const years = [...new Set(of.map((one) => one.period))].sort();
+  const at = (economy, period) => of.find((one) => one.economy === economy && one.period === period);
+  if (operation === "share") return null;
+  const key = id("cmp");
+  const point = (value, period, used) => {
+    const claim = id("clm");
+    computed.set(claim, { value: String(value), period, economy: used[0].economy, operation, inputs: used.map((one) => one.claim), computation_id: key });
+    return { year: Number(period.slice(-4)), period, value, claim, display: value.toFixed(2), verified: true };
+  };
+  const whole = { add: (v) => v.reduce((a, b) => a + b, 0), average: (v) => v.reduce((a, b) => a + b, 0) / v.length, minimum: (v) => Math.min(...v), maximum: (v) => Math.max(...v), subtract: ([a, b]) => a - b };
+  const span = `${years[0]}/${years.at(-1)}`;
+  const name = (claim) => of.find((one) => one.claim === claim)?.economy ?? claim;
+  const lines =
+    operation === "growth"
+      ? series.map((one) => [one, (over === "whole" ? [[years[0], years.at(-1), span]] : years.slice(1).map((y, i) => [years[i], y, y])).map(([a, b, p]) => point(Number((at(one, b).value - at(one, a).value).toFixed(6)), p, [at(one, a), at(one, b)]))])
+      : operation === "rank"
+        ? series.map((one) => [one, years.map((y) => point(1 + series.filter((other) => (order === "lowest" ? at(other, y).value < at(one, y).value : at(other, y).value > at(one, y).value)).length, y, series.map((other) => at(other, y))))])
+        : across === "series"
+          ? [[null, years.map((y) => { const used = (operation === "subtract" ? [name(first), name(second)] : series).map((one) => at(one, y)); return point(whole[operation](used.map((one) => one.value)), y, used); })]]
+          : series.map((one) => { const used = (operation === "subtract" ? [first, second] : years).map((y) => at(one, y)); return [one, [point(whole[operation](used.map((x) => x.value)), span, used)]]; });
+  const operand = (said) => (said ? { id: said, name: name(said) } : null);
+  return {
+    id: key, type: "computation", operation, across, over, order, first: operand(first), second: operand(second), chart,
+    unit: operation === "growth" ? { code: "PP", name: "Percentage points" } : operation === "rank" ? { code: "RANK", name: "Place, 1 is the highest" } : { code: "PC_A", name: "%" },
+    method: "As the mock API works it out.", of: series.map((one) => ({ id: one, name: one })), periods: years,
+    series: lines.map(([one, points]) => ({ id: id("ser"), name: one, economy: one && { code: one, name: one }, points })),
+    missing: [], notes: operation === "add" ? [{ code: "rates-added", text: "" }] : [], inputs: claim_ids, citation: "World Bank, World Development Indicators (2026).",
+  };
+}
 const now = () => new Date().toISOString();
 
 const widget = (wid, title, chartType) => ({
@@ -75,7 +121,7 @@ function reply(text) {
           ...widget(id("cw"), "Inflation in East Africa", "line"),
           type: "combined",
           layout: { height_px: 670 },
-          content: { elements: ["map", "table"].map((type) => ({ type, content: contentOf(type) })) },
+          content: { elements: ["map", "table"].map((type) => ({ id: id("elm"), type, content: contentOf(type) })) },
         }]
       : [widget(id("cw"), "Inflation: bar chart", "bar"), widget(id("cw"), "Inflation: line chart", "line")],
   };
@@ -246,7 +292,7 @@ function generate(report) {
       // Generating again keeps what is there, so a chart style picked on the canvas stays.
       w.content ??=
         w.type === "combined"
-          ? { elements: elements.map((one) => ({ type: one.type, content: partOf(one) })) }
+          ? { elements: elements.map((one) => ({ id: id("elm"), type: one.type, content: partOf(one) })) }
           : elements
             ? partOf(elements[0])
             : contentOf(w.type);
@@ -424,6 +470,29 @@ const server = http.createServer(async (req, res) => {
     );
     return send(res, 200, { series, coverage: [], missing: [], citation: null, source_url: null, retrieved_at: "2026-12-20T00:00:00Z", query_id: "qry_mock" });
   }
+  if ((m = path.match(/^\/claims\/([^/]+)$/)) && req.method === "GET") {
+    const one = computed.get(m[1]) ?? figures().get(m[1]);
+    if (!one) return send(res, 404, { status: 404, code: "not_found" });
+    const { operation, computation_id, inputs } = one;
+    return send(res, 200, {
+      id: m[1], value: String(one.value), unit: { name: "%" }, indicator: { name: "GDP growth (annual %)" }, database: { name: "World Development Indicators" },
+      economy: { name: one.economy }, period: one.period, source: { name: inputs ? "Calculated from values of Data360" : "Data360", source_row_id: m[1] },
+      retrieved_at: "2026-12-20T00:00:00Z", evidence_url: "https://data360.worldbank.org", methodology: inputs ? "As the mock API works it out." : "National accounts.",
+      ...(inputs ? { calculation: { computation_id, operation, inputs } } : {}),
+    });
+  }
+  if (req.method === "POST" && path === "/data/compute") {
+    const result = compute(body);
+    return result ? send(res, 200, result) : send(res, 422, { status: 422, type: "/cannot-compute", reason: "share-of-rates" });
+  }
+  if ((m = path.match(/^\/widgets\/([^/]+)\/computation$/)) && req.method === "PUT") {
+    const { w } = findWidget(m[1]);
+    const element = body.element_id ?? `elm_${w.id}`;
+    const others = (w.computations ?? []).filter((one) => one.element_id !== element);
+    w.computations = body.computation ? [...others, { element_id: element, ...compute(body.computation) }] : others;
+    if (w.computations.length === 0) delete w.computations;
+    return send(res, 200, w);
+  }
   if (req.method === "POST" && path === "/reports") {
     sent.push(body.intake);
     const report = { id: id("rep"), title: body.intake.request.slice(0, 80), status: "intake", row_version: 1, intake: body.intake, verified: null, current_version: null, claims: {}, pages: [] };
@@ -458,16 +527,16 @@ const server = http.createServer(async (req, res) => {
     report.intake.sections = body.sections;
     for (const w of report.pages.flatMap((p) => p.widgets)) if (w.section && (!w.content || body.rewrite)) w.state = "generating";
     const job = id("job");
-    jobs.set(job, { report, kind: "sections", rewrite: body.rewrite });
+    jobs.set(job, { report, type: "sections", rewrite: body.rewrite });
     return send(res, 200, { report, job_id: job });
   }
   if ((m = path.match(/^\/reports\/([^/]+)\/(outline|generate)$/)) && req.method === "POST") {
     const job = id("job");
-    jobs.set(job, { report: made.get(m[1]), kind: m[2] });
+    jobs.set(job, { report: made.get(m[1]), type: m[2] });
     return send(res, 202, { job_id: job });
   }
   if ((m = path.match(/^\/jobs\/([^/]+)\/events$/))) {
-    const { report, kind, rewrite } = jobs.get(m[1]);
+    const { report, type: kind, rewrite } = jobs.get(m[1]);
     if (kind === "outline") plan(report);
     else if (kind !== "sections") generate(report);
     res.writeHead(200, { "Content-Type": "text/event-stream", "Cache-Control": "no-cache" });
@@ -513,7 +582,7 @@ const server = http.createServer(async (req, res) => {
     const now = w.type === "combined" ? w.content.elements : [{ type: w.type, content: w.content }];
     const elements = body.elements.map((one, at) => {
       const content = one.index === undefined ? partOf(one) : now[one.index].content;
-      return { type: one.type, content: one.type === "narrative" && one.index === undefined ? { blocks: [] } : content, ...(one.beside && at > 0 ? { beside: true } : {}) };
+      return { id: now[one.index]?.id ?? id("elm"), type: one.type, content: one.type === "narrative" && one.index === undefined ? { blocks: [] } : content, ...(one.beside && at > 0 ? { beside: true } : {}) };
     });
     if (elements.length === 1) Object.assign(w, { type: elements[0].type, content: elements[0].content });
     else Object.assign(w, { type: "combined", content: { elements } });
@@ -534,6 +603,19 @@ const server = http.createServer(async (req, res) => {
     const at = report.pages.findIndex((p) => p.id === body.before);
     report.pages.splice(at < 0 ? report.pages.length : at, 0, page);
     return send(res, 201, page);
+  }
+  if ((m = path.match(/^\/reports\/([^/]+)\/places$/)) && req.method === "PUT") {
+    const report = made.get(m[1]);
+    if (!report) return send(res, 404, { status: 404, code: "not_found" });
+    report.places = body.places;
+    if (body.page_paths) report.page_paths = body.page_paths;
+    return send(res, 200, { places: report.places, page_paths: report.page_paths ?? null });
+  }
+  if ((m = path.match(/^\/reports\/([^/]+)\/settings$/)) && req.method === "PUT") {
+    const report = made.get(m[1]);
+    if (!report) return send(res, 404, { status: 404, code: "not_found" });
+    report.settings = body;
+    return send(res, 200, body);
   }
   if ((m = path.match(/^\/pages\/([^/]+)\/layout$/)) && req.method === "PATCH") {
     const report = [...made.values()].find((r) => r.pages.some((p) => p.id === m[1]));

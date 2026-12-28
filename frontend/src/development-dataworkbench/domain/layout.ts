@@ -303,7 +303,7 @@ export function reflowResize(
   const place = row.findIndex((item) => item.id === id);
   // Widgets on one row take one height. An element keeps its own, so a chart never takes that of the text beside it.
   const rowHeight = (item: WidgetModel) =>
-    isElement(target.content.kind) || isElement(item.content.kind) ? widgetHeight(item) : newHeight;
+    isElement(target.content.type) || isElement(item.content.type) ? widgetHeight(item) : newHeight;
   const set = (item: WidgetModel, w: number, h: number) => {
     if (Math.abs(w - widgetWidth(item)) < 0.5 && h === widgetHeight(item)) return;
     changes.push({ id: item.id, patch: exactSizePatch(w, h, minWidgetHeight(item)) });

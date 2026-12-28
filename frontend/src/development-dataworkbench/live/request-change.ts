@@ -38,7 +38,7 @@ export async function changeRequest(text: string, fields: RequestFields, widgets
       widgets: widgets.map(({ id, title, elements }) => ({
         id,
         title,
-        elements: elements.map(({ kind, indicator, topic }) => ({ ...apiElement(kind), indicator, ...(topic ? { topic } : {}) })),
+        elements: elements.map(({ type: kind, indicator, topic }) => ({ ...apiElement(kind), indicator, ...(topic ? { topic } : {}) })),
       })),
     },
     AbortSignal.timeout(LONGEST)
@@ -69,7 +69,7 @@ export async function changeRequest(text: string, fields: RequestFields, widgets
       id: id ?? crypto.randomUUID(),
       title,
       elements: elements.map(({ indicator, ...element }) => ({
-        kind: elementKindOf(element),
+        type: elementKindOf(element),
         indicator: element.type === "image" ? null : indicator,
         ...(element.topic ? { topic: element.topic } : {}),
       })),

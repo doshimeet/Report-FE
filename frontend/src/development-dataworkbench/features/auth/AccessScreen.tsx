@@ -13,7 +13,7 @@ const m = messages.auth;
 // but is not on the allow-list (GET /me answered 403). "unavailable" is a backend that could not be
 // reached. "error" is any other failure of the check.
 // The app bar keeps Sign out, so they can leave or switch account.
-export function AccessScreen({ kind }: { kind: "denied" | "unavailable" | "error" }) {
+export function AccessScreen({ type: kind }: { type: "denied" | "unavailable" | "error" }) {
   const correlationId = useSessionStore((state) => state.accessCorrelationId);
   const retryAccess = useSessionStore((state) => state.retryAccess);
   const denied = kind === "denied";

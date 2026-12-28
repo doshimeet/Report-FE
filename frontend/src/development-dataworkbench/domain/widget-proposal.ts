@@ -23,7 +23,7 @@ export interface WidgetSnapshot {
 
 /** What the simulation changed, for the view to describe. */
 export type ProposalChange =
-  | { type: "visual"; kind: WidgetKind }
+  | { type: "visual"; to: WidgetKind }
   | { type: "title" }
   | { type: "shorter" }
   /** Nothing the simulation can do: the instruction is only recorded. */
@@ -60,13 +60,13 @@ export function isCurrentFor(proposal: WidgetProposal, widget: WidgetModel): boo
 }
 
 // Words that name a visual, checked in this order ("data table" before "table").
-const VISUAL_WORDS: { pattern: RegExp; kind: WidgetKind }[] = [
-  { pattern: /\bline\b/i, kind: "line" },
-  { pattern: /\barea\b/i, kind: "area" },
-  { pattern: /\bpie\b|\bdonut\b/i, kind: "pie" },
-  { pattern: /\btable\b/i, kind: "datatable" },
-  { pattern: /\bkey figures?\b|\bstats?\b/i, kind: "stats" },
-  { pattern: /\bbars?\b|\bcolumns?\b/i, kind: "bar" },
+const VISUAL_WORDS: { pattern: RegExp; type: WidgetKind }[] = [
+  { pattern: /\bline\b/i, type: "line" },
+  { pattern: /\barea\b/i, type: "area" },
+  { pattern: /\bpie\b|\bdonut\b/i, type: "pie" },
+  { pattern: /\btable\b/i, type: "datatable" },
+  { pattern: /\bkey figures?\b|\bstats?\b/i, type: "stats" },
+  { pattern: /\bbars?\b|\bcolumns?\b/i, type: "bar" },
 ];
 
 const TITLE_PATTERN = /\btitle\b[^"“'‘]*["“'‘]([^"”'’]+)["”'’]/i;
@@ -79,18 +79,18 @@ function firstSentence(text: string): string {
 }
 
 function shorterContent(content: WidgetContent): WidgetContent | null {
-  if (content.kind === "text") {
+  if (content.type === "text") {
     const cut = firstSentence(content.body);
-    return cut && cut !== content.body.trim() ? { kind: "text", body: cut } : null;
+    return cut && cut !== content.body.trim() ? { type: "text", body: cut } : null;
   }
-  if (content.kind === "richtext") {
+  if (content.type === "richtext") {
     // Keeps the first two sections, each cut to its first sentence (lists keep their first item).
     const blocks = content.blocks.slice(0, 2).map((block) => ({
       ...block,
       text: block.type === "bullets" || block.type === "numbered" ? block.text.split("\n")[0] : firstSentence(block.text),
     }));
     const changed = JSON.stringify(blocks) !== JSON.stringify(content.blocks);
-    return changed ? { kind: "richtext", blocks: blocks.length > 0 ? blocks : [createBlock("paragraph")] } : null;
+    return changed ? { type: "richtext", blocks: blocks.length > 0 ? blocks : [createBlock("paragraph")] } : null;
   }
   return null;
 }
@@ -106,12 +106,12 @@ export function simulateProposal(
   const proposed: WidgetSnapshot = { ...before };
   const changes: ProposalChange[] = [];
 
-  if (isVisualKind(widget.content.kind)) {
-    const word = VISUAL_WORDS.find((entry) => entry.pattern.test(instruction) && entry.kind !== widget.content.kind);
-    const content = word ? switchVisualContent(widget.content, word.kind) : null;
+  if (isVisualKind(widget.content.type)) {
+    const word = VISUAL_WORDS.find((entry) => entry.pattern.test(instruction) && entry.type !== widget.content.type);
+    const content = word ? switchVisualContent(widget.content, word.type) : null;
     if (word && content) {
       proposed.content = content;
-      changes.push({ type: "visual", kind: word.kind });
+      changes.push({ type: "visual", to: word.type });
     }
   }
 

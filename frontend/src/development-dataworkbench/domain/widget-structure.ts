@@ -27,7 +27,7 @@ export type TextTopic = "findings" | "trend" | "comparison";
 
 /** One element of a widget, and what it shows. A widget can mix indicators (owner request 2026-12-20). */
 export interface WidgetPart {
-  kind: ElementKind;
+  type: ElementKind;
   /** The name of one of the request's indicators. Null: the first one, and always for a picture. */
   indicator: string | null;
   /** A text only. Left out, it says what the data show. */
@@ -44,7 +44,7 @@ export interface WidgetStructure {
   height?: number;
 }
 
-export const kindsOf = ({ elements }: Pick<WidgetStructure, "elements">): ElementKind[] => elements.map(({ kind }) => kind);
+export const kindsOf = ({ elements }: Pick<WidgetStructure, "elements">): ElementKind[] => elements.map(({ type: kind }) => kind);
 
 /** The indicators a widget shows, each once, in the order of its elements. */
 export const indicatorsOf = ({ elements }: Pick<WidgetStructure, "elements">): string[] => [

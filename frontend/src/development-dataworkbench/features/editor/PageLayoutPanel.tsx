@@ -28,7 +28,7 @@ export function LayoutDiagram({ preset }: { preset: PageLayoutPreset }) {
   return (
     <PageThumbnail
       rows={preset.rows.map((row, r) =>
-        row.map((size, i) => ({ size, kind: THUMBNAIL_CYCLE[(before(r) + i) % THUMBNAIL_CYCLE.length] }))
+        row.map((size, i) => ({ size, type: THUMBNAIL_CYCLE[(before(r) + i) % THUMBNAIL_CYCLE.length] }))
       )}
     />
   );

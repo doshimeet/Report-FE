@@ -2,8 +2,9 @@
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 
-/* The printed and exported copy of the report stays light, whatever the screen shows. */
-@custom-variant dark (&:is(.dark *):not([data-print-report] *));
+/* The printed and exported copy of the report stays light, whatever the screen shows. So do the pages of a report
+   whose own appearance is light (data-look, below). */
+@custom-variant dark (&:is(.dark *):not([data-print-report] *):not([data-look-mode="light"] *));
 
 @theme inline {
   /* Geist for the whole app (owner choice 2026-12-15; it was IBM Plex Sans). It is loaded up to 700,
@@ -97,8 +98,11 @@
    design.md tokens below so nothing is hardcoded in components (R-34). Radii, fonts and
    dimensions are PROPOSED (R-35). Chart series colours stay on FOUNDATIONS data/1-7 until the
    owner chooses between them and the World Bank chart palette. */
-/* The print copy declares them again, so the dark mode below never reaches a PDF or a file. */
+/* The print copy declares them again, so the dark mode below never reaches a PDF or a file. So does data-look: the
+   canvas in the theme and appearance chosen for the report in Application settings, whatever the workbench around it
+   has (owner request 2026-12-24). */
 :root,
+[data-look],
 [data-print-report] {
     color-scheme: light;
     --chosen: var(--brand); /* a selected choice, with white text on it (5.0:1; it was navy until 2026-12-14) */
@@ -466,8 +470,16 @@
 html .react-flow {
   color-scheme: light;
 }
-html.dark .react-flow {
+html.dark .react-flow,
+html [data-look-mode="dark"] .react-flow {
   color-scheme: dark;
+}
+html.dark [data-look-mode="light"] .react-flow {
+  color-scheme: light;
+}
+/* Text without a colour of its own takes it from here, not from the workbench. */
+[data-look] {
+  color: var(--ink);
 }
 
 /* design.md section 10: a visible 2px focus outline, never removed. On the navy bar it uses the
@@ -502,6 +514,7 @@ html.dark .react-flow {
    Plum: white on #5b2a86 9.9:1, splash #f0a8ff on #2a1240 10.6:1 and on #5b2a86 5.6:1, #2a1240 on
    #f6eefc 15.2:1. Canvas and panels: ink-muted #4b5e71 on the sub-bar sky 4.8:1 (forest #c6e6d5,
    plum #e3d5f0); a selected page's border 7.6:1 (forest) and 9.9:1 (plum) on the page sheet. */
+[data-look="forest"],
 html[data-theme="forest"],
 html[data-theme="forest"] [data-print-report] {
   --cover: #0b5c3f;
@@ -532,6 +545,7 @@ html[data-theme="forest"] [data-print-report] {
   --chart-6: #4f69a9;
   --chart-7: #805f18;
 }
+[data-look="plum"],
 html[data-theme="plum"],
 html[data-theme="plum"] [data-print-report] {
   --cover: #5b2a86;
@@ -590,6 +604,7 @@ html[data-theme="plum"] [data-print-report] {
    bars stay navy; the page, cards and fields step up in lightness from it. A selected choice takes
    its own brighter fill (--chosen), because navy would vanish on a dark card. The print copy keeps
    the light tokens. PROPOSED (R-35). */
+[data-look-mode="dark"],
 html.dark {
   color-scheme: dark;
   --page: #0b1622;
@@ -656,6 +671,7 @@ html.dark {
   --chart-grid: #30465c;
   --widget-shadow: 0 10px 30px rgb(0 0 0 / 0.35);
 }
+[data-look="forest"][data-look-mode="dark"],
 html.dark[data-theme="forest"] {
   --page: #0a1612;
   --surface: #12221b;
@@ -688,6 +704,7 @@ html.dark[data-theme="forest"] {
   --chart-6: #bf5d94;
   --chart-7: #6bfeef;
 }
+[data-look="plum"][data-look-mode="dark"],
 html.dark[data-theme="plum"] {
   --page: #140c1c;
   --surface: #20152b;
@@ -722,7 +739,8 @@ html.dark[data-theme="plum"] {
 }
 /* People whose device asks for more contrast: darker quiet text and firm lines, in every theme. */
 @media (prefers-contrast: more) {
-  :root:root:root {
+  :root:root:root,
+  [data-look][data-look][data-look] {
     --ink-muted: var(--ink);
     --line: var(--line-strong);
     --sky-line: var(--line-strong);
@@ -744,27 +762,27 @@ html.dark[data-theme="plum"] {
   fill: var(--ink-muted);
 }
 /* Widget hues and gallery tiles: the same families, deep instead of pale. */
-.dark .widget-card[data-hue="sky"]:not([data-hidden="true"]) {
+.dark .widget-card[data-hue="sky"]:not([data-hidden="true"]):not([data-look-mode="light"] *) {
   --hue-chip: #1f4a68;
   background: linear-gradient(160deg, #15293a 0%, #132f45 100%);
 }
-.dark .widget-card[data-hue="lilac"]:not([data-hidden="true"]) {
+.dark .widget-card[data-hue="lilac"]:not([data-hidden="true"]):not([data-look-mode="light"] *) {
   --hue-chip: #44366e;
   background: linear-gradient(160deg, #1f2138 0%, #292545 100%);
 }
-.dark .widget-card[data-hue="peach"]:not([data-hidden="true"]) {
+.dark .widget-card[data-hue="peach"]:not([data-hidden="true"]):not([data-look-mode="light"] *) {
   --hue-chip: #6b4128;
   background: linear-gradient(160deg, #282320 0%, #35291f 100%);
 }
-.dark .widget-card[data-hue="mint"]:not([data-hidden="true"]) {
+.dark .widget-card[data-hue="mint"]:not([data-hidden="true"]):not([data-look-mode="light"] *) {
   --hue-chip: #235640;
   background: linear-gradient(160deg, #162a28 0%, #17332c 100%);
 }
-.dark .widget-card[data-hue="rose"]:not([data-hidden="true"]) {
+.dark .widget-card[data-hue="rose"]:not([data-hidden="true"]):not([data-look-mode="light"] *) {
   --hue-chip: #6a3148;
   background: linear-gradient(160deg, #2a2028 0%, #38222e 100%);
 }
-.dark .widget-card[data-hue]:not([data-hidden="true"]) .widget-inset {
+.dark .widget-card[data-hue]:not([data-hidden="true"]):not([data-look-mode="light"] *) .widget-inset {
   background: rgb(0 0 0 / 0.22);
 }
 .dark .tile-tone-sky {

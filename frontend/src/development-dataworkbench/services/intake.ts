@@ -31,7 +31,7 @@ export function clarifyReport(reportId: string, input: CreateReportInput): Promi
     () => ({
       questions: buildQuestions(input.fields),
       resolved: resolveEconomies(input.fields.economies).map((item) => ({
-        kind: "economy" as const,
+        type: "economy" as const,
         name: item.name,
         code: item.code ?? null,
       })),

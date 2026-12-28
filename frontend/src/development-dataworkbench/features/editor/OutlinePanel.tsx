@@ -108,7 +108,7 @@ export function OutlinePanel({
   }
 
   function renderItem(item: OutlineItem) {
-    const Icon = iconFor(item.kind);
+    const Icon = iconFor(item.type);
     const title = item.title || messages.widget.untitled;
     const selected = item.id === selectedId;
     const atStart = item.position === 1;

@@ -11,7 +11,7 @@ const EACH = 3;
 // Line and area charts: one series over the rows' labels. Every chart has a data table (R-06).
 export function LineWidgetBody({ widget }: { widget: WidgetModel }) {
   const { content } = widget;
-  if (content.kind !== "line" && content.kind !== "area") return null;
+  if (content.type !== "line" && content.type !== "area") return null;
   const label = widget.title || messages.widget.untitled;
   const many = content.series && content.series.length > 1 ? content.series : null;
   const ranked = many && isCrowded(many) ? rankSeries(many, EACH) : null;
@@ -25,7 +25,7 @@ export function LineWidgetBody({ widget }: { widget: WidgetModel }) {
           data={content.data}
           valueLabel={messages.charts.valueLabel}
           ariaLabel={label}
-          filled={content.kind === "area"}
+          filled={content.type === "area"}
           series={ranked ? [...ranked.highest, ...ranked.lowest] : (many ?? undefined)}
         />
       </div>

@@ -1,7 +1,8 @@
 // The result of a calculation as a table of plain values, to copy into a spreadsheet, R, Stata or a document
 // (owner request 2026-12-24). Numbers keep their precision; only the widget rounds them.
 
-import { BOX_PLOT_MIN, summarise, type Basis, type CalculationResult, type Pair, type ValueGroup } from "./statistics";
+import type { Computation } from "@/development-dataworkbench/services";
+import { BOX_PLOT_MIN, computedSeries, summarise, type Basis, type CalculationResult, type Pair, type ValueGroup } from "./statistics";
 
 export type Cell = string | number | null;
 export interface ResultTable {
@@ -38,6 +39,17 @@ const exact = (value: number | null) => (value === null ? null : Number(value.to
 
 export function operationTable(title: string, per: string, { rows }: CalculationResult, w: TableWords): ResultTable {
   return { title, columns: [per, w.value], rows: rows.map((row) => [row.label || w.value, exact(row.value)]) };
+}
+
+/** The results the API gave: a row for each year with a column for each economy, or a row for each economy. */
+export function computedTable(title: string, per: string, computation: Computation, all: string, w: TableWords): ResultTable {
+  const series = computedSeries(computation, all);
+  const labels = [...new Set(series.flatMap((one) => one.data.map((point) => point.label)))];
+  return {
+    title,
+    columns: [per, ...series.map((one) => one.name || w.value)],
+    rows: labels.map((label) => [label, ...series.map((one) => exact(one.data.find((point) => point.label === label)?.value ?? null))]),
+  };
 }
 
 export function summaryTable(title: string, groups: ValueGroup[], percentages: boolean, w: TableWords, boxOnly = false): ResultTable {

@@ -6,7 +6,7 @@ import { claimProps } from "@/development-dataworkbench/live/claim-props";
 // A key figure: one large number and its period. The number goes through ClaimValue (R-01) and the
 // period is shown next to it (R-06).
 export function StatWidgetBody({ widget }: { widget: WidgetModel }) {
-  if (widget.content.kind !== "stat") return null;
+  if (widget.content.type !== "stat") return null;
   const figure = widget.content.data[0];
   if (!figure) return null;
   return (

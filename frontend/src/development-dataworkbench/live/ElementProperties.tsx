@@ -51,7 +51,8 @@ export function ElementProperties({ widget, at }: { widget: WidgetModel; at: num
   const combined = api.content as CombinedContent;
   const element = combined.elements[at];
   const part = { ...api, type: element.type, content: element.content };
-  const shape = element.content as { chart_type?: string; figures?: "one" | "all" };
+  // An element with no content yet is the one its plan names.
+  const shape = (element.content ?? api.plan?.elements?.[at] ?? {}) as { chart_type?: string; figures?: "one" | "all" };
   const kind = elementKindOf({ type: element.type, chart_type: shape.chart_type, figures: shape.figures } as ApiElement);
   const name = messages.kinds[kind].label;
   const count = combined.elements.length;
@@ -95,12 +96,12 @@ export function ElementProperties({ widget, at }: { widget: WidgetModel; at: num
         </div>
       </PropSection>
 
-      {element.type === "chart" ? (
+      {element.type === "chart" && element.content ? (
         <PropSection title={messages.properties.sectionChart}>
           <ChartStyles content={element.content as ChartContent} onSave={save} />
         </PropSection>
       ) : null}
-      {element.type === "kpi" || element.type === "narrative" || element.type === "image" ? (
+      {element.content && (element.type === "kpi" || element.type === "narrative" || element.type === "image") ? (
         <PropSection title={messages.properties.sectionContent}>
           {element.type === "kpi" ? <FigureViews api={part} view={figureViewOf(part, views)} onSave={save} /> : null}
           {element.type === "narrative" ? (

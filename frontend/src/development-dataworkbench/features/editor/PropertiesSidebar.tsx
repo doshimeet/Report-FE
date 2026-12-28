@@ -17,6 +17,8 @@ export interface SelectionContext {
   devMode: { on: boolean; onToggle: () => void; content: ReactNode };
   /** Closes the properties. What is selected stays selected. */
   onClose: () => void;
+  /** Nothing is selected: there are no properties, only the whole product in Dev mode (owner request 2026-12-24). */
+  productOnly?: boolean;
 }
 
 // Presentational (R-27). The selection's properties, on the right of the canvas (reviewer feedback
@@ -29,15 +31,29 @@ const FOCUS =
 
 /** The small tab at the right edge of the canvas while something is selected: it opens the properties (owner
  *  request 2026-12-23), so a click on the canvas only selects. */
-export function PropertiesTab({ title, onOpen, focused }: { title: string; onOpen: () => void; /** Takes the focus back when the properties close. */ focused: boolean }) {
+export function PropertiesTab({
+  title,
+  onOpen,
+  focused,
+  product = false,
+}: {
+  title: string;
+  onOpen: () => void;
+  /** Takes the focus back when the properties close. */
+  focused: boolean;
+  /** Nothing is selected: the tab opens the whole product in Dev mode. */
+  product?: boolean;
+}) {
+  const label = product ? messages.uiTree.openProduct : messages.properties.openFor(title);
+  const Icon = product ? Braces : SlidersHorizontal;
   return (
     <button
       type="button"
       data-properties-tab
       data-enter="right"
       autoFocus={focused}
-      aria-label={messages.properties.openFor(title)}
-      title={messages.properties.openFor(title)}
+      aria-label={label}
+      title={label}
       onClick={onOpen}
       className={cn(
         "absolute end-0 top-1/2 z-10 flex -translate-y-1/2 flex-col items-center gap-2 rounded-s-xl border border-e-0 border-line-strong/40 bg-card px-2 py-3 text-ink-muted shadow-md",
@@ -45,8 +61,8 @@ export function PropertiesTab({ title, onOpen, focused }: { title: string; onOpe
         FOCUS
       )}
     >
-      <SlidersHorizontal aria-hidden className="size-4 shrink-0" />
-      <span className="text-xs font-semibold [writing-mode:vertical-rl]">{messages.properties.title}</span>
+      <Icon aria-hidden className="size-4 shrink-0" />
+      <span className="text-xs font-semibold [writing-mode:vertical-rl]">{product ? messages.uiTree.title : messages.properties.title}</span>
     </button>
   );
 }

@@ -253,10 +253,10 @@ async function openProperties(page: import("@playwright/test").Page) {
 }
 
 /** Creates one widget in the Widgets step: the blank one is pressed, then each element is added from its menu. */
-async function composeWidget(page: import("@playwright/test").Page, elements: { kind: string; indicator?: string }[]) {
+async function composeWidget(page: import("@playwright/test").Page, elements: { type: string; indicator?: string }[]) {
   const form = page.getByRole("region", { name: "Create a widget" });
   await form.getByRole("button", { name: "Create a widget", exact: true }).click();
-  for (const [at, { kind, indicator }] of elements.entries()) {
+  for (const [at, { type: kind, indicator }] of elements.entries()) {
     await form.getByRole("button", { name: "Add an element" }).click();
     await page.getByRole("menuitem", { name: kind, exact: true }).click();
     const picks = form.getByRole("combobox", { name: `Indicator of element ${at + 1}` });
@@ -276,7 +276,7 @@ async function guidedReport(page: import("@playwright/test").Page, { freeform = 
   // Nothing is in the report until it is added.
   await next.click();
   await expect(page.getByRole("alert").filter({ hasText: "Add at least one widget." })).toBeVisible();
-  if (widgets) for (const elements of widgets) await composeWidget(page, elements.map((kind) => ({ kind })));
+  if (widgets) for (const elements of widgets) await composeWidget(page, elements.map((kind) => ({ type: kind })));
   else await page.getByRole("button", { name: "Add Suggested widget 1 to the report" }).click();
   const count = widgets?.length ?? 1;
   await expect(reportWidgets(page)).toHaveCount(count);
@@ -425,11 +425,11 @@ test("L13 Dev mode shows the selected page or widget as JSON, and the JSON and t
   const discard = properties.getByRole("button", { name: "Discard changes" });
 
   type Widget = {
-    entity_type: string; widget_instance_id: string; kind: string; title: string; size: string;
+    entity_type: string; widget_instance_id: string; type: string; title: string; size: string;
     visual: string; template: string | null; legend: string[] | null;
     content: { api: { id: string; title: string; content: { chart_type?: string; series?: { points: { display: string }[] }[] } } };
   };
-  type Page = { entity_type: string; page_id: string; sections: { widgets: Widget[] }[] };
+  type Page = { id: string; entity_type: string; sections: { widgets: Widget[] }[] };
   type Stored = { pages: { widgets: { id: string; title: string; state: string; width: string; content: { chart_type?: string } }[] }[] };
   const reportId = await page.evaluate(() => sessionStorage.getItem("atlas.report"));
   const stored = async () => ((await (await request.get(`${API}/reports/${reportId}`)).json()) as Stored).pages.flatMap((p) => p.widgets);
@@ -469,7 +469,7 @@ test("L13 Dev mode shows the selected page or widget as JSON, and the JSON and t
   await page.getByRole("button", { name: "Expand all" }).click();
   await expect(tree.locator("details:not([open])")).toHaveCount(0);
   await edit.click();
-  expect(await readPage()).toMatchObject({ entity_type: "page", page_id: "page-1" });
+  expect(await readPage()).toMatchObject({ id: expect.stringMatching(/^pag_/), entity_type: "page" });
   if (process.env.SHOT_DEV) await page.screenshot({ path: `${process.env.SHOT_DEV}-page.png` });
 
   // A widget: Dev mode stays on, and shows that widget alone.
@@ -488,7 +488,7 @@ test("L13 Dev mode shows the selected page or widget as JSON, and the JSON and t
   await expect(toggle).toBeChecked();
   await expect(pageCode).toHaveCount(0);
   await expect(widgetCode).toBeVisible();
-  expect(await readWidget()).toMatchObject({ entity_type: "widget", kind: "chart", content: { api: { id } } });
+  expect(await readWidget()).toMatchObject({ entity_type: "widget", type: "chart", content: { api: { id } } });
   if (process.env.SHOT_DEV) await page.screenshot({ path: `${process.env.SHOT_DEV}-widget.png` });
 
   // Canvas to JSON: a chart style picked on the canvas shows in it.
@@ -799,10 +799,10 @@ test.describe("when the data call fails on purpose", () => {
     await widgetOption(page, "Widget 1", "Remove");
 
     // Two widgets made one after the other. The open one is drawn with its values, the other is a line.
-    await composeWidget(page, [{ kind: "Stats card" }, { kind: "Text" }]);
+    await composeWidget(page, [{ type: "Stats card" }, { type: "Text" }]);
     await expect(report.nth(0).getByText("14.25").first()).toBeVisible();
     await expect(form.getByText(/filled in when the report is generated/)).toHaveCount(1);
-    await composeWidget(page, [{ kind: "Table" }]);
+    await composeWidget(page, [{ type: "Table" }]);
     await expect(report).toHaveCount(2);
     await expect(report.nth(0)).toContainText("Stats card, Text");
     await expect(report.nth(0).getByRole("combobox")).toHaveCount(0);
@@ -971,7 +971,7 @@ test("L18 every indicator of the request has its own data, and one widget can mi
   await expect(suggested.nth(1)).toContainText("GDP growth: trend and values over time");
   await expect(suggested.nth(2)).toContainText("Inflation: trend and values over time");
 
-  await composeWidget(page, [{ kind: "Line chart", indicator: "GDP growth" }, { kind: "Table", indicator: "Inflation" }]);
+  await composeWidget(page, [{ type: "Line chart", indicator: "GDP growth" }, { type: "Table", indicator: "Inflation" }]);
   await page.getByRole("button", { name: "Close Widget 1" }).click();
   await expect(reportWidgets(page)).toContainText("GDP growth, InflationLine chart, Table");
   await next.click();
@@ -1190,7 +1190,7 @@ async function sentPages(request: import("@playwright/test").APIRequestContext) 
 
 test("L31 one widget or all of them can be resized in the Layout step, and Edit the request keeps the report", async ({ page, request }) => {
   await guidedAnswers(page);
-  for (const kinds of [["Line chart", "Text"], ["Bar chart", "Text"], ["Table", "Text"]]) await composeWidget(page, kinds.map((kind) => ({ kind })));
+  for (const kinds of [["Line chart", "Text"], ["Bar chart", "Text"], ["Table", "Text"]]) await composeWidget(page, kinds.map((kind) => ({ type: kind })));
   const next = page.getByRole("button", { name: "Continue" });
   await next.click();
   await page.getByText("Widgets only", { exact: true }).click();
@@ -1386,7 +1386,7 @@ const sectionHeadings = (page: import("@playwright/test").Page) =>
 
 test("L35 a guided report is a document: its sections are chosen, ordered and written around the widgets", async ({ page, request }) => {
   await guidedAnswers(page);
-  await composeWidget(page, [{ kind: "Line chart" }, { kind: "Text" }]);
+  await composeWidget(page, [{ type: "Line chart" }, { type: "Text" }]);
   await page.getByRole("button", { name: "Continue" }).click();
   // The sections are in a drop-down.
   await page.locator("[data-sections-toggle]").click();
@@ -1440,7 +1440,7 @@ test("L35 a guided report is a document: its sections are chosen, ordered and wr
 
 test("L36 the sections of a draft are changed in the workspace, and a widget added goes before the closing ones", async ({ page, request }) => {
   await guidedAnswers(page);
-  await composeWidget(page, [{ kind: "Line chart" }, { kind: "Text" }]);
+  await composeWidget(page, [{ type: "Line chart" }, { type: "Text" }]);
   await page.getByRole("button", { name: "Continue" }).click();
   await page.locator("[data-sections-toggle]").click();
   for (const name of ["Introduction", "Overview", "Conclusion"]) await page.getByRole("button", { name: `Remove ${name}` }).click();
@@ -1482,7 +1482,7 @@ test("L37 the report being made is drawn in squares that join, and the reply end
   await guidedAnswers(page);
   await expect(page.getByRole("button", { name: "Need changes? Describe them here" })).toBeVisible();
   if (process.env.SHOT_DEV) await page.screenshot({ path: `${process.env.SHOT_DEV}-step5.png` });
-  await composeWidget(page, [{ kind: "Line chart" }, { kind: "Text" }]);
+  await composeWidget(page, [{ type: "Line chart" }, { type: "Text" }]);
   await page.getByRole("button", { name: "Continue" }).click();
   if (process.env.SHOT_DEV) {
     await page.getByRole("button", { name: "Build the report" }).scrollIntoViewIfNeeded();
@@ -1573,7 +1573,7 @@ test("L39 a large request says its size and is not waited for, and one a report 
   await expect(dataStatus(page).getByText("About 3,250 values. They are read while the report is built, in about 40 seconds.")).toBeVisible();
   // Nothing was fetched, and nothing keeps the person from going on.
   expect(asked).toEqual([]);
-  await composeWidget(page, [{ kind: "Line chart" }]);
+  await composeWidget(page, [{ type: "Line chart" }]);
   await page.getByRole("button", { name: "Continue" }).click();
   await page.getByRole("button", { name: "Build the report" }).click();
   await expect(page.locator("#canvas-main .recharts-wrapper")).toBeVisible({ timeout: 20_000 });

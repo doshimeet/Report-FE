@@ -15,20 +15,20 @@ const MAX_INDICATORS = 4;
 const MAX_LINES = 4;
 
 // The visuals a message can ask for by name.
-const NAMED: readonly { pattern: RegExp; kind: WidgetKind }[] = [
-  { pattern: /\bmaps?\b/i, kind: "map" },
-  { pattern: /\btables?\b/i, kind: "datatable" },
-  { pattern: /\b(line (chart|graph)|trends?|over time)\b/i, kind: "line" },
-  { pattern: /\barea (chart|graph)\b/i, kind: "area" },
-  { pattern: /\b(bar|column) (chart|graph)\b/i, kind: "bar" },
-  { pattern: /\b(pie|share)\b/i, kind: "pie" },
-  { pattern: /\bscatter\b/i, kind: "scatter" },
-  { pattern: /\bkey figures?\b/i, kind: "stats" },
+const NAMED: readonly { pattern: RegExp; type: WidgetKind }[] = [
+  { pattern: /\bmaps?\b/i, type: "map" },
+  { pattern: /\btables?\b/i, type: "datatable" },
+  { pattern: /\b(line (chart|graph)|trends?|over time)\b/i, type: "line" },
+  { pattern: /\barea (chart|graph)\b/i, type: "area" },
+  { pattern: /\b(bar|column) (chart|graph)\b/i, type: "bar" },
+  { pattern: /\b(pie|share)\b/i, type: "pie" },
+  { pattern: /\bscatter\b/i, type: "scatter" },
+  { pattern: /\bkey figures?\b/i, type: "stats" },
 ];
 
 /** The visuals a message names, or none. */
 export function visualsNamed(text: string): WidgetKind[] {
-  return NAMED.filter(({ pattern }) => pattern.test(text)).map(({ kind }) => kind);
+  return NAMED.filter(({ pattern }) => pattern.test(text)).map(({ type: kind }) => kind);
 }
 
 export function createAnswerWidgets(fields: RequestFields, wanted: readonly WidgetKind[] = []): WidgetModel[] {
@@ -39,12 +39,12 @@ export function createAnswerWidgets(fields: RequestFields, wanted: readonly Widg
     const chart: WidgetKind = economies.length > 1 || context.years.length === 1 ? "bar" : "line";
     const kinds = wanted.length > 0 ? wanted : index === 0 ? [chart, "stats" as const, "datatable" as const] : [chart];
     // A line shows one economy, so each economy asked for gets its own.
-    const parts = kinds.flatMap((kind): { kind: WidgetKind; context: SampleContext; of: string | null }[] =>
+    const parts = kinds.flatMap((kind): { type: WidgetKind; context: SampleContext; of: string | null }[] =>
       (kind === "line" || kind === "area") && context.economies.length > 1
-        ? context.economies.slice(0, MAX_LINES).map((economy) => ({ kind, context: { ...context, economies: [economy] }, of: economy.name }))
-        : [{ kind, context, of: null }]
+        ? context.economies.slice(0, MAX_LINES).map((economy) => ({ type: kind, context: { ...context, economies: [economy] }, of: economy.name }))
+        : [{ type: kind, context, of: null }]
     );
-    return parts.flatMap(({ kind, context, of }): WidgetModel[] => {
+    return parts.flatMap(({ type: kind, context, of }): WidgetModel[] => {
       const economies = context.economies.map((economy) => economy.name);
       const content = sampleContentFor(kind, context);
       if (!content) return [];

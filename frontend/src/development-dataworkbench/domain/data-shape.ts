@@ -110,31 +110,31 @@ export function contentOf(kind: ElementKind, { series, unit }: IndicatorValues):
       return null;
     case "stat": {
       const { name, last } = latest[0];
-      return { kind, data: [{ label: timeOf(last), value: shown(last.value), unit }], caption: several ? `${name}, ${timeOf(last)}` : undefined };
+      return { type: kind, data: [{ label: timeOf(last), value: shown(last.value), unit }], caption: several ? `${name}, ${timeOf(last)}` : undefined };
     }
     case "stats":
-      return { kind, data: latest.map(({ name, last }) => ({ label: `${name}, ${timeOf(last)}`, value: shown(last.value), unit })) };
+      return { type: kind, data: latest.map(({ name, last }) => ({ label: `${name}, ${timeOf(last)}`, value: shown(last.value), unit })) };
     case "line":
     case "bar":
     case "area":
-      return { kind, data: lines[0].data, series: several ? lines : undefined };
+      return { type: kind, data: lines[0].data, series: several ? lines : undefined };
     case "pie":
       // No pie can be read with this many slices: the bars rank them.
-      if (isCrowded(lines)) return { kind: "bar", data: lines[0].data, series: lines };
-      return { kind, data: several ? latest.map(({ name, last }) => ({ label: `${name} (${timeOf(last)})`, value: shown(last.value) })) : lines[0].data };
+      if (isCrowded(lines)) return { type: "bar", data: lines[0].data, series: lines };
+      return { type: kind, data: several ? latest.map(({ name, last }) => ({ label: `${name} (${timeOf(last)})`, value: shown(last.value) })) : lines[0].data };
     case "scatter":
       return {
-        kind,
+        type: kind,
         data: series.flatMap((one) =>
           one.points.map((point) => ({ label: several ? `${one.name}, ${timeOf(point)}` : timeOf(point), x: along(point), y: shown(point.value) }))
         ),
       };
     case "datatable":
-      return { kind, data: lines.flatMap((one) => one.data.map((row) => ({ ...row, label: several ? `${one.name}, ${row.label}` : row.label }))) };
+      return { type: kind, data: lines.flatMap((one) => one.data.map((row) => ({ ...row, label: several ? `${one.name}, ${row.label}` : row.label }))) };
     case "map": {
       // One time for every economy, so the shades compare.
       const newest = latest.map(({ last }) => timeKey(last)).sort().at(-1);
-      return { kind, data: latest.flatMap(({ code, last }) => (timeKey(last) === newest ? [{ label: code, value: shown(last.value) }] : [])) };
+      return { type: kind, data: latest.flatMap(({ code, last }) => (timeKey(last) === newest ? [{ label: code, value: shown(last.value) }] : [])) };
     }
   }
 }

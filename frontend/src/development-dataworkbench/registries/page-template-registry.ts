@@ -15,16 +15,16 @@ export interface TemplateWidget {
 export function createTemplateWidgets(template: PageTemplate): TemplateWidget[] {
   const copy = messages.pageTemplate.content[template.id];
   return templateSlots(template).map((slot, index) => {
-    const base = getWidgetDefinition(slot.kind).create();
+    const base = getWidgetDefinition(slot.type).create();
     const entry = copy[index];
-    if (slot.kind === "text") {
+    if (slot.type === "text") {
       // Placeholder text is marked as sample, so the "Sample data" marker shows (R-37).
       return {
         size: slot.size,
         draft: {
           ...base,
           title: entry.title,
-          content: { kind: "text", body: entry.body ?? "" },
+          content: { type: "text", body: entry.body ?? "" },
           isSample: true,
         },
       };

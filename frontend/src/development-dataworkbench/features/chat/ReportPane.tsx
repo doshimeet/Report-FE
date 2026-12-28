@@ -145,7 +145,7 @@ export function ReportPane({ onClose }: { onClose: () => void }) {
                               height: widgetHeight(widget),
                             }}
                           >
-                            {isElement(widget.content.kind) ? (
+                            {isElement(widget.content.type) ? (
                               <ElementShell
                                 widget={widget}
                                 selected={reveal?.id === id}
@@ -159,7 +159,7 @@ export function ReportPane({ onClose }: { onClose: () => void }) {
                                 widget={widget}
                                 selected={reveal?.id === id}
                                 runStage={stages[id]}
-                                tone={cardToneFor(widget.content.kind)}
+                                tone={cardToneFor(widget.content.type)}
                               >
                                 <WidgetBody widget={widget} query={query} />
                               </WidgetShell>

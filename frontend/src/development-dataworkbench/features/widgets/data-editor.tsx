@@ -62,11 +62,11 @@ function RemoveRow({ n, onClick }: { n: number; onClick: () => void }) {
 // Bar, pie, line, area, key figure, table and map share one shape: a label and a value per row.
 export function CategoryDataEditor({ widget, onChange }: EditorProps) {
   const content = widget.content;
-  if (!("data" in content) || !isCategoryKind(content.kind)) return null;
-  const kind = content.kind;
+  if (!("data" in content) || !isCategoryKind(content.type)) return null;
+  const kind = content.type;
   const data = content.data as CategoryDatum[];
   const commit = (next: CategoryDatum[]) =>
-    onChange({ content: { kind, data: next } as WidgetModel["content"] });
+    onChange({ content: { type: kind, data: next } as WidgetModel["content"] });
   const edit = (i: number, patch: Partial<CategoryDatum>) =>
     commit(data.map((d, index) => (index === i ? { ...d, ...patch } : d)));
 
@@ -108,9 +108,9 @@ export function CategoryDataEditor({ widget, onChange }: EditorProps) {
 
 export function ScatterDataEditor({ widget, onChange }: EditorProps) {
   const content = widget.content;
-  if (content.kind !== "scatter") return null;
+  if (content.type !== "scatter") return null;
   const data = content.data;
-  const commit = (next: ScatterDatum[]) => onChange({ content: { kind: "scatter", data: next } });
+  const commit = (next: ScatterDatum[]) => onChange({ content: { type: "scatter", data: next } });
   const edit = (i: number, patch: Partial<ScatterDatum>) =>
     commit(data.map((d, index) => (index === i ? { ...d, ...patch } : d)));
 

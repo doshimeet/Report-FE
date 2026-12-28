@@ -74,7 +74,7 @@ export interface WidgetBodyProps {
 }
 
 export interface WidgetDefinition {
-  kind: WidgetKind;
+  type: WidgetKind;
   label: string;
   icon: LucideIcon;
   /** Defaults for a newly added widget. */
@@ -114,14 +114,14 @@ function categoryEntry(
   data: CategoryDatum[]
 ): WidgetDefinition {
   return {
-    kind,
+    type: kind,
     label: messages.kinds[kind].label,
     icon,
     create: () => ({
       title: messages.kinds[kind].defaultTitle,
       description: "",
       citation: SAMPLE_CITATION,
-      content: { kind, data: data.map((d) => ({ ...d })) },
+      content: { type: kind, data: data.map((d) => ({ ...d })) },
       isSample: true,
       hidden: false,
     }),
@@ -139,14 +139,14 @@ function mapEntry(): WidgetDefinition {
 
 export const widgetRegistry: readonly WidgetDefinition[] = [
   {
-    kind: "text",
+    type: "text",
     label: messages.kinds.text.label,
     icon: Type,
     create: () => ({
       title: messages.kinds.text.defaultTitle,
       description: "",
       citation: "",
-      content: { kind: "text", body: "" },
+      content: { type: "text", body: "" },
       isSample: false,
       hidden: false,
     }),
@@ -155,14 +155,14 @@ export const widgetRegistry: readonly WidgetDefinition[] = [
   },
   {
     // Text in sections, each with its own type and formatting (domain/rich-text.ts).
-    kind: "richtext",
+    type: "richtext",
     label: messages.kinds.richtext.label,
     icon: FileText,
     create: () => ({
       title: messages.kinds.richtext.defaultTitle,
       description: "",
       citation: "",
-      content: { kind: "richtext", blocks: starterBlocks() },
+      content: { type: "richtext", blocks: starterBlocks() },
       isSample: false,
       hidden: false,
     }),
@@ -171,14 +171,14 @@ export const widgetRegistry: readonly WidgetDefinition[] = [
   },
   {
     // A picture the person uploads (owner request 2026-12-13). Not sample data: it is theirs.
-    kind: "image",
+    type: "image",
     label: messages.kinds.image.label,
     icon: ImageIcon,
     create: () => ({
       title: messages.kinds.image.defaultTitle,
       description: "",
       citation: "",
-      content: { kind: "image", src: "", alt: "", fit: "contain" },
+      content: { type: "image", src: "", alt: "", fit: "contain" },
       isSample: false,
       hidden: false,
     }),
@@ -187,14 +187,14 @@ export const widgetRegistry: readonly WidgetDefinition[] = [
     ownContent: true,
   },
   {
-    kind: "bar",
+    type: "bar",
     label: messages.kinds.bar.label,
     icon: ChartColumn,
     create: () => ({
       title: messages.kinds.bar.defaultTitle,
       description: "",
       citation: SAMPLE_CITATION,
-      content: { kind: "bar", data: sampleBarData.map((d) => ({ ...d })) },
+      content: { type: "bar", data: sampleBarData.map((d) => ({ ...d })) },
       isSample: true,
       hidden: false,
     }),
@@ -204,7 +204,7 @@ export const widgetRegistry: readonly WidgetDefinition[] = [
   categoryEntry("line", ChartLine, LineWidgetBody, sampleSeriesData),
   categoryEntry("area", ChartArea, LineWidgetBody, sampleSeriesData),
   {
-    kind: "scatter",
+    type: "scatter",
     label: messages.kinds.scatter.label,
     icon: ChartScatter,
     create: () => ({
@@ -212,7 +212,7 @@ export const widgetRegistry: readonly WidgetDefinition[] = [
       description: "",
       citation: SAMPLE_CITATION,
       content: {
-        kind: "scatter",
+        type: "scatter",
         data: sampleScatterData.map((d) => ({ ...d })),
       },
       isSample: true,
@@ -222,14 +222,14 @@ export const widgetRegistry: readonly WidgetDefinition[] = [
     Editor: ScatterDataEditor,
   },
   {
-    kind: "pie",
+    type: "pie",
     label: messages.kinds.pie.label,
     icon: ChartPie,
     create: () => ({
       title: messages.kinds.pie.defaultTitle,
       description: "",
       citation: SAMPLE_CITATION,
-      content: { kind: "pie", data: samplePieData.map((d) => ({ ...d })) },
+      content: { type: "pie", data: samplePieData.map((d) => ({ ...d })) },
       isSample: true,
       hidden: false,
     }),
@@ -244,7 +244,7 @@ export const widgetRegistry: readonly WidgetDefinition[] = [
   // the empty shape.
   ...API_TYPES.map(
     (kind): WidgetDefinition => ({
-      kind,
+      type: kind,
       label: messages.kinds[kind].label,
       icon: API_ICONS[kind],
       create: () => ({
@@ -252,7 +252,7 @@ export const widgetRegistry: readonly WidgetDefinition[] = [
         description: "",
         citation: "",
         content: {
-          kind,
+          type: kind,
           api: {
             id: "",
             type: apiTypeOf(kind),
@@ -279,7 +279,7 @@ export const widgetRegistry: readonly WidgetDefinition[] = [
 ];
 
 export function getWidgetDefinition(kind: WidgetKind): WidgetDefinition {
-  const definition = widgetRegistry.find((d) => d.kind === kind);
+  const definition = widgetRegistry.find((d) => d.type === kind);
   if (!definition) throw new Error(`Unknown widget kind: ${kind}`);
   return definition;
 }

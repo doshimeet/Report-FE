@@ -159,7 +159,7 @@ export function RichTextWidgetBody({
   selectedBlockId?: string | null;
   onSelectBlock?: (blockId: string) => void;
 }) {
-  if (widget.content.kind !== "richtext") return null;
+  if (widget.content.type !== "richtext") return null;
   const { blocks } = widget.content;
   if (blocks.length === 0)
     return <p className="text-sm text-ink-muted">{t.empty}</p>;
@@ -190,7 +190,7 @@ export function RichTextWidgetBody({
               onCommit={(text) =>
                 onChange?.({
                   content: {
-                    kind: "richtext",
+                    type: "richtext",
                     blocks: blocks.map((b) =>
                       b.id === block.id ? { ...b, text } : b,
                     ),
@@ -346,10 +346,10 @@ export function RichTextEditor({
   onChange: (patch: WidgetPatch) => void;
 }) {
   const [activeId, setActiveId] = useState<string | null>(null);
-  if (widget.content.kind !== "richtext") return null;
+  if (widget.content.type !== "richtext") return null;
   const blocks = widget.content.blocks;
   const commit = (next: TextBlock[]) =>
-    onChange({ content: { kind: "richtext", blocks: next } });
+    onChange({ content: { type: "richtext", blocks: next } });
   const activeIndex = Math.max(
     0,
     blocks.findIndex((b) => b.id === activeId),

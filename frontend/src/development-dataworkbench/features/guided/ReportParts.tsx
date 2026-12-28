@@ -40,20 +40,20 @@ export function ReportParts({
   return (
     <section aria-labelledby={`${id}-heading`} className="flex min-w-0 flex-col gap-4">
       <h2 id={`${id}-heading`} className="sr-only">
-        {s.kind.heading}
+        {s.type.heading}
       </h2>
       <div>
         <Segments
-          legend={s.kind.legend}
+          legend={s.type.legend}
           name="guided-kind"
           options={[
-            { id: "report", label: s.kind.report, spoken: `. ${s.kind.reportMeta}` },
-            { id: "widgets", label: s.kind.widgets, spoken: `. ${s.kind.widgetsMeta}` },
+            { id: "report", label: s.type.report, spoken: `. ${s.type.reportMeta}` },
+            { id: "widgets", label: s.type.widgets, spoken: `. ${s.type.widgetsMeta}` },
           ]}
           value={organized ? "report" : "widgets"}
           onChange={choose}
         />
-        <p className="mt-2 text-[0.8125rem] leading-5 text-ink-muted">{organized ? s.kind.reportMeta : s.kind.widgetsMeta}</p>
+        <p className="mt-2 text-[0.8125rem] leading-5 text-ink-muted">{organized ? s.type.reportMeta : s.type.widgetsMeta}</p>
       </div>
       {organized ? (
         <div className={ROWS}>

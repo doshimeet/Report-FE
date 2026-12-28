@@ -181,7 +181,7 @@ export function anatomyAfterProposal(anatomy: WidgetAnatomy, versionId: string):
  *  content, so switching bar, line or map changes it with no second field to keep in step. */
 export function visualTemplateOf(widget: WidgetModel): string | null {
   const { content } = widget;
-  switch (content.kind) {
+  switch (content.type) {
     case "text":
     case "richtext":
     case "narrative":
@@ -191,6 +191,6 @@ export function visualTemplateOf(widget: WidgetModel): string | null {
         ? content.api.content.chart_type
         : "chart";
     default:
-      return content.kind;
+      return content.type;
   }
 }

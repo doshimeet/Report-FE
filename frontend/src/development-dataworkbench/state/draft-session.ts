@@ -6,6 +6,7 @@
 
 import { useEffect } from "react";
 
+import { asType } from "@/development-dataworkbench/domain/as-type";
 import { PAGE_ARRANGEMENT_IDS } from "@/development-dataworkbench/domain/page-layout";
 import { LIVE } from "@/development-dataworkbench/live/mode";
 import { useDraftStore } from "@/development-dataworkbench/state/draft-store";
@@ -34,14 +35,14 @@ function save() {
 
 function restore() {
   try {
-    const saved: unknown = JSON.parse(sessionStorage.getItem(KEY) ?? "null");
+    const saved: unknown = JSON.parse(sessionStorage.getItem(KEY) ?? "null", asType);
     if (isSnapshot(saved)) applySnapshot(saved);
-    const guided = JSON.parse(sessionStorage.getItem(ANSWERS_KEY) ?? "null");
+    const guided = JSON.parse(sessionStorage.getItem(ANSWERS_KEY) ?? "null", asType);
     if (guided?.answers && PAGE_ARRANGEMENT_IDS.includes(guided.layout)) {
       const { answers, templates, layout } = guided;
       useRequestStore.setState({ answers, templates, layout });
     }
-    const parked: unknown = JSON.parse(sessionStorage.getItem(PARKED_KEY) ?? "[]");
+    const parked: unknown = JSON.parse(sessionStorage.getItem(PARKED_KEY) ?? "[]", asType);
     if (Array.isArray(parked)) useReportsStore.setState({ parked: parked.filter(isSnapshot) });
   } catch {
     // Not readable: start with an empty canvas.
@@ -54,7 +55,7 @@ const EDITING_KEY = "atlas.editing";
 
 function keepEditing() {
   try {
-    const saved = JSON.parse(sessionStorage.getItem(EDITING_KEY) ?? "null");
+    const saved = JSON.parse(sessionStorage.getItem(EDITING_KEY) ?? "null", asType);
     if (saved?.editing && saved.answers && PAGE_ARRANGEMENT_IDS.includes(saved.layout)) {
       const { editing, answers, templates, structures, sections, layout, freeform } = saved;
       useRequestStore.setState({ editing, answers, templates, structures, sections, layout, freeform });

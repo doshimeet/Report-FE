@@ -12,11 +12,11 @@ export function PartsView({ widget, data, fill = false }: { widget: Pick<WidgetS
   const mixes = indicatorsOf(widget).length > 1;
   return (
     <div className={cn("flex min-w-0 flex-col gap-3", fill && "h-full")}>
-      {widget.elements.map(({ kind, indicator, topic }, at) => (
+      {widget.elements.map(({ type: kind, indicator, topic }, at) => (
         <div key={`${at}-${kind}-${indicator}`} className={cn("flex min-w-0 flex-col gap-1.5", fill && !["text", "stat", "stats"].includes(kind) && "min-h-0 flex-1")}>
           {mixes && indicator ? <p className="text-xs font-semibold break-words text-ink-muted">{indicator}</p> : null}
-          {topic ? <p className="text-xs break-words text-ink-muted">{partName({ kind, topic })}</p> : null}
-          <ElementView kind={kind} data={data.find((one) => one.indicator === indicator) ?? null} label={indicator ?? ""} fill={fill} />
+          {topic ? <p className="text-xs break-words text-ink-muted">{partName({ type: kind, topic })}</p> : null}
+          <ElementView type={kind} data={data.find((one) => one.indicator === indicator) ?? null} label={indicator ?? ""} fill={fill} />
         </div>
       ))}
     </div>

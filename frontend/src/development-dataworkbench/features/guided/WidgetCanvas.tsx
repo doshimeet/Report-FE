@@ -135,7 +135,7 @@ export function WidgetCanvas({
           <ol aria-label={b.elements} className="flex flex-col gap-6">
             {elements.map((part, at) => {
               const kindName = partName(part);
-              const others = swaps(part.kind);
+              const others = swaps(part.type);
               return (
                 <li key={at} className="flex min-w-0 flex-col gap-2">
                   <div className="flex min-h-8 min-w-0 items-center gap-2">
@@ -144,12 +144,12 @@ export function WidgetCanvas({
                         <NativeSelect
                           size="sm"
                           aria-label={c.showAs(at + 1)}
-                          value={part.kind}
-                          onChange={(event) => setPart(at, { ...part, kind: event.target.value as ElementKind })}
+                          value={part.type}
+                          onChange={(event) => setPart(at, { ...part, type: event.target.value as ElementKind })}
                           className={SMALL}
                         >
                           {others.map((kind) => (
-                            <NativeSelectOption key={kind} value={kind} disabled={kind !== part.kind && part.indicator !== null && !allowed(kind, part.indicator)}>
+                            <NativeSelectOption key={kind} value={kind} disabled={kind !== part.type && part.indicator !== null && !allowed(kind, part.indicator)}>
                               {messages.kinds[kind].label}
                             </NativeSelectOption>
                           ))}
@@ -157,7 +157,7 @@ export function WidgetCanvas({
                       ) : (
                         <span className="px-1.5 text-[0.8125rem] font-medium text-ink-muted">{kindName}</span>
                       )}
-                      {part.kind === "image" ? null : (
+                      {part.type === "image" ? null : (
                         <NativeSelect
                           size="sm"
                           aria-label={c.indicatorOf(at + 1)}
@@ -167,7 +167,7 @@ export function WidgetCanvas({
                         >
                           {part.indicator === null ? <NativeSelectOption value="">{c.pickIndicator}</NativeSelectOption> : null}
                           {indicators.map((one) => (
-                            <NativeSelectOption key={one} value={one} disabled={one !== part.indicator && !allowed(part.kind, one)}>
+                            <NativeSelectOption key={one} value={one} disabled={one !== part.indicator && !allowed(part.type, one)}>
                               {one}
                             </NativeSelectOption>
                           ))}
@@ -187,7 +187,7 @@ export function WidgetCanvas({
                       ]}
                     />
                   </div>
-                  <ElementView kind={part.kind} data={data.find((one) => one.indicator === part.indicator) ?? null} label={part.indicator ?? ""} />
+                  <ElementView type={part.type} data={data.find((one) => one.indicator === part.indicator) ?? null} label={part.indicator ?? ""} />
                 </li>
               );
             })}

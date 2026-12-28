@@ -71,7 +71,7 @@ export function depthWidgets({ economies, outcomes, year }: DepthWidgetInput): P
       {
         id: "lens-map",
         title: "Operations in your lens, by economy",
-        content: { kind: "map", data: codes.map((code) => ({ label: code, value: sampleValue(code, 4, 60) })) },
+        content: { type: "map", data: codes.map((code) => ({ label: code, value: sampleValue(code, 4, 60) })) },
         wide: true,
       },
     ],
@@ -80,7 +80,7 @@ export function depthWidgets({ economies, outcomes, year }: DepthWidgetInput): P
         id: "results-headline",
         title: `Results achieved by FY${year}`,
         content: {
-          kind: "stats",
+          type: "stats",
           data: [
             { label: "People with better jobs, M", value: 18 },
             { label: "Farmers supported, M", value: 9 },
@@ -93,7 +93,7 @@ export function depthWidgets({ economies, outcomes, year }: DepthWidgetInput): P
         id: "results-outcomes",
         title: "Operations by outcome area",
         content: {
-          kind: "bar",
+          type: "bar",
           data: outcomes.slice(0, 6).map((area) => ({ label: shortOutcome(area), value: sampleValue(area, 40, 220) })),
         },
         wide: true,
@@ -103,7 +103,7 @@ export function depthWidgets({ economies, outcomes, year }: DepthWidgetInput): P
       {
         id: "results-map",
         title: "People reached, millions",
-        content: { kind: "map", data: codes.map((code) => ({ label: code, value: sampleValue(`${code}-reach`, 1, 40) })) },
+        content: { type: "map", data: codes.map((code) => ({ label: code, value: sampleValue(`${code}-reach`, 1, 40) })) },
         wide: true,
       },
     ],
@@ -112,7 +112,7 @@ export function depthWidgets({ economies, outcomes, year }: DepthWidgetInput): P
         id: "narratives",
         title: "Stories from the ground",
         content: {
-          kind: "text",
+          type: "text",
           body: [
             "Kenya: 1.2 million more farmers now sell to formal markets, with mobile payments and new roads to the markets.",
             "Bangladesh: 400,000 women joined the garment workforce, helped by childcare support and safer transport.",
@@ -124,7 +124,7 @@ export function depthWidgets({ economies, outcomes, year }: DepthWidgetInput): P
         id: "narratives-reach",
         title: "Who the stories reached",
         content: {
-          kind: "pie",
+          type: "pie",
           data: [
             { label: "Women and girls", value: 55 },
             { label: "Young people", value: 18 },
@@ -137,12 +137,12 @@ export function depthWidgets({ economies, outcomes, year }: DepthWidgetInput): P
       {
         id: "context-poverty",
         title: "Extreme poverty in fragile economies, %",
-        content: { kind: "line", data: years(year).map((label, i) => ({ label, value: [48, 45, 43, 41, 39][i] })) },
+        content: { type: "line", data: years(year).map((label, i) => ({ label, value: [48, 45, 43, 41, 39][i] })) },
       },
       {
         id: "context-growth",
         title: "GDP growth, %",
-        content: { kind: "area", data: years(year).map((label, i) => ({ label, value: [3.1, -1.8, 4.6, 3.9, 3.4][i] })) },
+        content: { type: "area", data: years(year).map((label, i) => ({ label, value: [3.1, -1.8, 4.6, 3.9, 3.4][i] })) },
       },
     ],
     knowledgeStories: [
@@ -150,7 +150,7 @@ export function depthWidgets({ economies, outcomes, year }: DepthWidgetInput): P
         id: "knowledge-table",
         title: "Knowledge products by topic",
         content: {
-          kind: "datatable",
+          type: "datatable",
           data: [
             { label: "Jobs and growth", value: 64 },
             { label: "Climate and resilience", value: 52 },
@@ -167,7 +167,7 @@ export function depthWidgets({ economies, outcomes, year }: DepthWidgetInput): P
         id: "dashboard-figures",
         title: "Figures you follow",
         content: {
-          kind: "stats",
+          type: "stats",
           data: [
             { label: "Operations", value: 2138 },
             { label: "Commitments, US$ bn", value: 117 },
@@ -179,7 +179,7 @@ export function depthWidgets({ economies, outcomes, year }: DepthWidgetInput): P
       {
         id: "dashboard-trend",
         title: "Commitments by year, US$ bn",
-        content: { kind: "bar", data: years(year).map((label, i) => ({ label, value: [98, 104, 109, 113, 117][i] })) },
+        content: { type: "bar", data: years(year).map((label, i) => ({ label, value: [98, 104, 109, 113, 117][i] })) },
         wide: true,
       },
     ],
@@ -188,7 +188,7 @@ export function depthWidgets({ economies, outcomes, year }: DepthWidgetInput): P
         id: "lens-art",
         title: "Your outcome areas, as a share of operations",
         content: {
-          kind: "pie",
+          type: "pie",
           data: outcomes.slice(0, 6).map((area) => ({ label: shortOutcome(area), value: sampleValue(area, 40, 220) })),
         },
         wide: true,

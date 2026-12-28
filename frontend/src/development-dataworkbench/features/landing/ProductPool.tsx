@@ -64,7 +64,7 @@ function MapDrawing() {
 
 // `size` is what the drawing is made for; in each layout it scales into its box.
 const drawn = (kind: "bar" | "line" | "pie" | "stat" | "datatable", [w, h]: readonly [number, number]) => (
-  <WidgetDrawing kind={kind} w={w - 2 * PAD} h={h - 2 * PAD} />
+  <WidgetDrawing type={kind} w={w - 2 * PAD} h={h - 2 * PAD} />
 );
 const TILES: readonly { id: string; drawing: ReactNode; places: Record<Layout, Box> }[] = [
   { id: "text", drawing: <TextDrawing />, places: { freeform: [28, 36, 206, 59], pages: [32, 43, 246, 70], dashboard: [16, 24, 568, 70] } },

@@ -43,7 +43,7 @@ export function SessionBridge() {
       .catch((error: unknown) => {
         if (cancelled) return;
         const denied = error instanceof ApiError && error.status === 403;
-        const unavailable = error instanceof ApiError && error.kind === "unavailable";
+        const unavailable = error instanceof ApiError && error.type === "unavailable";
         useSessionStore.setState({
           me: null,
           access: denied ? "denied" : unavailable ? "unavailable" : "error",

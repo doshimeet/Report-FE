@@ -100,7 +100,7 @@ export function PropertiesPanel({
   onChange: (patch: WidgetPatch) => void;
   /** The visuals the widget's data can switch to, its own first, and the change. The only place a
    *  chart is turned into another type (owner request 2026-12-20). */
-  visuals?: { options: readonly { kind: WidgetKind; label: string }[]; onChange: (kind: WidgetKind) => void };
+  visuals?: { options: readonly { type: WidgetKind; label: string }[]; onChange: (kind: WidgetKind) => void };
   /** The section list (order, move, delete). Absent: no list. */
   sections?: SectionHandlers;
 }) {
@@ -123,12 +123,12 @@ export function PropertiesPanel({
   // An element picked inside the widget: its own settings (owner request 2026-12-20).
   if (picked !== null) return <ElementProperties key={`${widget.id}-${picked}`} widget={widget} at={picked} />;
 
-  const definition = getWidgetDefinition(widget.content.kind);
+  const definition = getWidgetDefinition(widget.content.type);
   const Editor = definition.Editor;
   // A proposed widget has no data yet: title, description and size only.
   const proposed = widget.proposed === true;
   // A single element has no title or sections. The name of its data shows in the line under it.
-  const element = isElement(widget.content.kind);
+  const element = isElement(widget.content.type);
   const named = !element || showsTitle(widget);
   const section = sectionOf(widget);
   const lowest = minWidgetHeight(widget);
@@ -146,9 +146,9 @@ export function PropertiesPanel({
           <TypeCard
             id={`${id}-visual`}
             icon={definition.icon}
-            value={widget.content.kind}
+            value={widget.content.type}
             label={definition.label}
-            options={proposed ? undefined : visuals?.options.map(({ kind, label }) => ({ value: kind, label }))}
+            options={proposed ? undefined : visuals?.options.map(({ type: kind, label }) => ({ value: kind, label }))}
             onChange={visuals?.onChange}
           />
         </div>

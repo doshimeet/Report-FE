@@ -18,7 +18,7 @@ export function useAddToReport() {
 
   const add = useCallback(
     (widget: DepthWidget) => {
-      const definition = getWidgetDefinition(widget.content.kind);
+      const definition = getWidgetDefinition(widget.content.type);
       const existing = useDraftStore.getState().widgets;
       addWidget(
         reportWidgetFrom(widget, definition.create(), definition.defaultSize ?? "half", existing, createWidgetId())

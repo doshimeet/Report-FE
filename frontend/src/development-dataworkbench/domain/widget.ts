@@ -90,28 +90,28 @@ export interface NamedSeries {
 }
 
 export type WidgetContent =
-  | { kind: "text"; body: string }
+  | { type: "text"; body: string }
   /** Text in sections, each with its own type and formatting (see rich-text.ts). */
-  | { kind: "richtext"; blocks: TextBlock[] }
+  | { type: "richtext"; blocks: TextBlock[] }
   /** A picture the person uploads (owner request 2026-12-13). `src` is a data URL made in the
    *  browser from the file, resized (see image-file.ts); empty until one is chosen. `alt` is its
    *  text alternative (R-01); empty means decorative. */
-  | { kind: "image"; src: string; alt: string; fit: ImageFit }
+  | { type: "image"; src: string; alt: string; fit: ImageFit }
   /** `series`, when there are several (one per economy), is drawn instead of `data`. */
-  | { kind: "bar"; data: CategoryDatum[]; series?: NamedSeries[] }
-  | { kind: "scatter"; data: ScatterDatum[] }
-  | { kind: "pie"; data: CategoryDatum[] }
-  | { kind: "line"; data: CategoryDatum[]; series?: NamedSeries[] }
-  | { kind: "area"; data: CategoryDatum[]; series?: NamedSeries[] }
+  | { type: "bar"; data: CategoryDatum[]; series?: NamedSeries[] }
+  | { type: "scatter"; data: ScatterDatum[] }
+  | { type: "pie"; data: CategoryDatum[] }
+  | { type: "line"; data: CategoryDatum[]; series?: NamedSeries[] }
+  | { type: "area"; data: CategoryDatum[]; series?: NamedSeries[] }
   /** A key figure: the first row is the figure, its label the period. */
   /** caption: what the figure is of, when the period alone does not say it ("Kenya, 2025"). */
-  | { kind: "stat"; data: CategoryDatum[]; caption?: string }
+  | { type: "stat"; data: CategoryDatum[]; caption?: string }
   // A stats card: up to four key figures side by side, one per row (owner request 2026-12-09).
-  | { kind: "stats"; data: CategoryDatum[] }
-  | { kind: "datatable"; data: CategoryDatum[] }
+  | { type: "stats"; data: CategoryDatum[] }
+  | { type: "datatable"; data: CategoryDatum[] }
   /** A country tile map: label is an economy code (ISO3 or ISO2), value its figure. */
-  | { kind: "map"; data: CategoryDatum[] }
-  | { kind: LiveKind; api: ApiWidget };
+  | { type: "map"; data: CategoryDatum[] }
+  | { type: LiveKind; api: ApiWidget };
 
 export interface WidgetModel {
   id: string;
@@ -230,12 +230,12 @@ export function startHeight(kind: WidgetKind): number {
 
 /** A text or a figure, whose box is always as high as what is in it. Its width is the person's choice. */
 export function fitsContent({ content }: Pick<WidgetModel, "content">): boolean {
-  return ["text", "narrative", "stat", "stats", "kpi"].includes(content.kind);
+  return ["text", "narrative", "stat", "stats", "kpi"].includes(content.type);
 }
 
 /** The lowest a widget can be made. PROPOSED (R-35). */
 export function minWidgetHeight(widget: Pick<WidgetModel, "content">): number {
-  if (!isElement(widget.content.kind)) return MIN_WIDGET_HEIGHT;
+  if (!isElement(widget.content.type)) return MIN_WIDGET_HEIGHT;
   return fitsContent(widget) ? 24 : 120;
 }
 
@@ -389,7 +389,7 @@ export function withInstanceIds(
   }
   return widgets.map((widget) => {
     if (widget.instanceId) return widget;
-    const type = WIDGET_TYPE_IDS[widget.content.kind];
+    const type = WIDGET_TYPE_IDS[widget.content.type];
     const next = (highest.get(type) ?? 0) + 1;
     highest.set(type, next);
     return { ...widget, instanceId: `${type}-${String(next).padStart(2, "0")}` };
