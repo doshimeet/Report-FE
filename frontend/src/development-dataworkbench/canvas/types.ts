@@ -60,6 +60,8 @@ export interface CanvasProps {
   pages?: PageFrame[];
   /** Renders the inside of one page frame (header, empty state). Frames are decorative. */
   renderPage?: (page: PageFrame) => ReactNode;
+  /** The page whose header or footer is being typed (zero-based): not hidden from assistive technology meanwhile. */
+  typingPage?: number | null;
   /** Empty slots of the active page layout, drawn like page frames: decorative, aria-hidden, not
    *  focusable, selectable or draggable. Empty or absent: none. */
   placeholders?: PlaceholderFrame[];
@@ -68,6 +70,12 @@ export interface CanvasProps {
   /** Changes whenever the space around the canvas changes (a pane opened or closed). The canvas fits
    *  its content again after the change. Not applied at mount. */
   refitKey?: string;
+  /** The number of pages. The canvas fits its content again when it changes too, unless it was just asked to bring a
+   *  widget into view: then it only goes there (owner request 2026-12-28). */
+  pageCount?: number;
+  /** Widgets added from elsewhere. When they come in, the others take their new places at once: gliding there, they
+   *  would pass over the new ones (owner request 2026-12-28). */
+  arrivingIds?: readonly string[];
   /** Ask the canvas to bring one widget into view. A new `tick` is a new request, even for the same
    *  id. The canvas centres on the widget and never zooms in. A request present at mount is not
    *  replayed. */

@@ -7,6 +7,8 @@
  * 4. Removed "use client" (Pages Router).
  * 5. R-21: the chart svg is keyboard focusable (Recharts accessibilityLayer) but the default hid its
  *    outline. A focus-visible outline is restored on `.recharts-surface`.
+ * 6. The chart's size comes from `useBoxSize`, not from Recharts, which measures the zoomed size of the box first
+ *    and drew each chart twice on the canvas and beside the chat (owner request 2026-12-28).
  * This file is the chart wrapper that R-28 allows to import Recharts.
  */
 import * as React from "react"
@@ -15,8 +17,8 @@ import * as RechartsPrimitive from "recharts"
 import type { TooltipValueType } from "recharts"
 
 import { ClaimValue } from "@/components/ui/claim-value"
+import { useBoxSize } from "@/components/ui/use-box-size"
 
-const INITIAL_DIMENSION = { width: 320, height: 200 } as const
 type TooltipNameType = number | string
 
 export type ChartConfig = Record<
@@ -49,7 +51,6 @@ function ChartContainer({
   className,
   children,
   config,
-  initialDimension = INITIAL_DIMENSION,
   style,
   ...props
 }: React.ComponentProps<"div"> & {
@@ -57,11 +58,9 @@ function ChartContainer({
   children: React.ComponentProps<
     typeof RechartsPrimitive.ResponsiveContainer
   >["children"]
-  initialDimension?: {
-    width: number
-    height: number
-  }
 }) {
+  const box = React.useRef<HTMLDivElement>(null)
+  const size = useBoxSize(box)
   const uniqueId = React.useId()
   const chartId = `chart-${id ?? uniqueId.replace(/:/g, "")}`
   const colorVars = Object.fromEntries(
@@ -82,11 +81,16 @@ function ChartContainer({
         )}
         {...props}
       >
-        <RechartsPrimitive.ResponsiveContainer
-          initialDimension={initialDimension}
-        >
-          {children}
-        </RechartsPrimitive.ResponsiveContainer>
+        <div ref={box} className="h-full w-full min-w-0">
+          {/* No size of its own, so the chart never holds its box open. */}
+          <div className="h-0 w-0 overflow-visible">
+            {size ? (
+              <RechartsPrimitive.ResponsiveContainer width={size.width} height={size.height}>
+                {children}
+              </RechartsPrimitive.ResponsiveContainer>
+            ) : null}
+          </div>
+        </div>
       </div>
     </ChartContext.Provider>
   )

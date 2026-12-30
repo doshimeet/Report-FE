@@ -1,10 +1,13 @@
 import { useState } from "react";
+import { cn } from "cn";
 
 import type { WidgetModel } from "@/development-dataworkbench/domain/widget";
 import { messages } from "@/development-dataworkbench/platform/messages";
 import { Button } from "@/components/ui/button";
 import { ClaimValue } from "@/components/ui/claim-value";
 import { claimProps } from "@/development-dataworkbench/live/claim-props";
+
+import { useElementLook } from "./element-look";
 
 /** Rows drawn at a time. PROPOSED (R-35). */
 const ROWS = 100;
@@ -14,6 +17,7 @@ const ROWS = 100;
 // rows would hold up the whole report (owner request 2026-12-24). A download has all of them.
 export function TableWidgetBody({ widget }: { widget: WidgetModel }) {
   const [most, setMost] = useState(ROWS);
+  const look = useElementLook();
   if (widget.content.type !== "datatable") return null;
   const rows = widget.content.data;
   const label = widget.title || messages.widget.untitled;
@@ -25,21 +29,23 @@ export function TableWidgetBody({ widget }: { widget: WidgetModel }) {
           <tr className="bg-tint text-start text-xs text-ink-muted">
             <th
               scope="col"
+              data-part="label_title"
               className="rounded-s-xl py-2 ps-3 pe-3 text-start font-semibold"
             >
-              {messages.charts.categoryHeader}
+              {look.label_title || messages.charts.categoryHeader}
             </th>
             <th
               scope="col"
+              data-part="value_title"
               className="rounded-e-xl py-2 pe-3 text-end font-semibold"
             >
-              {messages.charts.valueHeader}
+              {look.value_title || messages.charts.valueHeader}
             </th>
           </tr>
         </thead>
         <tbody>
           {rows.slice(0, most).map((row, index) => (
-            <tr key={index} className="border-b border-border last:border-0">
+            <tr key={index} className={cn("border-b border-border last:border-0", look.stripes && "even:bg-tint")}>
               <th
                 scope="row"
                 className="py-1.5 ps-3 pe-3 text-start font-normal text-ink"

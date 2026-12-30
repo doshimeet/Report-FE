@@ -1,4 +1,4 @@
-import { FileText, LayoutDashboard, ListChecks, type LucideIcon } from "lucide-react";
+import { FileText, LayoutDashboard, type LucideIcon } from "lucide-react";
 
 import { messages } from "@/development-dataworkbench/platform/messages";
 import { ROUTES } from "@/development-dataworkbench/platform/routes";
@@ -14,7 +14,7 @@ export type NavItem = {
 
 export const navItems: NavItem[] = [
   { id: "reports", href: ROUTES.reports, label: messages.shell.navReports, icon: FileText },
-  { id: "guided", href: ROUTES.guided, label: messages.shell.navGuided, icon: ListChecks },
-  // Workspace opens the chat, where a report starts; from the chat it opens the canvas (see TopNav).
+  // Workspace opens the chat, where a report starts; on the chat it is Canvas, and opens that (see TopNav).
+  // The guided approach is offered where a report starts, not here (owner request 2026-12-29).
   { id: "workspace", href: ROUTES.chat, label: messages.shell.navEditor, icon: LayoutDashboard },
 ];

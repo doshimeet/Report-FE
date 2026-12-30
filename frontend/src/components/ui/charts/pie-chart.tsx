@@ -1,6 +1,8 @@
 import { Pie, PieChart } from "recharts"
 import { HangingLegend, useLegendRoom } from "./chart-legend"
 import { useChartAnimation } from "./static-charts"
+import { axisTick } from "./axis-ticks"
+import { VALUE_ROOM, seriesColor, useChartLook } from "./chart-look"
 
 import {
   ChartContainer,
@@ -15,9 +17,6 @@ export interface PieChartDatum {
   value: number
 }
 
-// Seven categorical colours (--chart-1 to --chart-7).
-const SLICE_COLOR_COUNT = 7
-
 export function PieChartView({
   data,
   ariaLabel,
@@ -26,7 +25,9 @@ export function PieChartView({
   ariaLabel: string
 }) {
   const animate = useChartAnimation()
-  const legend = useLegendRoom()
+  const look = useChartLook()
+  const named = look.legend !== false
+  const legend = useLegendRoom(named, look.values ? VALUE_ROOM : undefined)
   // Slices get stable keys so labels with spaces never become CSS variable names.
   const slices = data.map((datum, index) => ({
     ...datum,
@@ -38,7 +39,7 @@ export function PieChartView({
       `slice-${index}`,
       {
         label: datum.label,
-        color: `var(--chart-${(index % SLICE_COLOR_COUNT) + 1})`,
+        color: seriesColor(look, index),
       },
     ])
   )
@@ -54,8 +55,8 @@ export function PieChartView({
         <ChartTooltip
           content={<ChartTooltipContent hideLabel nameKey="slice" />}
         />
-        <Pie isAnimationActive={animate} data={slices} dataKey="value" nameKey="slice" innerRadius="45%" stroke="var(--card)" strokeWidth={2} />
-        <ChartLegend content={<HangingLegend boxRef={legend.boxRef} nameKey="slice" />} />
+        <Pie isAnimationActive={animate} data={slices} dataKey="value" nameKey="slice" innerRadius="45%" stroke="var(--card)" strokeWidth={2} label={look.values ? ({ value }: { value?: unknown }) => axisTick(value) : false} />
+        {named ? <ChartLegend content={<HangingLegend boxRef={legend.boxRef} nameKey="slice" />} /> : null}
       </PieChart>
     </ChartContainer>
   )

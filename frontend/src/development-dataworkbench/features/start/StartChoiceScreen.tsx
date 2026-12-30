@@ -64,7 +64,7 @@ export function StartChoiceScreen() {
           <Link
             href={ROUTES.workspace}
             className={cn(
-              "rounded-full px-3 py-1.5 text-sm font-semibold text-primary underline underline-offset-4 hover:text-primary-hover",
+              "rounded-button px-3 py-1.5 text-sm font-semibold text-primary underline underline-offset-4 hover:text-primary-hover",
               FOCUS,
             )}
           >
@@ -96,7 +96,7 @@ function Choice({
       <Link
         href={href}
         className={cn(
-          "group flex w-full flex-col gap-4 rounded-3xl border border-line bg-card p-6 text-ink shadow-[0_16px_40px_-16px_color-mix(in_srgb,var(--navy)_25%,transparent)] transition-transform hover:border-primary/40 motion-safe:hover:-translate-y-1",
+          "group flex w-full flex-col gap-4 rounded-sm border border-line bg-card p-6 text-ink shadow-[0_16px_40px_-16px_color-mix(in_srgb,var(--navy)_25%,transparent)] transition-transform hover:border-primary/40 motion-safe:hover:-translate-y-1",
           FOCUS,
         )}
       >
@@ -123,7 +123,7 @@ function Choice({
             </li>
           ))}
         </ul>
-        <span className="mt-auto inline-flex items-center gap-1.5 self-start rounded-full bg-chosen px-4 py-2 text-sm font-semibold text-white group-hover:bg-chosen/90">
+        <span className="mt-auto inline-flex items-center gap-1.5 self-start rounded-button bg-chosen px-4 py-2 text-sm font-semibold text-white group-hover:bg-chosen/90">
           {action}
           <ArrowRight aria-hidden className="size-4 rtl:rotate-180" />
         </span>

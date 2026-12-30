@@ -36,8 +36,6 @@ import {
   WIDGET_HEIGHT,
   WIDGET_SIZES,
   WIDGET_WIDTH,
-  cardToneFor,
-  WIDGET_HUE,
   createWidgetId,
   ADD_ORIGIN,
   lowestFreeY,
@@ -56,6 +54,9 @@ import {
 import { EmptySlot } from "./EmptySlot";
 import { usePanes } from "./use-panes";
 import { useReportExport } from "./export/use-report-export";
+import { useEdgeEditing, useEdgesOfReport } from "./use-page-edges";
+import { leaveEdge, pickEdge } from "@/development-dataworkbench/state/page-edges-store";
+import type { EdgeSlot } from "@/development-dataworkbench/domain/page-edges";
 import { PageSheet } from "./PageSheet";
 import { WidgetBody } from "@/development-dataworkbench/features/editor/WidgetBody";
 import { useRequestStore } from "@/development-dataworkbench/state/request-store";
@@ -104,7 +105,9 @@ import { messages } from "@/development-dataworkbench/platform/messages";
 import { pendingFor, useProposalStore } from "@/development-dataworkbench/state/proposal-store";
 import { useDraftStore } from "@/development-dataworkbench/state/draft-store";
 import { useEvidenceStore } from "@/development-dataworkbench/state/evidence-store";
+import type { Pressed } from "@/development-dataworkbench/features/widget-shell/double-click";
 import { useViewStore } from "@/development-dataworkbench/state/view-store";
+import { SeenChartsContext } from "@/components/ui/charts/static-charts";
 import { kindsOf, type WidgetStructure } from "@/development-dataworkbench/domain/widget-structure";
 import type { SavedWidget } from "@/development-dataworkbench/state/saved-widgets-store";
 
@@ -176,6 +179,7 @@ export function useEditorScreen() {
   const readingView = useViewStore((state) => state.readingView);
   const setReadingView = useViewStore((state) => state.setReadingView);
   const requestReveal = useViewStore((state) => state.requestReveal);
+  const seenIds = useViewStore((state) => state.seenIds);
   const flow = useLiveFlow(widgets);
   // No widget can be added while a report is being made (owner request 2026-12-14): the API's plan or
   // generation, the sample run, or any widget still fetching its data.
@@ -537,16 +541,16 @@ export function useEditorScreen() {
     ]
   );
 
-  // The PDF of the API when it is switched on, the print of the browser otherwise.
-  const { downloadPdf } = flow;
   // Download as PDF, Word or PowerPoint, from the same document structure as the printed PDF.
+  const { id: edgesId, chosen: chosenEdges } = useEdgesOfReport();
   const reportExport = useReportExport({
     widgets: printWidgets,
     layout: printLayout,
-    orientation,
     versionNumber: flow.finalise.version?.number ?? null,
-    downloadPdf,
+    edges: chosenEdges,
   });
+  const { edges } = reportExport.doc;
+  const { focus: edgeFocus, target: edgeTarget, setText: setEdgeText, reset: resetEdges } = useEdgeEditing(edgesId, edges);
 
   // The count covers every widget in the layout. The hidden count is added only when there is one.
   const widgetCountText = messages.layout.widgets(layout.widgetCount);
@@ -839,6 +843,17 @@ export function useEditorScreen() {
     (page: PageFrame) => (
       <PageSheet
         page={page}
+        edges={edges}
+        editing={{
+          typing: edgeFocus?.page === page.index ? edgeFocus.slot : null,
+          onPick: (slot: EdgeSlot) => {
+            // One thing at a time has the format bar.
+            if (useViewStore.getState().selectedId !== null) select(null);
+            pickEdge(slot, page.index);
+          },
+          onText: setEdgeText,
+          onDone: leaveEdge,
+        }}
         pageCount={drawnPageCount}
         title={page.widgetIds.map((id) => (pageTitles?.inSections.has(id) ? undefined : pageTitles?.titleOf.get(id))).find(Boolean)}
         sections={page.widgetIds.length > 0 && page.widgetIds.every((id) => pageTitles?.inSections.has(id))}
@@ -850,7 +865,7 @@ export function useEditorScreen() {
         emptyText={hasPlaceholders ? "" : undefined}
       />
     ),
-    [drawnPageCount, hasPlaceholders, pageTitles, deletePage, selectedPage, togglePage]
+    [drawnPageCount, hasPlaceholders, pageTitles, deletePage, selectedPage, togglePage, edges, edgeFocus, setEdgeText, select]
   );
 
   // In-place editing: one widget at a time. The pencil starts it, Save commits the changed fields
@@ -1182,6 +1197,17 @@ export function useEditorScreen() {
   // A report that is generating or finalised takes no typing.
   const takesText = useLive((state) => !LIVE || state.report?.status === "draft");
 
+  // A double click shows the properties of what was pressed (owner request 2026-12-28).
+  const openProperties = useCallback(
+    (id: string, { at, part }: Pressed) => {
+      select(id);
+      const widget = useDraftStore.getState().widgets.find((w) => w.id === id);
+      if (at !== null && widget && "api" in widget.content && widget.content.api.type === "combined") useElementFocus.getState().pick(id, at);
+      useViewStore.getState().askProperty(part);
+    },
+    [select]
+  );
+
   // Stable identity: the canvas memoises its nodes on this.
   const renderWidget = useCallback(
     (widget: WidgetModel, selected: boolean): ReactNode => {
@@ -1211,6 +1237,7 @@ export function useEditorScreen() {
             selected={selected}
             editing={editing}
             onStartText={typeable ? startText : undefined}
+            onOpenProperties={openProperties}
             caption={elementCaption(widget)}
             runStage={stage}
             claimCount={flow.claimCount}
@@ -1234,24 +1261,23 @@ export function useEditorScreen() {
               />
             }
           >
-            <WidgetBody
-              widget={widget}
-              query={query}
-              bare
-              editing={editing}
-              onChange={(patch) => editText(widget.id, patch)}
-              onDone={() => doneEdit(widget.id)}
-              selectedBlockId={selected ? selectedBlockId : null}
-              onSelectBlock={selectBlock}
-            />
+            <SeenChartsContext.Provider value={seenIds.includes(widget.id)}>
+              <WidgetBody
+                widget={widget}
+                query={query}
+                bare
+                editing={editing}
+                onChange={(patch) => editText(widget.id, patch)}
+                onDone={() => doneEdit(widget.id)}
+                selectedBlockId={selected ? selectedBlockId : null}
+                onSelectBlock={selectBlock}
+              />
+            </SeenChartsContext.Provider>
           </ElementShell>
         );
       }
       return (
         <WidgetShell
-          tone={cardToneFor(widget.content.type)}
-          hue={WIDGET_HUE}
-          icon={definition.icon}
           widget={widget}
           selected={selected}
           editing={editing}
@@ -1259,6 +1285,7 @@ export function useEditorScreen() {
           apiText={definition.apiText === true}
           typeableContent={TYPEABLE_KINDS.has(widget.content.type)}
           onStartEdit={startEdit}
+          onOpenProperties={openProperties}
           onDoneEdit={doneEdit}
           onEditText={editText}
           onRemove={deleteWidget}
@@ -1274,15 +1301,17 @@ export function useEditorScreen() {
           onSelectSection={selectSection}
           move={move}
         >
-          <WidgetBody
-            widget={widget}
-            query={query}
-            editing={editing}
-            onChange={(patch) => editText(widget.id, patch)}
-            onDone={() => doneEdit(widget.id)}
-            selectedBlockId={selected ? selectedBlockId : null}
-            onSelectBlock={selectBlock}
-          />
+          <SeenChartsContext.Provider value={seenIds.includes(widget.id)}>
+            <WidgetBody
+              widget={widget}
+              query={query}
+              editing={editing}
+              onChange={(patch) => editText(widget.id, patch)}
+              onDone={() => doneEdit(widget.id)}
+              selectedBlockId={selected ? selectedBlockId : null}
+              onSelectBlock={selectBlock}
+            />
+          </SeenChartsContext.Provider>
         </WidgetShell>
       );
     },
@@ -1290,6 +1319,7 @@ export function useEditorScreen() {
       editingId,
       startEdit,
       startText,
+      openProperties,
       doneEdit,
       editText,
       fitHeight,
@@ -1307,6 +1337,7 @@ export function useEditorScreen() {
       selectedBlockId,
       selectBlock,
       query,
+      seenIds,
     ],
   );
 
@@ -1402,10 +1433,20 @@ export function useEditorScreen() {
     moveSection: moveSectionOf,
     startEdit,
     formatTarget,
+    // The header and footer of the pages, edited like a text (owner request 2026-12-29).
+    edges: {
+      resolved: edges,
+      changed: Object.keys(chosenEdges).length > 0,
+      target: edgeTarget,
+      typingPage: edgeFocus?.page ?? null,
+      setText: setEdgeText,
+      reset: resetEdges,
+    },
     setSectionRemoved: setSectionRemovedOf,
     styleSection: styleSectionOf,
     outlineAnnouncement: outlineNote.tick % 2 === 0 ? outlineNote.text : `${outlineNote.text}\u200b`,
     revealRequest,
+    seenIds,
     iconFor: (kind: WidgetKind) => getWidgetDefinition(kind).icon,
     status,
     announcement,
@@ -1431,7 +1472,6 @@ export function useEditorScreen() {
     pageTemplateAnnouncement:
       templateNote.tick % 2 === 0 ? templateNote.text : `${templateNote.text}\u200b`,
     applyPageTemplate,
-    downloadPdf,
     reportExport,
     addWidget: addWidgetStaggered,
     addLocked,

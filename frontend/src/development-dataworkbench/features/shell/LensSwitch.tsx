@@ -30,7 +30,7 @@ export function LensSwitch() {
           changeLens();
           void router.push(ROUTES.start);
         }}
-        className={`inline-flex size-9 shrink-0 items-center justify-center rounded-full text-white hover:bg-white/10 ${FOCUS}`}
+        className={`inline-flex size-9 shrink-0 items-center justify-center rounded-button text-white hover:bg-white/10 ${FOCUS}`}
       >
         <SlidersHorizontal aria-hidden className="size-[18px] text-splash" />
       </button>
@@ -42,7 +42,7 @@ export function LensSwitch() {
         onValueChange={(value) => {
           if (isLensScope(value)) setScope(value);
         }}
-        className="flex shrink-0 items-center rounded-full bg-page p-1"
+        className="flex shrink-0 items-center rounded-sm bg-page p-1"
       >
         {LENS_SCOPES.map((item) => (
           <ToggleGroupItem
@@ -50,7 +50,7 @@ export function LensSwitch() {
             value={item}
             aria-label={m.lenses[item]}
             title={m.lensHints[item]}
-            className={`h-auto rounded-full px-3 py-1.5 text-xs font-semibold whitespace-nowrap text-ink-muted hover:bg-transparent hover:text-ink data-[state=on]:bg-white data-[state=on]:font-bold data-[state=on]:text-navy data-[state=on]:shadow-sm ${FOCUS}`}
+            className={`h-auto rounded-button px-3 py-1.5 text-xs font-semibold whitespace-nowrap text-ink-muted hover:bg-transparent hover:text-ink data-[state=on]:bg-white data-[state=on]:font-bold data-[state=on]:text-navy data-[state=on]:shadow-sm ${FOCUS}`}
           >
             {m.lenses[item]}
           </ToggleGroupItem>

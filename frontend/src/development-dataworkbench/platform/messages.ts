@@ -36,7 +36,7 @@ export const messages = {
   app: {
     name: "Development Data Workbench",
   },
-  // Shell strings (owner review: the disclaimer is design.md section 8 with the product name
+  // Shell strings (owner review: the words of design.md section 8 with the product name
   // substituted).
   shell: {
     closeNotice: "Close this message",
@@ -46,10 +46,12 @@ export const messages = {
     navEditor: "Workspace",
     navReportGenerator: "Workspace",
     navReports: "Reports",
-    navGuided: "Guided report",
+    /** The same link on the chat page, where it leads to the canvas (owner request 2026-12-29). */
+    navCanvas: "Canvas",
     navChat: "Chat",
-    disclaimer:
-      "Development Data Workbench is an independent demo built on World Bank open data. It is not a World Bank product, and the World Bank has not reviewed or endorsed it.",
+    /** Where the figures come from and on what terms, at the foot of a screen (owner request 2026-12-29: it replaces
+     *  the note that this is a demo). */
+    dataNote: "Data from World Bank Open Data and Data360, licensed under CC BY 4.0 unless noted otherwise.",
   },
   landing: {
     pageTitle: "Development Data Workbench: the platform behind every development product",
@@ -189,22 +191,12 @@ export const messages = {
     footer: {
       tagline: "Reports, dashboards and templates in which every figure can be traced to its source.",
       productLabel: "Product",
-      pageLabel: "On this page",
-      sections: [
-        ["widgets", "World map"],
-        ["proof", "Sources"],
-        ["ask", "Chat"],
-        ["calculate", "Calculations"],
-        ["pages", "Layouts"],
-        ["files", "Export"],
-      ] as const,
       dataLabel: "Data sources",
       sources: [
         ["https://data360.worldbank.org/en/search", "Data360"],
         ["https://data.worldbank.org/", "World Bank Open Data"],
       ] as const,
       newTab: "opens in a new tab",
-      aboutLabel: "About this demo",
     },
     // The screens under the hero (owner request 2026-12-15): one point each, with the key words in blue.
     // The homepage says "product" where the app says "widget" (owner request 2026-12-15, for now).
@@ -393,7 +385,7 @@ body: "In 2024, 91.9% of people worldwide had electricity. The brighter a countr
       intro: "Every report saved to your account, the most recently changed first.",
       heading: "Your reports",
       loading: "Loading your reports",
-      none: "No reports are available. Create a report from the workspace or the chat.",
+      none: "No reports are available. Create one from the chat or the canvas.",
       loadFailed: "Your reports could not be loaded.",
       retry: "Try again",
       more: "Show more",
@@ -422,6 +414,9 @@ body: "In 2024, 91.9% of people worldwide had electricity. The brighter a countr
     editInSteps: "Edit the request",
     // With the API, the form makes a new report: the request of a stored one does not change.
     newFromRequest: "New report from this request",
+    // The words on the small buttons of the request.
+    edit: "Edit",
+    newReport: "New report",
     userMenu: "Account menu",
     myReports: "My reports",
     active: "Active",
@@ -459,7 +454,6 @@ body: "In 2024, 91.9% of people worldwide had electricity. The brighter a countr
     zoomFitLabel: "Fit the report to the screen",
     zoomLevel: (percent: number) => `Zoom ${percent} percent`,
     attribution: "Data attribution",
-    attributionOpen: "Data attribution and disclaimer",
     describeReport: "Describe your report",
     pageCount: (count: number) => (count === 1 ? "1 widget" : `${count} widgets`),
   },
@@ -642,30 +636,25 @@ body: "In 2024, 91.9% of people worldwide had electricity. The brighter a countr
     inputLabel: "Your message",
     inputPlaceholder: "Not available yet",
     send: "Send message",
-    // The workspace's left sidebar (owner request 2026-12-10: chat, then the report tools).
-    sidebarLabel: "Workspace sidebar",
-    sidebarTitle: "Development Data Workbench",
+    // The canvas's left sidebar: the report tools, then the chats, a tab each (owner request 2026-12-29).
+    sidebarLabel: "Canvas sidebar",
     searchChats: "Search chats",
     searchPlaceholder: "Search chats",
     elements: "Elements",
     widgets: "Widgets",
     templates: "Templates",
     layouts: "Layouts",
-    chatPage: "Chat page",
     recents: "Recents",
     back: "Back",
-    backLabel: "Back to the sidebar menu",
+    backLabel: "Back to all chats",
     closeProperties: "Close the properties",
-    menuTab: "Chats",
-    guidedTab: "Guided",
+    chatsTab: "Chats",
     railLabel: "Sidebar tabs",
     noMatch: "No chat matches",
     threads: "Chats",
     threadsLabel: "Chat threads",
     expand: "Expand",
     expandLabel: "Open the chat page",
-    collapse: "Collapse the chat",
-    open2: "Open the chat",
     noThreads: "No chats are available.",
     resizeSidebar: "Resize the sidebar",
     resizeSidebarHint: "Drag to resize. Double-click to restore the default width.",
@@ -682,7 +671,7 @@ body: "In 2024, 91.9% of people worldwide had electricity. The brighter a countr
     title: "Select a method for preparing your report",
     intro: "Select a starting point. The canvas remains available at any time.",
     guided: {
-      title: "Guided",
+      title: "Guided approach",
       body: "Complete a short questionnaire, and Development Data Workbench proposes the report.",
       points: ["What the report explains and who reads it", "Scope, period and sources", "A proposed structure to review"],
       action: "Start guided",
@@ -796,9 +785,11 @@ body: "In 2024, 91.9% of people worldwide had electricity. The brighter a countr
       undo: "Undo",
       undone: "The change was undone.",
     },
-    pageTitle: "Guided report · Development Data Workbench",
-    eyebrow: "Guided report",
-    trackerLabel: "Guided report progress",
+    pageTitle: "Guided approach · Development Data Workbench",
+    eyebrow: "Guided approach",
+    trackerLabel: "Guided approach progress",
+    // The way in, where a report starts: the Reports page and a chat with no messages yet (owner request 2026-12-29).
+    offer: { question: "Prefer to go step by step?", action: "Try the guided approach" },
     stepTitle: (n: number, name: string) => `Step ${n}: ${name}`,
     stepCount: (n: number, total: number) => `${n} of ${total}`,
     // The panel beside the questions (owner's reference, 2026-12-15).
@@ -1064,7 +1055,7 @@ body: "In 2024, 91.9% of people worldwide had electricity. The brighter a countr
         description: "Turn the numbers of your lens into a picture to share.",
       },
       reportBuilder: {
-        label: "Workspace",
+        label: "Canvas",
         description: "Build a report on the canvas, widget by widget.",
       },
       shareKnowledge: {
@@ -1079,7 +1070,7 @@ body: "In 2024, 91.9% of people worldwide had electricity. The brighter a countr
     addToReportLabel: (title: string) => `Add ${title} to the report`,
     addedToReport: "Added to report",
     addedToReportLabel: (title: string) => `${title} is in the report`,
-    addedStatus: (title: string) => `${title} was added to the end of the report in the Workspace.`,
+    addedStatus: (title: string) => `${title} was added to the end of the report on the canvas.`,
     sampleNote: "Sample data for the demo: placeholders until the results data is connected.",
     lensHero: (place: string) => `What the World Bank Group delivers in ${place}.`,
     lensSubtext: (institution: string, outcomes: number, from: number, to: number) =>
@@ -1470,13 +1461,13 @@ body: "In 2024, 91.9% of people worldwide had electricity. The brighter a countr
       announceAdded: (widgets: string, report: string) => `${widgets} added to “${report}”.`,
       reply: {
         view: "The report is open beside this chat. Further data can be requested and added to it.",
-        edit: "The report can be edited in the workspace. This chat remains open beside it.",
+        edit: "The report can be edited on the canvas. This chat remains open beside it.",
       },
       none: "No report is available. Request data, then add a widget to create one.",
       label: "Report",
       beside: "Request data to add to this report. Its economies and years apply unless others are specified.",
       picker: "Report shown",
-      edit: "Edit in the workspace",
+      edit: "Edit on the canvas",
       close: "Close the report",
       back: "Back to the chat",
       empty: "This report contains no widgets. Add one from the chat.",
@@ -1500,6 +1491,7 @@ body: "In 2024, 91.9% of people worldwide had electricity. The brighter a countr
         data_source_unavailable: "Data360 is currently unavailable. Please try again in a few minutes.",
         rate_limited: "The request limit has been reached. Please wait briefly before trying again.",
         kill_switch: "Responses are currently disabled.",
+        connection_lost: "The connection was lost before the response arrived. Reload the page to check for it.",
         other: "The response could not be completed. Please try again.",
       } as Record<string, string>,
     },
@@ -1621,6 +1613,34 @@ body: "In 2024, 91.9% of people worldwide had electricity. The brighter a countr
     taken: (page: number) => `Page ${page} already has this address.`,
     saved: (path: string) => `The page address is now ${path}.`,
   },
+  // The header and footer of the pages, edited like a text (owner request 2026-12-29).
+  pageEdges: {
+    title: "Header and footer",
+    slots: { headerStart: "Header, left", headerEnd: "Header, right", footerStart: "Footer, left", footerEnd: "Footer, right" },
+    edit: (slot: string) => `Edit ${slot.toLowerCase()}`,
+    add: (slot: string) => `Add text: ${slot.toLowerCase()}`,
+    addText: "Text",
+    placeholder: "Type here",
+    reset: "Reset",
+    hint: "The same on every page. {page} and {pages} stand for the page numbers. Kept in this browser.",
+  },
+  // The report as the download has it, on the screen (owner request 2026-12-29).
+  preview: {
+    open: "Preview",
+    openLabel: "Preview the report as it is downloaded",
+    title: "Preview",
+    pages: (count: number) => `${count} pages, as in the download`,
+    cover: "Cover",
+    page: (n: number) => `Page ${n}`,
+    empty: "Preview is available once the canvas has a widget",
+    position: (n: number, total: number) => `Page ${n} of ${total}`,
+    previous: "Previous page",
+    next: "Next page",
+    back: "Back to editing",
+    fit: "Show the whole page",
+    pagesLabel: "Pages of the report",
+    controls: "Preview controls",
+  },
   pageContext: {
     addingTo: (page: number) => `Adding to page ${page}`,
     addingToEnd: "Adding to the end of the report",
@@ -1723,7 +1743,7 @@ body: "In 2024, 91.9% of people worldwide had electricity. The brighter a countr
     startTemplates: "Start with a template",
     // The start modal's close button (owner request 2026-12-10). The sidebar keeps both ways in.
     startClose: "Close and go to the blank canvas",
-    guided: "Guided report",
+    guided: "Guided approach",
     guidedHint: "Complete a short questionnaire",
     blankPage: "Blank page",
     blankPageHint: "Adds one empty page at the end and selects it.",
@@ -1878,13 +1898,19 @@ body: "In 2024, 91.9% of people worldwide had electricity. The brighter a countr
     download: "Download",
     menuLabel: "Download the report as",
     formats: {
-      pdf: { label: "PDF", hint: "Print-ready, with cover, contents, header and footer" },
-      docx: { label: "Word (.docx)", hint: "Editable document, same cover, contents, header and footer" },
-      pptx: { label: "PowerPoint (.pptx)", hint: "Title slide, contents, one slide per widget" },
-      html: { label: "HTML (.html)", hint: "One self-contained web page with contents links, for sharing or a website" },
+      pdf: { label: "PDF", hint: "The pages as on the canvas, with cover, contents and evidence" },
+      docx: { label: "Word (.docx)", hint: "The same pages, with the text ready to edit" },
+      pptx: { label: "PowerPoint (.pptx)", hint: "One slide for each page, as on the canvas" },
+      html: { label: "HTML (.html)", hint: "One web page in the same layout, for sharing or a website" },
     },
     working: (format: string) => `Preparing the ${format} file…`,
     done: (file: string) => `${file} is downloaded.`,
+    doneWithoutEvidence: (file: string) => `${file} is downloaded. The evidence pages were left out, because the evidence could not be read.`,
+    evidence: {
+      title: "Evidence",
+      page: (n: number, total: number) => `Evidence, page ${n} of ${total}`,
+      columns: ["Value", "Indicator", "Economy", "Period", "Database", "Accessed", "Fingerprint"] as const,
+    },
     failed: (format: string) => `The ${format} file could not be created. Please try again.`,
     // The document itself.
     untitled: "Untitled report",
@@ -1898,6 +1924,7 @@ body: "In 2024, 91.9% of people worldwide had electricity. The brighter a countr
     contents: "Contents",
     page: "Page",
     pageOf: (n: number, total: number) => `Page ${n} of ${total}`,
+    pageField: "Page {page} of {pages}",
     sampleNote: "Contains sample data for the demo: placeholders until the results data is connected.",
     sampleFooter: "Sample data",
     source: (citation: string) => `Source: ${citation}`,
@@ -2410,6 +2437,43 @@ body: "In 2024, 91.9% of people worldwide had electricity. The brighter a countr
     moveLater: (title: string) => `Move ${title} later in the report`,
   },
   // A single element on the page: it has no title or card, only its menu (owner request 2026-12-20).
+  // How one element is drawn (owner request 2026-12-28).
+  look: {
+    title: "Appearance",
+    none: "None",
+    use: (text: string) => `Use “${text}”`,
+    show: "Show",
+    fields: {
+      heading: "Heading",
+      x_title: "Title of the X axis",
+      y_title: "Title of the Y axis",
+      label_title: "Title of the first column",
+      value_title: "Title of the value column",
+      caption: "Text under the figure",
+    },
+    switches: {
+      x_labels: "X axis labels",
+      y_labels: "Y axis labels",
+      grid: "Grid lines",
+      legend: "Legend",
+      values: "Values",
+      stripes: "Striped rows",
+      unit: "Unit",
+    },
+    mapValues: "List of values",
+    series: "Series",
+    seriesHint: "A name you type shows in place of the one in the data. Leave it empty to go back.",
+    nameOf: (name: string) => `Name shown for ${name}`,
+    colorOf: (name: string, at: number) => `Color of ${name}: color ${at}`,
+    colorsOf: (name: string) => `Colors for ${name}`,
+    color: (at: number) => `Color ${at}`,
+    size: "Size of the figure",
+    sizes: { normal: "Normal", small: "Small", large: "Large" },
+    figureColor: "Color of the figure",
+    colors: { normal: "Dark", muted: "Grey", primary: "Blue", navy: "Navy" },
+    imageFit: "How the image fits",
+    fits: { contain: "Whole image", cover: "Fill" },
+  },
   element: {
     menu: (title: string) => `Options: ${title}`,
     editText: "Edit text",

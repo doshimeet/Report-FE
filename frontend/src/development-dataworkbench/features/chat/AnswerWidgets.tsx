@@ -105,7 +105,7 @@ function AddButton({
       variant={variant}
       aria-label={name}
       disabled={none}
-      className={`rounded-full font-semibold ${variant === "outline" ? "bg-card" : ""} ${FOCUS}`}
+      className={`rounded-button font-semibold ${variant === "outline" ? "bg-card" : ""} ${FOCUS}`}
       onClick={ask ? undefined : () => onAdd(free[0]?.id ?? null)}
     >
       {icon ? <Plus aria-hidden /> : null}
@@ -143,7 +143,7 @@ function SelectCover({ title, on, onToggle }: { title: string; on: boolean; onTo
       aria-label={title}
       data-select-widget
       onClick={onToggle}
-      className={`absolute inset-0 z-10 cursor-pointer rounded-xl transition-colors ${on ? "bg-primary/8 ring-3 ring-primary" : "ring-1 ring-line hover:bg-primary/4 hover:ring-2 hover:ring-primary/50"} ${FOCUS}`}
+      className={`absolute inset-0 z-10 cursor-pointer rounded-button transition-colors ${on ? "bg-primary/8 ring-3 ring-primary" : "ring-1 ring-line hover:bg-primary/4 hover:ring-2 hover:ring-primary/50"} ${FOCUS}`}
     >
       <span
         className={`absolute end-3 top-3 grid size-7 place-items-center rounded-full border-2 shadow-sm transition-colors ${on ? "border-primary bg-primary text-primary-foreground" : "border-ink-muted bg-card"}`}
@@ -253,12 +253,16 @@ export function AnswerWidgets({
     const canvas = useLive.getState().report;
     const target = canvas?.id === reportId && canvas?.status === "finalised" ? null : reportId;
     const missing = notIn(target, chosen);
+    const onCanvas = canvas !== null && canvas.id === target;
     const done = await useChatStore.getState().addLive(chatId, messageId, missing.map((widget) => widget.id), target);
     if (!done) return;
     const here = done.reportId;
     useChatStore.getState().markAdded(chatId, messageId, here, done.ids);
     const title = useLive.getState().report?.title ?? fields.request;
-    tell(missing.length, title, here, done.ids[missing[0].id] ?? null);
+    const first = done.ids[missing[0].id] ?? null;
+    // In the workspace the canvas goes to what was added, in one move. A new report is shown whole.
+    if (compact && onCanvas && first) useViewStore.getState().requestReveal(first);
+    tell(missing.length, title, here, first);
   }
 
   const everything = chosen.length === widgets.length;
@@ -298,7 +302,7 @@ export function AnswerWidgets({
           aria-label={r.selectLabel}
           className="sticky bottom-0 z-20 flex flex-wrap items-center gap-x-2 gap-y-1 rounded-2xl border border-line bg-card p-2 shadow-md"
         >
-          <Button type="button" size="icon-sm" variant="ghost" aria-label={r.cancel} title={r.cancel} className={`rounded-full ${FOCUS}`} onClick={cancel}>
+          <Button type="button" size="icon-sm" variant="ghost" aria-label={r.cancel} title={r.cancel} className={`rounded-button ${FOCUS}`} onClick={cancel}>
             <X aria-hidden />
           </Button>
           <p role="status" className="me-auto text-sm font-semibold text-ink-heading">{chosen.length ? r.selected(chosen.length) : r.selectHint}</p>
@@ -306,7 +310,7 @@ export function AnswerWidgets({
             type="button"
             size="sm"
             variant="ghost"
-            className={`rounded-full ${FOCUS}`}
+            className={`rounded-button ${FOCUS}`}
             onClick={() => setSelected(everything ? [] : widgets.map((widget) => widget.id))}
           >
             {everything ? r.deselectAll : r.selectAll}
@@ -324,7 +328,7 @@ export function AnswerWidgets({
                 ref={viewButton}
                 type="button"
                 size="sm"
-                className={`rounded-full font-bold ${FOCUS}`}
+                className={`rounded-button font-bold ${FOCUS}`}
                 onClick={() => void showReport(holding.report.id, holding.places[0].widgetId, compact)}
               >
                 {r.view}
@@ -339,7 +343,7 @@ export function AnswerWidgets({
             <AddButton widgets={widgets} label={r.add} icon added={added} focused={justAdded} onAdd={(reportId) => add(widgets, reportId)} />
           ) : (
             <>
-              <Button ref={addButton} type="button" size="sm" variant="outline" className={`rounded-full bg-card font-semibold ${FOCUS}`} onClick={select}>
+              <Button ref={addButton} type="button" size="sm" variant="outline" className={`rounded-button bg-card font-semibold ${FOCUS}`} onClick={select}>
                 <Plus aria-hidden />
                 {r.add}
               </Button>
@@ -369,7 +373,7 @@ export function ReportActions({ compact, edit }: { compact: boolean; edit: boole
       <Button
         type="button"
         size="sm"
-        className={`rounded-full font-bold ${FOCUS}`}
+        className={`rounded-button font-bold ${FOCUS}`}
         onClick={edit ? openWorkspace : () => useChatStore.getState().setReportOpen(true)}
       >
         {edit ? <Pencil aria-hidden /> : null}

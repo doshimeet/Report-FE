@@ -18,6 +18,7 @@
 import type { SettledSettings } from "./app-settings";
 import type { PagePaths } from "./page-paths";
 import type { SettledPlaces } from "./place-ids";
+import { seriesName } from "./element-look";
 import { PAGE_HEADER_HEIGHT, PAGE_PADDING, type LayoutMode, type LayoutResult } from "./layout";
 import { visualTemplateOf } from "./widget-anatomy";
 import {
@@ -183,7 +184,7 @@ export function legendOf(widget: WidgetModel): string[] | null {
       const held = content.api.content;
       if (!held || !("series" in held) || !Array.isArray(held.series)) return null;
       if (held.chart_type === "pie") return held.series[0]?.points.map((p) => p.x) ?? null;
-      return held.series.map((s) => s.name);
+      return held.series.map((s) => seriesName(held.look, s.name));
     }
     default:
       return null;

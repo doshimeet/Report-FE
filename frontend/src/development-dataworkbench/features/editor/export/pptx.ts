@@ -8,13 +8,15 @@
 // copy PrintChrome (PROPOSED, R-35).
 
 import { PAGE_HEADER_HEIGHT, PAGE_PADDING } from "@/development-dataworkbench/domain/layout";
-import type { ExportDocument, ExportItem } from "@/development-dataworkbench/domain/report-export";
+import { edgeWords, edgeZones, type EdgePlace } from "@/development-dataworkbench/domain/page-edges";
+import { sourceText, type ExportDocument, type ExportItem } from "@/development-dataworkbench/domain/report-export";
 import { messages } from "@/development-dataworkbench/platform/messages";
 
 import type { BrandColors, WidgetImage } from "./capture";
 
 const m = messages.export;
 const FONT = "Arial";
+const FAMILIES = { sans: FONT, serif: "Georgia", mono: "Courier New" } as const;
 /** Slide width in inches: a landscape page then matches PowerPoint's wide slide. */
 const SLIDE_WIDTH = 13.333;
 const WHITE = "FFFFFF";
@@ -47,40 +49,32 @@ export async function buildPptx({
 
   type Slide = ReturnType<typeof pptx.addSlide>;
 
-  // Header: brand left, report title right, a navy rule under them (PrintHeader).
-  const header = (slide: Slide) => {
+  const inner = page.width - 2 * PAGE_PADDING;
+  /** The header or footer of a slide, as the canvas has it, with its line. */
+  const edge = (slide: Slide, place: EdgePlace, number: number, y: number, h: number) => {
+    for (const { edge: one, from, to } of edgeZones(place, doc.edges)) {
+      const { style } = one;
+      slide.addText(edgeWords(one, number, doc.totalPages), {
+        ...text, x: u(PAGE_PADDING + inner * from), y: u(y), w: u(inner * (to - from)), h: u(h),
+        fontFace: FAMILIES[style.family], fontSize: pt(style.size), bold: style.bold, italic: style.italic, color: colors[style.color],
+        align: ({ start: "left", center: "center", end: "right", justify: "justify" } as const)[style.align], valign: "middle",
+      });
+    }
+  };
+  const header = (slide: Slide, number: number) => {
     const y = PAGE_PADDING / 2;
-    const w = page.width - 2 * PAGE_PADDING;
-    slide.addText(doc.brand, {
-      ...text, x: u(PAGE_PADDING), y: u(y), w: u(w * 0.4), h: u(PAGE_HEADER_HEIGHT),
-      fontSize: pt(14), bold: true, color: colors.navy, valign: "middle",
-    });
-    slide.addText(doc.headerTitle, {
-      ...text, x: u(PAGE_PADDING + w * 0.4), y: u(y), w: u(w * 0.6), h: u(PAGE_HEADER_HEIGHT),
-      fontSize: pt(14), color: colors.muted, align: "right", valign: "middle",
-    });
+    edge(slide, "header", number, y, PAGE_HEADER_HEIGHT);
     slide.addShape(pptx.ShapeType.line, {
-      x: u(PAGE_PADDING), y: u(y + PAGE_HEADER_HEIGHT), w: u(w), h: 0,
-      line: { color: colors.navy, width: 1.5 },
+      x: u(PAGE_PADDING), y: u(y + PAGE_HEADER_HEIGHT), w: u(inner), h: 0, line: { color: colors.navy, width: 1.5 },
     });
   };
-
-  // Footer: the sample note left, "Page n of N" right, a hairline over them (PrintFooter).
   const footer = (slide: Slide, number: number) => {
     const h = PAGE_PADDING - 8;
     const y = page.height - 6 - h;
-    const w = page.width - 2 * PAGE_PADDING;
     slide.addShape(pptx.ShapeType.line, {
-      x: u(PAGE_PADDING), y: u(y), w: u(w), h: 0, line: { color: colors.line, width: 0.75 },
+      x: u(PAGE_PADDING), y: u(y), w: u(inner), h: 0, line: { color: colors.line, width: 0.75 },
     });
-    if (doc.hasSample)
-      slide.addText(m.sampleFooter, {
-        ...text, x: u(PAGE_PADDING), y: u(y), w: u(w / 2), h: u(h), fontSize: pt(12), color: colors.muted, valign: "middle",
-      });
-    slide.addText(m.pageOf(number, doc.totalPages), {
-      ...text, x: u(PAGE_PADDING + w / 2), y: u(y), w: u(w / 2), h: u(h),
-      fontSize: pt(12), bold: true, color: colors.muted, align: "right", valign: "middle",
-    });
+    edge(slide, "footer", number, y, h);
   };
 
   // Cover (PrintCover): a blue band over the top 58% with the brand at its top and the accent,
@@ -99,7 +93,8 @@ export async function buildPptx({
   });
   const subtitleH = doc.subtitle ? 36 : 0;
   const subtitleY = band - pad - subtitleH;
-  const titleH = 112;
+  // A line of the title holds about 34 letters at this size. One line to spare: the accent stays above the words.
+  const titleH = Math.min(band - pad - 56 - subtitleH - 60, (Math.ceil(doc.title.length / ((page.width - 2 * pad) / 27)) + 0.4) * 58);
   const titleY = subtitleY - (doc.subtitle ? 20 : 0) - titleH;
   cover.addShape(pptx.ShapeType.rect, {
     x: u(pad), y: u(titleY - 26), w: u(96), h: u(6), fill: { color: colors.splash }, line: { color: colors.splash },
@@ -136,7 +131,7 @@ export async function buildPptx({
   // Two columns when one would run off the page.
   const items = doc.pages.flatMap((p) => p.items.map((item) => ({ item, number: p.number })));
   const contents = pptx.addSlide();
-  header(contents);
+  header(contents, 2);
   const top = PAGE_PADDING + PAGE_HEADER_HEIGHT + 24;
   contents.addText(m.contents, {
     ...text, x: u(pad), y: u(top), w: u(page.width - 2 * pad), h: u(48), fontSize: pt(36), bold: true, color: colors.heading,
@@ -178,7 +173,7 @@ export async function buildPptx({
       return;
     }
     // No picture: the widget's words in its box, so the place stays filled.
-    const words = [item.description, item.citation ? m.source(item.citation) : ""].filter(Boolean);
+    const words = [item.description, item.citation ? sourceText(item.citation, m.source) : ""].filter(Boolean);
     slide.addText(
       [
         { text: item.title, options: { bold: true, fontSize: pt(16), color: colors.heading, breakLine: words.length > 0 } },
@@ -189,7 +184,7 @@ export async function buildPptx({
   };
   for (const report of doc.pages) {
     const slide = pptx.addSlide();
-    header(slide);
+    header(slide, report.number);
     if (report.items.length === 0)
       slide.addText(m.emptyReport, {
         ...text, x: 0, y: 0, w: SLIDE_WIDTH, h: u(page.height), fontSize: pt(18), color: colors.muted, align: "center", valign: "middle",

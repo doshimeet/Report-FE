@@ -243,7 +243,7 @@ export function OutlinePanel({
     <div className="flex min-w-0 flex-col" aria-labelledby={`${baseId}-title`} role="region">
       <div className="flex items-center justify-between px-3.5 pt-3 pb-2">
         <div className="flex items-center gap-1.5">
-          <h2 id={`${baseId}-title`} className="text-xs font-semibold tracking-wider text-ink-muted uppercase">
+          <h2 id={`${baseId}-title`} className="text-sm font-semibold text-ink-heading">
             {messages.editorShell.layersTitle}
           </h2>
           {/* The long instructions moved into this tooltip (shown on hover and on keyboard focus). The
@@ -253,7 +253,7 @@ export function OutlinePanel({
               type="button"
               aria-label={messages.editorShell.layersHelp}
               aria-describedby={helpId}
-              className={`grid size-4 place-items-center rounded-full bg-muted text-[10px] font-bold text-ink-muted hover:bg-tint hover:text-primary ${FOCUS}`}
+              className={`grid size-4 place-items-center rounded-button bg-muted text-[10px] font-bold text-ink-muted hover:bg-tint hover:text-primary ${FOCUS}`}
             >
               ?
             </button>
@@ -448,7 +448,7 @@ export function OutlinePanel({
           type="button"
           aria-label={messages.editorShell.addPageLabel}
           onClick={onAddPage}
-          className={`flex w-full items-center justify-center gap-1.5 rounded-full border border-dashed border-input px-3 py-2 text-xs font-semibold text-ink-muted transition-all hover:border-primary hover:bg-tint-hover hover:text-primary ${FOCUS}`}
+          className={`flex w-full items-center justify-center gap-1.5 rounded-button border border-dashed border-input px-3 py-2 text-xs font-semibold text-ink-muted transition-all hover:border-primary hover:bg-tint-hover hover:text-primary ${FOCUS}`}
         >
           <FilePlus2 aria-hidden className="size-3.5" />
           {messages.editorShell.addPage}

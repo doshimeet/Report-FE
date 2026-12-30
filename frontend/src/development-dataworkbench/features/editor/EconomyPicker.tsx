@@ -85,7 +85,7 @@ export function EconomyPicker({
           id={id}
           aria-describedby={describedBy}
           className={cn(
-            "flex h-9 w-full max-w-64 items-center justify-between gap-2 rounded-[6px] border border-input bg-card px-3 text-left text-sm pointer-coarse:h-11",
+            "flex h-9 w-full max-w-64 items-center justify-between gap-2 rounded-button border border-input bg-card px-3 text-left text-sm pointer-coarse:h-11",
             value.length ? "text-ink" : "text-ink-muted",
             FOCUS,
           )}
@@ -159,7 +159,7 @@ export function EconomyPicker({
                 type="button"
                 onClick={() => onChange([])}
                 className={cn(
-                  "self-end rounded-md px-2 py-1 text-xs font-semibold text-ink-muted hover:text-ink",
+                  "self-end rounded-button px-2 py-1 text-xs font-semibold text-ink-muted hover:text-ink",
                   FOCUS,
                 )}
               >
@@ -180,7 +180,7 @@ export function EconomyPicker({
                   aria-label={m.economyRemove(name)}
                   onClick={() => onChange(value.filter((n) => n !== name))}
                   className={cn(
-                    "flex size-6 items-center justify-center rounded-[4px] hover:bg-tint-hover",
+                    "flex size-6 items-center justify-center rounded-button hover:bg-tint-hover",
                     FOCUS,
                   )}
                 >

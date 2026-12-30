@@ -1,7 +1,8 @@
-import { Area, AreaChart, CartesianGrid, Line, LineChart, XAxis, YAxis } from "recharts"
+import { Area, AreaChart, CartesianGrid, LabelList, Line, LineChart, XAxis, YAxis } from "recharts"
 import { HangingLegend, useLegendRoom } from "./chart-legend"
 import { useChartAnimation } from "./static-charts"
-import { AXIS_WIDTH, axisTick } from "./axis-ticks"
+import { axisTick } from "./axis-ticks"
+import { VALUE_LABEL, VALUE_ROOM, acrossProps, seriesColor, upProps, useChartLook, type ChartLook } from "./chart-look"
 
 import {
   ChartContainer,
@@ -24,25 +25,30 @@ const SHAPES = [
 ]
 const DASHES = [undefined, "8 4", "3 3", "10 3 3 3", "14 4", "6 3 2 3 2 3", "2 5"]
 
-const markers = SHAPES.map((shape, index) => {
-  function Marker() {
-    return (
-      <svg aria-hidden viewBox="-6 -6 12 12">
-        <path d={shape} fill={`var(--chart-${index + 1})`} />
-      </svg>
-    )
-  }
-  return Marker
-})
+// One of each shape in each colour, made once: a colour can be chosen for a series, and its shape stays its own.
+const markers = SHAPES.map((shape) =>
+  SHAPES.map((_, color) => {
+    function Marker() {
+      return (
+        <svg aria-hidden viewBox="-6 -6 12 12">
+          <path d={shape} fill={`var(--chart-${color + 1})`} />
+        </svg>
+      )
+    }
+    return Marker
+  })
+)
 
-function point(index: number) {
-  function Point({ cx, cy, value }: { cx?: number; cy?: number; value?: unknown }) {
-    if (cx === undefined || cy === undefined || value === undefined || value === null) return <g />
-    return <path d={SHAPES[index % 7]} transform={`translate(${cx} ${cy})`} fill={`var(--chart-${(index % 7) + 1})`} />
-  }
-  return Point
-}
-const points = SHAPES.map((_, index) => point(index))
+const points = SHAPES.map((shape) =>
+  SHAPES.map((_, color) => {
+    function Point({ cx, cy, value }: { cx?: number; cy?: number; value?: unknown }) {
+      if (cx === undefined || cy === undefined || value === undefined || value === null) return <g />
+      return <path d={shape} transform={`translate(${cx} ${cy})`} fill={`var(--chart-${color + 1})`} />
+    }
+    return Point
+  })
+)
+const colorAt = (look: ChartLook, index: number) => (look.colors?.[index] ?? (index % 7) + 1) - 1
 
 export interface SeriesDatum {
   label: string
@@ -51,14 +57,14 @@ export interface SeriesDatum {
 
 /** Several named series as chart rows, one per label in the order they first appear, with a config
  *  entry and a colour per series. */
-export function seriesRows(series: { name: string; data: { label: string; value: number }[] }[]) {
+export function seriesRows(series: { name: string; data: { label: string; value: number }[] }[], look: ChartLook = {}) {
   const labels = [...new Set(series.flatMap((one) => one.data.map((d) => d.label)))]
   const rows = labels.map((label) => ({
     label,
     ...Object.fromEntries(series.map((one, index) => [`s${index}`, one.data.find((d) => d.label === label)?.value])),
   }))
   const config = Object.fromEntries(
-    series.map((one, index) => [`s${index}`, { label: one.name, color: `var(--chart-${(index % 7) + 1})` }])
+    series.map((one, index) => [`s${index}`, { label: one.name, color: seriesColor(look, index) }])
   ) satisfies ChartConfig
   return { rows, config, keys: series.map((_, index) => `s${index}`) }
 }
@@ -80,21 +86,23 @@ export function LineChartView({
   series?: { name: string; data: SeriesDatum[] }[]
 }) {
   const animate = useChartAnimation()
-  const legend = useLegendRoom()
-  const many = series && series.length > 1 ? seriesRows(series) : null
+  const look = useChartLook()
+  const many = series && series.length > 1 ? seriesRows(series, look) : null
+  const named = many !== null && look.legend !== false
+  const legend = useLegendRoom(named, look.values ? VALUE_ROOM : undefined)
   const config: ChartConfig = many?.config ?? {
-    value: { label: valueLabel, color: "var(--chart-1)" },
+    value: { label: valueLabel, color: seriesColor(look, 0) },
   }
   const keys = many?.keys ?? ["value"]
-  if (many) keys.forEach((key, index) => Object.assign(config[key], { icon: markers[index % 7] }))
+  if (many) keys.forEach((key, index) => Object.assign(config[key], { icon: markers[index % 7][colorAt(look, index)] }))
 
   const axes = (
     <>
-      <CartesianGrid vertical={false} />
-      <XAxis dataKey="label" tickLine={false} axisLine={false} tickMargin={8} />
-      <YAxis tickLine={false} axisLine={false} width={AXIS_WIDTH} tickFormatter={axisTick} />
+      {look.grid === false ? null : <CartesianGrid vertical={false} />}
+      <XAxis dataKey="label" tickLine={false} axisLine={false} tickMargin={8} {...acrossProps(look)} />
+      <YAxis tickLine={false} axisLine={false} tickFormatter={axisTick} {...upProps(look)} />
       <ChartTooltip cursor={false} content={<ChartTooltipContent />} />
-      {many ? <ChartLegend content={<HangingLegend boxRef={legend.boxRef} />} /> : null}
+      {named ? <ChartLegend content={<HangingLegend boxRef={legend.boxRef} />} /> : null}
     </>
   )
 
@@ -106,7 +114,7 @@ export function LineChartView({
       className="aspect-auto h-full w-full"
     >
       {filled ? (
-        <AreaChart data={many?.rows ?? data} margin={many ? legend.margin : undefined} accessibilityLayer>
+        <AreaChart data={many?.rows ?? data} margin={legend.margin} accessibilityLayer>
           {axes}
           {keys.map((key, index) => (
             <Area
@@ -119,11 +127,13 @@ export function LineChartView({
               strokeDasharray={DASHES[index % 7]}
               fill={`var(--color-${key})`}
               fillOpacity={0.18}
-            />
+            >
+              {look.values ? <LabelList dataKey={key} {...VALUE_LABEL} /> : null}
+            </Area>
           ))}
         </AreaChart>
       ) : (
-        <LineChart data={many?.rows ?? data} margin={many ? legend.margin : undefined} accessibilityLayer>
+        <LineChart data={many?.rows ?? data} margin={legend.margin} accessibilityLayer>
           {axes}
           {keys.map((key, index) => (
             <Line
@@ -134,8 +144,10 @@ export function LineChartView({
               stroke={`var(--color-${key})`}
               strokeWidth={2}
               strokeDasharray={DASHES[index % 7]}
-              dot={points[index % 7]}
-            />
+              dot={points[index % 7][colorAt(look, index)]}
+            >
+              {look.values ? <LabelList dataKey={key} {...VALUE_LABEL} /> : null}
+            </Line>
           ))}
         </LineChart>
       )}

@@ -37,7 +37,7 @@ export function LayoutDiagram({ preset }: { preset: PageLayoutPreset }) {
 // The active option is filled navy with white text, with no tick (owner request 2026-12-12).
 const OPTION =
   // The "iPhone widget" card (PROPOSED, R-35): no visible border until selected, soft shadow.
-  `relative h-auto min-w-0 w-full whitespace-normal rounded-2xl border border-transparent bg-card ` +
+  `relative h-auto min-w-0 w-full whitespace-normal rounded-sm border border-transparent bg-card ` +
   `shadow-[var(--widget-shadow)] hover:bg-tint-hover p-2 text-start ` +
   `data-[state=on]:bg-chosen data-[state=on]:text-white ${FOCUS}`;
 
@@ -170,7 +170,7 @@ export function PageLayoutPanel({
         <button
           type="button"
           onClick={() => onChange(null)}
-          className={`inline-flex items-center gap-2 self-start rounded-full px-3 py-1.5 text-sm font-semibold text-primary hover:bg-tint-hover ${FOCUS}`}
+          className={`inline-flex items-center gap-2 self-start rounded-button px-3 py-1.5 text-sm font-semibold text-primary hover:bg-tint-hover ${FOCUS}`}
         >
           <SquareDashed aria-hidden className="size-4" />
           {messages.pageLayout.none}

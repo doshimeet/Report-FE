@@ -70,7 +70,7 @@ function Tool({
       onMouseDown={(event) => event.preventDefault()}
       onClick={onClick}
       className={cn(
-        "grid size-8 shrink-0 place-items-center rounded-full text-ink-muted transition-colors hover:bg-accent hover:text-ink",
+        "grid size-8 shrink-0 place-items-center rounded-button text-ink-muted transition-colors hover:bg-accent hover:text-ink",
         pressed && "bg-chosen text-white hover:bg-chosen hover:text-white",
         FOCUS,
       )}
@@ -107,9 +107,10 @@ export function SectionFormatBar({
   return (
     <div
       role="toolbar"
+      data-format-bar
       // Beside the open properties it takes a second line, so no control is out of sight.
       aria-label={t.barLabel(`${target.label}, ${widgetTitle}`)}
-      className="nodrag absolute top-3 left-1/2 z-30 flex w-max max-w-[calc(100%-1.5rem)] -translate-x-1/2 flex-wrap items-center gap-1 rounded-3xl border border-line bg-card/95 px-2 py-1.5 shadow-lg backdrop-blur"
+      className="nodrag absolute top-3 left-1/2 z-30 flex w-max max-w-[calc(100%-1.5rem)] -translate-x-1/2 flex-wrap items-center gap-1 rounded-md border border-line bg-card/95 px-2 py-1.5 shadow-lg backdrop-blur"
     >
       <span className="shrink-0 rounded-full bg-tint px-3 py-1 text-sm font-semibold text-ink-heading">
         {target.label}
@@ -138,7 +139,7 @@ function FormatTools({ target }: { target: FormatTarget }) {
           if (picked) apply({ family: picked });
         }}
         className={cn(
-          "h-8 rounded-full border border-input bg-card px-3 text-sm text-ink hover:bg-accent",
+          "h-8 rounded-button border border-input bg-card px-3 text-sm text-ink hover:bg-accent",
           FOCUS,
         )}
       >
@@ -153,7 +154,7 @@ function FormatTools({ target }: { target: FormatTarget }) {
       <div
         role="group"
         aria-label={t.size}
-        className="flex items-center rounded-full border border-input"
+        className="flex items-center rounded-sm border border-input"
       >
         <Tool
           label={t.smaller}
@@ -232,7 +233,7 @@ function FormatTools({ target }: { target: FormatTarget }) {
               onMouseDown={(event) => event.preventDefault()}
               onClick={() => apply({ color })}
               className={cn(
-                "grid size-6 shrink-0 place-items-center rounded-full border border-line",
+                "grid size-6 shrink-0 place-items-center rounded-button border border-line",
                 on && "ring-2 ring-navy ring-offset-2 ring-offset-card",
                 FOCUS,
               )}

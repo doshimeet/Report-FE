@@ -29,7 +29,7 @@ const FOCUS =
   "focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-ring";
 
 const LABEL = "text-[0.8125rem] font-semibold text-ink-muted";
-const SELECT = `h-11 w-full rounded-md border border-input bg-card px-3 text-base text-ink ${FOCUS}`;
+const SELECT = `h-11 w-full rounded-button border border-input bg-card px-3 text-base text-ink ${FOCUS}`;
 
 // A native select: the browser gives the list, keyboard use and the screen reader names (R-21).
 function Select({
@@ -263,7 +263,7 @@ export function RequestForm({
             setSourcesError(false);
             onClear();
           }}
-          className={`h-8 rounded-[6px] px-3 text-[0.8125rem] pointer-coarse:h-11 ${FOCUS}`}
+          className={`h-8 rounded-button px-3 text-[0.8125rem] pointer-coarse:h-11 ${FOCUS}`}
         >
           {messages.summary.clear}
         </Button>
@@ -273,7 +273,7 @@ export function RequestForm({
           aria-disabled={pending ? true : undefined}
           aria-busy={pending ? true : undefined}
           aria-describedby={failure ? "request-failure" : pending ? "request-pending" : undefined}
-          className={`h-8 rounded-[6px] px-3 text-[0.8125rem] pointer-coarse:h-11 font-semibold ${FOCUS}${pending ? " opacity-60" : ""}`}
+          className={`h-8 rounded-button px-3 text-[0.8125rem] pointer-coarse:h-11 font-semibold ${FOCUS}${pending ? " opacity-60" : ""}`}
         >
           {pending ? <LoaderCircle aria-hidden className="motion-safe:animate-spin" /> : null}
           {action}

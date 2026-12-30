@@ -19,7 +19,7 @@ import {
 import { showsTitle } from "@/development-dataworkbench/features/widget-shell/element-caption";
 import { AddElement, useElementRows } from "@/development-dataworkbench/live/ElementDrop";
 import { ElementProperties, usePickedElement } from "@/development-dataworkbench/live/ElementProperties";
-import { ElementTools } from "@/development-dataworkbench/live/LiveWidget";
+import { ElementAppearance } from "@/development-dataworkbench/live/ElementAppearance";
 import type { WidgetKind } from "@/development-dataworkbench/domain/widget";
 import { StatisticsProperties } from "@/development-dataworkbench/features/widgets/widget-statistics";
 import { messages } from "@/development-dataworkbench/platform/messages";
@@ -133,7 +133,7 @@ export function PropertiesPanel({
   const section = sectionOf(widget);
   const lowest = minWidgetHeight(widget);
 
-  const chart = !proposed && "api" in widget.content && widget.content.api.type === "chart";
+  const api = !proposed && "api" in widget.content ? widget.content.api : null;
   const p = messages.properties;
   // Sections with a heading, labels on the left and grey filled fields (owner's reference, 2026-12-20).
   return (
@@ -188,12 +188,8 @@ export function PropertiesPanel({
         )}
       </PropSection>
 
-      {chart ? (
-        <PropSection title={p.sectionChart}>
-          {/* A chart's styles (bar, line and the others the API offers). */}
-          <ElementTools widget={widget} />
-        </PropSection>
-      ) : null}
+      {/* A chart's styles, the titles of its axes, and how any other element with data is drawn. */}
+      {api ? <ElementAppearance api={api} onSave={(content) => onChange({ content: { type: widget.content.type, api: { ...api, content } } as WidgetModel["content"] })} /> : null}
 
       {proposed ? null : <StatisticsProperties key={widget.id} widget={widget} />}
 

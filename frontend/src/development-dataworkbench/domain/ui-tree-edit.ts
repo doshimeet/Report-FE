@@ -19,6 +19,7 @@ import {
   type BlockType,
   type TextBlock,
 } from "./rich-text";
+import { isLooked, readLook } from "./element-look";
 import { withScopeNode, type UiTree, type UiTreeScope } from "./ui-tree";
 import { VISUAL_KINDS, isVisualKind } from "./visual";
 import { anatomyAfterEdit } from "./widget-anatomy";
@@ -284,8 +285,16 @@ function apiContent(now: ApiContent, value: Json, before: Json, path: string): A
     for (const field of new Set([...Object.keys(held), ...Object.keys(content)])) {
       if (!(field in content) || same(content[field], held[field])) continue;
       const there = `${here}.${field}`;
-      if (!(field in held)) refuse("unknownField", there);
       let next: unknown;
+      // The look of an element is there once something was chosen, so it can also be added here.
+      if (field === "look" && isLooked(api.type)) {
+        const series = Array.isArray(held.series) ? held.series.map((one: Json) => String(one.name)) : [];
+        const read = readLook(api.type, content[field], series);
+        if ("wrong" in read) return refuse("expected", read.wrong ? `${there}.${read.wrong}` : there);
+        api = { ...api, content: { ...api.content, look: read.look } as Api["content"] };
+        continue;
+      }
+      if (!(field in held)) refuse("unknownField", there);
       if (api.type === "chart" && field === "chart_type") {
         next = oneOf(content[field], there, (held.allowed_chart_types as string[] | undefined) ?? []);
       } else if (api.type === "narrative" && field === "blocks") {

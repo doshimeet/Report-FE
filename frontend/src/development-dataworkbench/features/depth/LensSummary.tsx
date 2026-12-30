@@ -29,7 +29,7 @@ export function LensSummary({ rows, onChangeLens }: { rows: LensRow[]; onChangeL
         ))}
       </dl>
       <div>
-        <Button type="button" variant="outline" onClick={onChangeLens} className="rounded-full">
+        <Button type="button" variant="outline" onClick={onChangeLens} className="rounded-button">
           <SlidersHorizontal aria-hidden />
           {m.changeLens}
         </Button>

@@ -7,14 +7,15 @@ import type { WidgetModel } from "@/development-dataworkbench/domain/widget";
 import { StatisticsProperties } from "@/development-dataworkbench/features/widgets/widget-statistics";
 import { ELEMENT_KINDS } from "@/development-dataworkbench/domain/widget-structure";
 import { messages } from "@/development-dataworkbench/platform/messages";
-import type { ApiElement, ChartContent, CombinedContent, ElementContent, ImageContent, TextContent } from "@/development-dataworkbench/services";
+import type { ApiElement, CombinedContent, ElementContent, ImageContent, KpiContent, TextContent } from "@/development-dataworkbench/services";
 import { PropSection, TypeCard } from "@/development-dataworkbench/features/editor/property-ui";
 import { getWidgetDefinition } from "@/development-dataworkbench/registries/widget-registry";
 
 import { change, moveElement, removeElement, replaceElement, useLive } from "./backend";
+import { ElementAppearance } from "./ElementAppearance";
 import { elementKindOf, figureViewOf, useFigureViews } from "./designs";
 import { useElementFocus } from "./element-focus";
-import { AltEditor, ChartStyles, FigureViews, TextEditor, withElement } from "./LiveWidget";
+import { AltEditor, FigureViews, TextEditor, withElement } from "./LiveWidget";
 
 const e = messages.element;
 const FOCUS =
@@ -69,7 +70,7 @@ export function ElementProperties({ widget, at }: { widget: WidgetModel; at: num
         <button
           type="button"
           onClick={clear}
-          className={cn("inline-flex w-fit items-center gap-1.5 rounded-md text-sm text-ink-muted hover:text-ink", FOCUS)}
+          className={cn("inline-flex w-fit items-center gap-1.5 rounded-button text-sm text-ink-muted hover:text-ink", FOCUS)}
         >
           <ArrowLeft aria-hidden className="size-4" />
           <span>{e.backToWidget}</span>
@@ -96,12 +97,7 @@ export function ElementProperties({ widget, at }: { widget: WidgetModel; at: num
         </div>
       </PropSection>
 
-      {element.type === "chart" && element.content ? (
-        <PropSection title={messages.properties.sectionChart}>
-          <ChartStyles content={element.content as ChartContent} onSave={save} />
-        </PropSection>
-      ) : null}
-      {element.content && (element.type === "kpi" || element.type === "narrative" || element.type === "image") ? (
+      {element.content && ((element.type === "kpi" && (element.content as KpiContent).items.length > 1) || element.type === "narrative" || element.type === "image") ? (
         <PropSection title={messages.properties.sectionContent}>
           {element.type === "kpi" ? <FigureViews api={part} view={figureViewOf(part, views)} onSave={save} /> : null}
           {element.type === "narrative" ? (
@@ -110,6 +106,8 @@ export function ElementProperties({ widget, at }: { widget: WidgetModel; at: num
           {element.type === "image" ? <AltEditor content={element.content as ImageContent} onSave={(next) => save(next)} /> : null}
         </PropSection>
       ) : null}
+
+      <ElementAppearance api={part} onSave={save} />
 
       <StatisticsProperties key={`${api.id}-${at}`} widget={elementWidget(widget, at)} />
 
@@ -138,7 +136,7 @@ export function ElementProperties({ widget, at }: { widget: WidgetModel; at: num
               disabled={disabled}
               onClick={onClick}
               className={cn(
-                "flex min-h-8 min-w-0 flex-auto items-center justify-center gap-1 rounded-[8px] px-1.5 text-sm hover:bg-card disabled:opacity-40 pointer-coarse:min-h-11 [&_svg]:size-4 [&_svg]:shrink-0",
+                "flex min-h-8 min-w-0 flex-auto items-center justify-center gap-1 rounded-button px-1.5 text-sm hover:bg-card disabled:opacity-40 pointer-coarse:min-h-11 [&_svg]:size-4 [&_svg]:shrink-0",
                 danger ? "text-error" : "text-ink",
                 FOCUS
               )}

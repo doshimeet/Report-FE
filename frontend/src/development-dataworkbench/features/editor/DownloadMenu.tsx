@@ -86,7 +86,7 @@ export function DownloadMenu({
                   menu.setOpen(false);
                   onDownload(format);
                 }}
-                className={cn("flex w-full items-start gap-3 rounded-xl px-3 py-2.5 text-start hover:bg-accent", FOCUS)}
+                className={cn("flex w-full items-start gap-3 rounded-button px-3 py-2.5 text-start hover:bg-accent", FOCUS)}
               >
                 <Icon aria-hidden className="mt-0.5 size-5 shrink-0 text-primary" />
                 <span className="flex flex-col gap-0.5">

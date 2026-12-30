@@ -44,11 +44,16 @@ import { messages } from "@/development-dataworkbench/platform/messages";
 import { createAnswerWidgets, visualsNamed } from "@/development-dataworkbench/demo/chat-answers";
 import { useDraftStore } from "@/development-dataworkbench/state/draft-store";
 import { useRequestStore } from "@/development-dataworkbench/state/request-store";
+import { useViewStore } from "@/development-dataworkbench/state/view-store";
 
 const STEP_MS = 60;
 // An answer is a longer reply, so several words arrive at a time.
 const WORDS_PER_STEP = 3;
 let timer: ReturnType<typeof setInterval> | undefined;
+
+// A reply whose connection drops is asked for again: the API makes it all the same. It is given up only after this long.
+const REPLY_LIMIT_MS = 10 * 60_000;
+const RECONNECT_MS = [500, 1000, 2000, 4000, 8000];
 
 const newId = () => crypto.randomUUID();
 const emptyChat = (documentId: string | null): Chat => ({
@@ -309,7 +314,15 @@ export const useChatStore = create<ChatState>()((set, get) => {
     if (!chat?.remoteId || chat.loaded) return;
     try {
       const list = await getChatMessages(chat.remoteId);
-      update(id, (c) => ({ ...c, loaded: true, messages: list.map(messageOf) }));
+      const last = list.at(-1);
+      const making = last?.role === "assistant" && last.status === "streaming" ? last : null;
+      const follow = making !== null && get().busyChatId === null;
+      // While another reply is on its way, one still being made is read again when the chat is next opened.
+      update(id, (c) => ({ ...c, loaded: making === null || follow, messages: list.map(messageOf) }));
+      if (making && follow) {
+        set({ busyChatId: id });
+        followReply(id, chat.remoteId, making.id, Date.parse(making.at) || Date.now());
+      }
     } catch (error) {
       report(error, messages.chatPage.live.loadFailed);
     }
@@ -363,6 +376,64 @@ export const useChatStore = create<ChatState>()((set, get) => {
     set({ busyChatId: null });
   };
 
+  /** Follows a reply until it is done, also when its connection drops. Each stream sends the reply from its start. */
+  const followReply = (chatId: string, remoteId: string, messageId: string, since: number) => {
+    let tries = 0;
+    let wait: ReturnType<typeof setTimeout> | undefined;
+    let stop = () => {};
+    const current = () => streaming?.messageId === messageId;
+    const again = (error: ApiError | null) => {
+      if (!current()) return;
+      stop();
+      // Refused, such as for a chat that was deleted: asking again gives the same answer.
+      if (error && error.status >= 400 && error.status < 500 && error.status !== 408 && error.status !== 429) {
+        return finish(chatId, messageId, null, error.code);
+      }
+      if (Date.now() - since >= REPLY_LIMIT_MS) return finish(chatId, messageId, null, "connection_lost");
+      wait = setTimeout(open, RECONNECT_MS[Math.min(tries++, RECONNECT_MS.length - 1)]);
+    };
+    const open = () => {
+      let text = "";
+      const onEvent = (event: ChatEvent) => {
+        if (!current()) return;
+        switch (event.event) {
+          case "steps":
+            return patchReply(chatId, messageId, (m) => ({ ...m, steps: event.data }));
+          case "token":
+            text += event.data.text;
+            return patchReply(chatId, messageId, (m) => ({ ...m, text }));
+          case "question":
+            return patchReply(chatId, messageId, (m) => ({ ...m, question: event.data }));
+          case "quotes":
+            return patchReply(chatId, messageId, (m) => ({
+              ...m,
+              quotes: event.data.map((q) => ({ text: q.text, source: q.source, verdict: q.verdict })),
+            }));
+          case "widgets":
+            // Drawn with the whole message, once it is done: a widget needs the request it answers.
+            return;
+          case "done":
+            return finish(chatId, messageId, messageOf(event.data));
+          case "error":
+            // The stream reached its own time limit. The reply is still being made.
+            if (event.data.code === "timeout") return again(null);
+            return finish(chatId, messageId, null, event.data.code);
+        }
+      };
+      stop = subscribeReply(remoteId, messageId, onEvent, again);
+    };
+    streaming = {
+      chatId,
+      remoteId,
+      messageId,
+      close: () => {
+        clearTimeout(wait);
+        stop();
+      },
+    };
+    open();
+  };
+
   /** H6: sends the message and follows the reply's stream. The user's message is already on show. */
   const replyLive = async (chatId: string, text: string) => {
     const { agent, model } = get();
@@ -387,37 +458,7 @@ export const useChatStore = create<ChatState>()((set, get) => {
       const local = messageId;
       messageId = sent.message_id;
       patchReply(chatId, local, (m) => ({ ...m, id: messageId }));
-      const onEvent = (event: ChatEvent) => {
-        switch (event.event) {
-          case "steps":
-            return patchReply(chatId, messageId, (m) => ({ ...m, steps: event.data }));
-          case "token":
-            return patchReply(chatId, messageId, (m) => ({ ...m, text: m.text + event.data.text }));
-          case "question":
-            return patchReply(chatId, messageId, (m) => ({ ...m, question: event.data }));
-          case "quotes":
-            return patchReply(chatId, messageId, (m) => ({
-              ...m,
-              quotes: event.data.map((q) => ({ text: q.text, source: q.source, verdict: q.verdict })),
-            }));
-          case "widgets":
-            // Drawn with the whole message, once it is done: a widget needs the request it answers.
-            return;
-          case "done":
-            return finish(chatId, messageId, messageOf(event.data));
-          case "error":
-            return finish(chatId, messageId, null, event.data.code);
-        }
-      };
-      streaming = {
-        chatId,
-        remoteId,
-        messageId,
-        close: subscribeReply(remoteId, messageId, onEvent, (error) => {
-          // The stream ended before the reply did.
-          if (streaming?.messageId === messageId) finish(chatId, messageId, null, error?.code);
-        }),
-      };
+      followReply(chatId, remoteId, messageId, Date.now());
     } catch (error) {
       finish(chatId, messageId, null, error instanceof ApiError ? error.code : null);
     }
@@ -434,10 +475,44 @@ export const useChatStore = create<ChatState>()((set, get) => {
     if (Object.keys(body).length > 0) void patchRemoteChat(remoteId, body).catch((error) => report(error));
   };
 
+  /** H1: the pages after the first, so that every chat is in the list and its search finds it. `opened` is the
+   *  chat shown after the first page. */
+  const loadOlder = async (load: number, opened: string, lists: { archived: boolean; cursor: string | null }[]) => {
+    try {
+      for (const list of lists) {
+        let cursor = list.cursor;
+        while (cursor) {
+          const page = await listChats(list.archived, cursor);
+          if (load !== loads) return;
+          set((s) => {
+            // A chat used meanwhile moves up the list of the API, so a later page can name one again.
+            const have = new Set(s.chats.map((c) => c.remoteId ?? c.id));
+            return { chats: [...s.chats, ...page.items.filter((c) => !have.has(c.id)).map(chatOf)] };
+          });
+          cursor = page.nextCursor;
+        }
+      }
+      // The chat this tab had open before a reload was not on the first page: it carries on, unless a chat was begun.
+      const { chats, activeId } = get();
+      const blank = chats.find((c) => c.id === opened && !c.remoteId && c.messages.length === 0 && !c.draft);
+      const before = tabChat ? chats.find((c) => c.remoteId === tabChat && !c.archived) : undefined;
+      if (blank && before && activeId === opened) {
+        set({ activeId: before.id });
+        await openMessages(before.id);
+      }
+    } catch (error) {
+      if (load === loads) report(error, messages.chatPage.live.loadFailed);
+    }
+  };
+
   /** H1 and F2: the person's chats and documents. A chat begun before they came stays. */
+  let loads = 0;
   const loadLive = async () => {
+    // Another person signing in starts a load of their own, and this one adds nothing more.
+    const load = ++loads;
     try {
       const [open, archived] = await Promise.all([listChats(false), listChats(true)]);
+      if (load !== loads) return;
       const remote = [...open.items, ...archived.items].map(chatOf);
       set((s) => {
         const local = s.chats.filter((c) => !c.remoteId && (c.messages.length > 0 || c.draft));
@@ -451,7 +526,12 @@ export const useChatStore = create<ChatState>()((set, get) => {
         const fresh = emptyChat(null);
         return { chats: [fresh, ...chats], activeId: fresh.id };
       });
-      await openMessages(get().activeId);
+      const opened = get().activeId;
+      void loadOlder(load, opened, [
+        { archived: false, cursor: open.nextCursor },
+        { archived: true, cursor: archived.nextCursor },
+      ]);
+      await openMessages(opened);
     } catch (error) {
       report(error, messages.chatPage.live.loadFailed);
     }
@@ -675,6 +755,7 @@ export const useChatStore = create<ChatState>()((set, get) => {
         });
         // A chat with no report yet belongs to this one from now on.
         update(chatId, (c) => ({ ...c, reportId: c.reportId ?? result.report_id }));
+        useViewStore.setState({ seenIds: result.widgets.map(({ id }) => id) });
         // The report goes on the canvas, or is read again there, so the new widgets show.
         if (CANVAS_LIVE) await openReport(result.report_id);
         // The API returns the new widgets in the order of widget_ids.

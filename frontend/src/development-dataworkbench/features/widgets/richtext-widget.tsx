@@ -287,7 +287,7 @@ function ToolButton({
       aria-checked={role ? pressed : undefined}
       onClick={onClick}
       className={cn(
-        "grid size-8 place-items-center rounded-full text-ink-muted transition-colors hover:bg-accent hover:text-ink",
+        "grid size-8 place-items-center rounded-button text-ink-muted transition-colors hover:bg-accent hover:text-ink",
         pressed && "bg-chosen text-white hover:bg-chosen hover:text-white",
         FOCUS,
       )}
@@ -324,7 +324,7 @@ function Select<T extends string | number>({
           if (picked) onChange(picked.value);
         }}
         className={cn(
-          "h-9 w-full min-w-0 rounded-full border border-input bg-card px-3 text-sm text-ink",
+          "h-9 w-full min-w-0 rounded-button border border-input bg-card px-3 text-sm text-ink",
           FOCUS,
         )}
       >
@@ -485,7 +485,7 @@ export function RichTextEditor({
                 title={t.colors[color]}
                 onClick={() => style({ color })}
                 className={cn(
-                  "size-6 rounded-full ring-offset-2 ring-offset-page",
+                  "size-6 rounded-button ring-offset-2 ring-offset-page",
                   SWATCH_CLASS[color],
                   active.style.color === color && "ring-2 ring-ring",
                   FOCUS,
@@ -519,7 +519,7 @@ export function RichTextEditor({
                   onClick={() => setActiveId(block.id)}
                   aria-pressed={isActive}
                   className={cn(
-                    "min-w-0 flex-1 truncate rounded-full px-2 py-1 text-start text-xs font-semibold text-ink-heading",
+                    "min-w-0 flex-1 truncate rounded-button px-2 py-1 text-start text-xs font-semibold text-ink-heading",
                     FOCUS,
                   )}
                 >

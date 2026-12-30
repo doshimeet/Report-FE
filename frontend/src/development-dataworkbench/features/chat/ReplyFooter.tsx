@@ -55,7 +55,7 @@ export function ReplyFooter({
               <li key={text} className="flex">
                 <button
                   type="button"
-                  className={`min-h-9 w-full cursor-pointer rounded-[6px] border border-line bg-card px-3 py-1.5 text-start text-sm leading-5 text-ink transition-colors hover:border-chosen hover:text-chosen pointer-coarse:min-h-11 ${FOCUS}`}
+                  className={`min-h-9 w-full cursor-pointer rounded-button border border-line bg-card px-3 py-1.5 text-start text-sm leading-5 text-ink transition-colors hover:border-chosen hover:text-chosen pointer-coarse:min-h-11 ${FOCUS}`}
                   onClick={() => onSuggestion(text)}
                 >
                   {text}

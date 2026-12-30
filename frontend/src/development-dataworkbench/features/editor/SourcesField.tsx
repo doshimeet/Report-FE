@@ -8,7 +8,7 @@ const LABEL = "text-[0.8125rem] font-semibold text-ink-muted";
 // that is on is filled, with no tick. The native
 // checkbox stays underneath for the keyboard and the state.
 const ROW =
-  "inline-flex min-h-8 cursor-pointer items-center gap-2 rounded-[6px] border px-3 py-1 text-[0.8125rem] pointer-coarse:min-h-11 transition-colors " +
+  "inline-flex min-h-8 cursor-pointer items-center gap-2 rounded-button border px-3 py-1 text-[0.8125rem] pointer-coarse:min-h-11 transition-colors " +
   "peer-focus-visible:outline-2 peer-focus-visible:outline-solid peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ring";
 const rowLook = (on: boolean) =>
   `${ROW} ${on ? "border-chosen bg-chosen font-semibold text-white" : "border-line-strong/60 bg-card hover:bg-tint-hover"}`;

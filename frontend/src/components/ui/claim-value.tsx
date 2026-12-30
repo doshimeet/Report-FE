@@ -44,6 +44,7 @@ export function VerifiedMark({
   return (
     <button
       type="button"
+      data-verified-mark
       aria-label={label}
       onClick={(event) => {
         event.stopPropagation()

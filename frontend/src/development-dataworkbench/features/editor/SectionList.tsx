@@ -28,7 +28,7 @@ const FOCUS =
   "focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-ring";
 
 const ICON_BUTTON =
-  "grid size-7 shrink-0 place-items-center rounded-full text-ink-muted hover:bg-accent hover:text-ink aria-disabled:pointer-events-none aria-disabled:opacity-40";
+  "grid size-7 shrink-0 place-items-center rounded-button text-ink-muted hover:bg-accent hover:text-ink aria-disabled:pointer-events-none aria-disabled:opacity-40";
 
 export interface SectionHandlers {
   selected: SectionId | null;
@@ -86,7 +86,7 @@ export function SectionList({
                     type="button"
                     aria-label={e.pick(label)}
                     onClick={() => elements.onPick(at)}
-                    className={cn("min-w-0 flex-1 truncate rounded-lg px-2 py-1 text-start text-sm text-ink hover:bg-accent", FOCUS)}
+                    className={cn("min-w-0 flex-1 truncate rounded-button px-2 py-1 text-start text-sm text-ink hover:bg-accent", FOCUS)}
                   >
                     {name}
                   </button>
@@ -155,7 +155,7 @@ export function SectionList({
                 aria-current={active ? "true" : undefined}
                 onClick={() => handlers.onSelect(id)}
                 className={cn(
-                  "min-w-0 flex-1 truncate rounded-lg px-2 py-1 text-start text-sm text-ink hover:bg-accent",
+                  "min-w-0 flex-1 truncate rounded-button px-2 py-1 text-start text-sm text-ink hover:bg-accent",
                   active && "font-bold",
                   FOCUS,
                 )}
@@ -212,7 +212,7 @@ export function SectionList({
                   aria-label={t.restore(t.names[id])}
                   onClick={() => handlers.onRestore(widget.id, id)}
                   className={cn(
-                    "inline-flex items-center gap-1 rounded-full border border-dashed border-line px-2.5 py-1 text-xs text-ink hover:bg-accent",
+                    "inline-flex items-center gap-1 rounded-button border border-dashed border-line px-2.5 py-1 text-xs text-ink hover:bg-accent",
                     FOCUS,
                   )}
                 >

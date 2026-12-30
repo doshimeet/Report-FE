@@ -1,9 +1,8 @@
 import Image from "next/image";
 import Link from "next/link";
-import { ChevronDown, Settings2 } from "lucide-react";
+import { ChevronDown, Eraser, FilePlus2, Pencil, Settings2 } from "lucide-react";
 
 import { messages } from "@/development-dataworkbench/platform/messages";
-import { Button } from "@/components/ui/button";
 import { ReportGeneratorLink } from "@/development-dataworkbench/features/shell/ReportGeneratorLink";
 import { ThemeMenu } from "@/development-dataworkbench/features/shell/ThemeMenu";
 
@@ -16,12 +15,12 @@ import { ROUTES } from "@/development-dataworkbench/platform/routes";
 const FOCUS =
   "focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-ring";
 
+const m = messages.editorShell;
+
 export const PDF_HINT_ID = "editor-pdf-hint";
 
-// Presentational (R-27). Tier 1 of the editor's top: one 56px header with, on the left, the way back
-// to the reports list, the home link and the request as the document title (a popover with the full
-// parameters); in the centre the Workspace link and the theme menu; on the right the Download menu and the
-// account menu. Sections of the app are reached from the account menu and the home link.
+// Presentational (R-27). Tier 1 of the editor's top: one 56px header with, on the left, the home link; in the centre the Chat link and the theme menu; on the right the request (a popover with the full
+// parameters), the settings, the Download menu and the account menu. Sections of the app are reached from the account menu and the home link.
 export function EditorHeader({
   created,
   line,
@@ -55,6 +54,12 @@ export function EditorHeader({
   onSettings?: () => void;
 }) {
   const [docRef, doc] = usePopover();
+  // Edit first; Clear last, as the least wanted.
+  const actions = [
+    { label: m.edit, name: onEditInSteps ? m.editInSteps : m.editParams, Icon: Pencil, run: onEditInSteps ?? onEditRequest },
+    ...(newReport ? [{ label: m.newReport, name: m.newFromRequest, Icon: FilePlus2, run: onEditRequest }] : []),
+    { label: m.clear, name: messages.summary.clear, Icon: Eraser, run: onClearRequest },
+  ];
   return (
     <header className="z-30 flex h-12 shrink-0 items-center justify-between gap-3 border-b border-line bg-card px-3 sm:px-5">
       <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-3">
@@ -62,7 +67,7 @@ export function EditorHeader({
         <Link
           href={ROUTES.home}
           aria-label={messages.editorShell.homeLabel}
-          className={`flex shrink-0 items-center gap-2 rounded-lg ${FOCUS}`}
+          className={`flex shrink-0 items-center gap-2 rounded-button ${FOCUS}`}
         >
           <Image
             src="/brand/world-bank-globe.png"
@@ -77,8 +82,19 @@ export function EditorHeader({
             {messages.app.name}
           </span>
         </Link>
-        <div aria-hidden className="hidden h-4 w-px bg-border sm:block" />
+      </div>
 
+      {/* The workspace navigation: the way back to the chat and the colour theme (owner request 2026-12-10;
+          the lens switch and the At a glance / In depth switch are out for now). Below 1280px the
+          bar is too full for it. */}
+      <nav aria-label={messages.landing.navLabel} className="hidden shrink-0 items-center gap-2 xl:flex">
+        <ReportGeneratorLink />
+        <span aria-hidden className="h-5 w-px bg-line" />
+        <ThemeMenu />
+      </nav>
+
+      <div className="flex min-w-0 flex-1 items-center justify-end gap-2 sm:gap-2.5">
+        {/* The request of the report, on the right of the bar (owner request 2026-12-29). */}
         <div ref={docRef} className="relative min-w-0">
           <button
             type="button"
@@ -87,7 +103,7 @@ export function EditorHeader({
             aria-expanded={doc.open}
             aria-label={`${messages.summary.request}: ${created ? line : messages.editorShell.untitled}`}
             onClick={created ? doc.toggle : onEditRequest}
-            className={`flex w-full max-w-[12rem] items-center gap-1.5 rounded-full px-3 py-1.5 text-start hover:bg-accent sm:max-w-xs md:max-w-md ${FOCUS}`}
+            className={`flex w-full max-w-[9rem] items-center gap-1.5 rounded-button px-2.5 py-1.5 text-start hover:bg-accent sm:max-w-xs ${FOCUS}`}
           >
             <span className="truncate text-xs font-medium text-ink-heading sm:text-sm">
               {created ? line : messages.editorShell.untitled}
@@ -98,11 +114,11 @@ export function EditorHeader({
             <div
               role="dialog"
               aria-label={messages.editorShell.paramsTitle}
-              className="chrome-reset absolute start-0 top-full z-50 mt-2 w-80 rounded-2xl border border-border bg-popover p-4 text-xs shadow-xl"
+              className="chrome-reset absolute end-0 top-full z-50 mt-2 w-72 rounded-md border border-border bg-popover p-3 text-start text-xs shadow-xl"
             >
               <div className="mb-2.5 flex items-center justify-between border-b border-border pb-2.5">
                 <span className="text-sm font-semibold text-ink-heading">{messages.editorShell.paramsTitle}</span>
-                <span className="rounded-full bg-tint px-2 py-0.5 text-[11px] font-medium text-ink-heading">
+                <span className="rounded-button bg-tint px-2 py-0.5 text-[11px] font-medium text-ink-heading">
                   {messages.editorShell.activeRequest}
                 </span>
               </div>
@@ -116,62 +132,28 @@ export function EditorHeader({
                   </div>
                 ))}
               </dl>
-              {/* One button a row, full width, so a long label wraps inside its button (owner request
-                  2026-12-14). Edit first; Clear last, as the least wanted. */}
-              <div className="mt-3 flex flex-col gap-2 border-t border-border pt-3">
-                <Button
-                  type="button"
-                  size="sm"
-                  onClick={() => {
-                    doc.setOpen(false);
-                    (onEditInSteps ?? onEditRequest)();
-                  }}
-                  className={`h-auto min-h-8 w-full justify-start py-1.5 text-start whitespace-normal ${FOCUS}`}
-                >
-                  {onEditInSteps ? messages.editorShell.editInSteps : messages.editorShell.editParams}
-                </Button>
-                {newReport ? (
-                  <Button
+              {/* Small buttons in one row, an icon and a word each (owner request 2026-12-29). The full wording is their name. */}
+              <div className="mt-3 flex items-center gap-1 border-t border-border pt-2.5">
+                {actions.map(({ label, name, Icon, run }) => (
+                  <button
+                    key={label}
                     type="button"
-                    variant="outline"
-                    size="sm"
+                    aria-label={name}
+                    title={name}
                     onClick={() => {
                       doc.setOpen(false);
-                      onEditRequest();
+                      run();
                     }}
-                    className={`h-auto min-h-8 w-full justify-start py-1.5 text-start whitespace-normal ${FOCUS}`}
+                    className={`inline-flex h-7 items-center gap-1 rounded-button px-2 text-xs font-medium whitespace-nowrap text-ink hover:bg-accent pointer-coarse:h-11 ${FOCUS}`}
                   >
-                    {messages.editorShell.newFromRequest}
-                  </Button>
-                ) : null}
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => {
-                    doc.setOpen(false);
-                    onClearRequest();
-                  }}
-                  className={`h-auto min-h-8 w-full justify-start py-1.5 text-start whitespace-normal ${FOCUS}`}
-                >
-                  {messages.summary.clear}
-                </Button>
+                    <Icon aria-hidden className="size-3.5 shrink-0 text-ink-muted" />
+                    {label}
+                  </button>
+                ))}
               </div>
             </div>
           ) : null}
         </div>
-      </div>
-
-      {/* The workspace navigation: the way back to the chat and the colour theme (owner request 2026-12-10;
-          the lens switch and the At a glance / In depth switch are out for now). Below 1280px the
-          bar is too full for it. */}
-      <nav aria-label={messages.landing.navLabel} className="hidden shrink-0 items-center gap-2 xl:flex">
-        <ReportGeneratorLink />
-        <span aria-hidden className="h-5 w-px bg-line" />
-        <ThemeMenu />
-      </nav>
-
-      <div className="flex flex-1 shrink-0 items-center justify-end gap-2 sm:gap-2.5">
         {onSettings ? (
           <button
             type="button"
@@ -179,7 +161,7 @@ export function EditorHeader({
             title={messages.appSettings.open}
             aria-haspopup="dialog"
             onClick={onSettings}
-            className={`inline-flex size-9 items-center justify-center rounded-full text-ink-muted hover:bg-tint hover:text-primary pointer-coarse:size-11 ${FOCUS}`}
+            className={`inline-flex size-9 shrink-0 items-center justify-center rounded-button text-ink-muted hover:bg-tint hover:text-primary pointer-coarse:size-11 ${FOCUS}`}
           >
             <Settings2 aria-hidden className="size-[18px]" />
           </button>

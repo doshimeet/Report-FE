@@ -7,7 +7,7 @@ import { DropdownMenu as MenuPrimitive } from "radix-ui"
 // navigation, typeahead, Escape and focus return (R-21). No strings live here (R-23).
 // PROPOSED look (R-35): the popover surface, 12px radius, 36px rows, the theme's soft shadow.
 const ITEM =
-  "relative flex min-h-9 cursor-default select-none items-center gap-2.5 rounded-md px-2.5 text-sm text-popover-foreground outline-none data-[disabled]:pointer-events-none data-[disabled]:text-muted-foreground data-[highlighted]:bg-accent data-[state=open]:bg-accent [&_svg]:size-4 [&_svg]:shrink-0"
+  "relative flex min-h-9 cursor-default select-none items-center gap-2.5 rounded-button px-2.5 text-sm text-popover-foreground outline-none data-[disabled]:pointer-events-none data-[disabled]:text-muted-foreground data-[highlighted]:bg-accent data-[state=open]:bg-accent [&_svg]:size-4 [&_svg]:shrink-0"
 
 const CONTENT =
   "z-50 min-w-48 rounded-xl border border-border bg-popover p-1 shadow-[var(--widget-shadow)] motion-safe:data-[state=open]:animate-in motion-safe:data-[state=open]:fade-in motion-safe:data-[state=open]:zoom-in-95"

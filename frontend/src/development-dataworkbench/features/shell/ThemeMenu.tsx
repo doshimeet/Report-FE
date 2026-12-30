@@ -9,7 +9,7 @@ import { useThemeStore } from "@/development-dataworkbench/state/theme-store";
 const m = messages.workspaceBar;
 
 const ITEM = cn(
-  "flex w-full items-center gap-3 rounded-xl px-3 py-2 text-start text-sm text-ink hover:bg-accent",
+  "flex w-full items-center gap-3 rounded-button px-3 py-2 text-start text-sm text-ink hover:bg-accent",
   "focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-ring focus-visible:outline-solid"
 );
 
@@ -31,7 +31,7 @@ export function ThemeMenu() {
         aria-label={m.theme}
         title={m.theme}
         onClick={menu.toggle}
-        className="inline-flex size-9 items-center justify-center rounded-full text-ink-muted hover:bg-tint hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring focus-visible:outline-solid"
+        className="inline-flex size-9 items-center justify-center rounded-button text-ink-muted hover:bg-tint hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring focus-visible:outline-solid"
       >
         <Palette aria-hidden className="size-[18px]" />
       </button>

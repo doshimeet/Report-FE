@@ -2,7 +2,17 @@ import type { WidgetModel } from "@/development-dataworkbench/domain/widget";
 import { STATS_SHOWN } from "@/development-dataworkbench/live/backend";
 import { messages } from "@/development-dataworkbench/platform/messages";
 import { ClaimValue } from "@/components/ui/claim-value";
+import { cn } from "cn";
 import { claimProps } from "@/development-dataworkbench/live/claim-props";
+
+import { useElementLook } from "./element-look";
+import { FIGURE_COLOR } from "./stat-widget";
+
+const SIZES = {
+  normal: "text-lg @[9rem]/tile:text-2xl",
+  small: "text-base @[9rem]/tile:text-lg",
+  large: "text-2xl @[9rem]/tile:text-[2rem]",
+};
 
 // A stats card (owner request 2026-12-09, after the bento reference): up to four key figures as
 // tiles in one card, each with its label (a year or an economy) above a large number. Numbers go
@@ -20,6 +30,7 @@ const COLUMNS: Record<number, string> = {
 };
 
 export function StatsWidgetBody({ widget }: { widget: WidgetModel }) {
+  const look = useElementLook();
   if (widget.content.type !== "stats") return null;
   const rows = widget.content.data;
   const shown = rows.slice(0, STATS_SHOWN);
@@ -39,9 +50,9 @@ export function StatsWidgetBody({ widget }: { widget: WidgetModel }) {
             <span className="line-clamp-2 text-xs font-semibold break-words text-ink-muted">
               {row.label}
             </span>
-            <span className="flex flex-wrap items-baseline text-lg leading-none font-extrabold tracking-[-0.02em] text-ink-heading @[9rem]/tile:text-2xl">
+            <span className={cn("flex flex-wrap items-baseline leading-none font-extrabold tracking-[-0.02em]", SIZES[look.size ?? "normal"], FIGURE_COLOR[look.color ?? "normal"])}>
               <ClaimValue value={row.value} {...claimProps(row.mark, widget.id)} />
-              {row.unit ? <span className="ms-1 text-[0.6em] font-bold text-ink-muted">{row.unit}</span> : null}
+              {row.unit && look.unit !== false ? <span className="ms-1 text-[0.6em] font-bold text-ink-muted">{row.unit}</span> : null}
             </span>
           </li>
         ))}

@@ -87,7 +87,7 @@ interface RequestState {
   consumePendingPages: () => PagePlan | null;
   /** One-shot: set by the journey, consumed by the canvas when it loads the report. */
   autoLoad: boolean;
-  /** The report came from the guided flow, so the workspace offers no Guided report (owner request
+  /** The report came from the guided flow, so the canvas does not offer the guided approach (owner request
    *  2026-12-11). Kept for the tab's session in memory; a new request from the form keeps it. */
   fromGuided: boolean;
   consumeAutoLoad: () => boolean;

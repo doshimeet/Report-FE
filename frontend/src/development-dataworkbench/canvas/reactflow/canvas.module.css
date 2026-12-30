@@ -8,23 +8,12 @@
 .flow {
   --canvas-ease: cubic-bezier(0.22, 1, 0.36, 1);
   --canvas-glide: 0.7s;
-  --canvas-sheet-in: 0.55s;
-  --canvas-radius-sheet: 0; /* square since 2026-12-14 (owner request); it was 32px */
   --canvas-shade: color-mix(in srgb, var(--accent-foreground) 14%, transparent);
   --canvas-shade-soft: color-mix(in srgb, var(--accent-foreground) 6%, transparent);
   --canvas-shadow-sheet:
     0 14px 36px -10px var(--canvas-shade), 0 2px 6px var(--canvas-shade-soft);
-  /* A sky blue pane inside the navy frame (owner request 2026-12-09, PROPOSED R-35): #dcf0fa, a step
-     deeper than the brand tint, with #a3d3ea dots. The report page is a paler sky (#f3fafd), so a
-     page sheet still reads as a sheet, and the white "iPhone widget" cards sit on top. Dark text
-     on the pane: ink-heading 13.1:1, ink-muted 5.7:1. React Flow paints the pane with these
-     variables; the dot grid stays on top. */
-  --canvas-sky: var(--canvas-pane); /* theme tokens in globals.css */
-  --canvas-page: var(--canvas-sheet);
-  --xy-background-color: var(--canvas-sky);
-  --xy-background-pattern-color: var(--canvas-dots);
-  --xy-background-pattern-dots-color-default: var(--canvas-dots);
-  background: var(--canvas-sky);
+  --xy-background-color: var(--canvas-pane); /* theme tokens in globals.css */
+  background: var(--canvas-pane);
 }
 
 /* Widgets glide to their derived positions. The attribute is on only in the report modes and for a
@@ -44,7 +33,7 @@
   pointer-events: auto !important;
 }
 
-/* Empty slots of the active page layout: decorative too. The fade-in is the sheet's, shortened. */
+/* Empty slots of the active page layout: decorative too. */
 .slotNode {
   pointer-events: none;
 }
@@ -52,59 +41,39 @@
 .slot {
   inline-size: 100%;
   block-size: 100%;
-  animation: slot-in var(--canvas-sheet-in) var(--canvas-ease) both;
 }
 
-@keyframes slot-in {
-  from {
-    opacity: 0;
-    transform: scale(0.97);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
-
+/* A page is a sheet of paper on the desk, as in the download (owner request 2026-12-29): white, with a thin line and a
+   soft shadow, and it does not slide or pop in. The line is a shadow, not a border, so what is on the page sits at the
+   very place the download has it. Selected, the line is thick and the pill above the page is filled, so it is not
+   colour alone (R-20). */
 .sheet {
+  --edge: 0 0 0 1px color-mix(in srgb, var(--navy) 28%, var(--canvas-sheet));
   inline-size: 100%;
   block-size: 100%;
   position: relative;
-  /* A light tone instead of white, so the white widget cards read as objects on it (the
-     "iPhone widget" style, PROPOSED R-35; --widget-page in globals.css). The PDF copy uses its
-     own white page (PrintReport), so the export is unchanged. */
-  background: var(--canvas-page);
-  border: 1px solid var(--border);
-  border-radius: var(--canvas-radius-sheet);
-  box-shadow: var(--canvas-shadow-sheet);
-  animation: sheet-in var(--canvas-sheet-in) var(--canvas-ease) both;
+  background: var(--canvas-sheet);
+  box-shadow:
+    var(--edge),
+    0 1px 2px rgb(0 32 60 / 0.14),
+    0 10px 28px -8px rgb(0 32 60 / 0.28);
+}
+
+:global(.dark) .sheet {
+  --edge: 0 0 0 1px var(--line);
+}
+
+.sheet:hover {
+  --edge: 0 0 0 1px var(--canvas-selected);
+}
+
+.sheet[data-selected="true"] {
+  --edge: 0 0 0 3px var(--canvas-selected);
 }
 
 .sheet[data-leaving="true"] {
-  animation-name: sheet-out;
-  animation-fill-mode: forwards;
-}
-
-@keyframes sheet-in {
-  from {
-    opacity: 0;
-    transform: scale(0.96) translateY(14px);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
-
-@keyframes sheet-out {
-  from {
-    opacity: 1;
-    transform: none;
-  }
-  to {
-    opacity: 0;
-    transform: scale(0.96) translateY(14px);
-  }
+  opacity: 0;
+  transition: opacity 0.2s ease;
 }
 
 /* While a resize drag runs, the widget under the pointer has no glide: its size must follow the
@@ -275,11 +244,6 @@
   .flow[data-transition="true"] :global(.react-flow__node) {
     transition-duration: 0.01ms;
   }
-
-  .sheet,
-  .slot {
-    animation-duration: 0.01ms;
-  }
 }
 
 /* Insertion line while a widget is dragged in a report mode (PROPOSED, R-35): a 4px ring-coloured
@@ -291,35 +255,4 @@
   background: var(--ring);
   pointer-events: none;
   z-index: 4;
-}
-
-
-/* The page as a soft panel that matches the bento widgets (owner request 2026-12-09, PROPOSED R-35):
-   a cool slate tone (#eaf1f8) with a white edge, a 32px radius and a deep soft shadow, so the
-   navy, blue, pale blue and white cards sit on one calm surface. Text on it: ink-heading 13.5:1,
-   ink-muted 5.9:1. Selected, the page takes a 2px #1d4ed8 border (5.9:1 against the page) and
-   the header pill turns navy and reads as pressed, so it is not colour alone (R-20). */
-/* Every page shows the selected page's boundary, softened (owner request 2026-12-10): the same 2px
-   edge in a pale tint of --canvas-selected and a lightly tinted shadow, so selecting a page only
-   deepens it (nothing shifts). Hover is a step deeper. Selected stays full strength with the navy
-   header pill, so selection is not colour alone (R-20). PROPOSED (R-35). */
-.sheet {
-  border: 2px solid color-mix(in srgb, var(--canvas-selected) 22%, var(--surface));
-  box-shadow:
-    0 24px 48px -18px color-mix(in srgb, var(--canvas-selected) 16%, transparent),
-    0 2px 6px color-mix(in srgb, var(--navy) 6%, transparent);
-  transition:
-    border-color 0.2s ease,
-    box-shadow 0.2s ease;
-}
-
-.sheet:hover {
-  border-color: color-mix(in srgb, var(--canvas-selected) 45%, var(--surface));
-}
-
-.sheet[data-selected="true"] {
-  border: 2px solid var(--canvas-selected);
-  box-shadow:
-    0 24px 48px -16px color-mix(in srgb, var(--canvas-selected) 30%, transparent),
-    0 2px 6px color-mix(in srgb, var(--navy) 8%, transparent);
 }

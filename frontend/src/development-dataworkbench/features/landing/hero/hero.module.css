@@ -208,13 +208,13 @@
 }
 
 .pill {
-  border-radius: 9999px;
+  border-radius: var(--radius-button);
   padding-inline: 20px;
   font-weight: 700;
 }
 
 .ghostPill {
-  border-radius: 9999px;
+  border-radius: var(--radius-button);
   padding-inline: 20px;
   font-weight: 700;
   color: var(--ink-heading);

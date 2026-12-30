@@ -4,6 +4,7 @@
 
 import { create } from "zustand";
 
+import { isLooked, keptLook } from "@/development-dataworkbench/domain/element-look";
 import type { EvidenceRecord } from "@/development-dataworkbench/domain/evidence";
 import type { RunStage } from "@/development-dataworkbench/domain/generation";
 import { SOURCES, formatEconomies, formatIndicators, formatMonths, monthsIn, type RequestFields } from "@/development-dataworkbench/domain/request";
@@ -31,7 +32,6 @@ import {
   changeWidgetElements,
   createReport as storeReport,
   deleteWidget,
-  downloadExport,
   finalise as finaliseReport,
   generateReport,
   getClaim,
@@ -51,7 +51,6 @@ import {
   saveWidgetDraft,
   setWidgetComputation,
   setWidgetLayout,
-  startExport,
   startSuggestions,
   subscribeJobEvents,
 } from "@/development-dataworkbench/services";
@@ -97,7 +96,7 @@ import { DESIGN_SOURCE, apiElement, elementKindOf, isLiveDesign, useFigureViews,
 import { fitReport, heightBeforeFit } from "./fit-report";
 import { LIVE } from "./mode";
 import { textOf } from "./text";
-import { heightOf, toModel } from "./widget-model";
+import { heightOf, sectionsLayout, sectionsOfLayout, toModel } from "./widget-model";
 
 export { LIVE };
 const m = messages.live;
@@ -359,14 +358,13 @@ function show(report: ApiReport, job?: ApiJob) {
       const start = before.get(widget.id);
       const unsized = start !== undefined && widgetHeight(local) === heightOf(start);
       // What the API does not store stays as it is on the canvas: where a widget sits, and its own size.
-      // So do its readable id, the formatting of its sections and a row of its own.
+      // So do its readable id and a row of its own.
       const kept: WidgetModel = {
         ...model,
         instanceId: local.instanceId,
         position: local.position,
         width: local.width,
         height: unsized ? model.height : local.height,
-        sections: local.sections,
         rowBreakBefore: local.rowBreakBefore,
       };
       if (!open) return unchanged(kept, local);
@@ -374,6 +372,8 @@ function show(report: ApiReport, job?: ApiJob) {
         kept.size = local.size;
         kept.pageBreakBefore = local.pageBreakBefore;
       }
+      // The order, the format and the removal of its parts, until they are saved. A widget being made takes no layout yet.
+      if (keepLayout || widget.state === "planned" || widget.state === "generating") kept.sections = local.sections;
       // A title typed with a space around it, which the API trims.
       if (local.title.trim() === widget.title) kept.title = local.title;
       // An edit the API has not taken yet stays: each field the author changed since the API's last copy.
@@ -1334,21 +1334,6 @@ export function finalise(): Promise<boolean> {
   });
 }
 
-/** Has the PDF of the finalised version made and saves it. */
-export function downloadPdf(): Promise<boolean> {
-  return attempt(async () => {
-    const report = useLive.getState().report;
-    if (!report?.current_version) return;
-    const version = report.current_version.id;
-    const made = await inTurn(() => startExport(version));
-    await follow(made.job_id, true);
-    const link = document.createElement("a");
-    link.href = URL.createObjectURL(await downloadExport(made.export_id));
-    link.download = `${report.title}.pdf`;
-    link.click();
-  });
-}
-
 /** Every number with a claim, anywhere in a widget. */
 export function marksOf(node: unknown): Mark[] {
   if (Array.isArray(node)) return node.flatMap(marksOf);
@@ -1479,16 +1464,18 @@ export function change(id: string, next: Partial<ApiWidget>) {
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
 /** What the author changed in the content of a widget, or of one element, or null. A text takes its blocks, a
- *  chart its style, a key figure how many it shows, a picture its file. Other numbers come from data. */
+ *  chart its style, a key figure how many it shows, a picture its file, and what shows data its look. The numbers come from data. */
 function contentEdit(type: ApiWidget["type"], local: ElementContent | null, server: ElementContent | null): ElementEdit | null {
   if (!local || same(local, server)) return null;
-  if (type === "chart") {
-    const chosen = (local as ChartContent).chart_type;
-    return chosen !== (server as ChartContent | null)?.chart_type ? { chart_type: chosen } : null;
-  }
-  if (type === "kpi") {
-    const figures = (local as KpiContent).figures;
-    return figures && figures !== (server as KpiContent | null)?.figures ? { figures } : null;
+  if (isLooked(type)) {
+    const [mine, held] = [local, server ?? {}] as [Partial<ChartContent & KpiContent>, Partial<ChartContent & KpiContent>];
+    const look = keptLook(type, mine.look);
+    const edit = {
+      ...(type === "chart" && mine.chart_type !== held.chart_type ? { chart_type: mine.chart_type } : {}),
+      ...(type === "kpi" && mine.figures && mine.figures !== held.figures ? { figures: mine.figures } : {}),
+      ...(same(look, keptLook(type, held.look)) ? {} : { look: look ?? null }),
+    };
+    return Object.keys(edit).length > 0 ? edit : null;
   }
   return type === "narrative" || type === "image" ? (local as TextContent | ImageContent) : null;
 }
@@ -1747,14 +1734,16 @@ const homesOf = ({ pages }: ApiReport) => new Map(pages.flatMap((page, at) => pa
 /** The least height the API takes for a widget. */
 const LEAST_HEIGHT = 100;
 
-/** What the API does not hold yet of how a widget is laid out: a page the author started with it, or its height
- *  on the canvas, as after it was pulled taller. */
+/** What the API does not hold yet of how a widget is laid out: a page the author started with it, the order, format
+ *  and removal of its parts, or its height on the canvas, as after it was pulled taller. */
 function changeToSave(): { id: string; layout: ApiWidgetLayout } | null {
   for (const widget of useDraftStore.getState().widgets) {
     const server = known.get(widget.id);
     if (!server || server.state === "planned" || server.state === "generating") continue;
     const starts = widget.pageBreakBefore === true;
     if (starts !== (server.layout?.page_break_before === true)) return { id: widget.id, layout: { page_break_before: starts || null } };
+    const parts = sectionsLayout(widget.sections);
+    if (!same(parts, sectionsLayout(sectionsOfLayout(server.layout)))) return { id: widget.id, layout: parts };
     const height = widgetHeight(widget);
     // A short text takes the height of its words, which is measured again each time it is drawn. Under what
     // the API takes it is not sent: the refusal showed as an error on every load of the report.

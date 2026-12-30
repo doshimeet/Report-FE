@@ -5,6 +5,7 @@
 
 import type { AppSettings } from "@/development-dataworkbench/domain/app-settings";
 import type { ClarifyQuestion } from "@/development-dataworkbench/domain/clarify";
+import type { ElementLook } from "@/development-dataworkbench/domain/element-look";
 import type { RequestFields } from "@/development-dataworkbench/domain/request";
 import type { RunStage } from "@/development-dataworkbench/domain/generation";
 import type { WidgetDraft, WidgetKind, WidgetSize } from "@/development-dataworkbench/domain/widget";
@@ -147,6 +148,11 @@ export interface ApiWidgetLayout {
   height_px?: number | null;
   /** The author started a page with it. Any other widget runs on from the one before. */
   page_break_before?: boolean | null;
+  /** The order of its parts. Left out: the usual one. */
+  sections?: string[] | null;
+  removed_sections?: ("title" | "source")[] | null;
+  /** The format of its title and its source. The words of a text have theirs in the content (TextContent.style). */
+  section_styles?: { title?: TextStyle | null; source?: TextStyle | null } | null;
 }
 /** A page template as GET /config/page-templates gives it: the layouts it offers and its widgets. */
 export interface ApiPageTemplate {
@@ -285,12 +291,16 @@ export interface KpiContent {
   items: { label: string; value: Mark; unit: string; period: string }[];
   /** How many figures are shown, for a widget built from elements. */
   figures?: "one" | "all";
+  look?: ElementLook;
 }
 export type ChartType = "line" | "bar" | "area" | "pie" | "scatter";
 export interface ChartContent {
   chart_type: ChartType;
   allowed_chart_types: ChartType[];
+  x?: { title: string };
   y: { title: string; unit?: string };
+  /** How the author wants it drawn: the titles of its axes and so on. Absent when nothing was chosen. */
+  look?: ElementLook;
   /** id: the same when the data are read again. Not from an API that is not updated yet. */
   series: { id?: Id; name: string; points: (Mark & { x: string; y: number })[] }[];
 }
@@ -299,6 +309,7 @@ export interface MapContent {
   indicator: { id: Id; database_id: string; name: string };
   unit: string;
   year: number;
+  look?: ElementLook;
   values: (Mark & { economy: string; name: string; value: number })[];
 }
 /** A picture the author chose. image_id is null until one is uploaded (POST /images). */
@@ -310,6 +321,7 @@ export interface ImageContent {
 export interface TableContent {
   columns: { key: string; label: string; unit?: string }[];
   rows: Record<string, string | Mark>[];
+  look?: ElementLook;
 }
 export type ElementContent = TextContent | KpiContent | ChartContent | TableContent | MapContent | ImageContent;
 export interface CombinedContent {
@@ -435,7 +447,8 @@ export interface PageLayoutInput {
   columns?: number;
   widgets?: { id: Id; width?: ApiWidget["width"] }[];
 }
-export type ElementEdit = TextContent | Pick<ChartContent, "chart_type"> | Required<Pick<KpiContent, "figures">> | ImageContent;
+/** An element with data takes its style, how many figures show, and its look, sent whole: null takes the look off. */
+export type ElementEdit = TextContent | ImageContent | { chart_type?: ChartType; figures?: "one" | "all"; look?: ElementLook | null };
 /** PATCH /widgets/{id}/draft: only what changed. */
 export interface WidgetDraftInput {
   title?: string;
@@ -473,6 +486,12 @@ export interface Suggestion {
 }
 
 // --- Versions, finalise, cost, export (C14, C27, D, E, F, H)
+/** GET /versions/{id}: one version with the claims it was written from. */
+export interface VersionDetail {
+  id: Id;
+  number: number;
+  claims: ClaimEvidence[];
+}
 export interface VersionSummary {
   id: Id;
   reportId: Id;
@@ -588,6 +607,7 @@ export interface ClaimEvidence {
   period: string;
   source: { name: string; source_row_id: string };
   retrieved_at: string;
+  fingerprint?: string;
   evidence_url: string | null;
   methodology: string | null;
   /** Only on a figure that was calculated: the claims it was worked out from. */

@@ -38,12 +38,12 @@ function RailButton({
       title={name}
       onClick={onClick}
       data-on={on}
-      className={cn("group flex w-full flex-col items-center gap-1 rounded-xl py-1.5 text-ink-muted", FOCUS)}
+      className={cn("group flex w-full flex-col items-center gap-1 rounded-button py-1.5 text-ink-muted", FOCUS)}
       {...aria}
     >
       <span
         aria-hidden
-        className="flex h-8 w-11 items-center justify-center rounded-full transition-colors group-hover:bg-tint group-data-[on=true]:bg-primary group-data-[on=true]:text-primary-foreground"
+        className="flex h-8 w-11 items-center justify-center rounded-button transition-colors group-hover:bg-tint group-data-[on=true]:bg-primary group-data-[on=true]:text-primary-foreground"
       >
         <Icon className="size-[18px]" />
       </span>

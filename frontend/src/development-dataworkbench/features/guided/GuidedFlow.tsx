@@ -210,7 +210,7 @@ export function GuidedFlow({ variant = "page" }: { variant?: "page" | "embedded"
                         aria-pressed={values.request === example}
                         onClick={() => onChange("request", example)}
                         className={cn(
-                          "min-h-8 max-w-full cursor-pointer rounded-[6px] border px-3 py-1 text-start text-[0.8125rem] leading-5 pointer-coarse:min-h-11 whitespace-normal transition-[color,background-color,border-color,box-shadow]",
+                          "min-h-8 max-w-full cursor-pointer rounded-button border px-3 py-1 text-start text-[0.8125rem] leading-5 pointer-coarse:min-h-11 whitespace-normal transition-[color,background-color,border-color,box-shadow]",
                           // The one under the pointer is plainly the one a click chooses (owner request
                           // 2026-12-20): its border and words take the chosen colour, with a ring.
                           values.request === example

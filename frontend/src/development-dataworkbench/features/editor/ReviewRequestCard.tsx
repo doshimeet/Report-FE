@@ -68,7 +68,7 @@ export function ReviewRequestCard({
               setReviewerId(event.target.value);
               if (event.target.value) setError(false);
             }}
-            className={cn("h-9 w-full rounded-md border border-input bg-card px-2 text-xs", FOCUS)}
+            className={cn("h-9 w-full rounded-button border border-input bg-card px-2 text-xs", FOCUS)}
           >
             <option value="">{m.choose}</option>
             {REVIEWERS.map((r) => (

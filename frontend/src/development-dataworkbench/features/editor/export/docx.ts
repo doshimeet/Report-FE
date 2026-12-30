@@ -1,19 +1,25 @@
-// The Word file (owner request 2026-12-10, overrides R-36 "Export is PDF only"). The same structure
-// as the PDF: a cover page, a contents page, then the report with a header (brand, report title)
-// and a footer (sample note, "Page n of N") on every page after the cover. Each report page starts
-// on a new Word page; each widget is its heading and its picture, which already shows the widget's
-// words and source; they are its alt text too (R-01).
-// The contents link to the headings. Word works out page numbers itself, so the contents list no
-// numbers: they would not match Word's own flow of the text.
+// The Word file (owner request 2026-12-10, overrides R-36 "Export is PDF only"). The same structure as the PDF: a cover
+// page, a contents page, then the report with the header and footer of the canvas.
+// Owner request 2026-12-29: the format of the canvas is kept. A page has the size of a page of the canvas, so a widget
+// has its own size and the widgets of a row stand side by side (in a table without lines). A text is real text, in the
+// format its author chose, ready to edit. Any other widget is the picture of what the canvas shows, whose words are its
+// alt text (R-01). Each report page starts on a new Word page. The contents link to the widgets. They list no numbers:
+// a text that is edited in Word may move what follows it.
 
-import type { PageOrientation as ReportOrientation } from "@/development-dataworkbench/domain/layout";
-import type { ExportDocument } from "@/development-dataworkbench/domain/report-export";
+import { PAGE_HEADER_HEIGHT, PAGE_PADDING, ROW_GAP } from "@/development-dataworkbench/domain/layout";
+import { edgeText, edgeZones, PAGE_MARK, PAGES_MARK, type EdgePlace } from "@/development-dataworkbench/domain/page-edges";
+import { plainLetters, rowsOf, sourceText, type ExportDocument, type ExportItem, type ExportText } from "@/development-dataworkbench/domain/report-export";
 import { messages } from "@/development-dataworkbench/platform/messages";
 
 import type { BrandColors, WidgetImage } from "./capture";
 
 const m = messages.export;
 const FONT = "Arial";
+const FAMILIES = { sans: FONT, serif: "Georgia", mono: "Courier New" } as const;
+/** Word counts in twentieths of a point: 1 CSS pixel is 15 of them. */
+const TWIPS = 15;
+/** The size of letters in half points, from CSS pixels. */
+const letters = (px: number) => Math.round(px * 1.5);
 
 function bytes(dataUrl: string): Uint8Array {
   const base64 = dataUrl.slice(dataUrl.indexOf(",") + 1);
@@ -28,56 +34,66 @@ export async function buildDocx({
   images,
   logo,
   colors,
-  orientation,
 }: {
   doc: ExportDocument;
   images: Map<string, WidgetImage>;
   logo: string | null;
   colors: BrandColors;
-  orientation: ReportOrientation;
 }): Promise<Blob> {
   const d = await import("docx");
-  const landscape = orientation === "landscape";
-  // A4 with 2 cm margins; the text width in Word's 96-to-the-inch pixels.
-  const margin = 1134;
-  const textWidthPx = landscape ? 1000 : 642;
-  const textHeightPx = landscape ? 560 : 900;
+  const { width, height } = doc.pageSize;
   const pageProps = {
     page: {
-      size: { orientation: landscape ? d.PageOrientation.LANDSCAPE : d.PageOrientation.PORTRAIT },
-      margin: { top: margin, bottom: margin, left: margin, right: margin, header: 567, footer: 567 },
+      size: {
+        width: TWIPS * width,
+        // Word needs a line after the last widget, and its letters are not of one height with the app's.
+        height: TWIPS * (height + 56),
+        orientation: d.PageOrientation.PORTRAIT,
+      },
+      margin: {
+        top: TWIPS * (PAGE_PADDING + PAGE_HEADER_HEIGHT),
+        bottom: TWIPS * PAGE_PADDING,
+        left: TWIPS * PAGE_PADDING,
+        right: TWIPS * PAGE_PADDING,
+        header: TWIPS * (PAGE_PADDING / 2),
+        footer: TWIPS * 10,
+      },
     },
   };
-  const rightTab = [{ type: d.TabStopType.RIGHT, position: d.TabStopPosition.MAX }];
-
-  const header = new d.Header({
-    children: [
-      new d.Paragraph({
-        tabStops: rightTab,
-        border: { bottom: { style: d.BorderStyle.SINGLE, size: 12, color: colors.navy, space: 4 } },
-        children: [
-          new d.TextRun({ text: doc.brand, bold: true, color: colors.navy, size: 18 }),
-          new d.TextRun({ text: `\t${doc.headerTitle}`, color: colors.muted, size: 18 }),
-        ],
+  // The header and footer as the canvas has them. Each text stands in its part of the width with a tab stop of its
+  // own, and Word counts the pages itself.
+  const inner = TWIPS * (width - 2 * PAGE_PADDING);
+  const stops = { center: d.TabStopType.CENTER, end: d.TabStopType.RIGHT, start: d.TabStopType.LEFT, justify: d.TabStopType.LEFT };
+  const edge = (place: EdgePlace, border: ConstructorParameters<typeof d.Paragraph>[0]) => {
+    const zones = edgeZones(place, doc.edges);
+    const at = zones.map(({ edge: { style }, from, to }) =>
+      Math.round(inner * (style.align === "center" ? (from + to) / 2 : style.align === "end" ? to : from))
+    );
+    return new d.Paragraph({
+      ...(typeof border === "object" ? border : {}),
+      tabStops: zones.flatMap(({ edge: { style } }, i) => (at[i] > 0 ? [{ type: stops[style.align], position: at[i] }] : [])),
+      children: zones.map(({ edge: one }, i) => {
+        const { style } = one;
+        const words = plainLetters(edgeText(one)).split(/(\{pages?\})/);
+        return new d.TextRun({
+          font: FAMILIES[style.family],
+          size: letters(style.size),
+          bold: style.bold,
+          italics: style.italic,
+          color: colors[style.color],
+          children: [
+            ...(at[i] > 0 ? ["\t"] : []),
+            ...words.map((word) => (word === PAGE_MARK ? d.PageNumber.CURRENT : word === PAGES_MARK ? d.PageNumber.TOTAL_PAGES : word)),
+          ],
+        });
       }),
-    ],
+    });
+  };
+  const header = new d.Header({
+    children: [edge("header", { border: { bottom: { style: d.BorderStyle.SINGLE, size: 12, color: colors.navy, space: 4 } } })],
   });
   const footer = new d.Footer({
-    children: [
-      new d.Paragraph({
-        tabStops: rightTab,
-        border: { top: { style: d.BorderStyle.SINGLE, size: 4, color: colors.line, space: 4 } },
-        children: [
-          new d.TextRun({ text: doc.hasSample ? m.sampleFooter : "", color: colors.muted, size: 16 }),
-          new d.TextRun({
-            color: colors.muted,
-            size: 16,
-            bold: true,
-            children: [`\t${m.page} `, d.PageNumber.CURRENT, " of ", d.PageNumber.TOTAL_PAGES],
-          }),
-        ],
-      }),
-    ],
+    children: [edge("footer", { border: { top: { style: d.BorderStyle.SINGLE, size: 4, color: colors.line, space: 4 } } })],
   });
 
   // Cover: a blue band (one shaded table cell) with the brand, an accent rule, title and subtitle;
@@ -122,7 +138,7 @@ export async function buildDocx({
     borders: { ...noBorders, insideHorizontal: noBorder, insideVertical: noBorder },
     rows: [
       new d.TableRow({
-        height: { value: landscape ? 4300 : 7600, rule: d.HeightRule.ATLEAST },
+        height: { value: Math.round(TWIPS * height * 0.5), rule: d.HeightRule.ATLEAST },
         children: [
           new d.TableCell({
             shading: { type: d.ShadingType.CLEAR, color: "auto", fill: colors.cover },
@@ -176,50 +192,98 @@ export async function buildDocx({
         )),
   ];
 
-  // The report: a new Word page per report page; each widget as heading, picture and words.
-  let counter = 0;
-  const body = doc.pages.flatMap((page) =>
-    page.items.flatMap((item, itemIndex) => {
-      const index = counter;
-      counter += 1;
-      const image = item.paragraphs ? undefined : images.get(item.id);
-      // A part of the report starts with what it is about, over its widgets.
-      const opens = itemIndex === 0 && page.heading !== undefined;
-      const part = opens
-        ? [new d.Paragraph({ heading: d.HeadingLevel.HEADING_1, pageBreakBefore: true, keepNext: true, children: [new d.TextRun(page.heading ?? "")] })]
-        : [];
-      const blocks = [
+  // The words of a text, a paragraph each, in the format of the canvas.
+  const textBlocks = ({ blocks, style }: ExportText) => {
+    const alignment = { start: d.AlignmentType.START, center: d.AlignmentType.CENTER, end: d.AlignmentType.END, justify: d.AlignmentType.JUSTIFIED }[style.align];
+    let number = 0;
+    return blocks.map(({ type, text }) => {
+      number = type === "number" ? number + 1 : 0;
+      const heading = type === "heading";
+      // Word would count on from the list before this one, so the mark is written out.
+      const mark = type === "bullet" ? "•\t" : number > 0 ? `${number}.\t` : "";
+      const run = {
+        font: FAMILIES[style.family], size: letters(style.size + (heading ? 2 : 0)), bold: style.bold || heading, italics: style.italic, color: colors[style.color],
+      };
+      const lines = `${mark}${text}`.split("\n");
+      return new d.Paragraph({
+        alignment,
+        spacing: { after: 60, line: 300 },
+        ...(mark ? { indent: { left: 360, hanging: 360 }, tabStops: [{ type: d.TabStopType.LEFT, position: 360 }] } : {}),
+        children: lines.map((line, at) => new d.TextRun({ ...run, text: line, ...(at > 0 ? { break: 1 } : {}) })),
+      });
+    });
+  };
+  const place = new Map(items.map((item, index) => [item.id, anchor(index)]));
+  const widget = (item: ExportItem) => {
+    const id = place.get(item.id) ?? item.id;
+    const image = images.get(item.id);
+    const source = () =>
+      new d.Paragraph({ spacing: { before: 60 }, children: [new d.TextRun({ text: sourceText(item.citation, m.source), size: letters(12), color: colors.muted })] });
+    if (item.text) {
+      const { heading } = item.text;
+      return [
+        heading
+          ? new d.Paragraph({ heading: d.HeadingLevel.HEADING_1, keepNext: true, children: [new d.Bookmark({ id, children: [new d.TextRun(heading)] })] })
+          : new d.Paragraph({ spacing: { line: 20, lineRule: d.LineRuleType.EXACT }, children: [new d.Bookmark({ id, children: [] })] }),
+        ...textBlocks(item.text),
+        ...(item.citation ? [source()] : []),
+      ];
+    }
+    if (image)
+      return [
         new d.Paragraph({
-          heading: page.heading ? d.HeadingLevel.HEADING_2 : d.HeadingLevel.HEADING_1,
-          pageBreakBefore: itemIndex === 0 && !opens,
-          keepNext: true,
-          children: [new d.Bookmark({ id: anchor(index), children: [new d.TextRun(item.title)] })],
+          children: [
+            new d.Bookmark({
+              id,
+              children: [
+                new d.ImageRun({
+                  type: "png",
+                  data: bytes(image.dataUrl),
+                  transformation: { width: image.width, height: image.height },
+                  altText: { name: item.title, title: item.title, description: [item.title, item.description, item.citation].filter(Boolean).join(". ") },
+                }),
+              ],
+            }),
+          ],
         }),
       ];
-      if (image) {
-        const scale = Math.min(1, textWidthPx / image.width, (textHeightPx * 0.62) / image.height);
-        blocks.push(
-          new d.Paragraph({
-            spacing: { after: 240 },
-            children: [
-              new d.ImageRun({
-                type: "png",
-                data: bytes(image.dataUrl),
-                transformation: { width: Math.round(image.width * scale), height: Math.round(image.height * scale) },
-                altText: { name: item.title, title: item.title, description: item.description || item.title },
-              }),
-            ],
-          })
-        );
-      } else {
-        // No picture (the capture failed): the words stand in for it.
-        // A section of the report is words of its own.
-        for (const text of [...(item.paragraphs ?? [item.description]), item.citation ? (item.paragraphs ? item.citation : m.source(item.citation)) : ""].filter(Boolean))
-          blocks.push(new d.Paragraph({ spacing: { after: 160 }, children: [new d.TextRun(text)] }));
-      }
-      return [...part, ...blocks];
-    })
-  );
+    // No picture (the capture failed): the words stand in for it.
+    return [
+      new d.Paragraph({ children: [new d.Bookmark({ id, children: [new d.TextRun({ text: item.title, bold: true })] })] }),
+      ...(item.description ? [new d.Paragraph({ children: [new d.TextRun(item.description)] })] : []),
+      ...(item.citation ? [source()] : []),
+    ];
+  };
+  const gap = () => new d.Paragraph({ spacing: { line: TWIPS * ROW_GAP, lineRule: d.LineRuleType.EXACT }, children: [] });
+  const row = (cells: ExportItem[]) => {
+    if (cells.length === 1 && !cells[0].text) return widget(cells[0]);
+    // A cell for each widget, and one for the space after it.
+    const columns = cells.flatMap(({ box }, at) => {
+      const next = cells[at + 1];
+      return next ? [box.width, next.box.x - box.x - box.width] : [box.width];
+    });
+    return [
+      new d.Table({
+        layout: d.TableLayoutType.FIXED,
+        width: { size: TWIPS * columns.reduce((sum, one) => sum + one, 0), type: d.WidthType.DXA },
+        columnWidths: columns.map((one) => TWIPS * one),
+        borders: { ...noBorders, insideHorizontal: noBorder, insideVertical: noBorder },
+        rows: [
+          new d.TableRow({
+            children: columns.map(
+              (one, at) =>
+                new d.TableCell({
+                  width: { size: TWIPS * one, type: d.WidthType.DXA },
+                  margins: { top: 0, bottom: 0, left: 0, right: 0 },
+                  children: at % 2 === 0 ? widget(cells[at / 2]) : [new d.Paragraph({ children: [] })],
+                })
+            ),
+          }),
+        ],
+      }),
+    ];
+  };
+  const body = doc.pages.filter((page) => page.items.length > 0).map((page) => rowsOf(page.items).flatMap((cells) => [...row(cells), gap()]));
 
   const document = new d.Document({
     title: doc.title,
@@ -241,8 +305,8 @@ export async function buildDocx({
           basedOn: "Normal",
           next: "Normal",
           quickFormat: true,
-          run: { font: FONT, size: 32, bold: true, color: colors.heading },
-          paragraph: { spacing: { before: 240, after: 160 } },
+          run: { font: FONT, size: letters(24), bold: true, color: colors.heading },
+          paragraph: { spacing: { after: 80 } },
         },
       ],
     },
@@ -252,8 +316,9 @@ export async function buildDocx({
         properties: pageProps,
         headers: { default: header },
         footers: { default: footer },
-        children: [...contents, ...body],
+        children: contents,
       },
+      ...body.map((children) => ({ properties: pageProps, headers: { default: header }, footers: { default: footer }, children })),
     ],
   });
   return d.Packer.toBlob(document);

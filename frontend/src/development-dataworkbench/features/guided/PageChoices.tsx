@@ -166,7 +166,7 @@ export function TemplateChoices({
         type="button"
         aria-expanded={showAll}
         onClick={() => setShowAll(!showAll)}
-        className="inline-flex min-h-8 w-fit items-center gap-1.5 rounded-[6px] border border-line-strong/60 bg-card px-3 text-[0.8125rem] pointer-coarse:min-h-11 font-semibold text-ink-heading transition-colors hover:bg-tint-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring focus-visible:outline-solid"
+        className="inline-flex min-h-8 w-fit items-center gap-1.5 rounded-button border border-line-strong/60 bg-card px-3 text-[0.8125rem] pointer-coarse:min-h-11 font-semibold text-ink-heading transition-colors hover:bg-tint-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring focus-visible:outline-solid"
       >
         {showAll ? g.templatesFewer : g.templatesMore(others.length)}
         <ChevronDown aria-hidden className={cn("size-4 transition-transform", showAll && "rotate-180")} />

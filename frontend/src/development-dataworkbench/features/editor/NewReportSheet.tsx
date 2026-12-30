@@ -76,7 +76,7 @@ export function NewReportSheet({
               href={ROUTES.guided}
               // With a report open, the steps start from it.
               onClick={() => void editReport()}
-              className={`inline-flex min-h-9 items-center gap-1.5 rounded-full border border-line bg-page px-3 text-sm font-semibold text-ink-heading hover:bg-tint-hover ${FOCUS}`}
+              className={`inline-flex min-h-9 items-center gap-1.5 rounded-button border border-line bg-page px-3 text-sm font-semibold text-ink-heading hover:bg-tint-hover ${FOCUS}`}
             >
               <MessagesSquare aria-hidden className="size-4" />
               {messages.guidedFlow.openFlow}

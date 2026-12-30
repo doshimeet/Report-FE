@@ -316,14 +316,6 @@ export function cardToneFor(kind: WidgetKind): CardTone {
   }
 }
 
-/** The soft background family of a widget card on the canvas, the same five hues as the template
- *  gallery tiles. The print copy ignores it. */
-export type WidgetHue = "sky" | "lilac" | "peach" | "mint" | "rose";
-
-/** Every widget on the canvas takes the text widget's pale blue (owner request 2026-12-14). Until then
- *  each type family had its own hue: charts lilac, maps and pictures rose, figures peach, tables mint. */
-export const WIDGET_HUE: WidgetHue = "sky";
-
 export function isCategoryKind(kind: WidgetKind): kind is CategoryKind {
   return CATEGORY_KINDS.some((k) => k === kind);
 }

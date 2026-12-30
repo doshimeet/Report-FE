@@ -3,7 +3,10 @@ import { geoNaturalEarth1, geoPath, type GeoPermissibleObjects } from "d3-geo"
 
 import { cn } from "cn"
 import { ClaimValue } from "@/components/ui/claim-value"
+import { useBoxSize } from "@/components/ui/use-box-size"
 import { loadShapes, type CountryFeature } from "./geo-shapes"
+
+const NO_SIZE = { width: 0, height: 0 }
 
 // Choropleth world map: country shapes from world-atlas (Natural Earth 110m, public domain),
 // converted with topojson-client and drawn as SVG paths with d3-geo's Natural Earth projection.
@@ -72,9 +75,9 @@ export function GeoMap({
 }) {
   const [shapes, setShapes] = useState<CountryFeature[] | null>(null)
   const [failed, setFailed] = useState(false)
-  const [size, setSize] = useState({ width: 0, height: 0 })
   const [activeKey, setActiveKey] = useState<string | null>(null)
   const box = useRef<HTMLDivElement>(null)
+  const size = useBoxSize(box) ?? NO_SIZE
 
   useEffect(() => {
     let live = true
@@ -85,17 +88,6 @@ export function GeoMap({
     return () => {
       live = false
     }
-  }, [])
-
-  useEffect(() => {
-    const element = box.current
-    if (!element) return
-    const observer = new ResizeObserver(([entry]) => {
-      const { width, height } = entry.contentRect
-      setSize({ width: Math.round(width), height: Math.round(height) })
-    })
-    observer.observe(element)
-    return () => observer.disconnect()
   }, [])
 
   const byKey = useMemo(() => new Map(values.map((v) => [v.key, v])), [values])
@@ -189,7 +181,8 @@ export function GeoMap({
             </span>
           </>
         ) : (
-          labels.hint
+          // What to do with the pointer means nothing in a file (features/editor/PrintReport.tsx).
+          <span className="in-data-[print-report]:hidden">{labels.hint}</span>
         )}
       </p>
 

@@ -153,7 +153,7 @@ export function DepthScreen({
           }}
           aria-label={m.toTop}
           title={m.toTop}
-          className="absolute end-6 bottom-6 z-20 inline-flex items-center gap-2 rounded-full bg-navy px-4 py-2.5 text-sm font-bold text-white shadow-lg hover:bg-navy-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring focus-visible:outline-solid"
+          className="absolute end-6 bottom-6 z-20 inline-flex items-center gap-2 rounded-button bg-navy px-4 py-2.5 text-sm font-bold text-white shadow-lg hover:bg-navy-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring focus-visible:outline-solid"
         >
           <ArrowUp aria-hidden className="size-4 text-splash" />
           {m.toTopShort}

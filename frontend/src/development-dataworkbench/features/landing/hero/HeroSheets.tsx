@@ -36,9 +36,9 @@ export function HeroPageBar() {
         <i className={`${styles.pageBarMore} block h-[7px] w-14 rounded-full bg-border`} />
       </div>
       <div className="flex items-center gap-2">
-        <i className={`${styles.pageBarMore} block h-6 w-16 rounded-full bg-muted`} />
-        <i className={`${styles.pageBarMore} block h-6 w-16 rounded-full bg-muted`} />
-        <i className="block h-6 w-20 rounded-full bg-primary/25" />
+        <i className={`${styles.pageBarMore} block h-6 w-16 rounded-button bg-muted`} />
+        <i className={`${styles.pageBarMore} block h-6 w-16 rounded-button bg-muted`} />
+        <i className="block h-6 w-20 rounded-button bg-primary/25" />
       </div>
     </div>
   );

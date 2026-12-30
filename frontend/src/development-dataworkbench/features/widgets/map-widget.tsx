@@ -77,7 +77,7 @@ export function MapWidgetBody({
       <div
         role="radiogroup"
         aria-label={t.mapViewLabel}
-        className="nodrag flex w-fit items-center rounded-full bg-page p-0.5 text-xs"
+        className="nodrag flex w-fit items-center rounded-sm bg-page p-0.5 text-xs in-data-[print-report]:hidden"
       >
         {[
           { on: !world, text: t.mapViewData, set: () => setWorld(false) },
@@ -89,7 +89,7 @@ export function MapWidgetBody({
             role="radio"
             aria-checked={option.on}
             onClick={option.set}
-            className={`rounded-full px-3 py-1 font-semibold focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring ${
+            className={`rounded-button px-3 py-1 font-semibold focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring ${
               option.on ? "bg-chosen text-white" : "text-ink-muted hover:text-ink"
             }`}
           >

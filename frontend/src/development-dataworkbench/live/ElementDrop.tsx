@@ -172,7 +172,7 @@ export function AddElement({ widget }: { widget: WidgetModel }) {
           const kind = event.target.value as ElementKind;
           if (ELEMENT_KINDS.includes(kind)) void addElement(api.id, kind, now.length - 1, "below");
         }}
-        className={cn("h-9 w-full rounded-md border border-input bg-background px-2 text-sm text-ink disabled:opacity-50 pointer-coarse:h-11", FOCUS)}
+        className={cn("h-9 w-full rounded-button border border-input bg-background px-2 text-sm text-ink disabled:opacity-50 pointer-coarse:h-11", FOCUS)}
       >
         <option value="">{e.addChoose}</option>
         {ELEMENT_KINDS.map((kind) => (

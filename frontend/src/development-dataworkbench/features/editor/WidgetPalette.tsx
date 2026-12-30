@@ -49,7 +49,7 @@ export function WidgetPalette({
               aria-label={messages.palette.addLabel(label)}
               aria-disabled={locked}
               onClick={locked ? undefined : () => onAdd(kind)}
-              className={`group flex w-full flex-col items-center gap-1.5 rounded-xl border border-border bg-card p-3 text-center transition-all ${
+              className={`group flex w-full flex-col items-center gap-1.5 rounded-sm border border-border bg-card p-3 text-center transition-all ${
                 locked
                   ? "cursor-not-allowed opacity-50"
                   : "cursor-grab hover:border-primary hover:bg-tint-hover active:cursor-grabbing"

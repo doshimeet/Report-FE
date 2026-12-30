@@ -8,6 +8,7 @@ import { sectionOf } from "@/development-dataworkbench/domain/report-sections";
 import { messages } from "@/development-dataworkbench/platform/messages";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 
+import { isSecondClick, pressedAt, type Pressed } from "./double-click";
 import { WidgetProposedBody } from "./WidgetProposedBody";
 import { WidgetStateBody } from "./WidgetStateBody";
 
@@ -24,6 +25,7 @@ export function ElementShell({
   selected,
   editing = false,
   onStartText,
+  onOpenProperties,
   caption,
   runStage,
   claimCount = 0,
@@ -40,6 +42,8 @@ export function ElementShell({
   editing?: boolean;
   /** A click on a text starts typing into it, at the point of the click. Absent for what is not a text. */
   onStartText?: (id: string, point: { x: number; y: number }) => void;
+  /** A double click: shows the properties of the element (owner request 2026-12-28). Absent in the print copy. */
+  onOpenProperties?: (id: string, pressed: Pressed) => void;
   /** What the data is and its source. Empty for a text written by hand and for a picture. */
   caption: string;
   runStage?: RunStage;
@@ -95,9 +99,9 @@ export function ElementShell({
       data-selected={selected}
       data-hidden={widget.hidden}
       className={cn(
-        "group/element relative h-full w-full rounded-[4px] text-ink motion-safe:animate-in motion-safe:fade-in",
+        "group/element relative h-full w-full rounded-[4px] text-ink",
         menu !== undefined && !selected && "hover:outline-1 hover:outline-offset-4 hover:outline-dashed hover:outline-primary/50",
-        selected && "outline-2 outline-offset-4 outline-solid outline-ring",
+        selected && "outline-2 outline-offset-4 outline-solid outline-primary",
         widget.hidden && "outline-1 outline-offset-4 outline-dashed outline-line-strong"
       )}
     >
@@ -108,11 +112,11 @@ export function ElementShell({
         aria-busy={busy}
         tabIndex={0}
         // No `nodrag`: an element has no header, so it is moved by its content.
-        onClick={
-          onStartText && !editing && !waiting
-            ? (event) => onStartText(widget.id, { x: event.clientX, y: event.clientY })
-            : undefined
-        }
+        onClick={(event) => {
+          if (onStartText && !editing && !waiting) onStartText(widget.id, { x: event.clientX, y: event.clientY });
+          const pressed = onOpenProperties && !busy && isSecondClick(event) ? pressedAt(event) : null;
+          if (pressed) onOpenProperties?.(widget.id, pressed);
+        }}
         className={cn("nowheel h-full overflow-auto text-sm", onStartText && "cursor-text", widget.hidden && "grayscale", FOCUS)}
       >
         <div ref={inner} className={cn("flex flex-col gap-1", !fits && "h-full")}>
@@ -137,7 +141,7 @@ export function ElementShell({
             )}
           </div>
           {caption && !waiting && !proposed ? (
-            <p title={caption} className="line-clamp-2 shrink-0 text-xs leading-snug text-ink-muted">
+            <p title={caption} className="line-clamp-3 shrink-0 text-xs leading-snug text-ink-muted">
               {caption}
             </p>
           ) : null}
@@ -163,7 +167,7 @@ export function ElementShell({
               type="button"
               aria-label={messages.widget.proposal.pendingLabel(title)}
               onClick={onReviewProposal}
-              className={cn("inline-flex items-center gap-1 rounded-full border-2 border-primary bg-card px-2 py-0.5 text-xs font-semibold hover:bg-accent", FOCUS)}
+              className={cn("inline-flex items-center gap-1 rounded-button border-2 border-primary bg-card px-2 py-0.5 text-xs font-semibold hover:bg-accent", FOCUS)}
             >
               <Sparkles aria-hidden className="size-3" />
               {messages.widget.proposal.pendingChip}
@@ -175,7 +179,7 @@ export function ElementShell({
               title={messages.element.menu(title)}
               data-widget-actions={widget.id}
               className={cn(
-                "inline-flex size-7 items-center justify-center rounded-full border border-border bg-card text-foreground shadow-sm hover:bg-accent data-[state=open]:bg-accent pointer-coarse:size-11",
+                "inline-flex size-7 items-center justify-center rounded-button border border-border bg-card text-foreground shadow-sm hover:bg-accent data-[state=open]:bg-accent pointer-coarse:size-11",
                 FOCUS
               )}
             >

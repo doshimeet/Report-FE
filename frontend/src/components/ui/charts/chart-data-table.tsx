@@ -15,8 +15,8 @@ export function ChartDataTable({
       <caption>{caption}</caption>
       <thead>
         <tr>
-          {headers.map((header) => (
-            <th key={header} scope="col">
+          {headers.map((header, index) => (
+            <th key={index} scope="col">
               {header}
             </th>
           ))}

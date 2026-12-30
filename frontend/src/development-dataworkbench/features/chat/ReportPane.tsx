@@ -1,5 +1,5 @@
 import { ArrowLeft, Pencil, X } from "lucide-react";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useLayoutEffect, useMemo, useRef } from "react";
 
 import { computeLayout, outputWidgets } from "@/development-dataworkbench/domain/layout";
 import { cardToneFor, isElement, widgetHeight, widgetWidth } from "@/development-dataworkbench/domain/widget";
@@ -16,12 +16,13 @@ import { useRequestStore } from "@/development-dataworkbench/state/request-store
 import { useViewStore } from "@/development-dataworkbench/state/view-store";
 import { Button } from "@/components/ui/button";
 import { StaticChartsContext } from "@/components/ui/charts/static-charts";
+import { useBoxSize } from "@/components/ui/use-box-size";
 
 import { useOpenWorkspace } from "./AnswerWidgets";
 import { FIELD, FOCUS } from "./styles";
 
 const r = messages.chatPage.report;
-// The space round the pages, in the pane.
+// The space above a widget that is brought into view: the same as round the pages (p-4).
 const MARGIN = 16;
 
 // The report beside the chat (owner request 2026-12-12): the open report's pages as they will be
@@ -42,18 +43,12 @@ export function ReportPane({ onClose }: { onClose: () => void }) {
   const byId = useMemo(() => new Map(visible.map((widget) => [widget.id, widget])), [visible]);
 
   const scroller = useRef<HTMLDivElement>(null);
-  const [width, setWidth] = useState(0);
-  useLayoutEffect(() => {
-    const element = scroller.current;
-    if (!element) return;
-    const observer = new ResizeObserver(() => setWidth(element.clientWidth - 2 * MARGIN));
-    observer.observe(element);
-    return () => observer.disconnect();
-  }, []);
+  // The pane opens with its pages in it, never empty first (owner request 2026-12-28).
+  const width = useBoxSize(scroller)?.width ?? 0;
 
-  // View report brings the widget it was pressed for into view, in the pane only.
+  // View report brings the widget it was pressed for into view, in the pane only, before the pages are seen.
   const ready = width > 0;
-  useEffect(() => {
+  useLayoutEffect(() => {
     const pane = scroller.current;
     if (!ready || !reveal || !pane) return;
     const target = pane.querySelector(`[data-report-widget="${CSS.escape(reveal.id)}"]`);
@@ -90,7 +85,7 @@ export function ReportPane({ onClose }: { onClose: () => void }) {
         ) : (
           <h2 className="min-w-32 flex-1 truncate text-sm font-bold text-ink-heading">{current?.title}</h2>
         )}
-        <Button type="button" size="sm" className={`rounded-full font-bold ${FOCUS}`} onClick={openWorkspace}>
+        <Button type="button" size="sm" className={`rounded-button font-bold ${FOCUS}`} onClick={openWorkspace}>
           <Pencil aria-hidden />
           {r.edit}
         </Button>
@@ -106,7 +101,7 @@ export function ReportPane({ onClose }: { onClose: () => void }) {
           <X aria-hidden />
         </Button>
       </header>
-      <div ref={scroller} className="relative min-h-0 flex-1 overflow-y-auto bg-page p-4">
+      <div ref={scroller} className="relative min-h-0 flex-1 overflow-y-auto bg-page p-4 [scrollbar-gutter:stable]">
         {visible.length === 0 ? <p className="py-8 text-center text-sm text-ink-muted">{r.empty}</p> : null}
         {ready && visible.length > 0 ? (
           <StaticChartsContext.Provider value={true}>

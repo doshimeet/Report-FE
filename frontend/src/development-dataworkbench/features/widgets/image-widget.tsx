@@ -164,7 +164,7 @@ export function ImageWidgetEditor({
           id={`${id}-fit`}
           value={content.fit}
           onChange={(event) => onChange({ content: { ...content, fit: event.target.value as ImageFit } })}
-          className="h-9 rounded-md border border-input bg-background px-3 text-sm"
+          className="h-9 rounded-button border border-input bg-background px-3 text-sm"
         >
           {(Object.keys(m.fits) as ImageFit[]).map((fit) => (
             <option key={fit} value={fit}>

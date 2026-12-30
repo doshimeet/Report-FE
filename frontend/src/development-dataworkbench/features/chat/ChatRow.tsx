@@ -95,7 +95,7 @@ export function ChatRow({
         type="button"
         aria-current={active ? "true" : undefined}
         className={cn(
-          "min-w-0 flex-1 truncate rounded-xl py-2 ps-3 text-start text-[0.9375rem] text-ink",
+          "min-w-0 flex-1 truncate rounded-button py-2 ps-3 text-start text-[0.9375rem] text-ink",
           active && "font-semibold text-ink-heading",
           FOCUS,
         )}

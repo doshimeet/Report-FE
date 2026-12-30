@@ -28,7 +28,7 @@ export function WorkspaceLayout({
   tools: SidebarTools;
   sidebarView: SidebarView;
   onSidebarView: (view: SidebarView) => void;
-  /** Left out after the guided flow, so the sidebar shows no Guided report. */
+  /** Left out after the guided flow, so an empty chat there does not offer the guided approach. */
   onGuided?: () => void;
   /** The selection's properties, on the right. Null when nothing is selected. */
   context?: SelectionContext | null;

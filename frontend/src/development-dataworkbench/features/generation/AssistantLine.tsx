@@ -78,7 +78,7 @@ export function AssistantLine({
             aria-controls={open ? id : undefined}
             aria-label={a.steps}
             title={open ? a.hide : a.show}
-            className="grid size-7 shrink-0 cursor-pointer place-items-center rounded-full text-ink-muted hover:bg-tint hover:text-ink-heading focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-solid pointer-coarse:size-11"
+            className="grid size-7 shrink-0 cursor-pointer place-items-center rounded-button text-ink-muted hover:bg-tint hover:text-ink-heading focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-solid pointer-coarse:size-11"
             onClick={() => setOpen(!open)}
           >
             <ChevronDown aria-hidden className={cn("size-4 transition-transform motion-reduce:transition-none", open && "rotate-180")} />

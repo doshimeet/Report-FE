@@ -39,7 +39,7 @@ export function ChatScreen() {
   if (!chat) return null;
 
   return (
-    // The way to the canvas is Workspace in the top bar (owner request 2026-12-15).
+    // The way to the canvas is Canvas in the top bar (owner request 2026-12-29).
     <AppShell bar={<UserAvatar />}>
       <main id="main" className="flex min-h-0 flex-1 flex-col bg-page lg:flex-row">
         <h1 className="sr-only">{m.heading}</h1>
@@ -76,14 +76,15 @@ export function ChatScreen() {
         >
           <ChatGraphs busy={busy} talking={chat.messages.length > 0} />
           {/* No bar above the conversation (owner request 2026-12-11): the button sits in the corner with no
-              background or border. It takes its own row, so the conversation never scrolls under it. */}
-          <div className={`flex shrink-0 flex-wrap justify-end gap-2 px-4 pt-3 ${showReport ? "hidden" : ""}`}>
+              background or border. It takes its own row, so the conversation never scrolls under it. The row is
+              always as high as the button, so nothing moves as it comes and goes (owner request 2026-12-28). */}
+          <div className="flex min-h-11 shrink-0 flex-wrap justify-end gap-2 px-4 pt-3">
             {hasReport && !showReport ? (
               <Button
                 type="button"
                 variant="outline"
                 size="sm"
-                className={`rounded-full bg-card/90 shadow-sm ${FOCUS}`}
+                className={`rounded-button bg-card/90 shadow-sm ${FOCUS}`}
                 onClick={() => setReportOpen(true)}
               >
                 <PanelRight aria-hidden />

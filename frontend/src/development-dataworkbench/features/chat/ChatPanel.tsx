@@ -22,7 +22,7 @@ import { Input } from "@/components/ui/input";
 
 import { ChatRow } from "./ChatRow";
 import { VerifiedBadge } from "./ChatThread";
-import { FIELD, FOCUS } from "./styles";
+import { FIELD, FOCUS, RAIL_BUTTON, RAIL_OPEN } from "./styles";
 
 const m = messages.chatPage;
 const SEARCH = "h-10 shrink-0 rounded-xl border-0 bg-ink/[0.06] px-3 shadow-none dark:bg-ink/[0.06]";
@@ -81,7 +81,7 @@ function ChatList({
       {/* The workspace sidebar's rows: soft pills with no lines round them (owner request 2026-12-12). */}
       <button
         type="button"
-        className={`flex w-full items-center gap-3 rounded-xl bg-ink/[0.06] px-3 py-2 text-start text-[0.9375rem] font-semibold text-ink ${FOCUS}`}
+        className={`flex w-full items-center gap-3 rounded-button bg-ink/[0.06] px-3 py-2 text-start text-[0.9375rem] font-semibold text-ink ${FOCUS}`}
         onClick={() => {
           useChatStore.getState().newChat(null);
           onOpen();
@@ -361,7 +361,6 @@ interface Props {
   onNotice: (text: string) => void;
 }
 
-const RAIL_BUTTON = `flex w-16 flex-col items-center gap-1 rounded-xl px-1 py-2 text-[0.6875rem] leading-tight text-ink-muted hover:bg-ink/[0.06] hover:text-ink ${FOCUS}`;
 const PANEL_ID = "chat-sidebar-panel";
 
 // The chat page's left sidebar (owner request 2026-12-11), drawn like the workspace's: a rail of
@@ -447,7 +446,7 @@ export function ChatPanel({
               aria-expanded={open}
               aria-controls={open ? PANEL_ID : undefined}
               onClick={() => pick(value)}
-              className={`${RAIL_BUTTON} ${open ? "bg-tint font-bold text-ink-heading" : ""}`}
+              className={`${RAIL_BUTTON} ${open ? RAIL_OPEN : ""}`}
             >
               <Icon aria-hidden className="size-5" />
               <span className="w-full truncate text-center">{label}</span>
@@ -471,7 +470,7 @@ export function ChatPanel({
               size="icon"
               aria-label={m.closePanel(current ?? "")}
               title={m.closePanel(current ?? "")}
-              className={`rounded-full ${FOCUS}`}
+              className={`rounded-button ${FOCUS}`}
               onClick={close}
             >
               <PanelLeftClose aria-hidden />

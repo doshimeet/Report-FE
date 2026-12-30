@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, type ReactNode } from "react";
-import { Blocks, ChevronUp, LayoutGrid, ListTree, LoaderCircle, Maximize2, Minimize2, Minus, Plus, Trash2 } from "lucide-react";
+import { Blocks, ChevronUp, Eye, LayoutGrid, ListTree, LoaderCircle, Maximize2, Minimize2, Minus, Plus, Trash2 } from "lucide-react";
 import { cn } from "cn";
 
 import { useCanvasControls } from "@/development-dataworkbench/canvas/reactflow/CanvasControls";
@@ -15,7 +15,7 @@ const FOCUS =
   "focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-ring";
 
 const GHOST =
-  "inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-medium text-ink-muted transition-colors hover:bg-accent hover:text-ink";
+  "inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-button px-3 py-1.5 text-xs font-medium text-ink-muted transition-colors hover:bg-accent hover:text-ink";
 
 // Presentational (R-27). The floating action dock at the bottom centre of the canvas: Add widget (a
 // small menu of the elements and the widgets), Freeform (on: place widgets anywhere; off: they flow onto report
@@ -34,6 +34,7 @@ export function CanvasDock({
   anyPaneOpen,
   onFocus,
   focusLabel,
+  onPreview,
   canClear,
   onClear,
   clearReasonId,
@@ -58,6 +59,8 @@ export function CanvasDock({
   anyPaneOpen: boolean;
   onFocus: () => void;
   focusLabel: string;
+  /** Shows the report as it is downloaded. */
+  onPreview: () => void;
   canClear: boolean;
   onClear: () => void;
   /** The id of the text that says why Clear does nothing (the canvas is empty). */
@@ -83,6 +86,7 @@ export function CanvasDock({
   const zoom = useCanvasControls();
   const lockedId = useId();
   const sectionsLockedId = useId();
+  const previewEmptyId = useId();
   const generateRef = useRef<HTMLButtonElement>(null);
   const { open: drawerOpen, id: drawerId, onClose: closeDrawer } = drawer;
 
@@ -124,7 +128,7 @@ export function CanvasDock({
     >
       {/* The Generate drawer opens just above the dock, anchored to its right edge. */}
       {run && drawer.open ? drawer.content : null}
-      <div className="flex items-center gap-1 rounded-full border border-border bg-card/85 px-2 py-1.5 shadow-[0_8px_30px_rgb(15,23,42,0.08)] backdrop-blur-md sm:gap-1.5">
+      <div className="flex flex-wrap items-center justify-center gap-1 rounded-md border border-border bg-card/85 px-2 py-1.5 shadow-[0_8px_30px_rgb(15,23,42,0.08)] backdrop-blur-md sm:gap-1.5">
         <div ref={addRef} className="relative">
           <button
             type="button"
@@ -137,7 +141,7 @@ export function CanvasDock({
             title={addLocked ? messages.editorShell.addWidgetLocked : undefined}
             onClick={addLocked ? undefined : add.toggle}
             className={cn(
-              "inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-primary px-3.5 py-1.5 text-xs font-medium text-primary-foreground shadow-sm transition-all",
+              "inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-button bg-primary px-3.5 py-1.5 text-xs font-medium text-primary-foreground shadow-sm transition-all",
               addLocked ? "cursor-not-allowed opacity-50" : "hover:bg-primary-hover active:scale-95",
               FOCUS
             )}
@@ -173,7 +177,7 @@ export function CanvasDock({
                             addOne();
                             add.setOpen(false);
                           }}
-                          className={`flex w-full items-center gap-2 rounded-full px-3 py-1.5 text-start text-xs font-semibold text-ink hover:bg-accent ${FOCUS}`}
+                          className={`flex w-full items-center gap-2 rounded-button px-3 py-1.5 text-start text-xs font-semibold text-ink hover:bg-accent ${FOCUS}`}
                         >
                           <Icon aria-hidden className="size-4 shrink-0 text-ink-muted" />
                           <span className="min-w-0 break-words">{label}</span>
@@ -237,6 +241,25 @@ export function CanvasDock({
 
         <button
           type="button"
+          data-open-preview
+          aria-label={messages.preview.openLabel}
+          title={canClear ? messages.preview.openLabel : messages.preview.empty}
+          aria-disabled={!canClear}
+          aria-describedby={canClear ? undefined : previewEmptyId}
+          onClick={canClear ? onPreview : undefined}
+          className={cn(GHOST, FOCUS, !canClear && "opacity-60")}
+        >
+          <Eye aria-hidden className="size-3.5" />
+          <span className="hidden @min-[52rem]/canvas:inline">{messages.preview.open}</span>
+          {canClear ? null : (
+            <span id={previewEmptyId} className="sr-only">
+              {messages.preview.empty}
+            </span>
+          )}
+        </button>
+
+        <button
+          type="button"
           data-clear-canvas
           aria-label={messages.clearCanvas.label}
           title={messages.clearCanvas.label}
@@ -261,14 +284,14 @@ export function CanvasDock({
         <div
           role="group"
           aria-label={messages.editorShell.zoomLevel(zoom.percent)}
-          className="hidden items-center gap-0.5 rounded-full border border-border bg-muted/80 px-1.5 py-0.5 sm:flex"
+          className="hidden items-center gap-0.5 rounded-sm border border-border bg-muted/80 px-1.5 py-0.5 sm:flex"
         >
           <button
             type="button"
             aria-label={messages.editorShell.zoomOut}
             title={messages.editorShell.zoomOut}
             onClick={zoom.zoomOut}
-            className={`grid size-6 place-items-center rounded-full text-ink-muted hover:bg-card ${FOCUS}`}
+            className={`grid size-6 place-items-center rounded-button text-ink-muted hover:bg-card ${FOCUS}`}
           >
             <Minus aria-hidden className="size-3" />
           </button>
@@ -278,7 +301,7 @@ export function CanvasDock({
             aria-label={messages.editorShell.zoomIn}
             title={messages.editorShell.zoomIn}
             onClick={zoom.zoomIn}
-            className={`grid size-6 place-items-center rounded-full text-ink-muted hover:bg-card ${FOCUS}`}
+            className={`grid size-6 place-items-center rounded-button text-ink-muted hover:bg-card ${FOCUS}`}
           >
             <Plus aria-hidden className="size-3" />
           </button>
@@ -287,7 +310,7 @@ export function CanvasDock({
             aria-label={messages.editorShell.zoomFitLabel}
             title={messages.editorShell.zoomFitLabel}
             onClick={zoom.fit}
-            className={`rounded-full px-2 py-0.5 text-[11px] font-medium text-ink-muted hover:bg-card ${FOCUS}`}
+            className={`rounded-button px-2 py-0.5 text-[11px] font-medium text-ink-muted hover:bg-card ${FOCUS}`}
           >
             {messages.editorShell.zoomFit}
           </button>
@@ -306,7 +329,7 @@ export function CanvasDock({
               aria-describedby={run.describedBy}
               onClick={onGenerate}
               className={cn(
-                "inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-gradient-to-r from-navy to-primary dark:from-chosen dark:to-chosen px-3.5 py-1.5 text-xs font-medium text-white shadow-sm ring-2 ring-primary/30 transition-all hover:opacity-90 active:scale-95",
+                "inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-button bg-gradient-to-r from-navy to-primary dark:from-chosen dark:to-chosen px-3.5 py-1.5 text-xs font-medium text-white shadow-sm ring-2 ring-primary/30 transition-all hover:opacity-90 active:scale-95",
                 FOCUS,
                 run.blocked && "opacity-80"
               )}

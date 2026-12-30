@@ -3,6 +3,7 @@ import { CircleAlert, Clock, CloudOff, ImagePlus, X } from "lucide-react";
 import { cn } from "cn";
 import { Segmented } from "@/development-dataworkbench/features/editor/property-ui";
 
+import type { ElementLook } from "@/development-dataworkbench/domain/element-look";
 import type { EvidenceRecord } from "@/development-dataworkbench/domain/evidence";
 import type { WidgetKind, WidgetModel, WidgetPatch } from "@/development-dataworkbench/domain/widget";
 import { sectionOf } from "@/development-dataworkbench/domain/report-sections";
@@ -33,6 +34,8 @@ import {
   type TextContent,
 } from "@/development-dataworkbench/services";
 import { useEvidenceStore } from "@/development-dataworkbench/state/evidence-store";
+import { ChartLookContext, type ChartLook } from "@/components/ui/charts/chart-look";
+import { ElementLookContext } from "@/development-dataworkbench/features/widgets/element-look";
 import { VerifiedMark } from "@/components/ui/claim-value";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -151,6 +154,29 @@ const DESIGNED: Partial<Record<WidgetKind, (props: { widget: WidgetModel }) => R
   datatable: TableWidgetBody,
 };
 
+const NO_LOOK: ElementLook = {};
+
+/** A chart's look as the chart views take it. Its colours go by the place of the series. */
+function chartLookOf(content: ChartContent | null): ChartLook {
+  const look = content?.look;
+  if (!content || !look) return {};
+  // A pie leaves out an economy with no value. With one series its slices are years, which have no colour of their own.
+  const pie = content.chart_type === "pie";
+  const drawn = pie ? content.series.filter((one) => one.points.length > 0) : content.series;
+  const several = content.series.length > 1;
+  const plain = isCrowded(content.series) || (pie && !several) || (content.chart_type === "scatter" && several);
+  return {
+    xTitle: look.x_title,
+    yTitle: look.y_title,
+    xLabels: look.x_labels,
+    yLabels: look.y_labels,
+    grid: look.grid,
+    legend: look.legend,
+    values: look.values,
+    colors: plain ? undefined : drawn.map((one) => look.series?.find((held) => held.of === one.name)?.color ?? (content.series.indexOf(one) % 7) + 1),
+  };
+}
+
 /** The most values listed in full under a map. PROPOSED (R-35). */
 const LISTED = 12;
 
@@ -169,7 +195,7 @@ function LiveMap({ widget, content }: { widget: WidgetModel; content: MapContent
         <MapWidgetBody widget={drawn} stack />
       </div>
       {/* Many economies: the list scrolls in its own box, so the map keeps its room. */}
-      <ul
+      {content.look?.values === false ? null : <ul
         aria-label={m.mapValues}
         tabIndex={content.values.length > LISTED ? 0 : undefined}
         className={cn("flex shrink-0 flex-wrap gap-x-4 gap-y-1 text-sm", content.values.length > LISTED && cn("max-h-20 overflow-y-auto", FOCUS))}
@@ -179,7 +205,7 @@ function LiveMap({ widget, content }: { widget: WidgetModel; content: MapContent
             {row.name}: <Figure mark={row} widgetId={widget.id} />
           </li>
         ))}
-      </ul>
+      </ul>}
       <p className="text-xs text-muted-foreground">{m.mapNote(content.unit, content.year)}</p>
     </div>
   );
@@ -393,7 +419,11 @@ function LiveElement({
 }) {
   const views = useFigureViews((state) => state.views);
   const figures = figureViewOf(api, views);
-  const designed = designedWidget(widget, api, figures);
+  // Kept while its data is the same, so picking an element does not draw its chart again.
+  const { type, content } = api;
+  const designed = useMemo(() => designedWidget(widget, { type, content }, figures), [widget, type, content, figures]);
+  const look = (api.content as { look?: ElementLook } | null)?.look ?? NO_LOOK;
+  const chartLook = useMemo(() => chartLookOf(api.type === "chart" ? (api.content as ChartContent | null) : null), [api.type, api.content]);
   const Designed = designed ? DESIGNED[designed.content.type] : undefined;
   // Each chart and table of a combined widget has a calculation of its own (owner request 2026-12-24).
   const counted = useMemo(() => (part === undefined ? widget : elementWidget(widget, part)), [widget, part]);
@@ -407,7 +437,12 @@ function LiveElement({
       </p>
     );
   return (
-    <>
+    <ElementLookContext.Provider value={look}>
+      {look.heading ? (
+        <p data-part="heading" className="shrink-0 text-sm font-bold break-words text-ink-heading">
+          {look.heading}
+        </p>
+      ) : null}
       {api.type === "narrative" ? (
         <LiveText
           widget={widget}
@@ -431,13 +466,15 @@ function LiveElement({
         // its chart's height. A widget too small scrolls (the frame's content area) instead.
         <div className={cn("min-w-0", api.type === "chart" ? cn("flex-1", isCrowded((api.content as ChartContent).series) ? "min-h-72" : "min-h-48") : api.type === "kpi" && part === undefined && "flex-1", calculated && "min-h-fit")}>
           <StatisticsBody widget={counted}>
-            <Designed widget={designed} />
+            <ChartLookContext.Provider value={chartLook}>
+              <Designed widget={designed} />
+            </ChartLookContext.Provider>
           </StatisticsBody>
         </div>
       ) : null}
       {api.type === "map" ? <LiveMap widget={widget} content={api.content as MapContent} /> : null}
       {api.type === "image" ? <LiveImage content={api.content as ImageContent} onSave={onSave} /> : null}
-    </>
+    </ElementLookContext.Provider>
   );
 }
 
@@ -502,7 +539,7 @@ export function LiveWidgetBody({
                   focus?.widgetId === widget.id && focus.at === index && "outline-2 outline-offset-4 outline-chosen outline-dashed"
                 )}
               >
-                {mixes && element.type !== "image" ? (
+                {mixes && element.type !== "image" && !(element.content as { look?: ElementLook } | null)?.look?.heading ? (
                   <p className="-mb-1.5 text-xs font-semibold break-words text-ink-muted">
                     {planned[index]?.indicator?.name ?? api.plan?.indicator.name}
                   </p>
@@ -605,6 +642,15 @@ export function AltEditor({ content, onSave }: { content: ImageContent; onSave: 
         onChange={(event) => onSave({ ...content, alt: event.target.value })}
       />
       <p className="text-xs text-muted-foreground">{m.imageAltHint}</p>
+      <div className="mt-2 grid gap-1.5">
+        <span className="text-sm text-ink-muted">{messages.look.imageFit}</span>
+        <Segmented
+          label={messages.look.imageFit}
+          options={(["contain", "cover"] as const).map((fit) => ({ value: fit, label: messages.look.fits[fit] }))}
+          value={content.fit}
+          onChange={(fit) => onSave({ ...content, fit })}
+        />
+      </div>
     </div>
   );
 }

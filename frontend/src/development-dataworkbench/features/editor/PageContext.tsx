@@ -70,6 +70,7 @@ export function PagePanel({
   page,
   facts,
   address,
+  edges,
   outline,
   onAddHere,
   onDelete,
@@ -78,24 +79,24 @@ export function PagePanel({
   facts: ReactNode;
   /** Its address in the published application. Left out on the freeform canvas. */
   address?: ReactNode;
+  /** The header and footer of the pages. Left out on the freeform canvas, which has no pages. */
+  edges?: ReactNode;
   outline: ReactNode;
   onAddHere: () => void;
   onDelete: () => void;
 }) {
   return (
     <aside className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto p-4">
-      <div className="flex items-start gap-2">
-        <div className="min-w-0 flex-1 pe-8">
-          <p className="text-[11px] font-bold tracking-[0.12em] text-primary uppercase">
-            {messages.pageContext.ofPages(page.index + 1, page.total)}
-          </p>
-          <h2 className="text-xl font-extrabold text-ink-heading">{messages.pageContext.title(page.index + 1)}</h2>
-        </div>
-      </div>
+      {/* The header of the panel names the page (owner request 2026-12-29: it was there twice). */}
+      <h2 className="sr-only">
+        {messages.pageContext.title(page.index + 1)}, {messages.pageContext.ofPages(page.index + 1, page.total)}
+      </h2>
 
       {facts}
 
       {address}
+
+      {edges}
 
       <div className="-mx-3.5">{outline}</div>
 

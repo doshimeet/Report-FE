@@ -48,7 +48,7 @@ export function WidgetExpandDialog({
             </div>
             <DialogPrimitive.Close
               aria-label={messages.widget.actions.expandClose}
-              className="inline-flex size-9 shrink-0 items-center justify-center rounded-full border border-border bg-card hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              className="inline-flex size-9 shrink-0 items-center justify-center rounded-button border border-border bg-card hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
             >
               <X aria-hidden className="size-4" />
             </DialogPrimitive.Close>

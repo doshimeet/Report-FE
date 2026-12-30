@@ -7,6 +7,7 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 
+import { seriesName } from "@/development-dataworkbench/domain/element-look";
 import { isCrowded } from "@/development-dataworkbench/domain/ranked-series";
 import type { CategoryDatum, NamedSeries, WidgetContent, WidgetKind, WidgetModel } from "@/development-dataworkbench/domain/widget";
 import { ELEMENT_KINDS, type ElementKind } from "@/development-dataworkbench/domain/widget-structure";
@@ -90,7 +91,7 @@ const numberOf = (display: string) => Number(display.replace(/,/g, "")) || 0;
 
 function seriesOf(content: ChartContent): NamedSeries[] {
   return content.series.map((one) => ({
-    name: one.name,
+    name: seriesName(content.look, one.name),
     data: one.points.map((point) => ({ label: point.x, value: point.y, mark: markOf(point) })),
   }));
 }
@@ -102,7 +103,7 @@ function slicesOf(content: ChartContent): CategoryDatum[] {
   }
   return content.series.flatMap((one) => {
     const last = one.points[one.points.length - 1];
-    return last ? [{ label: `${one.name} (${last.x})`, value: last.y, mark: markOf(last) }] : [];
+    return last ? [{ label: `${seriesName(content.look, one.name)} (${last.x})`, value: last.y, mark: markOf(last) }] : [];
   });
 }
 
@@ -119,7 +120,7 @@ function chartContent(content: ChartContent): WidgetContent {
         type: "scatter",
         data: content.series.flatMap((one) =>
           one.points.map((point) => ({
-            label: content.series.length > 1 ? `${one.name}, ${point.x}` : point.x,
+            label: content.series.length > 1 ? `${seriesName(content.look, one.name)}, ${point.x}` : point.x,
             x: Number(point.x),
             y: point.y,
             mark: markOf(point),
@@ -141,7 +142,7 @@ function figuresContent(content: KpiContent, view: FigureView): WidgetContent {
     mark: markOf(item.value),
   }));
   // One figure of several economies names its own, or it would read as the figure of them all.
-  const caption = content.items.length > 1 ? content.items[0].label : undefined;
+  const caption = content.look?.caption || (content.items.length > 1 ? content.items[0].label : undefined);
   return view === "one" ? { type: "stat", data: rows.slice(0, 1), caption } : { type: "stats", data: rows };
 }
 
@@ -178,7 +179,7 @@ export function figureViewOf(api: ApiWidget, views: Record<string, FigureView>):
  * The widget as its design draws it: the same widget with the design's content, made from the API's.
  * Null for a widget with no data yet, and for text, map and picture, which are drawn as they are.
  */
-export function designedWidget(widget: WidgetModel, api: ApiWidget, figures: FigureView): WidgetModel | null {
+export function designedWidget(widget: WidgetModel, api: Pick<ApiWidget, "type" | "content">, figures: FigureView): WidgetModel | null {
   if (!api.content) return null;
   const content =
     api.type === "chart"

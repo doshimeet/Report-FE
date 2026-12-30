@@ -1,5 +1,6 @@
 import {
   CartesianGrid,
+  LabelList,
   Scatter,
   ScatterChart,
   XAxis,
@@ -7,7 +8,8 @@ import {
   ZAxis,
 } from "recharts"
 import { useChartAnimation } from "./static-charts"
-import { AXIS_WIDTH, axisTick } from "./axis-ticks"
+import { axisTick } from "./axis-ticks"
+import { VALUE_LABEL, VALUE_ROOM, acrossProps, seriesColor, upProps, useChartLook } from "./chart-look"
 
 import {
   ChartContainer,
@@ -34,8 +36,9 @@ export function ScatterChartView({
   ariaLabel: string
 }) {
   const animate = useChartAnimation()
+  const look = useChartLook()
   const config = {
-    points: { label: ariaLabel, color: "var(--chart-1)" },
+    points: { label: ariaLabel, color: seriesColor(look, 0) },
   } satisfies ChartConfig
 
   return (
@@ -45,8 +48,8 @@ export function ScatterChartView({
       aria-label={ariaLabel}
       className="aspect-auto h-full w-full"
     >
-      <ScatterChart accessibilityLayer margin={{ left: 4, right: 12 }}>
-        <CartesianGrid />
+      <ScatterChart accessibilityLayer margin={{ top: look.values ? VALUE_ROOM : 5, left: 4, right: 12 }}>
+        {look.grid === false ? null : <CartesianGrid />}
         <XAxis
           type="number"
           dataKey="x"
@@ -54,6 +57,7 @@ export function ScatterChartView({
           tickLine={false}
           axisLine={false}
           tickFormatter={axisTick}
+          {...acrossProps(look)}
         />
         <YAxis
           type="number"
@@ -61,15 +65,17 @@ export function ScatterChartView({
           name={yLabel}
           tickLine={false}
           axisLine={false}
-          width={AXIS_WIDTH}
           tickFormatter={axisTick}
+          {...upProps(look)}
         />
         <ZAxis range={[70, 70]} />
         <ChartTooltip
           cursor={{ strokeDasharray: "3 3" }}
           content={<ChartTooltipContent hideLabel />}
         />
-        <Scatter isAnimationActive={animate} data={data} fill="var(--color-points)" />
+        <Scatter isAnimationActive={animate} data={data} fill="var(--color-points)">
+          {look.values ? <LabelList dataKey="y" {...VALUE_LABEL} /> : null}
+        </Scatter>
       </ScatterChart>
     </ChartContainer>
   )

@@ -189,14 +189,17 @@ test("L12 Add to report starts a new report when the open one is finalised", asy
   expect(into.url()).not.toContain("/reports/new/");
 });
 
-test("L9 the top bar's Workspace opens the chat, and from the chat the canvas", async ({ page }) => {
+test("L9 the top bar's Workspace opens the chat, where it is Canvas, and the guided approach is offered where a report starts", async ({ page }) => {
   await page.goto("/reports");
   const nav = page.getByRole("navigation", { name: "Main" });
-  await expect(nav.getByRole("link")).toHaveText(["Reports", "Guided report", "Workspace"]);
+  await expect(nav.getByRole("link")).toHaveText(["Reports", "Workspace"]);
+  await expect(page.getByRole("link", { name: "Guided approach" })).toHaveAttribute("href", "/guided");
   await expect(page.getByRole("button", { name: "Menu", exact: true })).toHaveCount(0);
   await nav.getByRole("link", { name: "Workspace" }).click();
   await expect(page).toHaveURL(/\/chat/);
-  await nav.getByRole("link", { name: "Workspace" }).click();
+  await expect(nav.getByRole("link")).toHaveText(["Reports", "Canvas"]);
+  await expect(page.getByRole("link", { name: "Try the guided approach" })).toHaveAttribute("href", "/guided");
+  await nav.getByRole("link", { name: "Canvas" }).click();
   await expect(page).toHaveURL(/\/workspace/);
   await page.getByRole("link", { name: "Chat", exact: true }).click();
   await expect(page).toHaveURL(/\/chat/);
@@ -244,6 +247,13 @@ const reportWidgets = (page: import("@playwright/test").Page) => page.getByRole(
 async function widgetOption(page: import("@playwright/test").Page, name: string, option: string) {
   await page.getByRole("button", { name: `Options of ${name}`, exact: true }).click();
   await page.getByRole("menuitem", { name: option, exact: true }).click();
+}
+
+/** Opens a tab of the canvas's sidebar. The open one is left as it is: pressed again, it would close. */
+async function openTab(page: import("@playwright/test").Page, name: string) {
+  const tab = page.getByRole("navigation", { name: "Sidebar tabs" }).getByRole("button", { name, exact: true });
+  if ((await tab.getAttribute("aria-expanded")) === "false") await tab.click();
+  await expect(tab).toHaveAttribute("aria-expanded", "true");
 }
 
 /** The properties of what is selected, which only its tab at the right edge opens. */
@@ -575,20 +585,19 @@ test("L13 Dev mode shows the selected page or widget as JSON, and the JSON and t
 test("L14 the left sidebar lists every type under Elements, and the saved widgets under Widgets", async ({ page }) => {
   await page.goto("/workspace");
   await page.getByRole("button", { name: "Close and go to the blank canvas" }).click();
-  const sidebar = page.getByRole("complementary", { name: "Workspace sidebar" });
+  const sidebar = page.getByRole("complementary", { name: "Canvas sidebar" });
   const listed = async (group: string) => {
-    await sidebar.getByRole("button", { name: group, exact: true }).click();
+    await openTab(page, group);
     await expect(sidebar.getByText(group === "Elements" ? "Drag one onto the canvas" : /^(No saved widgets yet|Select one to add it|Add a widget|Widgets can be added)/)).toBeVisible();
     const names = await sidebar.getByRole("list", { name: group }).getByRole("button").allInnerTexts();
     if (process.env.SHOT_DEV) await page.screenshot({ path: `${process.env.SHOT_DEV}-${group}.png` });
-    await sidebar.getByRole("button", { name: "Back to the sidebar menu" }).click();
     return names;
   };
   expect(await listed("Elements")).toEqual(LIVE_MENU);
   expect(await listed("Widgets")).toEqual([]);
 
   // A new widget is built from elements and saved. It stays after a reload, and can be deleted.
-  await sidebar.getByRole("button", { name: "Widgets", exact: true }).click();
+  await openTab(page, "Widgets");
   await sidebar.getByRole("button", { name: "New widget" }).click();
   const dialog = page.getByRole("dialog", { name: "New widget" });
   const save = dialog.getByRole("button", { name: "Save widget" });
@@ -604,7 +613,7 @@ test("L14 the left sidebar lists every type under Elements, and the saved widget
   await expect(dialog).toHaveCount(0);
   await page.reload();
   await page.getByRole("button", { name: "Close and go to the blank canvas" }).click();
-  await sidebar.getByRole("button", { name: "Widgets", exact: true }).click();
+  await openTab(page, "Widgets");
   await expect(sidebar.getByRole("button", { name: "Add Table and picture" })).toBeVisible();
   await expect(sidebar.getByText("Table, Image", { exact: true })).toBeVisible();
   await sidebar.getByRole("button", { name: "Delete the saved widget Table and picture" }).click();
@@ -666,11 +675,8 @@ test("L15 a widget of several elements is one widget on the canvas, and a saved 
   await expect(summary).toHaveCount(0);
 
   // A widget saved in the Widgets panel is added to the report as one widget.
-  const sidebar = page.getByRole("complementary", { name: "Workspace sidebar" });
-  if ((await sidebar.count()) === 0) await page.getByRole("button", { name: /sidebar/i }).first().click();
-  // The chat is open in the sidebar after a guided report.
-  await sidebar.getByRole("button", { name: "Back to the sidebar menu" }).click();
-  await sidebar.getByRole("button", { name: "Widgets", exact: true }).click();
+  const sidebar = page.getByRole("complementary", { name: "Canvas sidebar" });
+  await openTab(page, "Widgets");
   await sidebar.getByRole("button", { name: "New widget" }).click();
   const dialog = page.getByRole("dialog", { name: "New widget" });
   for (const name of ["Country map", "Stats card"]) await dialog.getByRole("button", { name: `Add ${name}`, exact: true }).click();
@@ -723,6 +729,125 @@ test("L16 an element has no title or card, its text is typed in place, and its m
   await page.reload();
   await expect(text.locator("p").first()).toBeVisible({ timeout: 15_000 });
   await expect.poll(weight).toBe("700");
+});
+
+test("L40 every chat is listed and found, also past the first 30", async ({ page, request }) => {
+  await request.post(`${API}/__chats`, { data: { count: 65 } });
+  await page.goto("/workspace");
+  await page.getByRole("button", { name: "Close and go to the blank canvas" }).click();
+  const sidebar = page.getByRole("complementary", { name: "Canvas sidebar" });
+  // The canvas opens on Elements. The chats are in a tab of their own.
+  await expect(sidebar.getByRole("button", { name: "New chat" })).toHaveCount(0);
+  await openTab(page, "Chats");
+  await expect(sidebar.getByText("Old chat 65", { exact: true })).toBeAttached();
+  // Each once, with the two there before.
+  await expect(sidebar.getByText(/^Old chat \d+$/)).toHaveCount(65);
+  await expect(sidebar.getByText(/^Inflation in (Kenya|Uganda)$/)).toHaveCount(2);
+
+  await sidebar.getByRole("button", { name: "Search chats" }).click();
+  await sidebar.getByRole("searchbox").fill("Old chat 64");
+  await sidebar.getByText("Old chat 64", { exact: true }).click();
+  await expect(sidebar.getByText("Question of old chat 64")).toBeVisible();
+  // The conversation stays in the Chats tab: another tab and back, and Back returns to the list.
+  await openTab(page, "Elements");
+  await expect(sidebar.getByText("Question of old chat 64")).toHaveCount(0);
+  await openTab(page, "Chats");
+  await expect(sidebar.getByText("Question of old chat 64")).toBeVisible();
+  await sidebar.getByRole("button", { name: "Back to all chats" }).click();
+  // The search is as it was left.
+  await expect(sidebar.getByText(/^Old chat \d+$/)).toHaveCount(1);
+  await sidebar.getByRole("searchbox").fill("");
+  await expect(sidebar.getByText(/^Old chat \d+$/)).toHaveCount(65);
+  await sidebar.getByRole("button", { name: "Close Chats" }).click();
+  await expect(sidebar.getByRole("button", { name: "Chats", exact: true })).toBeFocused();
+  await expect(sidebar.getByText("Old chat 65", { exact: true })).toHaveCount(0);
+  // The browser tab carries on with it after a reload, though it is not on the first page.
+  await page.goto("/chat");
+  await expect(page.getByText("Question of old chat 64")).toBeVisible();
+});
+
+test("L41 a reply whose connection drops is asked for again, and one being made carries on after a reload", async ({ page }) => {
+  let asked = 0;
+  const part = 'event: token\ndata: {"text":"Only the first words "}\n\n';
+  await page.route("**/messages/*/events", async (route) => {
+    asked += 1;
+    // The connection closes in the middle of the reply, and then before anything is heard. Next, the time limit of the stream.
+    if (asked === 1) return route.fulfill({ contentType: "text/event-stream", headers: { "Access-Control-Allow-Origin": "*" }, body: part });
+    if (asked === 2) return route.fulfill({ contentType: "text/event-stream", headers: { "Access-Control-Allow-Origin": "*" }, body: "" });
+    if (asked === 3)
+      return route.fulfill({ contentType: "text/event-stream", headers: { "Access-Control-Allow-Origin": "*" }, body: 'event: error\ndata: {"code":"timeout"}\n\n' });
+    return route.continue();
+  });
+  await page.goto("/chat");
+  const box = page.getByRole("textbox", { name: "Message" });
+  await box.fill("Inflation in Kenya and Uganda, 2019 to 2021");
+  await box.press("Enter");
+  await expect(page.getByText("Inflation: line chart").first()).toBeVisible({ timeout: 20_000 });
+  expect(asked).toBe(4);
+  await expect(page.getByText("Only the first words")).toHaveCount(0);
+  await expect(page.getByText(/could not be completed|connection was lost/)).toHaveCount(0);
+
+  // The page is loaded again while the next reply is made.
+  await page.unroute("**/messages/*/events");
+  let release = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await page.route("**/messages/*/events", async (route) => {
+    await held;
+    await route.continue().catch(() => {});
+  });
+  await box.fill("Inflation in Ghana, 2019 to 2021");
+  const wanted = page.waitForRequest("**/messages/*/events");
+  await box.press("Enter");
+  await wanted;
+  const again = page.waitForRequest("**/messages/*/events");
+  await page.reload();
+  await again;
+  release();
+  await expect(page.getByText("Inflation: line chart")).not.toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Send" })).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByText(/could not be completed|connection was lost/)).toHaveCount(0);
+});
+
+test("L42 the format of a title, the order of the parts and a part taken off are saved with the report", async ({ page, request }) => {
+  await guidedReport(page, { sections: false, widgets: [["Key figure", "Line chart"]] });
+  await expect(page.getByRole("button", { name: /5\.7/ }).first()).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByText("Preparing your report")).toHaveCount(0);
+  const card = page.locator("#canvas-main .react-flow__node-widget").first();
+  const title = card.locator("h2");
+  const weight = () => title.evaluate((one) => getComputedStyle(one).fontWeight);
+  const size = () => title.evaluate((one) => getComputedStyle(one).fontSize);
+  const before = { weight: await weight(), size: await size() };
+  await title.click();
+  await openProperties(page);
+  const properties = page.locator("[data-properties]");
+  await properties.getByRole("button", { name: "Format Title" }).click();
+  const tools = page.getByRole("toolbar");
+  await tools.getByRole("button", { name: "Bold" }).click();
+  await tools.getByRole("button", { name: /larger|increase/i }).click();
+  await expect.poll(weight).not.toBe(before.weight);
+  await expect.poll(size).not.toBe(before.size);
+  const chosen = { weight: await weight(), size: await size() };
+  await properties.getByRole("button", { name: "Move Source up" }).click();
+  await properties.getByRole("button", { name: "Remove Source" }).click();
+
+  const reportId = await page.evaluate(() => sessionStorage.getItem("atlas.report"));
+  type Stored = { pages: { widgets: { layout: Record<string, unknown> | null }[] }[] };
+  const layout = async () => ((await (await request.get(`${API}/reports/${reportId}`)).json()) as Stored).pages[0].widgets[0].layout;
+  await expect.poll(async () => (await layout())?.removed_sections).toEqual(["source"]);
+  expect(await layout()).toMatchObject({ sections: ["title", "source", "content"], section_styles: { title: { bold: false } } });
+
+  await page.reload();
+  await expect(title).toBeVisible({ timeout: 15_000 });
+  await expect.poll(weight).toBe(chosen.weight);
+  await expect.poll(size).toBe(chosen.size);
+  await expect(card.locator('[data-section="source"]')).toHaveCount(0);
+
+  // Restored, it is saved as shown again, and the format stays.
+  await title.click();
+  await openProperties(page);
+  await properties.getByRole("button", { name: "Restore Source" }).click();
+  await expect.poll(async () => (await layout())?.removed_sections ?? null).toBeNull();
+  await expect.poll(weight).toBe(chosen.weight);
 });
 
 test.describe("when the API cannot be reached", () => {
@@ -846,11 +971,8 @@ test("L19 an element dragged onto a widget goes above or below what is there, an
   const shape = async () => (await widgets()).map((w) => w.content.elements?.map((one) => `${one.type}${one.beside ? " beside" : ""}`) ?? w.type);
 
   // A text dropped on the top of the chart goes above it, in the same widget. Even at its right edge: no side by side for now.
-  const sidebar = page.getByRole("complementary", { name: "Workspace sidebar" });
-  if ((await sidebar.count()) === 0) await page.getByRole("button", { name: /sidebar/i }).first().click();
-  // The chat is open in the sidebar after a guided report.
-  await sidebar.getByRole("button", { name: "Back to the sidebar menu" }).click();
-  await sidebar.getByRole("button", { name: "Elements", exact: true }).click();
+  const sidebar = page.getByRole("complementary", { name: "Canvas sidebar" });
+  await openTab(page, "Elements");
   const box = (await chart.boundingBox())!;
   await sidebar.getByRole("listitem").filter({ hasText: /^Text$/ })
     .dragTo(chart, { targetPosition: { x: box.width - 12, y: box.height * 0.3 } });
@@ -1149,11 +1271,8 @@ test("L28 the request can be changed in words in the Widgets step, and the chang
 test("L29 a template is one widget, configured before it is added", async ({ page, request }) => {
   await guidedReport(page, { sections: false });
   await expect(page.getByRole("button", { name: /5\.7/ }).first()).toBeVisible({ timeout: 15_000 });
-  const sidebar = page.getByRole("complementary", { name: "Workspace sidebar" });
-  if ((await sidebar.count()) === 0) await page.getByRole("button", { name: /sidebar/i }).first().click();
-  // The chat is open in the sidebar after a guided report.
-  await sidebar.getByRole("button", { name: "Back to the sidebar menu" }).click();
-  await sidebar.getByRole("button", { name: "Templates", exact: true }).click();
+  const sidebar = page.getByRole("complementary", { name: "Canvas sidebar" });
+  await openTab(page, "Templates");
   await sidebar.getByRole("button", { name: /^Comparison of economies/ }).click();
   const dialog = page.getByRole("dialog", { name: "Comparison of economies" });
   await dialog.getByRole("textbox", { name: "Title" }).fill("Growth compared");
@@ -1291,13 +1410,13 @@ test("L32 a whole answer added to a report says so once, with a pop-up that open
   await expect(page.getByRole("button", { name: "Close the report" })).toBeVisible();
 });
 
-test("L33 the sidebar's Guided report starts from the report on the canvas", async ({ page }) => {
+test("L33 the guided approach, offered in an empty chat, starts from the report on the canvas", async ({ page }) => {
   await page.goto("/reports");
   await page.getByRole("listitem").filter({ hasText: "Prices in Ghana" }).getByRole("button", { name: /^Open/ }).click();
   await expect(page.getByText("Inflation in Ghana").first()).toBeVisible();
-  const back = page.getByRole("button", { name: "Back to the sidebar menu" });
-  if (await back.isVisible().catch(() => false)) await back.click();
-  await page.getByRole("button", { name: /^Guided report/ }).click();
+  await openTab(page, "Chats");
+  await page.getByRole("complementary", { name: "Canvas sidebar" }).getByRole("button", { name: "New chat", exact: true }).first().click();
+  await page.getByRole("button", { name: "Try the guided approach" }).click();
   await expect(page).toHaveURL(/\/guided\?step=report/);
   await expect(page.getByText(/^Editing “Prices in Ghana”/)).toBeVisible();
   await expect(page.getByRole("textbox", { name: "What topics should the report address?" })).not.toHaveValue("");
@@ -1585,4 +1704,90 @@ test("L39 a large request says its size and is not waited for, and one a report 
     dataStatus(page).getByText("Up to 12,000 values, and a report holds 5,000 for each indicator. Please select fewer economies or years.")
   ).toBeVisible();
   expect(asked).toEqual([]);
+});
+
+test("L43 a double click opens the properties at the part pressed, and each part of an element is changed and saved", async ({ page, request }) => {
+  await guidedReport(page, { sections: false, widgets: [["Bar chart"], ["Text", "Line chart", "Key figure"], ["Table"]] });
+  await expect(page.getByText("Preparing your report")).toHaveCount(0);
+  const nodes = page.locator("#canvas-main .react-flow__node-widget");
+  const bar = nodes.filter({ has: page.locator(".recharts-bar") });
+  const card = nodes.filter({ has: page.locator("[data-element]") });
+  const table = nodes.filter({ has: page.locator('[data-part="value_title"]') });
+  const properties = page.locator("[data-properties]");
+  const close = () => page.getByRole("button", { name: "Close the properties" }).click();
+  const reportId = await page.evaluate(() => sessionStorage.getItem("atlas.report"));
+  type Content = { look?: Record<string, unknown> | null; series?: unknown; elements?: { type: string; content: Content }[] };
+  const contents = async () =>
+    ((await (await request.get(`${API}/reports/${reportId}`)).json()) as { pages: { widgets: { content: Content }[] }[] }).pages.flatMap((p) => p.widgets).map((w) => w.content);
+  await expect(bar).toHaveCount(1);
+  await expect(properties).toHaveCount(0);
+  const before = (await contents())[0];
+
+  // The labels along an axis lead to its title, which has no text yet. It is drawn as it is typed.
+  await bar.locator(".recharts-xAxis-tick-labels text").first().dblclick();
+  const x = properties.getByLabel("Title of the X axis");
+  const y = properties.getByLabel("Title of the Y axis");
+  await expect(x).toBeFocused();
+  await page.keyboard.type("Calendar year");
+  await expect(bar.locator('[data-part="x_title"]')).toContainText("Calendar year");
+  await y.fill("Growth, %");
+  await expect(bar.locator('[data-part="y_title"]')).toContainText("Growth, %");
+  // What shows on the chart, and the name and colour of a series.
+  await expect(bar.locator(".recharts-cartesian-grid line").first()).toBeAttached();
+  await properties.getByRole("button", { name: "Grid lines" }).click();
+  await expect(bar.locator(".recharts-cartesian-grid line")).toHaveCount(0);
+  await properties.getByRole("button", { name: "Values", exact: true }).click();
+  await properties.getByLabel(/^Name shown for/).first().fill("KEN");
+  await properties.getByRole("button", { name: /^Color of / }).first().click();
+  await properties.getByRole("button", { name: "Color 5" }).click();
+  await expect
+    .poll(async () => (await contents())[0].look)
+    .toMatchObject({ x_title: "Calendar year", y_title: "Growth, %", grid: false, values: true, series: [{ name: "KEN", color: 5 }] });
+  // The look is kept beside the data, which stays as it was.
+  expect((await contents())[0].series).toEqual(before.series);
+
+  // The title of an axis leads to its own field.
+  await close();
+  await expect(properties).toHaveCount(0);
+  await bar.locator('[data-part="y_title"]').dblclick({ force: true });
+  await expect(y).toBeFocused();
+
+  // In a widget of several elements, the one pressed opens. The first click draws the chart again, and the second still counts.
+  await close();
+  await card.locator('[data-element="chart"] .recharts-surface').first().dblclick({ position: { x: 120, y: 60 }, force: true });
+  await expect(page.getByRole("complementary", { name: "Properties of Line chart" })).toBeVisible();
+  await x.fill("Year");
+  await expect(card.locator('[data-part="x_title"]')).toContainText("Year");
+  await card.locator('[data-element="kpi"]').dblclick({ position: { x: 20, y: 12 } });
+  await expect(page.getByRole("complementary", { name: "Properties of Key figure" })).toBeVisible();
+  await properties.getByRole("button", { name: "Large", exact: true }).click();
+  await expect
+    .poll(async () => (await contents())[1].elements?.map((one) => one.content.look ?? null))
+    .toEqual([null, expect.objectContaining({ x_title: "Year" }), expect.objectContaining({ size: "large" })]);
+
+  // The title of the widget is still typed in place.
+  await close();
+  await card.locator('[data-section="title"]').dblclick();
+  await expect(properties).toBeVisible();
+  await expect(card.locator('[data-section="title"] [data-inline-text]')).toBeFocused();
+  await page.keyboard.press("Escape");
+
+  // The title of a column in a table.
+  await table.locator('[data-part="value_title"]').dblclick();
+  await expect(properties.getByLabel("Title of the value column")).toBeFocused();
+  await page.keyboard.type("Percent");
+  await expect(table.locator('[data-part="value_title"]')).toHaveText("Percent");
+  await expect.poll(async () => (await contents())[2].look).toMatchObject({ value_title: "Percent" });
+
+  // All of it holds after a reload, and a title that is emptied goes away.
+  await page.reload();
+  await expect(bar.locator('[data-part="x_title"]')).toContainText("Calendar year", { timeout: 15_000 });
+  await expect(card.locator('[data-part="x_title"]')).toContainText("Year");
+  await expect(table.locator('[data-part="value_title"]')).toHaveText("Percent");
+  await expect(bar.locator(".recharts-cartesian-grid line")).toHaveCount(0);
+  await bar.locator('[data-part="x_title"]').dblclick({ force: true });
+  await expect(x).toBeFocused();
+  await x.fill("");
+  await expect(bar.locator('[data-part="x_title"]')).toHaveCount(0);
+  await expect.poll(async () => (await contents())[0].look?.x_title ?? null).toBeNull();
 });

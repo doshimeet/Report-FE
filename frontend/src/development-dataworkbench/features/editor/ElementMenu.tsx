@@ -24,7 +24,7 @@ function Action({ icon: Icon, label, onSelect, disabled, danger }: { icon: Lucid
           disabled={disabled}
           onClick={onSelect}
           className={cn(
-            "flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-start text-sm hover:bg-accent disabled:pointer-events-none disabled:opacity-50 pointer-coarse:min-h-11 [&_svg]:size-4 [&_svg]:shrink-0",
+            "flex w-full items-center gap-2 rounded-button px-2 py-1.5 text-start text-sm hover:bg-accent disabled:pointer-events-none disabled:opacity-50 pointer-coarse:min-h-11 [&_svg]:size-4 [&_svg]:shrink-0",
             danger && "text-error",
             FOCUS
           )}

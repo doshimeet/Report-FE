@@ -20,9 +20,10 @@ export function TopNav() {
   return (
     <nav aria-label={messages.shell.mainNavLabel}>
       <ul className="flex items-center gap-1">
-        {navItems.map(({ id, href, label, icon: Icon }) => {
-          // On the chat, Workspace is the way on to the canvas, with this conversation beside it.
+        {navItems.map(({ id, href, label: name, icon: Icon }) => {
+          // On the chat, the way on is the canvas, with this conversation beside it (owner request 2026-12-29).
           const toCanvas = id === "workspace" && onChat;
+          const label = toCanvas ? messages.shell.navCanvas : name;
           const current = pathname === href && !toCanvas;
           return (
             <li key={id}>
@@ -32,7 +33,7 @@ export function TopNav() {
                 aria-current={current ? "page" : undefined}
                 title={label}
                 className={cn(
-                  "flex h-10 min-w-10 items-center justify-center gap-2 rounded-full px-2.5 text-sm font-medium whitespace-nowrap text-ink outline-none hover:bg-tint lg:px-3.5",
+                  "flex h-10 min-w-10 items-center justify-center gap-2 rounded-button px-2.5 text-sm font-medium whitespace-nowrap text-ink outline-none hover:bg-tint lg:px-3.5",
                   "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus",
                   current && "bg-tint font-semibold text-ink-heading",
                 )}

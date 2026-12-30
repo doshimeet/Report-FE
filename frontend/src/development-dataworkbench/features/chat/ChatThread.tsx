@@ -17,6 +17,7 @@ import { AssistantLine } from "@/development-dataworkbench/features/generation/A
 import { useLive } from "@/development-dataworkbench/live/backend";
 
 import { AnswerWidgets, ReportActions } from "./AnswerWidgets";
+import { GuidedOffer } from "./GuidedOffer";
 import { ProposedChanges } from "./ProposedChanges";
 import { QuestionChoices } from "./QuestionChoices";
 import { ReplyFooter } from "./ReplyFooter";
@@ -87,6 +88,8 @@ interface Props {
   onNotice: (text: string) => void;
   /** The narrow editor sidebar: no document picker in the header, tighter spacing, icon-only Send. */
   compact?: boolean;
+  /** On the canvas: the way to the guided approach. Left out, an empty chat there does not offer it. */
+  onGuided?: () => void;
 }
 
 export function ChatThread({
@@ -94,6 +97,7 @@ export function ChatThread({
   onShowSources,
   onNotice,
   compact = false,
+  onGuided,
 }: Props) {
   const busyChatId = useChatStore((s) => s.busyChatId);
   const { send, stop, retry, setDraft } = useChatStore.getState();
@@ -210,7 +214,7 @@ export function ChatThread({
                       <li key={p.title}>
                         <button
                           type="button"
-                          className={`w-full rounded-xl bg-card px-3 py-2.5 text-start text-sm font-semibold text-ink-heading transition-colors hover:bg-tint ${FOCUS}`}
+                          className={`w-full rounded-button bg-card px-3 py-2.5 text-start text-sm font-semibold text-ink-heading transition-colors hover:bg-tint ${FOCUS}`}
                           onClick={() => {
                             setDraft(p.text);
                             input.current?.focus();
@@ -221,6 +225,7 @@ export function ChatThread({
                       </li>
                     ))}
                   </ul>
+                  {onGuided ? <GuidedOffer onStart={onGuided} /> : null}
                 </div>
               ) : (
                 // Layout B (owner request 2026-12-15): the landing hero's light headline and one line
@@ -353,7 +358,7 @@ export function ChatThread({
             {/* On the chat page the message has the box's full width, with the hint and Send under it
                 (layout B); the narrow sidebar keeps them on one line. */}
             <div
-              className={`flex border bg-card focus-within:border-primary focus-within:ring-3 focus-within:ring-ring/30 ${compact ? "items-end gap-2 rounded-[22px] border-border p-1.5 shadow-sm" : "chat-shadow flex-col rounded-2xl border-line p-2"}`}
+              className={`flex border bg-card focus-within:border-primary focus-within:ring-3 focus-within:ring-ring/30 ${compact ? "items-end gap-2 rounded-md border-border p-1.5 shadow-sm" : "chat-shadow flex-col rounded-2xl border-line p-2"}`}
             >
               <Textarea
                 ref={input}
@@ -386,7 +391,7 @@ export function ChatThread({
                     size="icon-lg"
                     aria-label={m.stop}
                     title={m.stop}
-                    className={`rounded-full ${FOCUS}`}
+                    className={`rounded-button ${FOCUS}`}
                     onClick={stop}
                   >
                     <Square aria-hidden />
@@ -398,7 +403,7 @@ export function ChatThread({
                     size="icon-lg"
                     aria-label={m.send}
                     title={m.send}
-                    className={`rounded-full ${FOCUS}`}
+                    className={`rounded-button ${FOCUS}`}
                     disabled={!chat.draft.trim() || busyChatId !== null || chat.preparing}
                   >
                     <ArrowUp aria-hidden />
@@ -422,7 +427,7 @@ export function ChatThread({
                   key={p.title}
                   type="button"
                   variant="outline"
-                  className={`h-9 rounded-full border-line bg-transparent px-4 font-normal shadow-none hover:bg-card ${FOCUS}`}
+                  className={`h-9 rounded-button border-line bg-transparent px-4 font-normal shadow-none hover:bg-card ${FOCUS}`}
                   onClick={() => {
                     setDraft(p.text);
                     input.current?.focus();
@@ -432,6 +437,7 @@ export function ChatThread({
                 </Button>
               ))}
             </div>
+            <GuidedOffer />
             {/* The message box already reads this out as its description. */}
             <p aria-hidden className="text-center text-xs text-ink-muted">{note}</p>
           </div>

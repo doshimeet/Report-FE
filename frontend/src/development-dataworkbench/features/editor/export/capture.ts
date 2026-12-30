@@ -17,7 +17,7 @@ export async function captureWidgets(ids: string[]): Promise<Map<string, WidgetI
   // The page's fonts, read once and reused for every widget (reading them per widget is slow).
   const fontEmbedCSS = await webFontCSS();
   for (const id of ids) {
-    const node = document.querySelector<HTMLElement>(`[data-print-widget="${CSS.escape(id)}"]`);
+    const node = document.querySelector<HTMLElement>(`[data-print-copy] [data-print-widget="${CSS.escape(id)}"]`);
     if (!node) continue;
     const width = node.offsetWidth;
     const height = node.offsetHeight;
@@ -45,7 +45,7 @@ export async function captureWidgets(ids: string[]): Promise<Map<string, WidgetI
 // once per page load. On any failure the pictures use the browser's fallback font.
 let fontCSS: Promise<string | undefined> | null = null;
 
-function webFontCSS(): Promise<string | undefined> {
+export function webFontCSS(): Promise<string | undefined> {
   fontCSS ??= (async () => {
     try {
       const links = [...document.querySelectorAll<HTMLLinkElement>('link[rel="stylesheet"][href*="fonts.googleapis.com"]')];
@@ -100,6 +100,8 @@ export interface BrandColors {
   splash: string;
   heading: string;
   muted: string;
+  ink: string;
+  primary: string;
   line: string;
 }
 
@@ -109,6 +111,8 @@ const FALLBACK: BrandColors = {
   splash: "03D7F2",
   heading: "002244",
   muted: "4B5E71",
+  ink: "181F25",
+  primary: "0071BC",
   line: "D0D9E2",
 };
 
@@ -117,8 +121,8 @@ function tokenHex(token: string, fallback: string): string {
   const probe = document.createElement("span");
   probe.style.color = `var(${token})`;
   probe.style.display = "none";
-  // Read on the print copy: a file made in dark mode keeps the light colours.
-  (document.querySelector("[data-print-report]") ?? document.body).append(probe);
+  // Read on a page of the print copy: a file made in dark mode keeps the light colours, in the theme of the report.
+  (document.querySelector("[data-print-copy] [data-print-page]") ?? document.body).append(probe);
   const rgb = getComputedStyle(probe).color;
   probe.remove();
   const match = rgb.match(/rgba?\((\d+)[,\s]+(\d+)[,\s]+(\d+)/);
@@ -137,6 +141,8 @@ export function readBrandColors(): BrandColors {
     splash: tokenHex("--splash", FALLBACK.splash),
     heading: tokenHex("--brand-ink", FALLBACK.heading),
     muted: tokenHex("--ink-muted", FALLBACK.muted),
+    ink: tokenHex("--ink", FALLBACK.ink),
+    primary: tokenHex("--primary", FALLBACK.primary),
     line: tokenHex("--border", FALLBACK.line),
   };
 }

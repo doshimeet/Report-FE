@@ -47,6 +47,7 @@ import { PageLayoutPanel } from "./PageLayoutPanel";
 import { ReportWidgetTemplates } from "./ReportWidgetTemplates";
 import { TemplateGallery } from "./TemplateGallery";
 import { PrintReport } from "./PrintReport";
+import { PreviewReport } from "./PreviewReport";
 import { PropertiesPanel } from "./PropertiesPanel";
 import type { SelectionContext } from "./PropertiesSidebar";
 import { WidgetExpandDialog } from "./WidgetExpandDialog";
@@ -54,6 +55,8 @@ import { useEditorScreen } from "./use-editor-screen";
 import { JsonPanel } from "./JsonPanel";
 import { AppSettingsSheet } from "./AppSettingsSheet";
 import { PageAddress } from "./PageAddress";
+import { PageEdgeFields } from "./PageEdgeFields";
+import { pickEdge } from "@/development-dataworkbench/state/page-edges-store";
 import { useAppSettings } from "./use-app-settings";
 import type { AppSettings } from "@/development-dataworkbench/domain/app-settings";
 import { isKept, usePlaces } from "./use-places";
@@ -107,15 +110,15 @@ export function EditorScreen() {
   // is the form.
   const router = useRouter();
   const building = useLive((state) => state.building !== null);
-  // From the chat page the workspace opens with the same conversation beside the canvas (?chat=open).
+  // From the chat page the canvas opens with the same conversation beside it (?chat=open).
   const [chosenView, setSidebarView] = useState<SidebarView | null>(null);
-  const sidebarView = chosenView ?? (router.query.chat === "open" ? "chat" : "menu");
+  const sidebarView = chosenView ?? (router.query.chat === "open" ? "chat" : "elements");
   // Every way from here to the guided report carries the report on the canvas (owner request 2026-12-22).
   const openGuided = () => {
     if (LIVE && editReport()) void router.push({ pathname: ROUTES.guided, query: { step: "report" } });
     else void router.push(ROUTES.guided);
   };
-  // A report from the guided flow: the sidebar leaves out Guided report (owner request 2026-12-11).
+  // A report from the guided flow: the sidebar does not offer the guided approach (owner request 2026-12-11).
   const fromGuided = useRequestStore((state) => state.fromGuided);
   const sidebarCollapsed = useViewStore((state) => state.depthMenuCollapsed);
   const toggleSidebar = useViewStore((state) => state.toggleDepthMenu);
@@ -162,6 +165,12 @@ export function EditorScreen() {
   // The Generate drawer above the dock. The first press of Generate starts a run and opens it; after
   // that the button opens and closes it.
   const [drawerOpen, setDrawerOpen] = useState(false);
+  // The report as it is downloaded, over the workspace. The workspace stays as it is behind it.
+  const [previewing, setPreviewing] = useState(false);
+  const closePreview = useCallback(() => {
+    setPreviewing(false);
+    requestAnimationFrame(() => document.querySelector<HTMLElement>("[data-open-preview]")?.focus());
+  }, []);
   const closeDrawer = useCallback(() => setDrawerOpen(false), []);
   const { version, stale } = flow.finalise;
   const genStatus = flow.generate.running
@@ -298,6 +307,17 @@ export function EditorScreen() {
                   />
                 ) : undefined
               }
+              edges={
+                screen.layoutMode === "freeform" ? undefined : (
+                  <PageEdgeFields
+                    edges={screen.edges.resolved}
+                    changed={screen.edges.changed}
+                    onPick={(slot) => pickEdge(slot, null)}
+                    onText={screen.edges.setText}
+                    onReset={screen.edges.reset}
+                  />
+                )
+              }
               outline={outlinePanel}
               onAddHere={openWidgets}
               onDelete={() => {
@@ -353,6 +373,13 @@ export function EditorScreen() {
       />
     </>
   );
+  const sheets = {
+    doc: screen.reportExport.doc,
+    widgets: screen.printWidgets,
+    layout: screen.printLayout,
+    renderWidget: screen.renderPrintWidget,
+    emptyMessage: screen.printEmptyMessage,
+  };
   const generateLabel =
     run.total > 0 && !flow.generate.running
       ? messages.flow.generateAgain
@@ -409,6 +436,8 @@ export function EditorScreen() {
           onDownload={uiTree.application.download}
         />
         {/* The workspace is the left sidebar and the canvas only (owner request 2026-12-10). */}
+        {/* A layer of its own, so nothing of it (the dock) shows over the preview. */}
+        <div className="isolate flex min-h-0 flex-1 flex-col" inert={previewing}>
         <WorkspaceLayout
           sidebarView={sidebarView}
           onSidebarView={setSidebarView}
@@ -472,7 +501,7 @@ export function EditorScreen() {
                       {/* The blank canvas's start (owner request 2026-12-10, after Canva's template
                     home), as a modal over the blurred workspace: the templates as tiles and the
                     guided request. Close it to work on the blank canvas; the sidebar keeps
-                    Templates and Guided report. It shows only while the canvas is empty, so a
+                    Templates and the guided approach. It shows only while the canvas is empty, so a
                     draft opens straight to its canvas. Radix gives the focus trap and Escape (R-21). */}
                       <Sheet
                         open={!hasWidgets && startOpen && router.query.chat !== "open"}
@@ -494,7 +523,7 @@ export function EditorScreen() {
                               type="button"
                               aria-label={messages.pageTemplate.startClose}
                               title={messages.pageTemplate.startClose}
-                              className="absolute end-4 top-4 inline-flex size-10 items-center justify-center rounded-full text-ink-muted hover:bg-tint-hover hover:text-ink-heading focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-ring"
+                              className="absolute end-4 top-4 inline-flex size-10 items-center justify-center rounded-button text-ink-muted hover:bg-tint-hover hover:text-ink-heading focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-ring"
                             >
                               <X aria-hidden className="size-5" />
                             </button>
@@ -516,7 +545,7 @@ export function EditorScreen() {
                                 setStartOpen(false);
                                 openGuided();
                               }}
-                              className="inline-flex h-10 items-center gap-2 rounded-full border border-line bg-card px-4 text-sm font-semibold text-ink-heading hover:bg-tint-hover focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-ring"
+                              className="inline-flex h-10 items-center gap-2 rounded-button border border-line bg-card px-4 text-sm font-semibold text-ink-heading hover:bg-tint-hover focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-ring"
                             >
                               <Sparkles
                                 aria-hidden
@@ -569,10 +598,13 @@ export function EditorScreen() {
                           renderPage={screen.renderPage}
                           selectedPage={screen.selectedPage}
                           onSelectPage={screen.togglePage}
+                          typingPage={screen.edges.typingPage}
                           placeholders={screen.canvasLayout.placeholders}
                           renderPlaceholder={screen.renderPlaceholder}
                           reveal={screen.revealRequest}
-                          refitKey={`${panes.key}${sidebarCollapsed ? 1 : sidebarView === "chat" ? 2 : 0}${screen.layout.pages.length}${reportId}`}
+                          refitKey={`${panes.key}${sidebarCollapsed ? 1 : sidebarView === "chat" ? 2 : 0} ${reportId}`}
+                          pageCount={screen.layout.pages.length}
+                          arrivingIds={screen.seenIds}
                         />
                       </div>
                     </div>
@@ -615,7 +647,9 @@ export function EditorScreen() {
 
                     {/* The Canva-style text bar (owner request 2026-12-11): only while a text part of
                   the selected widget is picked. Data stays in the right sidebar. */}
-                    {screen.selectedWidget && screen.formatTarget ? (
+                    {screen.edges.target ? (
+                      <SectionFormatBar widgetTitle={messages.pageEdges.title} target={screen.edges.target} />
+                    ) : screen.selectedWidget && screen.formatTarget ? (
                       <SectionFormatBar
                         widgetTitle={
                           screen.selectedWidget.title ||
@@ -643,6 +677,7 @@ export function EditorScreen() {
                       }
                       anyPaneOpen={anySidebarOpen}
                       onFocus={toggleFocus}
+                      onPreview={() => setPreviewing(true)}
                       focusLabel={
                         anySidebarOpen
                           ? messages.panes.focusCanvasLabel
@@ -715,6 +750,8 @@ export function EditorScreen() {
             </>
           }
         />
+        </div>
+        {previewing && hasWidgets ? <PreviewReport {...sheets} look={look?.name} onClose={closePreview} /> : null}
       </div>
       <NewReportSheet
         open={flow.form.open}
@@ -758,13 +795,7 @@ export function EditorScreen() {
       />
       {/* Left out while the form is open: the form is modal and shows its own failure. */}
       {flow.form.open ? null : <LiveNotice />}
-      <PrintReport
-        widgets={screen.printWidgets}
-        layout={screen.printLayout}
-        renderWidget={screen.renderPrintWidget}
-        emptyMessage={screen.printEmptyMessage}
-        doc={screen.reportExport.doc}
-      />
+      <PrintReport {...sheets} look={look?.name} />
       {/* Word and PowerPoint are made in the browser: their progress and result, said politely. */}
       {/* Outline, widget and section changes (R-19). Always mounted, so a change made while the
           Properties panel shows a widget (move arrows, sections, resize) is still announced. */}

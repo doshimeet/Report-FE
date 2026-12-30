@@ -1,5 +1,4 @@
 import type { ReactNode } from "react";
-import type { LucideIcon } from "lucide-react";
 import {
   ArrowDown,
   ArrowUp,
@@ -24,7 +23,6 @@ import {
   type CardTone,
   type WidgetKind,
   type WidgetModel,
-  type WidgetHue,
   type WidgetSize,
 } from "@/development-dataworkbench/domain/widget";
 import {
@@ -52,6 +50,7 @@ import { InlineText } from "./InlineText";
 import { WidgetStateBody } from "./WidgetStateBody";
 import { WidgetTicks } from "./WidgetTicks";
 import { sectionTextClass, sectionTextStyle } from "./section-style";
+import { isSecondClick, pressedAt, type Pressed } from "./double-click";
 
 // Visible focus (R-21): `outline-none` in the shadcn base clears the width, so restate it.
 const FOCUS =
@@ -102,6 +101,7 @@ export function WidgetShell({
   apiText = false,
   typeableContent = false,
   onStartEdit,
+  onOpenProperties,
   onDoneEdit,
   onEditText,
   onRemove,
@@ -113,8 +113,6 @@ export function WidgetShell({
   actions,
   verifiedCount,
   tone = "plain",
-  hue,
-  icon: Icon,
   selectedSection = null,
   onSelectSection,
   move,
@@ -134,6 +132,8 @@ export function WidgetShell({
   typeableContent?: boolean;
   /** The pencil, and a double click on a section. Absent in the print copy. */
   onStartEdit?: (id: string) => void;
+  /** A double click: shows the properties of the widget, or of the element pressed. Absent in the print copy. */
+  onOpenProperties?: (id: string, pressed: Pressed) => void;
   /** The pressed pencil, or Escape in a field: leave edit mode. */
   onDoneEdit?: (id: string) => void;
   /** A typed title, description or source, applied when its field loses focus. */
@@ -162,10 +162,6 @@ export function WidgetShell({
   /** The card's look, chosen by the caller from the widget type (the shell knows no types, R-29).
    *  "inset" puts the content on a pale blue panel with navy series (see globals.css). */
   tone?: CardTone;
-  /** The card's soft background, chosen by the caller from the type. Absent in the print copy. */
-  hue?: WidgetHue;
-  /** The type's icon, shown in a chip before the title. Absent in the print copy. */
-  icon?: LucideIcon;
   /** The section being formatted (Canva-style), drawn with a dashed outline while selected. */
   selectedSection?: SectionId | null;
   /** Clicking a section picks it for the format bar. Absent in the print copy. */
@@ -241,7 +237,8 @@ export function WidgetShell({
         onDone={done}
         className={cn(
           "leading-snug",
-          outside && !canType && "truncate px-2",
+          // A citation takes three lines before it is cut: the PDF has no pointer to read the rest with.
+          outside && !canType && "line-clamp-3 px-2",
           outside && canType && "px-2",
           look,
         )}
@@ -261,18 +258,18 @@ export function WidgetShell({
         key={id}
         data-section={id}
         data-section-selected={active || undefined}
-        onClick={
-          onSelectSection && selected ? () => onSelectSection(id) : undefined
-        }
-        // A double click starts typing into the section, as in Canva (the pencil is the keyboard way).
-        onDoubleClick={
-          onStartEdit && !editing && !editLocked && !busy
-            ? () => {
-                onSelectSection?.(id);
-                onStartEdit(widget.id);
-              }
-            : undefined
-        }
+        // A double click opens Properties (owner request 2026-12-28), and starts typing where there is text to type,
+        // as in Canva (the pencil and the side tab are the keyboard way). A chart has nothing to type in place.
+        onClick={(event) => {
+          if (selected) onSelectSection?.(id);
+          const pressed = !busy && isSecondClick(event) ? pressedAt(event) : null;
+          if (!pressed) return;
+          onOpenProperties?.(widget.id, pressed);
+          if (!onStartEdit || editing || editLocked) return;
+          if (id === "content" && !typeableContent && !pressed.text) return;
+          onSelectSection?.(id);
+          onStartEdit(widget.id);
+        }}
         className={cn(
           "rounded-md",
           onSelectSection &&
@@ -332,7 +329,6 @@ export function WidgetShell({
       <article
         aria-label={title}
         data-tone={tone}
-        data-hue={hue}
         data-selected={selected}
         data-hidden={widget.hidden}
         data-editing={editing}
@@ -340,26 +336,16 @@ export function WidgetShell({
           // Surface, border, radius and shadow come from `.widget-card` in globals.css (the
           // "iPhone widget" style, PROPOSED R-35), including the hidden look via data-hidden.
           "widget-card flex min-h-0 w-full flex-1 flex-col gap-1.5 px-2.5 py-2 text-card-foreground",
-          // A new widget pops in (a short fade and zoom); skipped under reduced motion (R-20).
-          "motion-safe:animate-in motion-safe:fade-in motion-safe:zoom-in-95 motion-safe:duration-300",
           // Selection is a thick outline, not a colour change alone (R-20).
           // (The same ring shows while the React Flow node wrapper has keyboard focus: see the
           // `.react-flow__node:focus-visible` rule in globals.css, R-21.)
           selected &&
-            "outline-[3px] outline-solid outline-offset-2 outline-ring",
+            "outline-2 outline-solid outline-offset-2 outline-primary",
         )}
       >
         <header className="flex items-start justify-between gap-2">
           {
             <div className={cn("flex min-w-0 flex-1 items-start gap-2", dim)}>
-              {Icon ? (
-                <span
-                  aria-hidden
-                  className="widget-hue-chip inline-flex size-7 shrink-0 items-center justify-center rounded-lg text-ink-heading"
-                >
-                  <Icon className="size-4" strokeWidth={2.25} />
-                </span>
-              ) : null}
               <div className="flex min-w-0 flex-1 flex-col gap-1 self-center">
                 {lead.map((id) =>
                   frame(id, sectionText(id as "title")),
@@ -393,7 +379,7 @@ export function WidgetShell({
                   aria-disabled={move.atStart}
                   onClick={move.earlier}
                   className={cn(
-                    "nodrag inline-flex size-8 shrink-0 items-center justify-center rounded-full border border-border bg-card text-foreground hover:bg-accent",
+                    "nodrag inline-flex size-8 shrink-0 items-center justify-center quiet-button rounded-button border hover:bg-accent",
                     move.atStart && "opacity-50",
                     FOCUS,
                   )}
@@ -407,7 +393,7 @@ export function WidgetShell({
                   aria-disabled={move.atEnd}
                   onClick={move.later}
                   className={cn(
-                    "nodrag inline-flex size-8 shrink-0 items-center justify-center rounded-full border border-border bg-card text-foreground hover:bg-accent",
+                    "nodrag inline-flex size-8 shrink-0 items-center justify-center quiet-button rounded-button border hover:bg-accent",
                     move.atEnd && "opacity-50",
                     FOCUS,
                   )}
@@ -443,10 +429,10 @@ export function WidgetShell({
                 disabled={(editLocked && !editing) || busy}
                 onClick={() => (editing ? done?.() : onStartEdit(widget.id))}
                 className={cn(
-                  "nodrag inline-flex size-8 shrink-0 items-center justify-center rounded-full border transition-colors disabled:pointer-events-none disabled:opacity-50",
+                  "nodrag inline-flex size-8 shrink-0 items-center justify-center rounded-button border transition-colors disabled:pointer-events-none disabled:opacity-50",
                   editing
                     ? "border-foreground bg-highlight text-foreground"
-                    : "border-border bg-card text-foreground hover:bg-accent",
+                    : "quiet-button hover:bg-accent",
                   FOCUS,
                 )}
               >
@@ -461,7 +447,7 @@ export function WidgetShell({
                     aria-label={messages.widget.actions.open(title)}
                     data-widget-actions={widget.id}
                     className={cn(
-                      "nodrag inline-flex size-8 shrink-0 items-center justify-center rounded-full border border-border bg-card text-foreground transition-colors hover:bg-accent data-[state=open]:bg-accent",
+                      "nodrag inline-flex size-8 shrink-0 items-center justify-center quiet-button rounded-button border transition-colors hover:bg-accent data-[state=open]:bg-accent",
                       FOCUS,
                     )}
                   >
@@ -579,7 +565,7 @@ export function WidgetShell({
                     aria-label={messages.widget.proposal.pendingLabel(title)}
                     onClick={actions.onRefine}
                     className={cn(
-                      "nodrag inline-flex shrink-0 items-center gap-1 rounded-full border-2 border-primary bg-card px-2 py-0.5 font-semibold text-foreground hover:bg-accent",
+                      "nodrag inline-flex shrink-0 items-center gap-1 rounded-button border-2 border-primary bg-card px-2 py-0.5 font-semibold text-foreground hover:bg-accent",
                       FOCUS,
                     )}
                   >

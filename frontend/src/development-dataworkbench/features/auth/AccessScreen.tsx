@@ -34,7 +34,7 @@ export function AccessScreen({ type: kind }: { type: "denied" | "unavailable" | 
             <button
               type="button"
               onClick={retryAccess}
-              className="mt-6 inline-flex min-h-11 items-center rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground outline-none hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              className="mt-6 inline-flex min-h-11 items-center rounded-button bg-primary px-4 text-sm font-semibold text-primary-foreground outline-none hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
             >
               {m.retry}
             </button>

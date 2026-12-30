@@ -3,8 +3,9 @@
 
 import { LIVE_KIND_OF, WIDGET_GAP, WIDGET_HEIGHT, fitsContent, startHeight, type WidgetModel } from "@/development-dataworkbench/domain/widget";
 import { EMPTY_TAGS, newAnatomy } from "@/development-dataworkbench/domain/widget-anatomy";
+import { SECTION_IDS, isSectionId, sectionOrder, type SectionId, type SectionStyle, type WidgetSections } from "@/development-dataworkbench/domain/widget-sections";
 import { messages } from "@/development-dataworkbench/platform/messages";
-import type { ApiWidget } from "@/development-dataworkbench/services";
+import type { ApiWidget, ApiWidgetLayout } from "@/development-dataworkbench/services";
 
 const m = messages.live;
 
@@ -16,11 +17,51 @@ export function heightOf(api: ApiWidget): number {
   return startHeight(kind) + comment;
 }
 
+const STYLED = ["title", "source"] as const;
+const STYLE_KEYS = ["size", "family", "bold", "italic", "align", "color"] as const;
+
+/** What was chosen of a format, its fields always in the same order, or null for the usual look. */
+function chosenStyle(style: { [K in keyof SectionStyle]: SectionStyle[K] | null } | null | undefined): SectionStyle | null {
+  const chosen = STYLE_KEYS.flatMap((key) => (style?.[key] == null ? [] : [[key, style[key]]]));
+  return chosen.length > 0 ? (Object.fromEntries(chosen) as SectionStyle) : null;
+}
+
+/** The parts of a widget as the API keeps them: null for what is as usual. The format of its content is not here,
+ *  as a text has its own (TextContent.style). Two that are the same have the same JSON. */
+export function sectionsLayout(sections: WidgetSections | undefined): Required<Pick<ApiWidgetLayout, "sections" | "removed_sections" | "section_styles">> {
+  const order = sectionOrder(sections);
+  const removed = STYLED.filter((id) => sections?.removed?.includes(id));
+  const styles = STYLED.flatMap((id) => {
+    const style = chosenStyle(sections?.styles?.[id]);
+    return style ? [[id, style]] : [];
+  });
+  return {
+    sections: order.every((id, at) => id === SECTION_IDS[at]) ? null : order,
+    removed_sections: removed.length > 0 ? removed : null,
+    section_styles: styles.length > 0 ? Object.fromEntries(styles) : null,
+  };
+}
+
+/** The parts of a widget from its layout in the API, or undefined when they are as usual. */
+export function sectionsOfLayout(layout: ApiWidgetLayout | null | undefined): WidgetSections | undefined {
+  const order = layout?.sections?.filter(isSectionId);
+  const removed = layout?.removed_sections;
+  const styles: Partial<Record<SectionId, SectionStyle>> = {};
+  for (const id of STYLED) {
+    const style = chosenStyle(layout?.section_styles?.[id]);
+    if (style) styles[id] = style;
+  }
+  const styled = Object.keys(styles).length > 0;
+  if (!order?.length && !removed?.length && !styled) return undefined;
+  return { ...(order?.length ? { order } : {}), ...(removed?.length ? { removed } : {}), ...(styled ? { styles } : {}) };
+}
+
 /** `index` stacks it on the canvas; `startsPage` puts a page break before it; `template` is the page
  *  template of its page, when the report was planned from templates. */
 export function toModel(api: ApiWidget, index: number, startsPage: boolean, template?: string): WidgetModel {
   const { plan } = api;
   const height = heightOf(api);
+  const sections = sectionsOfLayout(api.layout);
   return {
     id: api.id,
     position: { x: 40, y: 40 + index * (WIDGET_HEIGHT + WIDGET_GAP) },
@@ -56,5 +97,6 @@ export function toModel(api: ApiWidget, index: number, startsPage: boolean, temp
     ...(height !== WIDGET_HEIGHT ? { height } : {}),
     ...(startsPage ? { pageBreakBefore: true } : {}),
     ...(template ? { template } : {}),
+    ...(sections ? { sections } : {}),
   };
 }

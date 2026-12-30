@@ -123,7 +123,7 @@ function Pick<T extends string>({
       <select
         value={value}
         onChange={(event) => onPick(event.target.value as T)}
-        className="h-8 w-full rounded-md border border-input bg-background px-2 text-sm font-normal text-ink"
+        className="h-8 w-full rounded-button border border-input bg-background px-2 text-sm font-normal text-ink"
       >
         {options.map((option) => (
           <option key={option} value={option}>
@@ -351,7 +351,7 @@ export function StatisticsControls({ widget }: { widget: WidgetModel }) {
         useViewStore.getState().setPropertiesOpen(true);
       }}
       className={cn(
-        "nodrag inline-flex w-fit items-center gap-1 self-start rounded-sm border border-border bg-card px-2 py-0.5 text-xs font-semibold hover:bg-accent",
+        "nodrag inline-flex w-fit items-center gap-1 self-start quiet-button rounded-button border px-2 py-0.5 text-xs font-semibold hover:bg-accent",
         FOCUS
       )}
     >

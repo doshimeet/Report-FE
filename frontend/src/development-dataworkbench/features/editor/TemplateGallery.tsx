@@ -61,7 +61,7 @@ export function TemplateGallery({
           onChange={(event) => setQuery(event.target.value)}
           placeholder={m.search}
           className={cn(
-            "h-11 w-full rounded-full border border-line-strong/50 bg-card ps-10 pe-4 text-sm text-ink placeholder:text-ink-muted",
+            "h-11 w-full rounded-button border border-line-strong/50 bg-card ps-10 pe-4 text-sm text-ink placeholder:text-ink-muted",
             FOCUS
           )}
         />
@@ -77,7 +77,7 @@ export function TemplateGallery({
               aria-pressed={on}
               onClick={() => setCategory(id)}
               className={cn(
-                "inline-flex h-8 items-center rounded-full border px-3 text-xs",
+                "inline-flex h-8 items-center rounded-button border px-3 text-xs",
                 on ? "border-chosen bg-chosen font-bold text-white" : "border-line bg-card font-medium text-ink hover:bg-tint-hover",
                 FOCUS
               )}

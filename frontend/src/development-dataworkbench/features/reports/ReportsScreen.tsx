@@ -1,4 +1,5 @@
-import { FileCheck2, FilePen } from "lucide-react";
+import { FileCheck2, FilePen, Sparkles } from "lucide-react";
+import Link from "next/link";
 import { useRouter } from "next/router";
 
 import { formatUsd } from "@/development-dataworkbench/domain/cost";
@@ -63,9 +64,18 @@ export function ReportsScreen() {
       <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
         <main id="main" tabIndex={-1} className="min-w-0 flex-1 p-6 outline-none lg:p-8">
           <div className="mx-auto flex max-w-3xl flex-col gap-6">
-            <header>
-              <h1 className="text-2xl font-bold text-ink-heading">{m.heading}</h1>
-              <p className="mt-1 text-base text-ink-muted">{LIVE ? m.live.intro : m.intro}</p>
+            <header className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
+              <div className="min-w-0 flex-1 basis-80">
+                <h1 className="text-2xl font-bold text-ink-heading">{m.heading}</h1>
+                <p className="mt-1 text-base text-ink-muted">{LIVE ? m.live.intro : m.intro}</p>
+              </div>
+              {/* A new report, question by question (owner request 2026-12-29: here, not in the top bar). */}
+              <Button asChild variant="outline" className={`rounded-button ${FOCUS}`}>
+                <Link href={ROUTES.guided}>
+                  <Sparkles aria-hidden />
+                  {messages.guidedFlow.eyebrow}
+                </Link>
+              </Button>
             </header>
 
             {LIVE ? (

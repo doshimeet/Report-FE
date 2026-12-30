@@ -25,7 +25,7 @@ const b = messages.widgetBuilder;
 const c = b.composer;
 /** A quiet list: words with a small arrow, and a frame only under the pointer or the focus. */
 const SMALL =
-  "min-w-0 max-w-full [&>select]:h-7 [&>select]:cursor-pointer [&>select]:rounded-[6px] [&>select]:border-transparent [&>select]:ps-1.5 [&>select]:pe-6 [&>select]:text-[0.8125rem] [&>select]:font-medium [&>select]:text-ink-muted [&>select]:shadow-none hover:[&>select]:border-line hover:[&>select]:text-ink [&>svg]:right-1.5 [&>svg]:size-3.5 pointer-coarse:[&>select]:h-11";
+  "min-w-0 max-w-full [&>select]:h-7 [&>select]:cursor-pointer [&>select]:rounded-button [&>select]:border-transparent [&>select]:ps-1.5 [&>select]:pe-6 [&>select]:text-[0.8125rem] [&>select]:font-medium [&>select]:text-ink-muted [&>select]:shadow-none hover:[&>select]:border-line hover:[&>select]:text-ink [&>svg]:right-1.5 [&>svg]:size-3.5 pointer-coarse:[&>select]:h-11";
 
 /** The kinds that show the same thing in another way, so one can be changed for the other in place. */
 const swaps = (kind: ElementKind): readonly ElementKind[] =>

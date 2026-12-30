@@ -30,13 +30,13 @@ type Suggestion = ReturnType<typeof suggestFilters>;
 function Tag({ label, onRemove }: { label: string; onRemove: () => void }) {
   return (
     <li>
-      <span className="inline-flex min-h-9 items-center gap-1 rounded-full bg-chosen py-1 ps-3.5 pe-1 text-sm font-semibold text-white">
+      <span className="inline-flex min-h-9 items-center gap-1 rounded-button bg-chosen py-1 ps-3.5 pe-1 text-sm font-semibold text-white">
         {label}
         <button
           type="button"
           aria-label={m.remove(label)}
           onClick={onRemove}
-          className={`grid size-7 place-items-center rounded-full hover:bg-white/15 ${FOCUS}`}
+          className={`grid size-7 place-items-center rounded-button hover:bg-white/15 ${FOCUS}`}
         >
           <X aria-hidden className="size-3.5" />
         </button>
@@ -167,7 +167,7 @@ export function StepLens() {
                   variant="ghost"
                   size="sm"
                   onClick={() => set("economies", [])}
-                  className={`rounded-full text-ink-muted hover:text-ink ${FOCUS}`}
+                  className={`rounded-button text-ink-muted hover:text-ink ${FOCUS}`}
                 >
                   {m.economiesClear}
                 </Button>
@@ -237,7 +237,7 @@ export function StepLens() {
                     aria-expanded={showMore}
                     aria-controls="journey-outcomes-more"
                     onClick={() => setShowMore((open) => !open)}
-                    className={`inline-flex min-h-9 items-center gap-1 rounded-full border border-dashed border-line-strong px-3.5 text-sm font-semibold text-ink-heading hover:bg-tint ${FOCUS}`}
+                    className={`inline-flex min-h-9 items-center gap-1 rounded-button border border-dashed border-line-strong px-3.5 text-sm font-semibold text-ink-heading hover:bg-tint ${FOCUS}`}
                   >
                     <Plus aria-hidden className="size-4" />
                     {m.outcomesAddMore}
@@ -256,7 +256,7 @@ export function StepLens() {
                       type="button"
                       aria-label={m.outcomeAdd(name)}
                       onClick={() => set("outcomes", [...answers.outcomes, name])}
-                      className={`inline-flex min-h-9 items-center gap-1 rounded-full border border-line-strong bg-card px-3.5 text-sm text-ink hover:bg-tint ${FOCUS}`}
+                      className={`inline-flex min-h-9 items-center gap-1 rounded-button border border-line-strong bg-card px-3.5 text-sm text-ink hover:bg-tint ${FOCUS}`}
                     >
                       <Plus aria-hidden className="size-4" />
                       {name}
@@ -297,7 +297,7 @@ export function StepLens() {
                 size="lg"
                 disabled={answers.description.trim() === ""}
                 onClick={suggest}
-                className={`h-12 shrink-0 rounded-full bg-chosen px-5 font-semibold text-white hover:bg-chosen/90 ${FOCUS}`}
+                className={`h-12 shrink-0 rounded-button bg-chosen px-5 font-semibold text-white hover:bg-chosen/90 ${FOCUS}`}
               >
                 <Sparkles aria-hidden />
                 {m.suggest}
@@ -328,7 +328,7 @@ export function StepLens() {
                     type="button"
                     size="sm"
                     onClick={applySuggestion}
-                    className={`rounded-full ${FOCUS}`}
+                    className={`rounded-button ${FOCUS}`}
                   >
                     {m.suggestApply(suggestedCount)}
                   </Button>
@@ -337,7 +337,7 @@ export function StepLens() {
                     size="sm"
                     variant="ghost"
                     onClick={() => setSuggestion(null)}
-                    className={`rounded-full ${FOCUS}`}
+                    className={`rounded-button ${FOCUS}`}
                   >
                     {m.suggestDismiss}
                   </Button>

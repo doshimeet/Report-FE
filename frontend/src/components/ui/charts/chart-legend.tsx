@@ -9,7 +9,7 @@ const MARGIN = 5
  * canvas zoomed out it kept too little and the legend covered the labels of the axis (owner report 2026-12-23).
  * Here the height is that of the layout, at any zoom: the margin holds the legend, which hangs in it.
  */
-export function useLegendRoom() {
+export function useLegendRoom(shown = true, top = MARGIN) {
   const [height, setHeight] = useState(0)
   const boxRef = useCallback((box: HTMLDivElement | null) => {
     if (!box) return
@@ -19,7 +19,7 @@ export function useLegendRoom() {
     watch.observe(box)
     return () => watch.disconnect()
   }, [])
-  return { boxRef, margin: { top: MARGIN, right: MARGIN, left: MARGIN, bottom: MARGIN + height } }
+  return { boxRef, margin: { top, right: MARGIN, left: MARGIN, bottom: MARGIN + (shown ? height : 0) } }
 }
 
 /** The legend of a chart that has useLegendRoom. */

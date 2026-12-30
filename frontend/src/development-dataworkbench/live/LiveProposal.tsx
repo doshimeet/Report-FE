@@ -165,7 +165,7 @@ function Request({ widgetId, api }: { widgetId: string; api: ApiWidget }) {
                 setError(null);
                 field.current?.focus();
               }}
-              className={`rounded-full border border-border bg-card px-3 py-1 text-sm hover:bg-accent pointer-coarse:min-h-11 ${FOCUS}`}
+              className={`rounded-button border border-border bg-card px-3 py-1 text-sm hover:bg-accent pointer-coarse:min-h-11 ${FOCUS}`}
             >
               {idea}
             </button>

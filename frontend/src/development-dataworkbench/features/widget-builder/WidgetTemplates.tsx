@@ -54,7 +54,7 @@ export function WidgetTemplates({
                 setChosen(id);
                 setDraft({ title: "", elements: elements.map((kind) => ({ type: kind, indicator: indicators[0] ?? null })) });
               }}
-              className={`flex h-full w-full cursor-pointer flex-col gap-2 rounded-xl border border-line bg-card p-2 text-start hover:border-chosen hover:bg-tint ${FOCUS}`}
+              className={`flex h-full w-full cursor-pointer flex-col gap-2 rounded-sm border border-line bg-card p-2 text-start hover:border-chosen hover:bg-tint ${FOCUS}`}
             >
               <span className="flex min-h-24 w-full items-center justify-center rounded-md bg-tint p-2">
                 <StructurePreview elements={elements} className="max-w-24 gap-1 p-1.5" />

@@ -251,7 +251,7 @@ export function LayoutPreview({
                           aria-label={o.label(numbered(widget))}
                           onClick={() => select(widget.id)}
                           className={cn(
-                            "absolute inset-0 cursor-pointer rounded-md outline-offset-2 hover:bg-chosen/5 hover:outline-2 hover:outline-line-strong hover:outline-solid",
+                            "absolute inset-0 cursor-pointer rounded-button outline-offset-2 hover:bg-chosen/5 hover:outline-2 hover:outline-line-strong hover:outline-solid",
                             "focus-visible:outline-4 focus-visible:outline-ring focus-visible:outline-solid",
                             widget.id === selectedId && "outline-4 outline-chosen outline-solid hover:outline-4 hover:outline-chosen"
                           )}

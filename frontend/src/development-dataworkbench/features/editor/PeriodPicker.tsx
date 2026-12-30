@@ -21,7 +21,7 @@ const FOCUS =
   "focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-ring";
 
 const THUMB = `block size-5 cursor-grab rounded-full border-2 border-primary bg-card shadow-sm active:cursor-grabbing ${FOCUS}`;
-const SELECT = `h-9 min-w-0 rounded-[6px] border border-input bg-card px-2 text-sm text-ink tabular-nums pointer-coarse:h-11 pointer-coarse:text-base ${FOCUS}`;
+const SELECT = `h-9 min-w-0 rounded-button border border-input bg-card px-2 text-sm text-ink tabular-nums pointer-coarse:h-11 pointer-coarse:text-base ${FOCUS}`;
 
 // The period a report covers (owner request 2026-12-15; it was two lists of years): a small button
 // that shows the period and opens a slider with a handle for each end. Radix gives the handles
@@ -73,7 +73,7 @@ export function PeriodPicker({
         id={id}
         aria-label={`${m.period}: ${chosen ? value : m.periodAny}`}
         className={cn(
-          "flex min-h-9 w-fit max-w-full items-center gap-2 rounded-[6px] border border-input bg-card px-3 py-1 text-start text-sm pointer-coarse:min-h-11 tabular-nums",
+          "flex min-h-9 w-fit max-w-full items-center gap-2 rounded-button border border-input bg-card px-3 py-1 text-start text-sm pointer-coarse:min-h-11 tabular-nums",
           chosen ? "text-ink" : "text-ink-muted",
           FOCUS,
         )}
@@ -182,7 +182,7 @@ export function PeriodPicker({
                   setByMonth(inMonths);
                   onChange("");
                 }}
-                className={cn("rounded-md px-2 py-1 font-semibold hover:text-ink pointer-coarse:min-h-11", FOCUS)}
+                className={cn("rounded-button px-2 py-1 font-semibold hover:text-ink pointer-coarse:min-h-11", FOCUS)}
               >
                 {m.periodClear}
               </button>

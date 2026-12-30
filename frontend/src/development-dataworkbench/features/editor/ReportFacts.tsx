@@ -32,14 +32,13 @@ export function ReportFacts({
   onOrientationChange: (orientation: PageOrientation) => void;
 }) {
   return (
-    <section aria-labelledby="report-facts-title" className="flex flex-col gap-3">
-      <h3 id="report-facts-title" className="text-[11px] font-bold tracking-[0.12em] text-primary uppercase">
-        {messages.layout.toolbarLabel}
-      </h3>
-      <p className="inline-flex items-center gap-2 text-sm text-ink">
-        <span aria-hidden className="size-2 rounded-full bg-primary" />
-        {status}
-      </p>
+    <section aria-labelledby="report-facts-title" className="flex flex-col gap-4">
+      <div>
+        <h3 id="report-facts-title" className="text-sm font-semibold text-ink-heading">
+          {messages.layout.toolbarLabel}
+        </h3>
+        <p className="mt-0.5 text-sm text-ink-muted">{status}</p>
+      </div>
       {mode !== "freeform" ? (
         <div className="flex flex-col gap-1.5">
           <p className="text-xs font-semibold text-ink-muted">{messages.editorShell.orientationLabel}</p>
@@ -52,7 +51,7 @@ export function ReportFacts({
             onValueChange={(value) => {
               if (isPageOrientation(value)) onOrientationChange(value);
             }}
-            className="grid w-full grid-cols-2 rounded-full bg-muted p-1"
+            className="grid w-full grid-cols-2 rounded-sm bg-muted p-1"
           >
             {PAGE_ORIENTATIONS.map((item) => {
               const Icon = item === "landscape" ? RectangleHorizontal : RectangleVertical;
@@ -60,7 +59,7 @@ export function ReportFacts({
                 <ToggleGroupItem
                   key={item}
                   value={item}
-                  className={`h-8 gap-1.5 rounded-full px-3 text-xs font-medium text-ink-muted hover:bg-transparent hover:text-ink data-[state=on]:bg-chosen data-[state=on]:font-bold data-[state=on]:text-white data-[state=on]:shadow-sm ${FOCUS}`}
+                  className={`h-8 gap-1.5 rounded-button px-3 text-xs font-medium text-ink-muted hover:bg-transparent hover:text-ink data-[state=on]:bg-chosen data-[state=on]:font-bold data-[state=on]:text-white data-[state=on]:shadow-sm ${FOCUS}`}
                 >
                   <Icon aria-hidden className="size-4" />
                   {messages.editorShell.orientations[item]}

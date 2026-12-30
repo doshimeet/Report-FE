@@ -12,7 +12,7 @@ export function LandingHeader() {
       <div className="mx-auto flex h-16 max-w-[75rem] items-center justify-between gap-4 px-4 sm:px-6">
         <Link
           href={ROUTES.home}
-          className="flex items-center gap-2 rounded-md text-base font-bold text-accent-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+          className="flex items-center gap-2 rounded-button text-base font-bold text-accent-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
         >
           <span
             aria-hidden

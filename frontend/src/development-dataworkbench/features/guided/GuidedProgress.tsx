@@ -66,7 +66,7 @@ export function GuidedProgress({
                 {...(opens ? { type: "button" as const, onClick: () => onStep(n) } : {})}
                 aria-current={step.state === "current" ? "step" : undefined}
                 className={cn(
-                  "inline-flex min-h-8 items-center gap-1.5 rounded-[6px] border px-3 text-[0.8125rem] pointer-coarse:min-h-11 transition-colors",
+                  "inline-flex min-h-8 items-center gap-1.5 rounded-button border px-3 text-[0.8125rem] pointer-coarse:min-h-11 transition-colors",
                   step.state === "current" && "border-chosen bg-chosen font-semibold text-white",
                   step.state === "done" && "border-success/30 bg-success-bg font-medium text-success",
                   step.state === "todo" && "border-line bg-card text-ink",

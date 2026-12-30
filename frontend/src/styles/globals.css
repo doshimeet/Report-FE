@@ -83,7 +83,9 @@
   --color-foreground: var(--foreground);
   --color-background: var(--background);
   /* PROPOSED radii by role, "compact with larger shapes": 8px small controls, 12px controls and
-       containers, 16px panels, 22px cards. Pills use rounded-full. */
+       containers, 16px panels, 22px cards. Pills use rounded-full, for badges and marks only. */
+    /* Whatever is pressed (owner rule 2026-12-29, R-41): square with slightly curved corners. Never a pill or a circle. */
+    --radius-button: 6px;
     --radius-sm: 8px;
     --radius-md: 12px;
     --radius-lg: 12px;
@@ -119,11 +121,11 @@
     --sky-line: #cfe3ee;
     --sky-deep: #c9e3f2; /* sub-bar and rail */
     --sky-muted: #dcecf6; /* muted fills in the side panels */
-    /* The canvas behind the pages follows design.md's grey frame (owner request 2026-12-10), the
-       same in every theme; the pages keep their pale theme tone. */
-    --canvas-pane: #f5f7f9; /* page */
-    --canvas-dots: #d3dce6;
-    --canvas-sheet: #eaf1f8; /* a report page on the canvas */
+    /* The canvas looks like the downloaded report (owner request 2026-12-29): white pages on a grey desk, the same in
+       every theme. The page on the desk is 1.31:1, with a line and a shadow besides. */
+    --canvas-pane: #dbe2e9; /* the desk */
+    --canvas-sheet: #ffffff; /* a report page */
+    --paper-line: #c3ced8; /* the edge of a widget on a page */
     --canvas-selected: #1d4ed8; /* a selected page's border */
     --tint: var(--brand-tint);
     --tint-hover: #f6fcff;
@@ -320,6 +322,35 @@
 }
 
 
+/* A widget on a page of the canvas is printed on it: a thin line, no tint and no shadow (owner request 2026-12-29). */
+.react-flow .widget-card {
+  border-color: var(--paper-line);
+  box-shadow: none;
+}
+.react-flow .widget-card[data-hidden="true"] {
+  background: var(--page);
+  border-color: var(--line-strong);
+}
+.react-flow .recharts-cartesian-grid line,
+[data-print-report] .recharts-cartesian-grid line {
+  stroke: var(--paper-line);
+}
+
+/* The buttons of a widget: always there, and quiet until the pointer, the focus or the selection is on their widget.
+   In a layer, so the utilities of a button (its hover) still win. Quiet on a page 6.5:1. */
+@layer components {
+  .quiet-button {
+    border-color: transparent;
+    background: transparent;
+    color: var(--ink-muted);
+  }
+  :is(.widget-card, [data-element-frame]):is(:hover, :focus-within, [data-selected="true"]) .quiet-button {
+    border-color: var(--border);
+    background: var(--card);
+    color: var(--foreground);
+  }
+}
+
 /* The card's corner on other surfaces (landing cards, empty slots), without the card's surface. */
 .soft-corners {
   border-radius: var(--widget-radius);
@@ -339,39 +370,6 @@
   background: var(--tint);
   padding: 0.375rem;
 }
-/* Widget hues (owner request 2026-12-10: "the way templates have a coloured background"): on the
-   canvas each card takes a soft gradient by type family (widgetHueFor in domain/widget.ts), paler
-   than the gallery tiles so the content stays calm, and its icon chip a deeper step of the same
-   hue. The inset panel turns near-white on a tinted card so charts keep a clean ground. The print
-   copy passes no hue and stays white. Text contrast on the deepest stop: ink-heading 12:1 or more,
-   ink-muted 5:1 or more. PROPOSED (R-35). */
-.widget-card[data-hue="sky"]:not([data-hidden="true"]) {
-  --hue-chip: #cde8f8;
-  background: linear-gradient(160deg, #f7fcff 0%, #e6f3fb 100%);
-}
-.widget-card[data-hue="lilac"]:not([data-hidden="true"]) {
-  --hue-chip: #e0d6f8;
-  background: linear-gradient(160deg, #fbf9ff 0%, #efe9fb 100%);
-}
-.widget-card[data-hue="peach"]:not([data-hidden="true"]) {
-  --hue-chip: #f9dcc8;
-  background: linear-gradient(160deg, #fffaf6 0%, #fcece1 100%);
-}
-.widget-card[data-hue="mint"]:not([data-hidden="true"]) {
-  --hue-chip: #cfeedd;
-  background: linear-gradient(160deg, #f8fdfa 0%, #e5f6ec 100%);
-}
-.widget-card[data-hue="rose"]:not([data-hidden="true"]) {
-  --hue-chip: #f6d3df;
-  background: linear-gradient(160deg, #fffafb 0%, #fbe9ef 100%);
-}
-.widget-card[data-hue]:not([data-hidden="true"]) .widget-inset {
-  background: rgb(255 255 255 / 0.82);
-}
-.widget-hue-chip {
-  background: var(--hue-chip, var(--tint));
-}
-
 .widget-card[data-hidden="true"] .widget-inset {
   background: transparent;
   padding: 0;
@@ -411,8 +409,16 @@
   overflow: hidden !important;
 }
 
+/* The ticks of checked figures belong to the canvas, where they open the evidence (owner request 2026-12-29). */
+[data-print-report] [data-verified-mark] {
+  display: none;
+}
+
 [data-print-report] {
   color: var(--foreground);
+}
+
+[data-print-copy] {
   position: fixed;
   inset-block-start: 0;
   inset-inline-start: -100000px;
@@ -434,7 +440,7 @@
   }
 
   /* Show only the report, in normal flow. */
-  [data-print-report] {
+  [data-print-copy] {
     position: static;
     inset: auto;
   }
@@ -529,7 +535,6 @@ html[data-theme="forest"] [data-print-report] {
   --sky-line: #cfe9db;
   --sky-deep: #c6e6d5;
   --sky-muted: #d9efe3;
-  --canvas-sheet: #e8f3ee;
   --canvas-selected: #0b5c3f;
   --primary-hover: #0e7350;
   --link-hover: #0e7350;
@@ -560,7 +565,6 @@ html[data-theme="plum"] [data-print-report] {
   --sky-line: #e6d6f2;
   --sky-deep: #e3d5f0;
   --sky-muted: #ebe0f5;
-  --canvas-sheet: #f1eaf7;
   --canvas-selected: #5b2a86;
   --primary-hover: #6d34a0;
   --link-hover: #6d34a0;
@@ -620,8 +624,8 @@ html.dark {
   --sky-deep: #12263a;
   --sky-muted: #1a2c3f;
   --canvas-pane: #0b1622;
-  --canvas-dots: #2a3f55;
-  --canvas-sheet: #101d2b;
+  --canvas-sheet: var(--surface);
+  --paper-line: var(--line);
   --canvas-selected: #7fb2ff;
   --line: #2a3f54;
   --line-strong: #7f95aa;
@@ -685,8 +689,8 @@ html.dark[data-theme="forest"] {
   --sky-deep: #123024;
   --sky-muted: #1a3228;
   --canvas-pane: #0a1612;
-  --canvas-dots: #28443a;
-  --canvas-sheet: #0f1e18;
+  --canvas-sheet: var(--surface);
+  --paper-line: var(--line);
   --canvas-selected: #62d8a5;
   --line: #29443a;
   --navy: #0a2a20;
@@ -718,8 +722,8 @@ html.dark[data-theme="plum"] {
   --sky-deep: #2c1a3f;
   --sky-muted: #2d1f3e;
   --canvas-pane: #140c1c;
-  --canvas-dots: #3d2c50;
-  --canvas-sheet: #1b1126;
+  --canvas-sheet: var(--surface);
+  --paper-line: var(--line);
   --canvas-selected: #d2a8f7;
   --line: #41305a;
   --navy: #26103a;
@@ -761,30 +765,7 @@ html.dark[data-theme="plum"] {
 .recharts-cartesian-axis-tick text {
   fill: var(--ink-muted);
 }
-/* Widget hues and gallery tiles: the same families, deep instead of pale. */
-.dark .widget-card[data-hue="sky"]:not([data-hidden="true"]):not([data-look-mode="light"] *) {
-  --hue-chip: #1f4a68;
-  background: linear-gradient(160deg, #15293a 0%, #132f45 100%);
-}
-.dark .widget-card[data-hue="lilac"]:not([data-hidden="true"]):not([data-look-mode="light"] *) {
-  --hue-chip: #44366e;
-  background: linear-gradient(160deg, #1f2138 0%, #292545 100%);
-}
-.dark .widget-card[data-hue="peach"]:not([data-hidden="true"]):not([data-look-mode="light"] *) {
-  --hue-chip: #6b4128;
-  background: linear-gradient(160deg, #282320 0%, #35291f 100%);
-}
-.dark .widget-card[data-hue="mint"]:not([data-hidden="true"]):not([data-look-mode="light"] *) {
-  --hue-chip: #235640;
-  background: linear-gradient(160deg, #162a28 0%, #17332c 100%);
-}
-.dark .widget-card[data-hue="rose"]:not([data-hidden="true"]):not([data-look-mode="light"] *) {
-  --hue-chip: #6a3148;
-  background: linear-gradient(160deg, #2a2028 0%, #38222e 100%);
-}
-.dark .widget-card[data-hue]:not([data-hidden="true"]):not([data-look-mode="light"] *) .widget-inset {
-  background: rgb(0 0 0 / 0.22);
-}
+/* Gallery tiles: the same families, deep instead of pale. */
 .dark .tile-tone-sky {
   background: linear-gradient(100deg, #15293a 0%, #1c4360 100%);
 }
@@ -818,10 +799,6 @@ html.dark[data-theme="plum"] {
   from { opacity: 0; transform: translateX(20px); }
   to { opacity: 1; transform: none; }
 }
-@keyframes enter-node {
-  from { opacity: 0; translate: 0 12px; }
-  to { opacity: 1; translate: 0 0; }
-}
 @keyframes enter-zoom {
   from { opacity: 0; transform: scale(0.98); }
   to { opacity: 1; transform: none; }
@@ -847,22 +824,12 @@ html.dark[data-theme="plum"] {
 }
 
 /* The workspace's entrance (design refresh 2026-12-11): while [data-entering] is on the editor root
-   (its first 1.8 s), the side panels slide in, the canvas settles, the widgets fade up one after
-   another (the cards' own fade-in still plays inside) and the dock rises in last. Reopening a panel later does not replay it. */
+   (its first 1.8 s), the side panels slide in, the canvas settles and the dock rises in last. Reopening a panel later does not replay it. */
 @media (prefers-reduced-motion: no-preference) {
   [data-entering] [data-enter="left"] { animation: enter-left 0.6s ease-in-out both; }
   [data-entering] [data-enter="right"] { animation: enter-right 0.6s ease-in-out 0.12s both; }
   [data-entering] [data-enter="zoom"] { animation: enter-zoom 0.7s ease-in-out 0.16s both; }
   [data-entering] [data-enter="up"] { animation: enter-up 0.6s ease-in-out 0.7s both; }
-  /* On the node wrapper, not the card: the card has its own fade-in, and React Flow places the node
-     with transform, so this one moves it with the separate translate property. */
-  [data-entering] .react-flow__node:has(.widget-card) { animation: enter-node 0.6s ease-in-out 0.29s both; }
-  [data-entering] .react-flow__node:nth-child(3):has(.widget-card) { animation-delay: 0.36s; }
-  [data-entering] .react-flow__node:nth-child(4):has(.widget-card) { animation-delay: 0.43s; }
-  [data-entering] .react-flow__node:nth-child(5):has(.widget-card) { animation-delay: 0.5s; }
-  [data-entering] .react-flow__node:nth-child(6):has(.widget-card) { animation-delay: 0.57s; }
-  [data-entering] .react-flow__node:nth-child(7):has(.widget-card) { animation-delay: 0.64s; }
-  [data-entering] .react-flow__node:nth-child(n + 8):has(.widget-card) { animation-delay: 0.71s; }
 }
 
 /* The workspace frame (owner request 2026-12-11): the canvas is a bounded box. While the pointer or

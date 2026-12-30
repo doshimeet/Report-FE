@@ -28,7 +28,7 @@ export function HeroDock({
   const active = pressedItem ?? mode;
   return (
     <div
-      className={`${styles.dock} flex items-center gap-1.5 rounded-full border border-border bg-card/95 p-[5px] shadow-[var(--hero-shadow-dock)] backdrop-blur-md`}
+      className={`${styles.dock} flex items-center gap-1.5 rounded-md border border-border bg-card/95 p-[5px] shadow-[var(--hero-shadow-dock)] backdrop-blur-md`}
     >
       {modes.map(({ mode: value, label, short }) => (
         <span
@@ -39,7 +39,7 @@ export function HeroDock({
           aria-hidden
           data-active={active === value ? "true" : undefined}
           data-pressing={pressedItem === value ? "true" : undefined}
-          className="rounded-full px-2 py-2 text-xs font-semibold min-[961px]:px-3.5 whitespace-nowrap text-muted-foreground transition-[background-color,color,transform] select-none data-[active=true]:bg-accent-foreground data-[active=true]:text-card data-[pressing=true]:scale-95"
+          className="rounded-button px-2 py-2 text-xs font-semibold min-[961px]:px-3.5 whitespace-nowrap text-muted-foreground transition-[background-color,color,transform] select-none data-[active=true]:bg-accent-foreground data-[active=true]:text-card data-[pressing=true]:scale-95"
         >
           <span className={styles.dockLong}>{label}</span>
           <span className={styles.dockShort}>{short}</span>

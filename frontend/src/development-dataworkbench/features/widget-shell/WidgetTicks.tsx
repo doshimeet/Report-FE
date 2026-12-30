@@ -39,7 +39,7 @@ export function WidgetTicks({
     />
   );
   const shape = cn(
-    "nodrag inline-flex size-8 shrink-0 items-center justify-center rounded-full",
+    "nodrag inline-flex size-8 shrink-0 items-center justify-center rounded-button",
     FOCUS,
   );
   return (

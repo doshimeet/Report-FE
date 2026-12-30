@@ -3,7 +3,7 @@
 // SIMULATION: no backend exists, so the generation run is played by
 // timers.
 //
-// The draft starts as one blank page. The new-report modal, opened from the Guided report item: step 1 is the request and persona
+// The draft starts as one blank page. The new-report modal, opened from the Request button: step 1 is the request and persona
 // preset, step 2 the clarifying questions. Confirming step 2 creates the report context and loads
 // the sample report onto the canvas.
 
@@ -80,7 +80,7 @@ export function useFlow(widgets: WidgetModel[]) {
   }, []);
 
   // The modal no longer opens by itself (owner request 2026-12-10): the workspace starts on a blank
-  // canvas, and the request is the Guided report in the left menu (or the header's Request button).
+  // canvas, and the request is behind the header's Request button.
 
   // The "Get started" journey already made the request: load its proposed pages once, with no form.
   useEffect(() => {

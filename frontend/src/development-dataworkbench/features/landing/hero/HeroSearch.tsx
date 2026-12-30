@@ -36,7 +36,7 @@ export function HeroSearch() {
       <label htmlFor={`${id}-q`} className="sr-only">
         {m.label}
       </label>
-      <div className="flex items-center gap-2 rounded-full bg-card p-1.5 ps-5 shadow-sm border border-line focus-within:border-primary focus-within:ring-3 focus-within:ring-ring/40">
+      <div className="flex items-center gap-2 rounded-md bg-card p-1.5 ps-5 shadow-sm border border-line focus-within:border-primary focus-within:ring-3 focus-within:ring-ring/40">
         <Search aria-hidden className="size-5 shrink-0 text-ink-muted" />
         <input
           id={`${id}-q`}
@@ -48,7 +48,7 @@ export function HeroSearch() {
           autoComplete="off"
           className="h-12 min-w-0 flex-1 bg-transparent text-base text-ink outline-none placeholder:text-ink-muted"
         />
-        <Button type="submit" size="lg" className="h-12 shrink-0 rounded-full px-6 font-bold">
+        <Button type="submit" size="lg" className="h-12 shrink-0 rounded-button px-6 font-bold">
           {m.submit}
           <ArrowRight aria-hidden className="rtl:rotate-180" />
         </Button>

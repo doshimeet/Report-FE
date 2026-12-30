@@ -10,7 +10,6 @@ import type { FinalVersion } from "@/development-dataworkbench/state/finalise-st
 import {
   LIVE,
   createReport,
-  downloadPdf,
   finalise,
   generate,
   generateOffered,
@@ -24,9 +23,6 @@ import { buildReport } from "./report-chat";
 const startLive = () => void generate();
 const retryLive = (id: string) => void rebuild(id);
 const finaliseLive = () => void finalise();
-const downloadLive = () => void downloadPdf();
-// CLIENT-SIDE STOPGAP: the real export is a server job (open contract, R-39).
-const printPage = () => window.print();
 
 /**
  * The flow of the editor. With the API switched on, the report is stored, generated, finalised and
@@ -66,7 +62,6 @@ export function useLiveFlow(widgets: WidgetModel[]) {
       ...flow,
       form: { ...flow.form, pending: null, failure: null, newReport: false },
       generate: { ...flow.generate, simulated: true, canGenerate: true },
-      downloadPdf: printPage,
     };
   }
 
@@ -146,6 +141,5 @@ export function useLiveFlow(widgets: WidgetModel[]) {
     startRun: startLive,
     retry: retryLive,
     claimCount: Object.keys(report?.claims ?? {}).length,
-    downloadPdf: downloadLive,
   };
 }

@@ -101,7 +101,7 @@ export function ClarifyStep({
                   key={option.id}
                   type="button"
                   onClick={() => answer(option)}
-                  className={`min-h-11 rounded-full border border-line-strong bg-card px-4 text-start text-sm hover:bg-tint-hover ${FOCUS}`}
+                  className={`min-h-11 rounded-button border border-line-strong bg-card px-4 text-start text-sm hover:bg-tint-hover ${FOCUS}`}
                 >
                   {option.label}
                 </button>

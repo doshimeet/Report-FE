@@ -30,6 +30,10 @@ interface ViewState {
    *  small tab at the right edge does, and they then stay open for the next selection until closed. */
   propertiesOpen: boolean;
   setPropertiesOpen: (open: boolean) => void;
+  /** Set by a double click on the canvas (owner request 2026-12-28): the part whose field takes the focus, or no part,
+   *  and then the focus stays where it is. Null: the properties were opened with their tab. */
+  propertyRequest: { part: string | null } | null;
+  askProperty: (part: string | null) => void;
   /** The page selected as a whole (zero-based), or null. Page layouts and templates then apply to it. */
   selectedPage: number | null;
   selectPage: (index: number | null) => void;
@@ -50,6 +54,9 @@ interface ViewState {
    *  tick makes a repeat request for the same widget count as a new one. */
   revealRequest: { id: string; tick: number } | null;
   requestReveal: (id: string) => void;
+  /** Widgets just added from the chat, where they were seen already: their charts do not grow in once more on the
+   *  canvas (owner request 2026-12-28). */
+  seenIds: readonly string[];
   /** The widget being edited in place (its pencil is on), or null. One at a time. UI-only. */
   editingId: string | null;
   setEditingId: (id: string | null) => void;
@@ -80,6 +87,7 @@ export const useViewStore = create<ViewState>()((set) => ({
     set((state) => ({
       revealRequest: { id, tick: (state.revealRequest?.tick ?? 0) + 1 },
     })),
+  seenIds: [],
   editingId: null,
   setEditingId: (id) => set({ editingId: id }),
   readingView: "depth",
@@ -99,7 +107,9 @@ export const useViewStore = create<ViewState>()((set) => ({
       selectedBlockId: id === state.selectedId ? state.selectedBlockId : null,
     })),
   propertiesOpen: false,
-  setPropertiesOpen: (open) => set({ propertiesOpen: open }),
+  setPropertiesOpen: (open) => set({ propertiesOpen: open, propertyRequest: null }),
+  propertyRequest: null,
+  askProperty: (part) => set({ propertiesOpen: true, propertyRequest: { part } }),
   selectedPage: null,
   selectPage: (index) =>
     set({ selectedPage: index, selectedId: null, selectedSection: null, selectedBlockId: null }),

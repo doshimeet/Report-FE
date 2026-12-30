@@ -18,7 +18,7 @@ const FOCUS =
 
 // The "iPhone widget" card of the canvas (PROPOSED, R-35): white, no visible border, a soft shadow and
 // a 16px corner; a light tint on hover.
-const CARD = "rounded-2xl border-transparent bg-card shadow-[var(--widget-shadow)] hover:bg-tint-hover";
+const CARD = "rounded-sm border-transparent bg-card shadow-[var(--widget-shadow)] hover:bg-tint-hover";
 
 /** A template as a small page of its own widgets. */
 export function TemplateDiagram({ template }: { template: PageTemplate }) {

@@ -217,6 +217,12 @@ function builtWidget({ elements, title, width, layout }, intake) {
   return w;
 }
 
+/** What an edit leaves of an element with data. As in the real API, a look of null is taken off. */
+function merged(held, edit) {
+  const next = { ...held, ...edit };
+  if (next.look === null) delete next.look;
+  return next;
+}
 function newWidget(type, width, intake) {
   const picture = type === "image";
   return {
@@ -371,7 +377,19 @@ const server = http.createServer(async (req, res) => {
   }
   if (req.method === "GET" && path === "/chats") {
     const archived = url.searchParams.get("archived") === "true";
-    return send(res, 200, { items: [...chats.values()].filter((c) => c.archived === archived && !c.deleted), next_cursor: null });
+    // As the real API: 30 at a time, newest first.
+    const all = [...chats.values()].filter((c) => c.archived === archived && !c.deleted).sort((a, b) => b.updated_at.localeCompare(a.updated_at));
+    const start = Number(url.searchParams.get("cursor") ?? 0);
+    return send(res, 200, { items: all.slice(start, start + 30), next_cursor: all.length > start + 30 ? String(start + 30) : null });
+  }
+  // For the tests: this many more old chats, all older than those there.
+  if (req.method === "POST" && path === "/__chats") {
+    for (let at = 1; at <= body.count; at += 1) {
+      const chat = { id: `cht_old_${at}`, title: `Old chat ${at}`, updated_at: new Date(Date.UTC(2026, 0, 200 - at)).toISOString(), archived: body.archived ?? false, report_id: null, document_id: null };
+      chats.set(chat.id, chat);
+      messages.set(chat.id, [{ id: `msg_old_${at}`, role: "user", at: chat.updated_at, text: `Question of old chat ${at}` }]);
+    }
+    return send(res, 204);
   }
   if (req.method === "POST" && path === "/chats") {
     const about = body.introduce ? made.get(body.report_id) : null;
@@ -411,6 +429,8 @@ const server = http.createServer(async (req, res) => {
             changes: [{ action: "rename_report", title: chat.title, value: rename[1] }] }
         : { id: id("msg"), ...reply(list.filter((x) => x.role === "user").map((x) => x.text).join(" ")) };
       pending.set(full.id, { chatId: m[1], full });
+      // The reply is in the chat from the start, and is being made.
+      list.push({ ...full, at: now(), text: "", status: "streaming", widgets: [], quotes: [], changes: [], suggestions: [] });
       return send(res, 202, { message_id: full.id });
     }
   }
@@ -422,7 +442,9 @@ const server = http.createServer(async (req, res) => {
       res.write(`event: token\ndata: ${JSON.stringify({ text: word })}\n\n`);
       await new Promise((r) => setTimeout(r, 40));
     }
-    messages.get(entry.chatId).push(entry.full);
+    const said = messages.get(entry.chatId);
+    const place = said.findIndex((message) => message.id === entry.full.id);
+    if (place >= 0) said[place] = entry.full;
     res.write(`event: done\ndata: ${JSON.stringify(entry.full)}\n\n`);
     return res.end();
   }
@@ -567,9 +589,9 @@ const server = http.createServer(async (req, res) => {
     if (body.state) w.state = body.state;
     if (body.content && w.type === "combined") {
       const elements = [...w.content.elements];
-      for (const { index, content } of body.content.elements) elements[index] = { ...elements[index], content: { ...elements[index].content, ...content } };
+      for (const { index, content } of body.content.elements) elements[index] = { ...elements[index], content: merged(elements[index].content, content) };
       w.content = { elements };
-    } else if (body.content) w.content = w.type === "chart" ? { ...w.content, chart_type: body.content.chart_type } : body.content;
+    } else if (body.content) w.content = ["chart", "kpi", "table", "map"].includes(w.type) ? merged(w.content, body.content) : body.content;
     w.row_version += 1;
     return send(res, 200, w);
   }

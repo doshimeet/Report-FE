@@ -42,7 +42,7 @@ export function DepthMenu({
             onSelect(id);
           }}
           className={cn(
-            "relative flex min-h-10 items-center gap-3 rounded-xl text-sm text-white/80 transition-colors hover:bg-white/10 hover:text-white",
+            "relative flex min-h-10 items-center gap-3 rounded-button text-sm text-white/80 transition-colors hover:bg-white/10 hover:text-white",
             "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-splash focus-visible:outline-solid",
             collapsed ? "justify-center px-0" : "px-3",
             current && "bg-white/10 font-bold text-white"
@@ -74,7 +74,7 @@ export function DepthMenu({
           aria-expanded={!collapsed}
           aria-label={collapsed ? m.expand : m.collapse}
           title={collapsed ? m.expand : m.collapse}
-          className="inline-flex size-9 items-center justify-center rounded-lg text-white/80 hover:bg-white/10 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-splash focus-visible:outline-solid"
+          className="inline-flex size-9 items-center justify-center rounded-button text-white/80 hover:bg-white/10 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-splash focus-visible:outline-solid"
         >
           {collapsed ? <PanelLeftOpen aria-hidden className="size-[18px]" /> : <PanelLeftClose aria-hidden className="size-[18px]" />}
         </button>

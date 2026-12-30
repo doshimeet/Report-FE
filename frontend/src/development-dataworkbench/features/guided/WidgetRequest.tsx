@@ -58,7 +58,7 @@ export function WidgetRequest({
       <p className="mt-1 text-sm break-words text-ink">{request}</p>
       <p className="mt-0.5 text-sm break-words text-ink-muted">{scope}</p>
       {open ? null : (
-        <Button ref={opener} type="button" variant="outline" className="mt-3 rounded-full bg-card" onClick={() => toggle(true)}>
+        <Button ref={opener} type="button" variant="outline" className="mt-3 rounded-button bg-card" onClick={() => toggle(true)}>
           <MessageSquarePlus aria-hidden />
           {c.open}
         </Button>
@@ -87,10 +87,10 @@ export function WidgetRequest({
             void submit();
           }}
         />
-        <Button type="button" variant="ghost" size="icon-lg" aria-label={c.close} title={c.close} className="rounded-full" disabled={working} onClick={() => toggle(false)}>
+        <Button type="button" variant="ghost" size="icon-lg" aria-label={c.close} title={c.close} className="rounded-button" disabled={working} onClick={() => toggle(false)}>
           <X aria-hidden />
         </Button>
-        <Button type="button" onClick={() => void submit()} size="icon-lg" aria-label={c.send} title={c.send} className="rounded-full" disabled={working || !text.trim()}>
+        <Button type="button" onClick={() => void submit()} size="icon-lg" aria-label={c.send} title={c.send} className="rounded-button" disabled={working || !text.trim()}>
           {working ? <LoaderCircle aria-hidden className="animate-spin motion-reduce:animate-none" /> : <ArrowUp aria-hidden />}
         </Button>
       </div>

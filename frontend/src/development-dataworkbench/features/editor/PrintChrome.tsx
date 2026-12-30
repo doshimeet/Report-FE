@@ -4,11 +4,12 @@ import { PAGE_HEADER_HEIGHT, PAGE_PADDING } from "@/development-dataworkbench/do
 import type { ExportDocument } from "@/development-dataworkbench/domain/report-export";
 import { messages } from "@/development-dataworkbench/platform/messages";
 
+import { PageEdge } from "./PageEdge";
+
 const m = messages.export;
 
 // The PDF's front matter and page chrome (owner request 2026-12-10), the same structure as the Word
-// file: a cover page, a contents page, and on every report page a header (brand, report title) and
-// a footer (sample note, "Page n of N"). Drawn only in the off-screen print copy, which is
+// file: a cover page and a contents page. The header and footer of every page are in PageEdge. Drawn only in the off-screen print copy, which is
 // aria-hidden, so these are presentational (R-27). PROPOSED (R-35): sizes, the blue cover band (owner request 2026-12-13).
 
 type Size = { width: number; height: number };
@@ -50,7 +51,7 @@ export function PrintCover({ doc, size }: { doc: ExportDocument; size: Size }) {
 export function PrintContents({ doc, size }: { doc: ExportDocument; size: Size }) {
   return (
     <section data-print-page style={sheetStyle(size)} className="bg-card">
-      <PrintHeader doc={doc} />
+      <PageEdge place="header" edges={doc.edges} page={2} pages={doc.totalPages} />
       <div
         style={{ paddingInline: PAGE_PADDING * 2, paddingBlockStart: PAGE_PADDING + PAGE_HEADER_HEIGHT + 24 }}
         className="flex flex-col gap-8"
@@ -62,7 +63,7 @@ export function PrintContents({ doc, size }: { doc: ExportDocument; size: Size }
           <ol className="flex flex-col gap-2">
             {doc.pages.flatMap((page) =>
               page.items.map((item) => (
-                <li key={item.id} className="flex items-baseline gap-3 text-lg text-ink">
+                <li key={item.id} data-contents-page={page.number} className="flex items-baseline gap-3 text-lg text-ink">
                   <span className="min-w-0">{item.title}</span>
                   <span aria-hidden className="flex-1 border-b-2 border-dotted border-line-strong" />
                   <span className="font-semibold tabular-nums text-ink-heading">{page.number}</span>
@@ -72,33 +73,7 @@ export function PrintContents({ doc, size }: { doc: ExportDocument; size: Size }
           </ol>
         )}
       </div>
-      <PrintFooter doc={doc} number={2} />
+      <PageEdge place="footer" edges={doc.edges} page={2} pages={doc.totalPages} />
     </section>
-  );
-}
-
-// Sits in the page's top padding and header band, where the canvas draws the page pill.
-export function PrintHeader({ doc }: { doc: ExportDocument }) {
-  return (
-    <div
-      style={{ insetBlockStart: PAGE_PADDING / 2, insetInline: PAGE_PADDING, blockSize: PAGE_HEADER_HEIGHT }}
-      className="absolute flex items-center justify-between gap-6 border-b-2 border-navy text-sm"
-    >
-      <span className="shrink-0 font-bold text-navy">{doc.brand}</span>
-      <span className="truncate font-medium text-ink-muted">{doc.headerTitle}</span>
-    </div>
-  );
-}
-
-// Sits in the page's bottom padding, below the widgets.
-export function PrintFooter({ doc, number }: { doc: ExportDocument; number: number }) {
-  return (
-    <div
-      style={{ insetBlockEnd: 6, insetInline: PAGE_PADDING, blockSize: PAGE_PADDING - 8 }}
-      className="absolute flex items-center justify-between gap-6 border-t border-border text-xs text-ink-muted"
-    >
-      <span>{doc.hasSample ? m.sampleFooter : ""}</span>
-      <span className="font-semibold tabular-nums">{m.pageOf(number, doc.totalPages)}</span>
-    </div>
   );
 }

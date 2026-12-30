@@ -73,7 +73,7 @@ export function Segmented<T extends string>({
             disabled={disabled}
             onClick={() => onChange(option.value)}
             className={cn(
-              "nodrag min-h-8 min-w-0 flex-auto truncate rounded-[8px] px-2 text-sm transition-colors disabled:opacity-50 pointer-coarse:min-h-11",
+              "nodrag min-h-8 min-w-0 flex-auto truncate rounded-button px-2 text-sm transition-colors disabled:opacity-50 pointer-coarse:min-h-11",
               on ? "bg-card font-semibold text-ink-heading shadow-sm ring-1 ring-line" : "text-ink-muted hover:text-ink",
               PROP_FOCUS
             )}

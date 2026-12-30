@@ -9,7 +9,8 @@ export const SECTION_COLOR_CLASS: Record<TextColor, string> = {
   ink: "text-ink",
   muted: "text-ink-muted",
   primary: "text-primary",
-  navy: "text-navy",
+  // Navy is dark on a dark page.
+  navy: "text-navy dark:text-ink-heading",
 };
 export const SECTION_SWATCH_CLASS: Record<TextColor, string> = {
   ink: "bg-ink",

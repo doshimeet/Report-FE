@@ -1,17 +1,19 @@
-import { memo, type ReactNode } from "react";
+import { Fragment, memo, type ReactNode } from "react";
 
 import type { LayoutResult, PageFrame } from "@/development-dataworkbench/domain/layout";
 import { FRONT_PAGES, type ExportDocument } from "@/development-dataworkbench/domain/report-export";
+import { messages } from "@/development-dataworkbench/platform/messages";
 import { widgetHeight, widgetWidth, type WidgetModel } from "@/development-dataworkbench/domain/widget";
 
 import { StaticChartsContext } from "@/components/ui/charts/static-charts";
 
-import { PrintContents, PrintCover, PrintFooter, PrintHeader } from "./PrintChrome";
+import { PageEdge } from "./PageEdge";
+import { PrintContents, PrintCover } from "./PrintChrome";
 
-// CLIENT-SIDE STOPGAP for the PDF export. The real export is a server job (Spec F9; the contract is
-// open, R-39). Until it exists, this renders the whole report as multi-page sheets, always, whatever
-// the editing layout mode is, and the "Download PDF" button calls `window.print()`, so the browser's
-// print dialog saves it as a PDF. The print rules are at the end of `globals.css`.
+// The copy of the report every download is made from (owner request 2026-12-29: a download keeps the format of the
+// canvas). It renders the whole report as multi-page sheets, always, whatever the editing layout mode is: the PDF is
+// these sheets (export/pdf.ts), and printing from the browser gives the same. The print rules are at the end of
+// `globals.css`.
 //
 // On screen the container sits off-screen at its real size (not `display: none`, which would give
 // every chart a zero width), and is `aria-hidden` and `inert`, so assistive technology and the
@@ -89,6 +91,7 @@ function PrintPage({
   layout: LayoutResult;
   renderWidget: RenderWidget;
 }) {
+  const number = page.index + 1 + FRONT_PAGES;
   return (
     <section
       data-print-page
@@ -100,7 +103,7 @@ function PrintPage({
       }}
       className="border border-border bg-card"
     >
-      <PrintHeader doc={doc} />
+      <PageEdge place="header" edges={doc.edges} page={number} pages={doc.totalPages} />
       {page.widgetIds.length === 0 ? (
         <p className="absolute inset-0 grid place-items-center p-16 text-center text-lg text-ink-muted">
           {emptyMessage}
@@ -121,18 +124,12 @@ function PrintPage({
           />
         );
       })}
-      <PrintFooter doc={doc} number={page.index + 1 + FRONT_PAGES} />
+      <PageEdge place="footer" edges={doc.edges} page={number} pages={doc.totalPages} />
     </section>
   );
 }
 
-export function PrintReport({
-  widgets,
-  layout,
-  renderWidget,
-  emptyMessage,
-  doc,
-}: {
+export interface ReportSheets {
   /** The cover, contents and page chrome, shared with the Word and PowerPoint files. */
   doc: ExportDocument;
   /** The visible widgets only (R-11). */
@@ -142,9 +139,31 @@ export function PrintReport({
   renderWidget: RenderWidget;
   /** Text for the empty page when no widget is visible. */
   emptyMessage: string;
-}) {
+}
+
+/** The pages of a download, in their order. Preview shows the same ones (owner request 2026-12-29). */
+export function reportSheets({ doc, widgets, layout, renderWidget, emptyMessage }: ReportSheets): { id: string; label: string; node: ReactNode }[] {
   const byId = new Map(widgets.map((widget) => [widget.id, widget]));
-  const first = layout.pages[0];
+  const m = messages.preview;
+  return [
+    { id: "cover", label: m.cover, node: <PrintCover doc={doc} size={doc.pageSize} /> },
+    { id: "contents", label: messages.export.contents, node: <PrintContents doc={doc} size={doc.pageSize} /> },
+    ...layout.pages.map((page) => ({
+      id: page.id,
+      label: m.page(page.index + 1 + FRONT_PAGES),
+      node: <PrintPage page={page} doc={doc} widgets={byId} layout={layout} renderWidget={renderWidget} emptyMessage={emptyMessage} />,
+    })),
+  ];
+}
+
+export function PrintReport({
+  look,
+  ...report
+}: ReportSheets & {
+  /** The theme chosen for the report in Application settings, as on the canvas. A file is always light, for paper. */
+  look?: string;
+}) {
+  const first = report.layout.pages[0];
   // One @page rule with a custom size equal to one page and no margin. It is generated from the
   // layout constants (a CSS variable cannot be used inside @page), so it cannot drift from them.
   const pageRule = first
@@ -153,21 +172,12 @@ export function PrintReport({
   return (
     // Charts here draw without animation: off-screen, it never runs and they stayed empty.
     <StaticChartsContext.Provider value={true}>
-      <div data-print-report aria-hidden="true" inert>
+      {/* data-print-copy: the one the downloads read, not the pages Preview shows. */}
+      <div data-print-report data-print-copy aria-hidden="true" inert>
         <style>{pageRule}</style>
-        {first ? <PrintCover doc={doc} size={first.size} /> : null}
-        {first ? <PrintContents doc={doc} size={first.size} /> : null}
-        {layout.pages.map((page) => (
-          <PrintPage
-            key={page.id}
-            page={page}
-            doc={doc}
-            widgets={byId}
-            layout={layout}
-            renderWidget={renderWidget}
-            emptyMessage={emptyMessage}
-          />
-        ))}
+        <div data-look={look}>
+          {first ? reportSheets(report).map(({ id, node }) => <Fragment key={id}>{node}</Fragment>) : null}
+        </div>
       </div>
     </StaticChartsContext.Provider>
   );

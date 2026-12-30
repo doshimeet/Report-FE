@@ -10,7 +10,6 @@ import {
   type ReactNode,
 } from "react";
 import {
-  Background,
   ReactFlow,
   ViewportPortal,
   useReactFlow,
@@ -122,9 +121,14 @@ const REFIT_DELAY_MS = 340;
 const REVEAL_DURATION_MS = 300;
 const REVEAL_DELAY_MS = 120; // PROPOSED (R-35)
 const REVEAL_PADDING = 0.2;
+// After a reveal, new pages do not zoom the canvas out again for this long: the widgets take their height meanwhile.
+const REVEAL_HOLD_MS = 1500;
+// The others stay without a glide this long after a widget arrives, while the new ones take their height.
+const ARRIVAL_MS = 250;
 const REDUCED_MOTION_QUERY = "(prefers-reduced-motion: reduce)";
 const NO_PAGES: PageFrame[] = [];
 const NO_SLOTS: PlaceholderFrame[] = [];
+const NO_IDS: readonly string[] = [];
 
 function Canvas({
   widgets,
@@ -145,11 +149,14 @@ function Canvas({
   pages,
   renderPage,
   selectedPage = null,
+  typingPage = null,
   onSelectPage,
   placeholders = NO_SLOTS,
   renderPlaceholder,
   reveal,
   refitKey,
+  pageCount,
+  arrivingIds = NO_IDS,
 }: CanvasProps) {
   const { screenToFlowPosition, fitView, getZoom } = useReactFlow();
   const freeform = mode === "freeform";
@@ -186,6 +193,20 @@ function Canvas({
     setFitTick((tick) => tick + 1);
   }
 
+  // Widgets from elsewhere have just come in. Found while drawing, so the others never start to glide.
+  const [placed, setPlaced] = useState(widgets);
+  const [arriving, setArriving] = useState(false);
+  if (widgets !== placed) {
+    setPlaced(widgets);
+    const isNew = ({ id }: { id: string }) => arrivingIds.includes(id) && !placed.some((widget) => widget.id === id);
+    if (widgets.some(isNew)) setArriving(true);
+  }
+  useEffect(() => {
+    if (!arriving) return;
+    const timer = window.setTimeout(() => setArriving(false), ARRIVAL_MS);
+    return () => window.clearTimeout(timer);
+  }, [arriving]);
+
   // The last pages that were drawn, so the sheets can fade out when going back to freeform.
   const [lastPages, setLastPages] = useState<PageFrame[]>([]);
   const currentPages = pages ?? NO_PAGES;
@@ -216,17 +237,24 @@ function Canvas({
   }, [fitTick, fitView]);
 
   // The space around the canvas changed (a pane opened or closed): fit the content again once the
-  // width has settled. Skipped at mount.
-  const lastRefit = useRef(refitKey);
+  // width has settled. Skipped at mount. New pages do the same, but never against a reveal: zooming out to all pages
+  // and then in to one widget was seen as a flicker (owner request 2026-12-28).
+  const lastRefit = useRef({ refitKey, pageCount, space: false });
+  const lastReveal = useRef(-Infinity);
   useEffect(() => {
-    if (refitKey === lastRefit.current) return;
-    lastRefit.current = refitKey;
+    const last = lastRefit.current;
+    if (refitKey === last.refitKey && pageCount === last.pageCount) return;
+    // Kept until the canvas has fitted, as another change can start the wait again.
+    const space = last.space || refitKey !== last.refitKey;
+    lastRefit.current = { refitKey, pageCount, space };
     const reduced = window.matchMedia(REDUCED_MOTION_QUERY).matches;
     const timer = window.setTimeout(() => {
+      lastRefit.current.space = false;
+      if (!space && performance.now() - lastReveal.current < REVEAL_HOLD_MS) return;
       void fitView({ duration: reduced ? 0 : FIT_DURATION_MS, padding: FIT_PADDING });
     }, REFIT_DELAY_MS);
     return () => window.clearTimeout(timer);
-  }, [refitKey, fitView]);
+  }, [refitKey, pageCount, fitView]);
 
   // Reveal request from the outline: centre on that widget, never zoom in (the current zoom is the
   // ceiling; a widget larger than the view zooms out just enough). Instant under reduced motion.
@@ -236,6 +264,7 @@ function Canvas({
   const revealTick = reveal?.tick ?? 0;
   useEffect(() => {
     if (!revealId || revealTick === handledReveal.current) return;
+    lastReveal.current = performance.now();
     // A short delay: fitView skips nodes that are not measured yet, and a widget added in the same
     // action (a page template) is not measured on the first frame. The request is marked handled
     // inside the timer, so a re-run reschedules it instead of losing it.
@@ -247,6 +276,8 @@ function Canvas({
         duration: reduced ? 0 : REVEAL_DURATION_MS,
         padding: REVEAL_PADDING,
         maxZoom: getZoom(),
+        // Straight there: the default path zooms out and in again on the way.
+        interpolate: "linear",
       });
     }, REVEAL_DELAY_MS);
     return () => window.clearTimeout(timer);
@@ -299,7 +330,7 @@ function Canvas({
       zIndex: 0,
       className: styles.pageNode,
       ariaRole: "presentation",
-      domAttributes: { "aria-hidden": true },
+      domAttributes: { "aria-hidden": page.index === typingPage ? undefined : true },
     }));
     // Empty slots sit above the page frames and below the widgets, and never take the pointer.
     const slotNodes: SlotFlowNode[] = placeholders.map((slot) => {
@@ -339,6 +370,7 @@ function Canvas({
     leaving,
     renderPage,
     selectedPage,
+    typingPage,
     onSelectPage,
     placeholders,
     renderPlaceholder,
@@ -434,7 +466,7 @@ function Canvas({
       aria-label={ariaLabel}
       className={styles.flow}
       // No glide while a widget is dragged in a report mode: it would lag behind the pointer.
-      data-transition={(!freeform && !drag) || transitioning || preview !== null}
+      data-transition={(!freeform && !drag && !arriving) || transitioning || preview !== null}
       data-resizing={preview !== null}
       nodes={nodes}
       edges={[]}
@@ -467,7 +499,6 @@ function Canvas({
             />
         </ViewportPortal>
       ) : null}
-      <Background gap={20} size={1.15} />
     </ReactFlow>
   );
 }

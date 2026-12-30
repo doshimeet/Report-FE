@@ -212,7 +212,7 @@ test.describe("add to report", () => {
     await workbench.say(COMPLETE);
     await workbench.button("Add all to report: 3 widgets").click();
     await under().getByRole("button", { name: "View report" }).click();
-    await pane().getByRole("button", { name: "Edit in the workspace" }).click();
+    await pane().getByRole("button", { name: "Edit on the canvas" }).click();
     await expect(page).toHaveURL(/\/workspace\?chat=open$/);
     await expect(workbench.cards).toHaveCount(3);
     await expect(page.getByText(/The requested data are presented below/)).toBeVisible();
@@ -232,7 +232,7 @@ test.describe("add to report", () => {
     await workbench.say(COMPLETE);
     await add("bar");
     await workbench.say("Edit my report in the workspace");
-    await workbench.button("Edit in the workspace").click();
+    await workbench.button("Edit on the canvas").click();
     await expect(workbench.cards).toHaveCount(1);
     await workbench.menu(workbench.cards.first(), "Delete (undoable)");
     await expect(workbench.cards).toHaveCount(0);
@@ -281,9 +281,9 @@ test("C21 the chat with the report beside it has no serious accessibility proble
 
 test("C22 a chat in the workspace has the dot menu: rename, archive, restore, delete and undo", async ({ page }) => {
   await workbench.say(COMPLETE);
-  await page.getByRole("link", { name: "Workspace", exact: true }).click();
+  await page.getByRole("link", { name: "Canvas", exact: true }).click();
   await expect(page).toHaveURL(/\/workspace/);
-  await workbench.button("Back to the sidebar menu").click();
+  await workbench.button("Back to all chats").click();
   const act = async (chat: RegExp, item: string) => {
     await page.getByRole("button", { name: chat }).click();
     await page.getByRole("menuitem", { name: item, exact: true }).click();
@@ -313,9 +313,9 @@ test("C23 the chat list looks the same on the chat page and in the workspace", a
   await page.getByRole("button", { name: "Chats", exact: true }).click();
   const chatPage = await look();
   expect(chatPage[0]).toBe("0px");
-  await page.getByRole("link", { name: "Workspace", exact: true }).click();
+  await page.getByRole("link", { name: "Canvas", exact: true }).click();
   await expect(page).toHaveURL(/\/workspace/);
-  await workbench.button("Back to the sidebar menu").click();
+  await workbench.button("Back to all chats").click();
   expect(await look()).toEqual(chatPage);
 });
 

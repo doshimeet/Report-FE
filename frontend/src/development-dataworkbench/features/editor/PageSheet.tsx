@@ -5,13 +5,16 @@ import {
   PAGE_PADDING,
   type PageFrame,
 } from "@/development-dataworkbench/domain/layout";
+import type { ResolvedEdges } from "@/development-dataworkbench/domain/page-edges";
 import { messages } from "@/development-dataworkbench/platform/messages";
 import { Button } from "@/components/ui/button";
 import { cn } from "cn";
 
-// The inside of one report page frame: a header with the page pill (it selects the whole page), the
-// widget count and "n of m" (restyled after the bento reference, owner request 2026-12-09), an empty-state line when no widget landed on the page, and the Delete page button at
-// the bottom. Presentational (R-27). The frame itself is decorative and aria-hidden, drawn by the
+import { PageEdge, type EdgeEditing } from "./PageEdge";
+
+// The inside of one report page frame: its header and footer, an empty-state line when no widget landed on the page and,
+// above the sheet, a row with the page pill (it selects the whole page), the widget count and Delete page.
+// Presentational (R-27). The frame itself is decorative and aria-hidden, drawn by the
 // canvas, so the controls here are pointer shortcuts only (tabIndex -1, axe: no focusable control
 // inside aria-hidden). The outline panel (R-17) is the accessible path to select and delete a page.
 // pointer-events-auto: the page node itself ignores the pointer. nodrag: no canvas drag from them.
@@ -25,6 +28,8 @@ export function PageSheet({
   canDelete = false,
   onSelect,
   onDelete,
+  edges,
+  editing,
 }: {
   page: PageFrame;
   pageCount: number;
@@ -42,19 +47,16 @@ export function PageSheet({
   onSelect?: (page: PageFrame) => void;
   /** Delete every widget on this page, or remove a blank page (undoable, R-10). */
   onDelete?: (page: PageFrame) => void;
+  /** The header and footer, and what makes them editable. */
+  edges: ResolvedEdges;
+  editing?: EdgeEditing;
 }) {
   const number = page.index + 1;
   const blank = page.widgetIds.length === 0;
   return (
     <>
-      <div
-        style={{
-          insetBlockStart: PAGE_PADDING,
-          insetInline: PAGE_PADDING,
-          blockSize: PAGE_HEADER_HEIGHT,
-        }}
-        className="absolute flex items-center justify-between gap-3"
-      >
+      {/* Above the sheet, on the desk: the sheet itself is as the download has it (owner request 2026-12-29). */}
+      <div className="absolute inset-x-0 -top-[46px] flex h-10 items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-2.5">
           {onSelect ? (
             <button
@@ -68,7 +70,7 @@ export function PageSheet({
                 onSelect(page);
               }}
               className={cn(
-                "nodrag pointer-events-auto rounded-full px-3.5 py-1 text-sm font-bold shadow-[0_1px_3px_color-mix(in_srgb,var(--navy)_12%,transparent)] transition-colors",
+                "nodrag pointer-events-auto rounded-button px-3.5 py-1 text-sm font-bold shadow-[0_1px_3px_color-mix(in_srgb,var(--navy)_12%,transparent)] transition-colors",
                 selected
                   ? "bg-chosen text-white"
                   : "bg-card text-ink-heading hover:bg-tint",
@@ -77,7 +79,7 @@ export function PageSheet({
               {messages.layout.pageTitle(number)}
             </button>
           ) : (
-            <span className="rounded-full bg-card px-3.5 py-1 text-sm font-bold text-ink-heading">
+            <span className="rounded-button bg-card px-3.5 py-1 text-sm font-bold text-ink-heading">
               {messages.layout.pageTitle(number)}
             </span>
           )}
@@ -90,9 +92,24 @@ export function PageSheet({
             {sections ? messages.reportSections.count(page.widgetIds.length) : messages.editorShell.pageCount(page.widgetIds.length)}
           </span>
         </div>
-        <span className="shrink-0 text-sm font-medium text-ink-muted tabular-nums">
-          {messages.layout.pageOf(number, pageCount)}
-        </span>
+        {onDelete && canDelete ? (
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            tabIndex={-1}
+            aria-label={
+              blank
+                ? messages.canvas.deleteBlankPage(number)
+                : messages.layout.deletePage(number, messages.layout.widgets(page.widgetIds.length))
+            }
+            onClick={() => onDelete(page)}
+            className="nodrag pointer-events-auto h-7 shrink-0 rounded-button text-ink-muted hover:bg-destructive/10 hover:text-destructive"
+          >
+            <Trash2 aria-hidden />
+            {messages.canvas.deletePageButton}
+          </Button>
+        ) : null}
       </div>
       {blank && emptyText ? (
         <p
@@ -106,33 +123,8 @@ export function PageSheet({
           {emptyText}
         </p>
       ) : null}
-      {/* The footer, in the padding below the widget area: a hairline, then the Delete page button
-          at the end, quiet until hovered (its label and icon say what it does, R-20). The widget
-          count moved up beside the page pill. */}
-      <span
-        aria-hidden
-        style={{ insetBlockEnd: PAGE_PADDING - 2, insetInline: PAGE_PADDING }}
-        className="absolute h-px bg-[color-mix(in_srgb,var(--navy)_10%,transparent)]"
-      />
-      {onDelete && canDelete ? (
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          tabIndex={-1}
-          aria-label={
-            blank
-              ? messages.canvas.deleteBlankPage(number)
-              : messages.layout.deletePage(number, messages.layout.widgets(page.widgetIds.length))
-          }
-          onClick={() => onDelete(page)}
-          style={{ insetBlockEnd: 1, insetInlineEnd: PAGE_PADDING - 8 }}
-          className="nodrag pointer-events-auto absolute h-7 rounded-full text-ink-muted hover:bg-destructive/10 hover:text-destructive"
-        >
-          <Trash2 aria-hidden />
-          {messages.canvas.deletePageButton}
-        </Button>
-      ) : null}
+      <PageEdge place="header" edges={edges} page={number} pages={pageCount} editing={editing} />
+      <PageEdge place="footer" edges={edges} page={number} pages={pageCount} editing={editing} />
     </>
   );
 }

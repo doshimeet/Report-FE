@@ -46,7 +46,7 @@
   min-height: 2.875rem;
   margin-top: 1.5rem;
   padding-inline: 1.5rem;
-  border-radius: 999px;
+  border-radius: var(--radius-button);
   background: var(--hero-blue);
   color: var(--hero-bg);
   font-size: 0.9375rem;

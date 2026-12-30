@@ -40,7 +40,7 @@ export function UserAvatar({ onDark = false }: { onDark?: boolean }) {
         title={messages.auth.hello(name)}
         onClick={toggle}
         className={cn(
-          "grid size-9 place-items-center rounded-full text-xs font-semibold",
+          "grid size-9 place-items-center rounded-button text-xs font-semibold",
           onDark
             ? "border border-white/60 bg-white text-navy hover:ring-2 hover:ring-white/40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-on-dark"
             : `border border-primary/30 bg-tint text-ink-heading hover:ring-2 hover:ring-primary/30 ${FOCUS}`

@@ -87,7 +87,7 @@ function AddButton({ title, inReport, onAdd }: { title: string; inReport: boolea
       aria-label={inReport ? m.addedToReportLabel(title) : m.addToReportLabel(title)}
       onClick={inReport ? undefined : onAdd}
       className={cn(
-        "inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full px-3 text-xs font-bold whitespace-nowrap transition-colors",
+        "inline-flex h-8 shrink-0 items-center gap-1.5 rounded-button px-3 text-xs font-bold whitespace-nowrap transition-colors",
         "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring focus-visible:outline-solid",
         inReport
           ? "cursor-default border border-navy/30 bg-card text-ink-heading"

@@ -11,7 +11,7 @@ const FOCUS =
 
 // As compact as the canvas dock's buttons, with squarer corners (owner request 2026-12-20). PROPOSED (R-35):
 // 32px high, 44px on a touch screen.
-const ACTION = "h-8 rounded-[6px] px-3 text-[0.8125rem] pointer-coarse:h-11";
+const ACTION = "h-8 rounded-button px-3 text-[0.8125rem] pointer-coarse:h-11";
 
 // The step's one h1. It takes focus when the step opens, so a screen reader hears the new question
 // and keyboard users start from the top of the step (R-21).

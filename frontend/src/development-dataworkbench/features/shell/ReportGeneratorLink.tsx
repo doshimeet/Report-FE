@@ -16,7 +16,7 @@ export function ReportGeneratorLink({ className }: { className?: string }) {
     <Link
       href={ROUTES.chat}
       className={cn(
-        "inline-flex min-h-10 shrink-0 items-center gap-2 rounded-full px-4 text-sm font-bold whitespace-nowrap text-ink-heading hover:bg-tint",
+        "inline-flex min-h-10 shrink-0 items-center gap-2 rounded-button px-4 text-sm font-bold whitespace-nowrap text-ink-heading hover:bg-tint",
         "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring focus-visible:outline-solid",
         className
       )}
