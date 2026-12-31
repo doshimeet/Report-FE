@@ -5,6 +5,8 @@ import type { ReactNode } from "react";
 import { messages } from "@/development-dataworkbench/platform/messages";
 import { ROUTES } from "@/development-dataworkbench/platform/routes";
 
+import { SearchButton } from "@/development-dataworkbench/features/search/SearchButton";
+
 import { ThemeMenu } from "./ThemeMenu";
 import { TopNav } from "./TopNav";
 
@@ -34,6 +36,7 @@ export function AppBar({ withNav, children }: { withNav: boolean; children?: Rea
       </Link>
       <div className="ms-auto flex items-center gap-2">
         {withNav ? <TopNav /> : null}
+        {withNav ? <SearchButton /> : null}
         <ThemeMenu />
         {children}
       </div>

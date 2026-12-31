@@ -9,6 +9,9 @@
  *    outline. A focus-visible outline is restored on `.recharts-surface`.
  * 6. The chart's size comes from `useBoxSize`, not from Recharts, which measures the zoomed size of the box first
  *    and drew each chart twice on the canvas and beside the chat (owner request 2026-12-28).
+ * 7. The tooltip is drawn over the page, not in the chart. In the chart it was placed by its zoomed size, stuck out
+ *    of the widget and gave it a scrollbar, which made the chart smaller, moved the tooltip back and took the
+ *    scrollbar away again: it flickered for as long as the mouse was there (owner report 2026-12-31).
  * This file is the chart wrapper that R-28 allows to import Recharts.
  */
 import * as React from "react"
@@ -32,6 +35,8 @@ export type ChartConfig = Record<
 
 type ChartContextProps = {
   config: ChartConfig
+  colorVars: React.CSSProperties
+  box: React.RefObject<HTMLDivElement | null>
 }
 
 const ChartContext = React.createContext<ChartContextProps | null>(null)
@@ -70,7 +75,7 @@ function ChartContainer({
   ) as React.CSSProperties
 
   return (
-    <ChartContext.Provider value={{ config }}>
+    <ChartContext.Provider value={{ config, colorVars, box }}>
       <div
         style={{ ...colorVars, ...style }}
         data-slot="chart"
@@ -96,7 +101,52 @@ function ChartContainer({
   )
 }
 
-const ChartTooltip = RechartsPrimitive.Tooltip
+const TOOLTIP_GAP = 10
+
+// Beside the pointer, on the side where the window has room, at its own size at any zoom of the canvas.
+function OverPage({ x, y, children }: { x: number; y: number; children: React.ReactNode }) {
+  const { box, colorVars } = useChart()
+  const own = React.useRef<HTMLDivElement>(null)
+  React.useLayoutEffect(() => {
+    const tip = own.current
+    const chart = box.current
+    if (!tip || !chart) return
+    const place = chart.getBoundingClientRect()
+    const zoom = chart.offsetWidth ? place.width / chart.offsetWidth : 1
+    const at = { x: place.left + x * zoom, y: place.top + y * zoom }
+    const beside = at.x + TOOLTIP_GAP + tip.offsetWidth
+    const left = beside > window.innerWidth ? at.x - TOOLTIP_GAP - tip.offsetWidth : at.x + TOOLTIP_GAP
+    const top = Math.min(at.y + TOOLTIP_GAP, window.innerHeight - tip.offsetHeight)
+    tip.style.left = `${Math.max(0, left)}px`
+    tip.style.top = `${Math.max(0, top)}px`
+  })
+  return (
+    <div ref={own} data-chart-tooltip style={colorVars} className="pointer-events-none fixed top-0 left-0 z-50 w-max max-w-80">
+      {children}
+    </div>
+  )
+}
+
+function ChartTooltip({
+  content,
+  ...props
+}: Omit<React.ComponentProps<typeof RechartsPrimitive.Tooltip>, "content" | "portal"> & {
+  content: React.ReactElement<React.ComponentProps<typeof ChartTooltipContent>>
+}) {
+  return (
+    <RechartsPrimitive.Tooltip
+      {...props}
+      portal={document.body}
+      content={(shown) =>
+        shown.active && shown.payload?.length ? (
+          <OverPage x={shown.coordinate?.x ?? 0} y={shown.coordinate?.y ?? 0}>
+            {React.cloneElement(content, shown as React.ComponentProps<typeof ChartTooltipContent>)}
+          </OverPage>
+        ) : null
+      }
+    />
+  )
+}
 
 function ChartTooltipContent({
   active,

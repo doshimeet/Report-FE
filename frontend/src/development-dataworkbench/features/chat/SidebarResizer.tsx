@@ -5,7 +5,8 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type Ke
 import { messages } from "@/development-dataworkbench/platform/messages";
 
 const m = messages.chat;
-const KEY = "dw.sidebar-width";
+/** Each sidebar keeps a width of its own: the canvas's holds a conversation, the chat page's a list. */
+const KEYS = { canvas: "dw.sidebar-width", chat: "dw.chat-sidebar-width" };
 const MIN = 240;
 const STEP = 16;
 
@@ -20,8 +21,8 @@ const subscribe = (listener: () => void) => {
   listeners.add(listener);
   return () => listeners.delete(listener);
 };
-const read = () => {
-  const kept = Number(window.localStorage.getItem(KEY));
+const read = (key: string) => {
+  const kept = Number(window.localStorage.getItem(key));
   return kept ? clamp(kept) : null;
 };
 
@@ -29,13 +30,14 @@ const read = () => {
  * The width the user dragged the sidebar to, kept in this browser (owner request 2026-12-17).
  * Null until they drag: the sidebar then keeps its own width for the view.
  */
-export function useSidebarWidth() {
-  const width = useSyncExternalStore(subscribe, read, () => null);
+export function useSidebarWidth(of: keyof typeof KEYS) {
+  const key = KEYS[of];
+  const width = useSyncExternalStore(subscribe, () => read(key), () => null);
   const change = useCallback((next: number | null) => {
-    if (next === null) window.localStorage.removeItem(KEY);
-    else window.localStorage.setItem(KEY, String(clamp(next)));
+    if (next === null) window.localStorage.removeItem(key);
+    else window.localStorage.setItem(key, String(clamp(next)));
     listeners.forEach((listener) => listener());
-  }, []);
+  }, [key]);
   return [width, change] as const;
 }
 
@@ -52,7 +54,8 @@ export function SidebarResizer({
 }) {
   const start = useRef<{ x: number; width: number } | null>(null);
   const [dragging, setDragging] = useState(false);
-  const current = () => width ?? target.current?.getBoundingClientRect().width ?? MIN;
+  // What is on the screen: a small window can show it narrower than the width that was kept.
+  const current = () => target.current?.getBoundingClientRect().width ?? width ?? MIN;
 
   const down = (event: PointerEvent<HTMLDivElement>) => {
     if (event.button !== 0) return;

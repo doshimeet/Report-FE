@@ -1,5 +1,6 @@
 import { useId, useRef, useState, type ReactNode } from "react";
-import { Braces, Copy, Download } from "lucide-react";
+import { Copy, Download } from "lucide-react";
+import { TerminalWindowIcon } from "@phosphor-icons/react/dist/csr/TerminalWindow";
 
 import {
   DATA_MODES,
@@ -143,7 +144,7 @@ function SettingsForm({ chosen, settled, pages, locked, onTryTheme, onSave, onVi
           <p className="mt-0.5 text-[0.8125rem] text-ink-muted">{m.jsonHint}</p>
           <div className="mt-2.5 flex flex-wrap items-center gap-2">
             <Button type="button" variant="outline" size="sm" className="pointer-coarse:min-h-11" onClick={view}>
-              <Braces aria-hidden />
+              <TerminalWindowIcon aria-hidden weight="duotone" />
               {m.view}
             </Button>
             <Button type="button" variant="outline" size="sm" className="pointer-coarse:min-h-11" onClick={() => void onCopy().then(setNote)}>

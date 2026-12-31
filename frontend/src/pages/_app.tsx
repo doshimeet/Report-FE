@@ -8,6 +8,7 @@ import { REDIRECT_PATH } from "@/development-dataworkbench/features/auth/auth-co
 import { AuthProvider } from "@/development-dataworkbench/features/auth/AuthProvider";
 import { ToastRegion } from "@/development-dataworkbench/features/shell/ToastRegion";
 import { CrashGuard } from "@/development-dataworkbench/features/shell/CrashGuard";
+import { SearchHost } from "@/development-dataworkbench/features/search/SearchHost";
 import { RouteProgress } from "@/development-dataworkbench/features/shell/RouteProgress";
 import "@/styles/globals.css";
 
@@ -26,6 +27,7 @@ export default function App({ Component, pageProps }: AppProps) {
         <CrashGuard page resetKey={pathname}>
           <Component {...pageProps} />
         </CrashGuard>
+        <SearchHost />
         <ToastRegion />
       </AuthProvider>
     </CrashGuard>

@@ -1,15 +1,15 @@
 import {
-  Bot,
-  Library,
   LoaderCircle,
-  MessagesSquare,
   PanelLeftClose,
-  Search,
-  SquarePen,
   Upload,
-  type LucideIcon,
 } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import type { Icon as PhosphorIcon } from "@phosphor-icons/react";
+import { BooksIcon } from "@phosphor-icons/react/dist/csr/Books";
+import { ChatsCircleIcon } from "@phosphor-icons/react/dist/csr/ChatsCircle";
+import { MagnifyingGlassIcon } from "@phosphor-icons/react/dist/csr/MagnifyingGlass";
+import { NotePencilIcon } from "@phosphor-icons/react/dist/csr/NotePencil";
+import { RobotIcon } from "@phosphor-icons/react/dist/csr/Robot";
+import { useRef, useState } from "react";
 
 import { UPLOAD_MAX_BYTES, UPLOAD_TYPES, type Chat } from "@/development-dataworkbench/domain/chat";
 // The demo's agent tab only: live chat leaves the tab out.
@@ -17,11 +17,13 @@ import { CHAT_AGENTS, CHAT_MODELS } from "@/development-dataworkbench/demo/chat"
 import { CHAT_LIVE, DOCUMENTS_LIVE } from "@/development-dataworkbench/live/chat-live";
 import { messages } from "@/development-dataworkbench/platform/messages";
 import { useChatStore } from "@/development-dataworkbench/state/chat-store";
+import { useSearchStore } from "@/development-dataworkbench/state/search-store";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
 import { ChatRow } from "./ChatRow";
 import { VerifiedBadge } from "./ChatThread";
+import { SidebarResizer, useSidebarWidth } from "./SidebarResizer";
 import { FIELD, FOCUS, RAIL_BUTTON, RAIL_OPEN } from "./styles";
 
 const m = messages.chatPage;
@@ -29,18 +31,7 @@ const SEARCH = "h-10 shrink-0 rounded-xl border-0 bg-ink/[0.06] px-3 shadow-none
 
 export type PanelTab = "chats" | "documents" | "sources" | "agent";
 
-function ChatList({
-  onOpen,
-  focusSearch,
-}: {
-  onOpen: () => void;
-  focusSearch: number;
-}) {
-  const searchRef = useRef<HTMLInputElement>(null);
-  // Search in the rail opens this list with the search field ready to type in.
-  useEffect(() => {
-    if (focusSearch > 0) searchRef.current?.focus();
-  }, [focusSearch]);
+function ChatList({ onOpen }: { onOpen: () => void }) {
   const chats = useChatStore((s) => s.chats);
   const documents = useChatStore((s) => s.documents);
   const [query, setQuery] = useState("");
@@ -87,11 +78,10 @@ function ChatList({
           onOpen();
         }}
       >
-        <SquarePen aria-hidden className="size-5 shrink-0" />
+        <NotePencilIcon aria-hidden weight="duotone" className="size-6 shrink-0" />
         {m.newChat}
       </button>
       <Input
-        ref={searchRef}
         className={SEARCH}
         type="search"
         aria-label={m.searchChats}
@@ -368,7 +358,9 @@ const PANEL_ID = "chat-sidebar-panel";
 // first; then Chats, Documents, Sources and Agent, each of which opens its panel and, pressed again,
 // closes it (aria-expanded says which is open; the open one is also a filled pill and bold, not
 // colour alone, R-20). Picking a chat or a document keeps the panel open, so the person can go from
-// one to the next (owner request 2026-12-15); its own button closes it. Search opens Chats with its search field focused.
+// one to the next (owner request 2026-12-15); its own button closes it. Search opens the search over the whole
+// workbench, as Cmd+K does; the field in Chats finds a chat by its title (owner request 2026-12-31). The panel's right
+// edge can be dragged, as the canvas's.
 export function ChatPanel({
   chat,
   tab,
@@ -379,14 +371,16 @@ export function ChatPanel({
   onOpen,
   onNotice,
 }: Props) {
-  const [focusSearch, setFocusSearch] = useState(0);
+  const searchOpen = useSearchStore((s) => s.open);
+  const panelRef = useRef<HTMLElement>(null);
+  const [width, setWidth] = useSidebarWidth("chat");
   // The agent and model lists are samples with no endpoint behind them, so live chat leaves the tab
   // out: the backend picks both, and each reply shows which it used.
-  const tabs: [PanelTab, string, LucideIcon][] = [
-    ["chats", m.tabChats, MessagesSquare],
+  const tabs: [PanelTab, string, PhosphorIcon][] = [
+    ["chats", m.tabChats, ChatsCircleIcon],
     // Documents is left out of the rail for now (owner request 2026-12-14); DocumentList stays for later.
-    ["sources", m.tabSources, Library],
-    ...(CHAT_LIVE ? [] : [["agent", m.tabAgent, Bot] as [PanelTab, string, LucideIcon]]),
+    ["sources", m.tabSources, BooksIcon],
+    ...(CHAT_LIVE ? [] : [["agent", m.tabAgent, RobotIcon] as [PanelTab, string, PhosphorIcon]]),
   ];
   const current = tabs.find(([value]) => value === tab)?.[1];
   const pick = (value: PanelTab) => {
@@ -420,20 +414,18 @@ export function ChatPanel({
           }}
           className={RAIL_BUTTON}
         >
-          <SquarePen aria-hidden className="size-5" />
+          <NotePencilIcon aria-hidden weight="duotone" className="size-6" />
           <span className="w-full truncate text-center">{m.newChat}</span>
         </button>
         <button
           type="button"
-          aria-label={m.searchChats}
-          onClick={() => {
-            onTab("chats");
-            onShown(true);
-            setFocusSearch((n) => n + 1);
-          }}
+          aria-label={messages.search.openLabel}
+          aria-haspopup="dialog"
+          aria-expanded={searchOpen}
+          onClick={() => useSearchStore.getState().setOpen(true)}
           className={RAIL_BUTTON}
         >
-          <Search aria-hidden className="size-5" />
+          <MagnifyingGlassIcon aria-hidden weight="duotone" className="size-6" />
           <span className="w-full truncate text-center">{m.searchShort}</span>
         </button>
         <span aria-hidden className="my-1 h-px w-10 bg-line" />
@@ -448,7 +440,7 @@ export function ChatPanel({
               onClick={() => pick(value)}
               className={`${RAIL_BUTTON} ${open ? RAIL_OPEN : ""}`}
             >
-              <Icon aria-hidden className="size-5" />
+              <Icon aria-hidden weight={open ? "fill" : "duotone"} className="size-6" />
               <span className="w-full truncate text-center">{label}</span>
             </button>
           );
@@ -456,9 +448,12 @@ export function ChatPanel({
       </nav>
       {shown ? (
         <section
+          ref={panelRef}
           id={PANEL_ID}
+          // Below 1024px the panel is as wide as the window, whatever was kept.
+          style={width === null ? undefined : { width }}
           aria-labelledby={`${PANEL_ID}-title`}
-          className="flex min-h-0 w-72 min-w-0 flex-1 flex-col border-s border-line lg:flex-none"
+          className="flex min-h-0 w-72 min-w-0 flex-1 flex-col border-s border-line lg:max-w-[45vw] lg:flex-none"
         >
           <div className="flex items-center justify-between gap-2 ps-4 pe-2 pt-2.5 pb-1">
             <h2 id={`${PANEL_ID}-title`} className="text-[0.9375rem] font-bold text-ink-heading">
@@ -478,7 +473,7 @@ export function ChatPanel({
           </div>
           <div className={content}>
             {tab === "chats" ? (
-              <ChatList onOpen={onOpen} focusSearch={focusSearch} />
+              <ChatList onOpen={onOpen} />
             ) : tab === "documents" ? (
               <DocumentList onOpen={onOpen} onNotice={onNotice} />
             ) : tab === "sources" ? (
@@ -488,6 +483,11 @@ export function ChatPanel({
             )}
           </div>
         </section>
+      ) : null}
+      {shown ? (
+        <div className="hidden lg:block">
+          <SidebarResizer target={panelRef} width={width} onWidth={setWidth} />
+        </div>
       ) : null}
     </div>
   );

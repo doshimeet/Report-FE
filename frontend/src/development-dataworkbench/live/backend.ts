@@ -1225,6 +1225,11 @@ async function addAtEnd(input: AddWidgetInput) {
   if (made.job_id) await follow(made.job_id);
 }
 
+/** Adds a chart of an indicator found in the search, at the end of the last page (owner request 2026-12-30). */
+export function addIndicator(indicator: IndicatorRef): Promise<boolean> {
+  return attempt(() => addAtEnd({ type: "chart", indicator }));
+}
+
 /**
  * Makes the draft on the canvas an organized report (owner request 2026-12-22): puts these sections around its
  * widgets and follows the job that writes them. The ones it has keep their text, unless `rewrite`.

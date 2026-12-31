@@ -6,6 +6,7 @@ import { AppShell } from "@/development-dataworkbench/features/shell/AppShell";
 import { CrashGuard } from "@/development-dataworkbench/features/shell/CrashGuard";
 import { messages } from "@/development-dataworkbench/platform/messages";
 import { useChatStore } from "@/development-dataworkbench/state/chat-store";
+import { useSearchStore } from "@/development-dataworkbench/state/search-store";
 import { useReportList } from "@/development-dataworkbench/state/reports-store";
 import { Button } from "@/components/ui/button";
 
@@ -28,6 +29,13 @@ export function ChatScreen() {
   const [tab, setTab] = useState<PanelTab>("chats");
   const [sourceId, setSourceId] = useState<string | null>(null);
   const [panelOpen, setPanelOpen] = useState(false);
+  // A chat the search opened comes into view, also where the list covers the conversation.
+  const chatsShown = useSearchStore((s) => s.chatsShown);
+  const [seen, setSeen] = useState(chatsShown);
+  if (seen !== chatsShown) {
+    setSeen(chatsShown);
+    setPanelOpen(false);
+  }
   // The sidebar's panel beside its rail: closed until a tab opens it.
   const [shown, setShown] = useState(false);
   const [notice, setNotice] = useState("");
@@ -56,7 +64,7 @@ export function ChatScreen() {
         </div>
         <aside
           aria-label={m.panelLabel}
-          className={`${panelOpen && !showReport ? "flex" : "hidden lg:flex"} min-h-0 flex-1 flex-col border-e border-line bg-card lg:flex-none`}
+          className={`${panelOpen && !showReport ? "flex" : "hidden lg:flex"} relative min-h-0 flex-1 flex-col border-e border-line bg-card lg:flex-none`}
         >
           <CrashGuard>
             <ChatPanel

@@ -16,18 +16,21 @@ import { EvidencePanel } from "@/development-dataworkbench/features/evidence/Evi
 import { usePickedElement } from "@/development-dataworkbench/live/ElementProperties";
 import { LiveNotice } from "@/development-dataworkbench/live/LiveWidget";
 import { GenerationOverlay } from "@/development-dataworkbench/live/GenerationOverlay";
-import { editReport, organize, useLive } from "@/development-dataworkbench/live/backend";
+import { addIndicator, editReport, organize, useLive } from "@/development-dataworkbench/live/backend";
 import { LiveProposal } from "@/development-dataworkbench/live/LiveProposal";
 import { LIVE } from "@/development-dataworkbench/live/mode";
 import { SuggestedWidgets } from "@/development-dataworkbench/live/SuggestedWidgets";
 import { formatUsd, widgetCostUsd } from "@/development-dataworkbench/domain/cost";
 import { messages } from "@/development-dataworkbench/platform/messages";
 import { ROUTES } from "@/development-dataworkbench/platform/routes";
+import { lendCanvas } from "@/development-dataworkbench/state/search-store";
+import { widgetWords } from "@/development-dataworkbench/live/widget-words";
 import { useRequestStore } from "@/development-dataworkbench/state/request-store";
 
 import { SectionFormatBar } from "./SectionFormatBar";
 import { CanvasDock } from "./CanvasDock";
 import type { SidebarView } from "@/development-dataworkbench/features/chat/WorkspaceSidebar";
+import { useDraftStore } from "@/development-dataworkbench/state/draft-store";
 import { useViewStore } from "@/development-dataworkbench/state/view-store";
 import { lastRevision } from "@/development-dataworkbench/state/finalise-store";
 import { EditorHeader } from "./EditorHeader";
@@ -171,6 +174,51 @@ export function EditorScreen() {
     setPreviewing(false);
     requestAnimationFrame(() => document.querySelector<HTMLElement>("[data-open-preview]")?.focus());
   }, []);
+  // What the search finds in this report and can do on the canvas (owner request 2026-12-30). Lent again after each
+  // drawing, so the search never acts on an older report.
+  useEffect(() => {
+    lendCanvas(() => {
+      const pageOf = new Map(screen.outline.flatMap((group) => group.items.map((item) => [item.id, group.pageNumber] as const)));
+      const firstOn = (index: number) => screen.layout.pages[index]?.widgetIds[0];
+      return {
+        pages: hasWidgets ? screen.outline.flatMap(({ pageNumber }) => (pageNumber === null ? [] : [{ number: pageNumber }])) : [],
+        widgets: screen.widgets.map((widget) => ({
+          id: widget.id,
+          title: widget.title || messages.widget.untitled,
+          text: widgetWords(widget),
+          page: pageOf.get(widget.id) ?? null,
+          hidden: widget.hidden,
+          kind: messages.kinds[widget.content.type].label,
+          Icon: screen.iconFor(widget.content.type),
+        })),
+        showPage: (index) => {
+          setPreviewing(false);
+          useViewStore.getState().selectPage(index);
+          const first = firstOn(index);
+          if (first) requestReveal(first);
+        },
+        showWidget: (id) => {
+          setPreviewing(false);
+          screen.outlineSelect(id);
+        },
+        preview: hasWidgets ? () => setPreviewing(true) : null,
+        settings: hasWidgets ? () => setSettingsOpen(true) : null,
+        download: (format) => void screen.reportExport.download(format),
+        downloadLocked: flow.finalise.exportReady ? null : messages.search.finaliseFirst,
+        addIndicator:
+          LIVE && reportStatus === "draft" && !screen.addLocked
+            ? async (indicator) => {
+                const had = new Set(useDraftStore.getState().widgets.map(({ id }) => id));
+                if (!(await addIndicator(indicator))) return false;
+                const added = useDraftStore.getState().widgets.find(({ id }) => !had.has(id));
+                if (added) screen.outlineSelect(added.id);
+                return true;
+              }
+            : null,
+      };
+    });
+  });
+  useEffect(() => () => lendCanvas(null), []);
   const closeDrawer = useCallback(() => setDrawerOpen(false), []);
   const { version, stale } = flow.finalise;
   const genStatus = flow.generate.running

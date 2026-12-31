@@ -11,9 +11,13 @@ export interface BoxSize {
 function inside(box: HTMLElement): BoxSize {
   const style = getComputedStyle(box)
   const less = (...sides: string[]) => sides.reduce((sum, side) => sum + (parseFloat(side) || 0), 0)
+  // Rounded down: clientWidth makes 340.5 into 341, and what is drawn half a pixel too wide gives the widget round it
+  // scrollbars, which change the size again (owner report 2026-12-31: flicker at some sizes of a widget).
+  const whole = (client: number, exact: string, padding: number) =>
+    Math.max(0, Math.floor(Math.min(client, parseFloat(exact) || client) - padding))
   return {
-    width: Math.max(0, Math.round(box.clientWidth - less(style.paddingLeft, style.paddingRight))),
-    height: Math.max(0, Math.round(box.clientHeight - less(style.paddingTop, style.paddingBottom))),
+    width: whole(box.clientWidth, style.width, less(style.paddingLeft, style.paddingRight)),
+    height: whole(box.clientHeight, style.height, less(style.paddingTop, style.paddingBottom)),
   }
 }
 

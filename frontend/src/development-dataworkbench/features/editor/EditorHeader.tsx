@@ -4,6 +4,7 @@ import { ChevronDown, Eraser, FilePlus2, Pencil, Settings2 } from "lucide-react"
 
 import { messages } from "@/development-dataworkbench/platform/messages";
 import { ReportGeneratorLink } from "@/development-dataworkbench/features/shell/ReportGeneratorLink";
+import { SearchButton } from "@/development-dataworkbench/features/search/SearchButton";
 import { ThemeMenu } from "@/development-dataworkbench/features/shell/ThemeMenu";
 
 import { usePopover } from "./use-popover";
@@ -94,6 +95,7 @@ export function EditorHeader({
       </nav>
 
       <div className="flex min-w-0 flex-1 items-center justify-end gap-2 sm:gap-2.5">
+        <SearchButton />
         {/* The request of the report, on the right of the bar (owner request 2026-12-29). */}
         <div ref={docRef} className="relative min-w-0">
           <button

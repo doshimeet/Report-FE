@@ -2,17 +2,17 @@ import { useRouter } from "next/router";
 import { useRef, useState, type ReactNode } from "react";
 import {
   ArrowLeft,
-  LayoutGrid,
-  LayoutTemplate,
   Maximize2,
-  MessagesSquare,
   PanelLeftClose,
-  PanelsTopLeft,
   Search,
-  Shapes,
-  SquarePen,
-  type LucideIcon,
 } from "lucide-react";
+import type { Icon as PhosphorIcon } from "@phosphor-icons/react";
+import { BookOpenTextIcon } from "@phosphor-icons/react/dist/csr/BookOpenText";
+import { ChatsCircleIcon } from "@phosphor-icons/react/dist/csr/ChatsCircle";
+import { LayoutIcon } from "@phosphor-icons/react/dist/csr/Layout";
+import { NotePencilIcon } from "@phosphor-icons/react/dist/csr/NotePencil";
+import { PuzzlePieceIcon } from "@phosphor-icons/react/dist/csr/PuzzlePiece";
+import { ShapesIcon } from "@phosphor-icons/react/dist/csr/Shapes";
 import { cn } from "cn";
 
 import { messages } from "@/development-dataworkbench/platform/messages";
@@ -41,11 +41,13 @@ export interface SidebarTools {
 /** A tool, the list of chats, or one conversation. The last two are both the Chats tab. */
 export type SidebarView = "chats" | "chat" | keyof SidebarTools;
 
-const TOOL_ICONS: Record<keyof SidebarTools, LucideIcon> = {
-  elements: Shapes,
-  widgets: LayoutGrid,
-  templates: LayoutTemplate,
-  layouts: PanelsTopLeft,
+// Phosphor's, each with an outline of its own, so the tabs are told apart at a glance (owner request 2026-12-31).
+// Imported one by one: the package's main file holds every icon.
+const TOOL_ICONS: Record<keyof SidebarTools, PhosphorIcon> = {
+  elements: ShapesIcon,
+  widgets: PuzzlePieceIcon,
+  templates: BookOpenTextIcon,
+  layouts: LayoutIcon,
 };
 const TOOLS = Object.keys(TOOL_ICONS) as (keyof SidebarTools)[];
 
@@ -95,7 +97,7 @@ export function WorkspaceSidebar({
   const searchRef = useRef<HTMLInputElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   const railRef = useRef<HTMLElement>(null);
-  const [width, setWidth] = useSidebarWidth();
+  const [width, setWidth] = useSidebarWidth("canvas");
   const openChatPage = () => void router.push(ROUTES.chat);
 
   const needle = query.trim().toLowerCase();
@@ -115,7 +117,7 @@ export function WorkspaceSidebar({
     if (!isOpen) setView(tab === "chats" ? leftAt : tab);
     if (isOpen || collapsed) onToggle();
   };
-  const tab = (id: "chats" | keyof SidebarTools, Icon: LucideIcon, label: string) => {
+  const tab = (id: "chats" | keyof SidebarTools, Icon: PhosphorIcon, label: string) => {
     const open = !collapsed && (id === "chats" ? onChats : view === id);
     return (
       <button
@@ -127,7 +129,7 @@ export function WorkspaceSidebar({
         onClick={() => pick(id)}
         className={cn(RAIL_BUTTON, open && RAIL_OPEN)}
       >
-        <Icon aria-hidden className="size-5" />
+        <Icon aria-hidden weight={open ? "fill" : "duotone"} className="size-6" />
         <span className="w-full truncate text-center">{label}</span>
       </button>
     );
@@ -140,7 +142,7 @@ export function WorkspaceSidebar({
     >
       {TOOLS.map((id) => tab(id, TOOL_ICONS[id], m[id]))}
       <span aria-hidden className="my-1 h-px w-10 shrink-0 bg-line" />
-      {tab("chats", MessagesSquare, m.chatsTab)}
+      {tab("chats", ChatsCircleIcon, m.chatsTab)}
     </nav>
   );
 
@@ -178,7 +180,7 @@ export function WorkspaceSidebar({
             FOCUS,
           )}
         >
-          <SquarePen aria-hidden className="size-5 shrink-0" />
+          <NotePencilIcon aria-hidden weight="duotone" className="size-6 shrink-0" />
           {m.newChat}
         </button>
         {searching ? (
